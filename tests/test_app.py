@@ -1020,7 +1020,7 @@ def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
     assert page.evaluate("C.multi || ''") == ""
 
 
-def test_people_and_things_look_lifelike_unless_the_film_is_drawn(studio, comfy):
+def test_people_and_things_look_lifelike_in_the_style_of_the_film(studio, comfy):
     data, files = placed()
     page, _ = studio.open(data, files)
     page.evaluate("PM = [{id: 'qwen', name: 'Qwen'}, {id: 'pimage', name: 'P-Image'}]")
@@ -1044,11 +1044,39 @@ def test_people_and_things_look_lifelike_unless_the_film_is_drawn(studio, comfy)
     page.click("[data-a=sheetC]")
     page.wait_for_function("C && !C.busy && !jobs.length")
     assert "finish" not in asked("testAsks.at(-1)") and asked("C.made.real") is False
-    # a background has no such choice, and a painted film stays painted
+    # a new thing is real, but not worn
+    b = make("Prop", "C.look = 'A brand new red kettle'")
+    assert "brand new, unused object" in b["finish"] and "every day for years" not in b["finish"]
+    # a background has no such choice, and a drawn film has the same marks in its own style
     asked("newThing('Background', () => close())")
     assert page.locator("[data-creal]").count() == 0
-    asked("film.art.style = 'Oil painting'")
-    assert "messy strands" not in make("Character")["prompt"] and not page.locator("[data-creal]").is_checked()
+    for style in ("Oil painting", "Flat 2D", "3D family film"):
+        asked(f"film.art.style = '{style}'")
+        b = make("Character")
+        assert "messy strands" in b["prompt"] and "old scar" in b["prompt"] and "mended tear" not in b["prompt"] and "unretouched photograph" not in b["prompt"], style
+        assert page.locator("[data-creal]").is_checked()
+    assert "mended tear" in make("Character", "C.wear = 'old wool sweater'")["prompt"], "only old clothes are torn"
+    b = make("Prop")
+    assert "scratches" in b["finish"] and "Keep the art style" in b["finish"] and "unretouched" not in b["finish"]
+    assert not make("Prop", "C.look = 'An unused cup'")["finish"], "it is clean as it is"
+
+
+def test_face_close_ups_start_from_the_photograph(studio):
+    data, files = placed()
+    made = lambda i: {"n": "Mara", "look": "", "wear": "", "pics": [{"i": i, "use": ""}], "prompt": "x"}
+    data["assets"][0].update(made=made("characters/mara/old.png"), vers=[{"i": "characters/mara/old.png", "made": made("characters/mara/photo.jpeg")}, {"i": "characters/mara/sheet.png"}])
+    page, _ = studio.open(data, {**files, "characters/mara/old.png": files["characters/mara/sheet.png"], "characters/mara/photo.jpeg": files["characters/mara/sheet.png"]})
+    page.evaluate("view('Mara'); newView('Mara')")
+    pics = lambda: page.evaluate("C.pics.map(p => [p.i, p.use])")
+    sheet = ["characters/mara/sheet.png", ""]
+    assert pics() == [sheet]
+    page.click("[data-a=vWord][data-n='Face close-ups']")
+    assert pics() == [["characters/mara/photo.jpeg", ""], [sheet[0], "the clothes"]]
+    page.click("[data-a=vWord][data-n='All angles']")
+    assert pics() == [sheet]
+    assert page.evaluate("[photoOf({made: {pics: [{i: 'characters/a/sheet-4.png', use: ''}]}}), photoOf({})]") == ["", ""]
+    # what was made before Lifelike gets the best model for people when it is made again, and later choices stay
+    assert page.evaluate("[asMade({t: 'Character'}, {pm: 'pimage'}, 2), asMade({t: 'Character'}, {pm: 'pimage', real: true}, 2)]") == [{"mp": 2}, {"pm": "pimage", "mp": 1}]
 
 
 def test_the_camera_takes_front_side_and_back_from_six_views(studio):
