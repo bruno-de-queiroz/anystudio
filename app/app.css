@@ -175,7 +175,7 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .usd ul{list-style:none;margin:4px 0 0;padding:0}.usd li{display:flex;align-items:center;gap:8px}.usd li select{flex:none;width:auto;max-width:46%;min-height:30px;padding:3px 26px 3px 8px;font-size:13px}.usd li small{flex:none}.usd li button{display:flex;gap:12px;flex:1;min-width:0;padding:7px 8px;border:0;border-radius:6px;background:none;text-align:left;font-size:14px}.usd li button:hover{background:var(--field)}.usd li b{flex:none}.usd li span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* a fact to read has the place and the label of the field that Edit opens */
 .fct>span{display:block;font-size:13px;color:var(--dim);margin-bottom:3px}.fct p{margin:0;font-size:14px;overflow-wrap:anywhere}
-.edt .vb{flex:none;height:min(54vh,620px);min-height:240px;position:relative}.zs.nop{display:grid;place-items:center;cursor:default}.mkr{margin:0 0 18px;flex:none}.mkr select{width:auto}
+.edt .vb{flex:none;height:min(54vh,620px);min-height:240px;position:relative}.zs.nop{display:grid;place-items:center;cursor:default}.mkr{margin:0 0 18px;flex:none;flex-wrap:wrap}.mkr select{width:auto}
 @media(max-width:900px){.asv{display:block;overflow:auto}.asv>div{overflow:visible}.asv .vb{height:50vh}.asv>div+div{margin-top:20px}}
 #cerr:empty,#aerr:empty{display:none}
 .refs .vsa{width:176px;height:96px}
@@ -195,3 +195,4 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .fvr{position:relative;display:block}.fvr>button:first-child{display:block;width:100%}.vsi>.ib,.fvr>.ib{position:absolute;top:6px;right:6px;padding:4px!important;background:#17181bd9;color:#fff;opacity:0}.vsi:hover>.ib,.vsi:focus-within>.ib,.fvr:hover>.ib,.fvr:focus-within>.ib{opacity:1}.dvp{display:block;max-width:100%;max-height:38vh;border-radius:6px;margin:12px 0}@media(hover:none){.vsi>.ib,.fvr>.ib{opacity:1}}
 .nwr .tile .th{outline:2px solid var(--old)!important;outline-offset:-2px}.nwi{position:absolute;left:6px;top:6px;z-index:1;display:grid;padding:3px;border-radius:50%;background:#17181b;color:var(--old);cursor:help}
 #tip{position:fixed;z-index:99;max-width:260px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font-size:13px;line-height:1.4;pointer-events:none}
+.mkr .sd input{width:98px}

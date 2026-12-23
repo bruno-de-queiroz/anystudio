@@ -955,6 +955,38 @@ def test_the_seed_is_kept_for_the_whole_film(studio, comfy):
     page.evaluate("fi(1).ask = 'Mara waits.'; A.gen(); null")
     page.wait_for_function("!jobs.length && fi(1).img == 'frames/frame-1.png'")
     assert '77' in str([n["inputs"].get("seed", n["inputs"].get("noise_seed")) for n in comfy.made("picture")[-1].values()]) and saved(page)["film"]["seed"] == 77
+    page.evaluate("zoomF(fi(1))")
+    assert "seed 77" in page.locator("#zfn").inner_text().lower()
+
+
+def test_the_seed_of_an_asset_can_be_seen_and_changed(studio, comfy):
+    page, _ = studio.open(*placed())
+    sent = lambda: int(next(v for n in comfy.made("picture")[-1].values() for k, v in n["inputs"].items() if k in ("seed", "noise_seed")))
+    def make():
+        n = len(comfy.jobs)
+        page.click("[data-a=sheetC]")
+        page.wait_for_function("C && !C.busy && !jobs.length")
+        assert len(comfy.jobs) > n and sent() == int(page.input_value("[data-cseed]"))
+        return sent()
+    page.evaluate("view('Mara')")
+    page.click("[data-a=editA]")
+    page.fill("[data-ck=wear]", "Blue coat")
+    page.fill("[data-cseed]", "1234")
+    assert make() == 1234, "the number that was typed"
+    assert make() != 1234, "nothing changed, so the same number would only make the same picture"
+    page.fill("[data-cseed]", "77")
+    page.fill("[data-ck=wear]", "Red coat")
+    assert make() == 77
+    page.fill("[data-cseed]", "-5")
+    page.keyboard.press("Tab")
+    assert page.input_value("[data-cseed]") == "77"
+    page.click("[data-a=saveC]")
+    page.locator(".vown", has_text="Seed").wait_for()
+    assert "77" in page.locator(".vown").inner_text() and page.evaluate("ast('Mara').made.seed") == 77
+    page.click("[data-a=editA]")
+    assert page.input_value("[data-cseed]") == "77"
+    page.click("[data-a=rollC]")
+    assert page.input_value("[data-cseed]") != "77"
 
 
 def test_an_older_character_shows_its_description(studio, comfy):
