@@ -29,6 +29,19 @@ def sheet(skin=(200, 150, 120), dress=(60, 60, 140)):
     return out.getvalue()
 
 
+def prop_sheet():
+    """A prop sheet: front, side, back and top above, two other forms below."""
+    im = Image.new("RGB", (672, 384), (225, 225, 224))
+    d = ImageDraw.Draw(im)
+    for x, w in ((90, 70), (250, 30), (410, 70), (570, 90)):
+        d.rectangle((x - w / 2, 40, x + w / 2, 150), fill=(150, 60, 60))
+    for x in (180, 480):
+        d.rectangle((x - 70, 270, x + 70, 330), fill=(150, 60, 60))
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
 def clip(path, seconds=1.0, color=(200, 30, 30), tone=440, size=(96, 56), fps=24):
     """One flat colour and one steady tone. color may be a function of the picture's number."""
     with av.open(str(path), "w", format="mp4") as box:
