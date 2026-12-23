@@ -1674,3 +1674,35 @@ def test_who_cannot_be_seen_is_not_asked_for(studio):
     assert "The mannequin in front is Ada" in text and "The mannequin behind is Mara" in text
     bits = page.evaluate("""() => {const v = newLayer(200, 200), g = v.getContext('2d'); g.fillRect(20, 20, 80, 120); g.fillRect(150, 150, 12, 12); const d = mainPiece(v).getContext('2d'); return [[60, 80], [155, 155]].map(p => d.getImageData(...p, 1, 1).data[3])}""")
     assert bits == [255, 0], "crumbs of a figure are not sent"
+
+
+def test_frames_have_their_own_size_and_the_same_seed_field_as_assets(studio, comfy):
+    data, files = placed()
+    page, _ = studio.open(data, files)
+    card(page, 1).click()
+    page.wait_for_selector("[data-fmp]")
+    assert page.input_value("[data-fmp]") == "2"
+    box = "e => e.closest('span.sd').innerHTML.replace(/data-c?seed|roll.|title=\"[^\"]*\"|value=\"\\d+\"/g, '')"
+    frame = page.eval_on_selector("[data-seed]", box)
+    before = page.input_value("[data-seed]")
+    page.click("[data-a=rollF]")
+    assert page.input_value("[data-seed]") != before and page.evaluate("String(film.seed)") == page.input_value("[data-seed]")
+    page.select_option("[data-fmp]", "1.5")
+    assert page.evaluate("[film.fmp, sizeOf({fmt: '16:9', mp: 1}), sizeOf({fmt: '16:9', mp: frameMp()})]") == [
+        1.5, {"width": 1344, "height": 768}, {"width": 1632, "height": 928}]
+    page.evaluate("newThing('Character', () => {})")
+    assert page.eval_on_selector("[data-cseed]", box) == frame
+
+
+def test_a_bigger_frame_is_asked_for_and_laid_out_in_its_own_size(studio, comfy):
+    page, _ = studio.open(three(), FILES)
+    card(page, 1).click()
+    page.evaluate("film.fmp = 1.5; fi(1).ask = 'Mara waits.'; A.gen(); null")
+    page.wait_for_function("!jobs.length && fi(1).img == 'frames/frame-1.png'")
+    assert "1632" in str([n["inputs"].get("width") for n in comfy.made("picture")[-1].values()])
+    data, files = placed()
+    page, _ = studio.open(data, files)
+    in_place(page)
+    # everybody stands at the same part of the picture, however big it is
+    one, two = page.evaluate("[1, 2].map(k => crews(fi(1), 1344 * k, 768 * k).map(g => [g.part.map(v => v / k), g.size]))")
+    assert one and [[abs(a - b) <= 1 for a, b in zip(x[0], y[0])] for x, y in zip(one, two)] == [[True] * 4] * len(one)
