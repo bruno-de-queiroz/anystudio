@@ -1,0 +1,8 @@
+# Only for the tests. AnyStudio itself uses what ComfyUI already has.
+pytest>=8
+pytest-cov>=5
+playwright>=1.49
+aiohttp
+av
+numpy
+pillow

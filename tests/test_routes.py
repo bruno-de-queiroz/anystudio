@@ -1,0 +1,153 @@
+"""What the app asks ComfyUI for, over HTTP."""
+import os
+
+import pytest
+
+import made
+from comfy import INPUT, OUTPUT
+
+FRAME = {"frames/a.png": made.png(), "frames/b.png": made.png((9, 9, 90)), "characters/mara/mara.png": made.png((90, 9, 9))}
+
+
+def test_the_app_is_served_and_nothing_around_it(call):
+    assert b"<title>AnyStudio</title>" in call("/anystudio/app/")[1]
+    assert call("/anystudio/app/logo.svg")[0] == 200
+    for path in ("..%2Fstore.py", "%2e%2e/store.py", "nothing.js", "fonts"):
+        assert call("/anystudio/app/" + path)[0] == 404
+
+
+def test_making_opening_and_saving_a_film(call, new_film):
+    id = new_film()
+    assert id in [p["id"] for p in call("/anystudio/projects")[1]]
+    data = call(f"/anystudio/project/{id}")[1]
+    assert call(f"/anystudio/project/{id}", data, "PUT") == (200, {"rev": 2})
+    assert call(f"/anystudio/project/{id}", data, "PUT")[0] == 409
+    assert call("/anystudio/project/not-there")[0] == 404
+    assert call("/anystudio/projects", {"name": " "})[0] == 400
+    assert call("/anystudio/projects", {})[0] == 400
+
+
+def test_uploads(call, new_film):
+    id = new_film()
+    up = lambda name, data, folder="frames", more="": call(f"/anystudio/upload/{id}?folder={folder}&name={name}{more}", data)
+    assert up("My%20shot.PNG", made.png()) == (200, {"file": "frames/my-shot.png"})
+    assert up("My%20shot.PNG", made.png()) == (200, {"file": "frames/my-shot-2.png"})
+    assert up("fake.png", b"not a picture")[0] == 400
+    assert up("empty.png", b"")[0] == 400
+    assert up("virus.exe", b"MZ")[0] == 400
+    assert up("a.png", made.png(), "..%2F..")[0] == 400
+    assert not os.path.exists(os.path.join(INPUT, "storyboard", id, "frames", "fake.png"))
+    assert up("view.png", made.png(), "camera", "&once=1") == up("view.png", made.png(), "camera", "&once=1") == (200, {"file": "camera/view.png"})
+
+
+def test_files_of_a_film(call, new_film):
+    id = new_film(files={**FRAME, "frames/notes.txt": b"secret"})
+    assert call(f"/anystudio/file/{id}/frames/a.png") == (200, FRAME["frames/a.png"])
+    for path in ("project.json", "frames/notes.txt", "frames/none.png"):
+        assert call(f"/anystudio/file/{id}/{path}")[0] == 404
+    assert call(f"/anystudio/file/{id}/..%2F..%2Fx.png")[0] == 400
+
+
+def test_folders_and_moving(call, new_film):
+    id = new_film(files=FRAME)
+    assert call(f"/anystudio/folder/{id}", {"folder": "props/lamp"})[0] == 200
+    assert call(f"/anystudio/move/{id}", {"file": "characters/mara/mara.png", "folder": "other/old"}) == (200, {"file": "other/old/mara.png"})
+
+
+def test_installed_models(call, comfy):
+    assert [m["id"] for m in call("/anystudio/models")[1]] == ["qwen", "klein", "pimage"]
+    comfy.models = []
+    assert call("/anystudio/models")[1] == []
+
+
+def test_a_picture_with_a_grid_of_references(call, new_film):
+    id = new_film(files=FRAME)
+    ask = {"prompt": "x", "images": ["frames/a.png", {"grid": ["frames/a.png", "frames/b.png"]}], "width": 1344, "height": 768, "seed": 1}
+    status, g = call(f"/anystudio/picture/{id}", ask)
+    grid = g["image2"]["inputs"]["image"]
+    assert status == 200 and g["image1"]["inputs"]["image"] == f"storyboard/{id}/frames/a.png"
+    assert os.path.isfile(os.path.join(INPUT, grid)), "the grid is drawn"
+    assert call(f"/anystudio/picture/{id}", ask)[1]["image2"]["inputs"]["image"] == grid, "and used again"
+    assert call(f"/anystudio/picture/{id}", {**ask, "model": "none"})[0] == 400
+    assert call(f"/anystudio/picture/{id}", {**ask, "images": ["frames/none.png"]}) == (400, {"error": "frames/none.png is missing from the project folder"})
+    assert call(f"/anystudio/picture/{id}", {**ask, "images": ["../../x.png"]})[0] == 400
+
+
+@pytest.mark.parametrize("count, size", [(1, (1413, 864)), (3, (4191, 864)), (4, (2802, 1728))])
+def test_the_grid_has_room_for_every_picture(pack, tmp_path, count, size):
+    from PIL import Image
+    files = []
+    for n in range(count):
+        files.append(str(tmp_path / f"{n}.png"))
+        with open(files[-1], "wb") as f:
+            f.write(made.png((250 - n * 60, 20, n * 60)))
+    pack.sheet.draw(files, str(tmp_path / "out" / "grid.png"))
+    with Image.open(tmp_path / "out" / "grid.png") as im:
+        assert im.size == size
+        for n in range(count):
+            r, c = (n // 2, n % 2) if count == 4 else (0, n)
+            assert im.getpixel((24 + c * 1389 + 600, r * 864 + 72 + 300)) == (250 - n * 60, 20, n * 60)
+
+
+def test_a_clip(call, new_film):
+    id = new_film(files={**FRAME, "clips/p.mp4": b"x", "sounds/a.wav": b"x"})
+    ask = {"prompt": "x", "keyframes": [{"image": "frames/a.png", "at": 0}], "refs": ["characters/mara/mara.png"], "sounds": ["sounds/a.wav"], "seconds": 3,
+           "width": 672, "height": 384, "seed": 1, "videos": [{"file": "clips/p.mp4", "seconds": 2}], "pins": [{"file": "clips/p.mp4", "at": 1}]}
+    status, g = call(f"/anystudio/clip/{id}", ask)
+    assert status == 200 and {"key0", "ref0", "snd0", "vid0", "lay0"} <= set(g)
+    assert call(f"/anystudio/clip/{id}", {**ask, "sounds": ["sounds/none.wav"]})[0] == 400
+
+
+def test_reading_a_picture(call, new_film):
+    id = new_film(files=FRAME)
+    g = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [{"name": "Mara", "type": "person", "image": "characters/mara/mara.png"}]})[1]
+    assert '"Mara" (person)' in g["ask"]["inputs"]["prompt"] and g["known2"]["inputs"]["image"].endswith("mara.png")
+
+
+def test_taking_a_result_into_the_film(call, new_film, comfy):
+    id = new_film(files=FRAME)
+    graph = call(f"/anystudio/picture/{id}", {"prompt": "x", "images": [], "width": 64, "height": 64, "seed": 1})[1]
+    job = call("/prompt", {"prompt": graph})[1]["prompt_id"]
+    take = lambda job: call(f"/anystudio/collect/{id}", {"prompt": job, "folder": "frames", "name": "frame-1"})
+    assert take(job) == (200, {"file": "frames/frame-1.png"}) and take(job) == (200, {"file": "frames/frame-1-2.png"})
+    assert take("unknown")[0] == 404
+    out = lambda *items: {"outputs": {"save": {"images": list(items)}}}
+    comfy.history["outside"] = out({"type": "output", "subfolder": "../input", "filename": f"storyboard/{id}/project.json"}, {"type": "temp", "filename": "x.png"})
+    assert take("outside")[0] == 404
+
+
+def test_clips_and_deleting_them(call, new_film):
+    id = new_film(files={"clips/clip-1.mp4": b"12345", "frames/a.png": b"x"})
+    assert call(f"/anystudio/clips/{id}")[1] == [{"file": "clips/clip-1.mp4", "size": 5}]
+    assert call(f"/anystudio/clips/{id}/delete", {"files": ["clips/clip-1.mp4", "frames/a.png"]})[0] == 200
+    assert call(f"/anystudio/clips/{id}")[1] == [] and call(f"/anystudio/file/{id}/frames/a.png")[0] == 200
+
+
+def test_the_film_and_the_node_that_gives_it(call, new_film, pack, tmp_path):
+    with open(made.clip(tmp_path / "a.mp4", 1), "rb") as f:
+        id = new_film(files={"clips/a.mp4": f.read()})
+    node = pack.AnyStudio()
+    with pytest.raises(ValueError, match="no rendered version"):
+        node.newest(id)
+    ask = {"clips": [{"file": "clips/a.mp4", "seconds": 1, "next": {"k": "dissolve", "len": .5}}, {"file": "clips/a.mp4", "seconds": 1, "speed": [2, 2]}], "width": 96, "height": 56}
+    status, film = call(f"/anystudio/film/{id}", ask)
+    assert status == 200 and film["seconds"] == pytest.approx(1.25, abs=.05)
+    full = os.path.join(OUTPUT, "storyboard", id, film["filename"])
+    open(os.path.join(OUTPUT, "storyboard", id, "20260101-000000-clip_00001_.mp4"), "wb").close()
+    assert node.newest(id)["result"] == (("video", full),), "clips are not taken for films"
+    assert film["filename"] in node.IS_CHANGED(id) and node.IS_CHANGED("none") == ""
+    assert "project" in node.INPUT_TYPES()["required"]
+    for clips in ([], [{"file": "clips/none.mp4", "seconds": 1}]):
+        assert call(f"/anystudio/film/{id}", {**ask, "clips": clips})[0] == 400
+    with pytest.raises(ValueError, match="choose a film"):
+        node.newest("")
+
+
+def test_deleting_a_film(call, new_film):
+    id, other = new_film(files=FRAME), new_film(files=FRAME, name="Other film")
+    os.makedirs(os.path.join(OUTPUT, "storyboard", id))
+    assert call(f"/anystudio/project/{id}/contents")[1]["assets"] == 3
+    assert call(f"/anystudio/project/{id}", method="DELETE") == (200, {})
+    assert not os.path.exists(os.path.join(INPUT, "storyboard", id)) and not os.path.exists(os.path.join(OUTPUT, "storyboard", id))
+    assert call(f"/anystudio/project/{id}", method="DELETE")[0] == call(f"/anystudio/project/{id}/contents")[0] == 404
+    assert call(f"/anystudio/project/{other}")[0] == 200

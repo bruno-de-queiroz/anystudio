@@ -1,0 +1,141 @@
+"""From what the models saw in a picture to names, figures, a camera and a plain 3D room. The room here is made up, so the right answers are known."""
+import json
+
+import numpy as np
+import pytest
+
+import made
+
+
+@pytest.fixture(scope="module")
+def look(pack):
+    return pack.look
+
+
+def item(kind="person", name="Mara", box=(100, 100, 300, 900), **more):
+    return {"type": kind, "name": name, "look": "", "box": list(box), **more}
+
+
+def test_the_question_names_what_is_known(look):
+    assert "already have names" not in look.question([])
+    text = look.question([("Mara", "person"), ("Old room", "place")])
+    assert 'image 2 is "Mara" (person); image 3 is "Old room" (place)' in text
+
+
+@pytest.mark.parametrize("text, names", [
+    ("Sure! ```json\n" + json.dumps([item()]) + "\n```", ["Mara"]),
+    (json.dumps([item(), item(name="Ivo", box=(500, 0, 900, 900))])[:-30], ["Mara"]),  # cut off in the middle
+    ("[" + json.dumps(item()) + ", {broken}, " + json.dumps(item("object", "Lamp", (0, 0, 90, 90))) + "]", ["Mara", "Lamp"]),
+    ("I can't see anything.", []), ("", []), ("[1, null, \"x\"]", []),
+])
+def test_untidy_answers(look, text, names):
+    assert [i["n"] for i in look.read(text)] == names
+
+
+def test_what_is_left_out(look):
+    seen = look.read(json.dumps([
+        item(), item(name="Mara again", box=(105, 100, 300, 900)), item(name="Dot", box=(0, 0, 5, 5)), item(name="No box", box=()),
+        item("object", "Broken window"), item("object", "Lamp", (-50, 0, 2000, 500)), item("place", "Room", ()), item("place", "Second place"), item("ghost")]))
+    assert [(i["t"], i["n"]) for i in seen] == [("Character", "Mara"), ("Prop", "Lamp"), ("Background", "Room")]
+    assert seen[1]["b"] == [0, 0, 1, .5] and seen[2]["b"] == [0, 0, 1, 1]
+
+
+def test_big_objects_count_as_furniture_unless_somebody_holds_them(look):
+    text = json.dumps([item(box=(0, 0, 300, 1000)), item("object", "Red boards", (600, 300, 900, 900)), item("object", "Big map", (50, 300, 280, 700)),
+                       item("window", "window", (400, 100, 600, 400)), item("window", "same window", (405, 100, 600, 400)), item("door", "slit", (0, 0, 10, 900))])
+    assert [(k, n) for k, _, n in look.fixed(text)] == [("window", "window"), ("furniture", "Red boards")]
+
+
+def test_boxes_for_the_pose_model(look):
+    items = look.read(json.dumps([item(), item("place", "Room")]))
+    assert look.boxes(items, 1000, 500) == [{"x": 100, "y": 50, "width": 200, "height": 400}]
+
+
+def test_which_way_is_up(look):
+    _, normal, _ = made.room()
+    assert look.floor_up(normal) @ [0, 1, 0] > .999
+    assert look.floor_up(np.zeros_like(normal) + [0, 0, -1]) is None, "no floor in the picture"
+
+
+@pytest.mark.parametrize("turned, yaw", [(0, 0), (90, 270), (180, 180)])
+def test_the_camera_is_where_the_picture_was_taken_from(look, turned, yaw):
+    cam, figures, place = look.camera([made.person(turned=turned)], [0, 1, 0], made.FOV)
+    assert min(abs(cam["yaw"] - yaw), 360 - abs(cam["yaw"] - yaw)) < 1 or min(abs(cam["yaw"] - (360 - yaw)), 1) < 1
+    assert abs(cam["dist"] * np.cos(np.radians(cam["pitch"])) - 3) < .1
+    figure = np.array(figures[0])
+    assert abs(figure[[10, 13], 1].mean() - .06) < .03, "the feet are on the floor"
+    assert abs(figure[5, 0] - figure[2, 0] - .36) < .02, "and the person looks to the front of the set"
+
+
+def test_the_camera_without_people(look):
+    points, _, _ = made.room(crate=False)
+    cam, figures, place = look.camera([], [0, 1, 0], made.FOV, 16 / 9, points)
+    assert figures == [] and place and cam["yaw"] == 0 and 3 < cam["dist"] < 5
+    assert look.camera([], None, made.FOV) == ({"lens": 26}, [], None)
+    assert look.camera([], None, made.FOV, points=np.full_like(points, np.nan))[2] is None
+
+
+def test_the_room_is_scaled_to_the_people(look):
+    points, _, _ = made.room(crate=False)
+    who = made.person()
+    x, y, z = who.T  # put the person into the points, as the room model sees them
+    points[(made.HIGH / 2 + y * made.FOCAL / z).astype(int).clip(0, made.HIGH - 1), (made.WIDE / 2 + x * made.FOCAL / z).astype(int)] = who
+    assert abs(look.match_scale(points / 2, [who], made.FOCAL) - 2) < .05
+    assert look.match_scale(points, [], made.FOCAL) == 1
+
+
+@pytest.fixture(scope="module")
+def built(look):
+    points, normal, image = made.room()
+    who = [made.person()]
+    _, _, place = look.camera(who, look.floor_up(normal), made.FOV, 16 / 9, points)
+    return look.scene(points, image, who, made.FOCAL, place, look.fixed(made.ANSWER))
+
+
+def test_the_room_has_its_real_size(built):
+    box = built["box"]
+    assert box["a"] % 90 < 1 or box["a"] % 90 > 89
+    assert box["x"][1] - box["x"][0] == pytest.approx(500, abs=30), "5 m wide"
+    assert not box["open"] and 270 <= box["h"] <= 300
+    assert len(built["p"]) == (built["w"] + 1) * (built["h"] + 1) and len(built["c"]) == built["w"] * built["h"] * 6
+
+
+def test_the_window_is_on_the_back_wall_and_the_crate_on_the_floor(built):
+    window, crate = (next(b for b in built["blocks"] if b[0] == k) for k in ("window", "furniture"))
+    assert window[5] == window[6] == built["box"]["z"][0], "flat on the wall behind the person"
+    assert window[1] > 0 and window[4] > window[3] > 100
+    assert crate[3] == 0 and 60 < crate[4] < 95 and crate[1] > 70 and crate[7] == "crate"
+
+
+def test_the_person_is_not_part_of_the_room(look, built):
+    p = np.array([q for q in built["p"] if q])
+    middle = p[(np.abs(p[:, 0]) < 25) & (np.abs(p[:, 2]) < 25)]
+    assert not len(middle) or middle[:, 1].max() < 40
+
+
+def test_an_open_place_gets_no_windows(look):
+    points, normal, image = made.room(crate=False)
+    who = [made.person()]
+    _, _, place = look.camera(who, look.floor_up(normal), made.FOV, 16 / 9, points)
+    geo = look.scene(points * [8, 1, 8], image, who, made.FOCAL, place, [("window", [.5, .3, .2, .2], "window")])
+    assert geo["box"]["open"] and geo["blocks"] == []
+
+
+def test_holes_are_filled_from_both_sides(look):
+    a = np.array([[[0.] * 3, [9.] * 3, [9.] * 3, [3.] * 3]])
+    look.fill(a, np.array([[False, True, True, False]]))
+    assert a[0, :, 0].tolist() == [0, 1, 2, 3]
+
+
+def test_the_node_gives_all_of_it(pack):
+    out = json.loads(pack.AnyStudioFound().found(made.ANSWER, *made.seen(pack.look.JOINTS))["ui"]["storyboard"][0])
+    assert out["floor"] and out["geo"]["blocks"] and len(out["items"][0]["fig"]) == 14
+    assert pack.AnyStudioBoxes().boxes(np.zeros((1, 100, 200, 3)), made.ANSWER)[0] == [[{"x": 84, "y": 33, "width": 32, "height": 67}]]
+
+
+def test_the_node_with_two_people_starts_with_the_bigger_one(pack):
+    answer = json.dumps([item(name="Far", box=(700, 400, 760, 700)), item(name="Near", box=(400, 200, 600, 1000))])
+    pose, space = made.seen(pack.look.JOINTS, [made.person(1.2, 3.5), made.person(0, 2.5)])
+    items = json.loads(pack.AnyStudioFound().found(answer, pose, space)["ui"]["storyboard"][0])["items"]
+    middle = {i["n"]: np.mean(i["fig"], 0) for i in items}
+    assert abs(middle["Near"][0]) < .1 < abs(middle["Far"][0])

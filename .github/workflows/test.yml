@@ -1,0 +1,39 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call: # the release runs them for main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: '3.13' }
+          - { os: ubuntu-latest, python: '3.10' }
+          - { os: windows-latest, python: '3.13' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - name: Install what the tests need
+        run: python -m pip install -r tests/requirements.txt
+      # the app tests use the Chrome that GitHub's machines already have
+      - name: Run tests
+        env:
+          ANYSTUDIO_JS_MIN: 70
+        run: python -m pytest tests --cov --cov-config=tests/coverage.ini --cov-fail-under=95
+      - name: Show the Python coverage
+        if: always()
+        shell: bash
+        run: python -m coverage report --rcfile=tests/coverage.ini --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
