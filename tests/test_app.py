@@ -989,6 +989,36 @@ def test_the_seed_of_an_asset_can_be_seen_and_changed(studio, comfy):
     assert page.input_value("[data-cseed]") != "77"
 
 
+def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
+    data, files = placed()
+    page, _ = studio.open(data, files)
+    page.evaluate("PM = [{id: 'qwen', name: 'Qwen'}, {id: 'pimage', name: 'P-Image'}]; view('Mara')")
+    words = lambda: str([n["inputs"].get("prompt", n["inputs"].get("text")) for n in comfy.made("picture")[-1].values()])
+    for name, say in (("Face close-ups", "Eight head-and-shoulders portraits"), ("All angles", "Six full-body views in one row")):
+        page.click("[data-a=vNew]")
+        page.click(f"[data-a=vWord][data-n='{name}']")
+        assert page.input_value("[data-ck=vn]") == name and page.locator("[data-mp]").input_value() == "2"
+        assert "in one sheet." in page.locator(".mkr").inner_text()
+        assert page.locator("[data-pm]").first.input_value() == "pimage", "the model that keeps a face best"
+        page.click("[data-a=sheetC]")
+        page.wait_for_function("C && !C.busy && !jobs.length")
+        assert say in words() and "Brown hair" in words() and "not a sheet" not in words()
+        page.click("[data-a=saveC]")
+        page.wait_for_function("n => ast('Mara').vs?.some(v => v.n == n)", arg=name)
+    assert page.evaluate("ast('Mara').vs.map(v => v.multi)") == ["face", "body"]
+    # a frame shows one person, so a sheet is never the view of a frame, and it stays a sheet when it is edited
+    assert page.locator("select[data-fv]").count() == 0
+    assert page.evaluate("fitView(fi(1), ast('Mara')).i") == "characters/mara/sheet.png"
+    page.evaluate("newView('Mara', 1)")
+    page.fill("[data-ck=wear]", "Yellow raincoat")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C && !C.busy && !jobs.length")
+    assert "Wardrobe: Yellow raincoat." in words() and "Face reference sheet" in words()
+    # another choice makes it a normal view again
+    page.click("[data-a=vWord][data-n='The back']")
+    assert page.evaluate("C.multi || ''") == ""
+
+
 def test_an_older_character_shows_its_description(studio, comfy):
     data = three()
     data["assets"][0].update(look="Red <b>hair</b>", wear="Coat")

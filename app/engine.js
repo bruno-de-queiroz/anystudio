@@ -35,7 +35,7 @@ let PM=[{id:'qwen',name:'Qwen Image 2.1'}];api('/anystudio/models').then(L=>{if(
 /* one number for all frames of the film: the same scene gives the same picture again, and a change in it is the only thing that changes */
 const SEED=21,seedNow=()=>Number.isInteger(film.seed)&&film.seed>=0?film.seed:SEED,seedIn=()=>`<label class="row sd" title="The same number paints the same picture again. Change it for another version of this film's frames.">Seed<input type="number" data-seed="" min="0" max="999999" step="1" value="${seedNow()}"></label>`;
 /* until a model is chosen, prop sheets start with P-Image: it keeps the object the same from every side */
-const pmOf=()=>PM.some(m=>m.id==film.pm)?film.pm:C?.t=='Prop'&&PM.some(m=>m.id=='pimage')?'pimage':PM[0].id,pmSel=()=>PM.length<2?'':`<select data-pm aria-label="Picture model" title="Picture model">${PM.map(m=>`<option value="${m.id}" ${m.id==pmOf()?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
+const pmOf=()=>PM.some(m=>m.id==film.pm)?film.pm:(C?.t=='Prop'||C?.multi)&&PM.some(m=>m.id=='pimage')?'pimage':PM[0].id,pmSel=()=>PM.length<2?'':`<select data-pm aria-label="Picture model" title="Picture model">${PM.map(m=>`<option value="${m.id}" ${m.id==pmOf()?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
 
 /* files */
 const upload=async(folder,file,name=file.name,once='')=>(await api(`/anystudio/upload/${PID}?`+new URLSearchParams({folder,name,once}),file)).file,orig=p=>film.moved[p]||p;
@@ -49,7 +49,7 @@ function sideOf(f,a){const t=(f.ask||'').split(/(?<=[.!?\n])\s+/),has=(x,n)=>x.t
  const turn=j?Math.atan2(j[2][2]-j[5][2],j[5][0]-j[2][0])*180/Math.PI:0,d=Math.abs(((f.cam.yaw-turn)%360+540)%360-180);return d>=120?'back':d>=60?'side':'front'}
 /* the one view that fits this picture, found by its label. Without a match, the main picture */
 const LOOKS={back:/\b(back|behind|rear)\b/i,side:/\b(side|profile|left|right)\b/i,front:/\bfront\b/i,face:/\b(face|head|portrait|close-?up)\b/i};
-function fitView(f,a){const V=views(a),d=sideOf(f,a),near=/close-up/.test(words(f.cam));for(const w of d=='front'?near?['face','front']:['front']:[d]){const v=V.find(x=>LOOKS[w].test(x.n||''));if(v)return{...v,side:d}}return{...V[0],side:''}}
+function fitView(f,a){const V=views(a).filter(v=>!v.multi),d=sideOf(f,a),near=/close-up/.test(words(f.cam));for(const w of d=='front'?near?['face','front']:['front']:[d]){const v=V.find(x=>LOOKS[w].test(x.n||''));if(v)return{...v,side:d}}return{...V[0],side:''}}
 /* How each picture model gets several views, as tested: Qwen draws a person once for every view it sees, so it gets one; Klein mixes people up in grids; P-Image takes grids of people, and the place and props apart */
 /* f.free: the picture is made without the blocked view, so the model frames it. Else it is painted over the blocks, which then stay as they are */
 const keepsBlocks=f=>!f.free&&!!(f.geo||f.figs?.length);
