@@ -272,8 +272,8 @@ def test_a_frame_without_a_background_has_the_same_camera(studio, comfy):
     page.wait_for_function("fi(1).stage && !fi(1).stage.n")
     assert page.locator(".cp, [data-bare], [data-a=matchPic]").count() == 0, "one mode, no small map"
     assert not page.evaluate("fi(1).stage.mine || blockedSet(fi(1))"), "opening it changes nothing in the picture"
-    page.click("[data-mvcam]")
     drag(page, page.locator(".cv canvas"), (-60, 20), (.1, .15))
+    page.click("[data-a=lookSet]")
     turned = page.evaluate("fi(1).cam")
     assert turned["yaw"] == 18 and turned["pitch"] == 14 and saved(page)["frames"][0]["cam"] == turned
     page.click('[data-a=stagePick][data-k="Mara"]')
@@ -342,12 +342,12 @@ def test_a_reference_can_be_made_on_the_way(studio, comfy):
     page, _ = studio.open(*placed())
     page.evaluate("view('Mara')")
     page.click("[data-a=editA]")
-    page.fill("[data-ck=look]", "Red hair")
+    page.fill("[data-ck=wear]", "Red coat")
     page.click("[data-a=refC]")
     assert page.locator('.rpg [title="Lamp"]').count() == 1
     page.click("[data-a=refNew][data-t=Prop]")
     page.click("[data-a=backC]")
-    assert page.input_value("[data-ck=look]") == "Red hair" and page.locator("#dlg h2").inner_text() == "Edit Mara", "Back returns to the page it came from"
+    assert page.input_value("[data-ck=wear]") == "Red coat" and page.locator("#dlg h2").inner_text() == "Edit Character sheet of Mara", "Back returns to the page it came from"
     page.click("[data-a=refC]")
     page.click("[data-a=refNew][data-t=Prop]")
     page.fill("[data-ck=n]", "Hat")
@@ -356,7 +356,7 @@ def test_a_reference_can_be_made_on_the_way(studio, comfy):
     page.wait_for_function("C?.sheet && !C.busy")
     page.click("[data-a=saveC]")
     page.wait_for_function("C?.edit == 'Mara' && C.pics.length == 2")
-    assert page.evaluate("C.pics[1].i == ast('Hat').i") and page.input_value("[data-ck=look]") == "Red hair"
+    assert page.evaluate("C.pics[1].i == ast('Hat').i") and page.input_value("[data-ck=wear]") == "Red coat"
 
 
 def test_a_new_prop_from_words_goes_into_the_frame(studio, comfy):
@@ -507,10 +507,10 @@ def test_a_description_for_every_frame(studio, comfy):
     card(page, 1).click()
     name = page.locator("[data-how]").first.get_attribute("data-how")
     page.evaluate("k => view(k)", name)
-    page.click("[data-a=editA]")
-    page.fill("[data-ck=how]", "always wet hair")
-    page.click("[data-a=saveC]")
-    page.locator(".fct", has_text="always wet hair").wait_for()
+    page.fill("[data-as=how]", "always wet hair")
+    assert page.locator("[data-a=keepS]").inner_text() == "Save"
+    page.click("[data-a=keepS]")
+    page.locator("[data-a=undoS]").wait_for()
     page.evaluate("dlg.close()")
     assert next(a for a in saved(page)["assets"] if a["n"] == name)["how"] == "always wet hair"
     assert page.locator("[data-how]").first.get_attribute("placeholder") == "always wet hair"
@@ -615,7 +615,7 @@ def test_a_background_on_a_floor_plan(studio, comfy, tmp_path):
     assert all(w in shown for w in ("Evening", "Floor plan", "Only colours and materials", "dining table", "Qwen")), shown
     page.click("[data-a=editA]")
     page.wait_for_function("C?.room")
-    assert page.input_value("[data-ck=n]") == "Flat" and page.input_value("[data-ck=wear]") == "Evening" and page.input_value('[data-rb="0"]') == "dining table"
+    assert not page.locator("[data-ck=n], [data-ck=look]").count() and page.input_value("[data-ck=wear]") == "Evening" and page.input_value('[data-rb="0"]') == "dining table"
     page.evaluate("C.room.boxes[0].n = 'desk'")
     assert saved(page)["assets"][-1]["made"]["room"]["boxes"][0]["n"] == "dining table", "the first one keeps its values"
 
@@ -628,15 +628,15 @@ def test_a_changed_asset_is_changed_in_the_whole_film(studio, comfy):
     assert page.evaluate("[isOld(fi(1)), !!rendered(clipOf(fi(1))), !!pvFile(fi(1))]") == [False, True, True]
     page.evaluate("view('Lamp')")
     page.click("[data-a=editA]")
-    assert page.input_value("[data-ck=n]") == "Lamp" and page.locator("#dlg", has_text="Edit Lamp").count()
-    page.fill("[data-ck=look]", "A green lamp")
+    assert not page.locator("[data-ck=n], [data-ck=look]").count()
+    page.fill("[data-ck=say]", "The lamp is on")
     page.click("[data-a=sheetC]")
     page.wait_for_function("C?.sheet && C.sheet != 'props/lamp.png' && !C.busy")
     page.click("[data-a=saveC]")
     page.wait_for_function("ast('Lamp').i != 'props/lamp.png'")
-    assert "green lamp" in comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
+    assert "The picture also shows: The lamp is on." in comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
     lamp = next(a for a in saved(page)["assets"] if a["n"] == "Lamp")
-    assert [v["i"] for v in lamp["vers"]] == ["props/lamp.png", lamp["i"]] and lamp["look"] == "A green lamp"
+    assert [v["i"] for v in lamp["vers"]] == ["props/lamp.png", lamp["i"]] and lamp["say"] == "The lamp is on"
     gone = "isOld(fi(1)) && !rendered(clipOf(fi(1))) && !pvFile(fi(1)) && !film.last"
     assert page.evaluate(gone)
     page.evaluate("A.undel()")
@@ -714,7 +714,7 @@ def test_clothes_belong_to_one_view(studio, comfy):
     page, _ = studio.open(data, files)
     page.evaluate("view('Mara')")
     page.click("[data-a=vNew]")
-    assert page.input_value("[data-ck=wear]") == "Grey coat" and page.input_value("[data-ck=look]") == "Red hair" and page.input_value("[data-ck=cm]") == "170", "the same fields as for the sheet"
+    assert page.locator(".edt>div+div .fields>*>span, .edt>div+div .fields label>span:first-child").all_inner_texts()[:3] == ["Label", "What the view shows", "Wardrobe"] and page.input_value("[data-ck=wear]") == "Grey coat"
     page.fill("[data-ck=vn]", "At night")
     page.fill("[data-ck=wear]", "Blue pyjamas")
     page.click("[data-a=sheetC]")
@@ -738,13 +738,35 @@ def test_clothes_belong_to_one_view(studio, comfy):
     page.click("[data-a=editA]")
     assert page.input_value("[data-ck=vn]") == "At night" and page.input_value("[data-ck=wear]") == "Blue pyjamas"
     page.fill("[data-ck=wear]", "Red pyjamas")
-    page.fill("[data-ck=look]", "Brown hair")
     page.click("[data-a=saveC]")
-    assert page.evaluate("[ast('Mara').vs.length, ast('Mara').vs[0].wear, ast('Mara').wear, ast('Mara').look]") == [1, "Red pyjamas", "Grey coat", "Brown hair"]
-    page.click("[data-a=editA]")
-    page.uncheck("[data-cs]")
-    page.click("[data-a=saveC]")
-    assert page.evaluate("ast('Mara').team") is True and not page.locator("#rsend").is_checked()
+    assert page.evaluate("[ast('Mara').vs.length, ast('Mara').vs[0].wear, ast('Mara').wear, ast('Mara').look]") == [1, "Red pyjamas", "Grey coat", "Red hair"]
+    page.click("[data-a=undoS]")
+    assert page.evaluate("ast('Mara').vs[0].wear") == "Blue pyjamas" and not page.locator("[data-a=undoS]").count()
+
+
+def test_a_new_description_makes_every_view_again(studio, comfy):
+    data, files = placed()
+    data["assets"][0].update(look="Red hair", wear="Grey coat", tall=1.7, vs=[{"i": "props/lamp.png", "n": "Sitting"}, {"i": "frames/a.png", "n": "My photo"}])
+    data["frames"][0]["vw"] = {"Mara": "props/lamp.png"}
+    page, _ = studio.open(data, files)
+    page.evaluate("view('Mara')")
+    assert not page.locator("[data-a=keepS]").count() and page.locator(".vown [data-a=editA]").count() == 1
+    page.fill("[data-as=look]", "Brown hair")
+    assert page.locator("[data-a=keepS]").inner_text() == "Save and regenerate views"
+    page.click("[data-a=dropS]")
+    assert page.input_value("[data-as=look]") == "Red hair"
+    page.fill("[data-as=look]", "Brown hair")
+    page.fill("[data-as=cm]", "175")
+    page.click("[data-a=keepS]")
+    page.locator(".asv .vb", has_text="Regenerating views, 1 of 2").wait_for()
+    page.wait_for_function("!MK && ast('Mara').i != 'characters/mara/sheet.png' && !jobs.length")
+    first, second = comfy.made("picture")[-2:]
+    now = page.evaluate("[ast('Mara').i, ast('Mara').vs.map(v => v.i), frames[0].vw.Mara, ast('Mara').look, ast('Mara').tall]")
+    assert all("Brown hair." in g["text"]["inputs"]["prompt"] and "175 cm tall" in g["text"]["inputs"]["prompt"] and "the description counts" in g["text"]["inputs"]["prompt"] for g in (first, second))
+    assert "stool" in second["text"]["inputs"]["prompt"] and second["image1"]["inputs"]["image"].endswith(now[0]), "the views follow the new sheet"
+    assert now[1][0] != "props/lamp.png" and now[1][1] == "frames/a.png" and now[2] == now[1][0] and now[3:] == ["Brown hair", 1.75]
+    page.click("#svr [data-a=undoS]")
+    assert page.evaluate("[ast('Mara').i, ast('Mara').vs.map(v => v.i), frames[0].vw.Mara, ast('Mara').look, ast('Mara').tall]") == ["characters/mara/sheet.png", ["props/lamp.png", "frames/a.png"], "props/lamp.png", "Red hair", 1.7]
 
 
 def test_a_new_name_goes_everywhere(studio):
@@ -753,12 +775,11 @@ def test_a_new_name_goes_everywhere(studio):
     page, _ = studio.open(data, files)
     in_place(page)
     page.evaluate("""() => {const f = fi(1); f.img = 'frames/frame-1.png'; (f.made ??= {})[f.img] = picSig(f); for (const c of clips()) film.renders[heldKey(c)] = 'clips/a.mp4'; film.last = {key: filmKey(), file: 'film.mp4'}; draw(); view('Mara')}""")
-    page.click("[data-a=editA]")
-    page.fill("[data-ck=n]", "Lamp")
-    page.click("[data-a=saveC]")
-    page.locator("#cerr", has_text="already used").wait_for()
-    page.fill("[data-ck=n]", "Ana")
-    page.click("[data-a=saveC]")
+    page.fill("[data-as=n]", "Lamp")
+    page.click("[data-a=keepS]")
+    page.locator("#aerr", has_text="already used").wait_for()
+    page.fill("[data-as=n]", "Ana")
+    page.click("[data-a=keepS]")
     page.locator("#dlg h2", has_text="Ana").wait_for()
     assert page.evaluate("[fi(1).ask, fi(1).how.Ana, 'Mara' in fi(1).stage.who, !!fi(1).stage.who.Ana, refs('frame', 1).some(x => x.k == 'Ana'), !!ast('Mara')]") == ["Ana and Maraike look at Ana's lamp", "Ana is wet", False, True, True, False]
     assert page.evaluate("!isOld(fi(1)) && clips().every(rendered) && film.last.key == filmKey()"), "nothing has to be made again"
@@ -806,7 +827,7 @@ def test_an_older_character_shows_its_description(studio, comfy):
     data["assets"][0].update(look="Red <b>hair</b>", wear="Coat")
     page, _ = studio.open(data, FILES)
     page.evaluate("n => view(n)", data["assets"][0]["n"])
-    assert "Red <b>hair</b>" in page.locator("#dlg").inner_text() and "Coat" in page.locator("#dlg").inner_text()
+    assert page.input_value("[data-as=look]") == "Red <b>hair</b>" and "Coat" in page.locator("#dlg").inner_text()
 
 
 def placed():
@@ -845,7 +866,6 @@ def test_the_real_place_is_the_normal_camera(studio, comfy):
     assert page.evaluate("fi(1).stage.who") == who and len(comfy.jobs) == asked, "after that nobody moves by themselves"
 
     # drag her over the floor, the empty view to turn the camera, and with Shift to slide it
-    page.click("[data-mvcam]")
     page.evaluate("(() => {const f = fi(1); f.cam = {yaw: 0, pitch: 12, dist: 4, lens: 24, ty: 1}; Object.assign(f.stage.who.Mara, {x: 0, z: 0, t: 0, ps: 'stand'}); f.stage.sel = ''; camDone(f)})()")
     b = page.locator(".cv canvas").bounding_box()
     at = lambda x, y: (b["x"] + b["width"] * x, b["y"] + b["height"] * y)
@@ -853,10 +873,12 @@ def test_the_real_place_is_the_normal_camera(studio, comfy):
     page.keyboard.down("Shift")
     pull(page, at(.1, .2), at(.2, .2))
     page.keyboard.up("Shift")
+    page.click("[data-a=lookSet]")
     f = page.evaluate("fi(1)")
     assert f["stage"]["who"]["Mara"]["x"] > .3 and abs(f["stage"]["who"]["Mara"]["z"]) < .1
     assert f["cam"]["yaw"] == 0 and f["cam"]["tx"] < -.2, "slid, not turned"
     pull(page, at(.1, .2), at(.2, .2))
+    page.click("[data-a=lookSet]")
     assert page.evaluate("fi(1).cam.yaw") != 0
 
     # a pose from the list, then a hand by hand
@@ -905,6 +927,7 @@ def test_the_real_place_is_the_normal_camera(studio, comfy):
     page.press("[data-sth=y]", "Tab")
     page.click('[data-a=stageTurn][data-t="45"]')
     page.click("[data-a=stageAim]")
+    page.click("[data-a=lookSet]")
     f = page.evaluate("fi(1)")
     assert f["stage"]["who"]["Lamp"]["y"] == .8 and f["cam"]["tx"] == f["stage"]["who"]["Lamp"]["x"]
     page.click("[data-a=stageOut]")
@@ -953,12 +976,13 @@ def test_the_height_belongs_to_the_character(studio):
     page.wait_for_function("fi(2).stage?.who.Mara && !jobs.length")
     assert page.evaluate("fi(2).stage.who.Mara.h") == 1.82, "the next frame knows it"
     page.evaluate("view(ast('Mara').k)")
-    assert "182 cm" in page.locator("#dlg").inner_text() and not page.locator("#dlg input[type=number]").count(), "it is changed with Edit"
+    assert page.input_value("[data-as=cm]") == "182"
     page.click("[data-a=editA]")
-    page.fill("[data-ck=cm]", "160")
-    assert not page.locator(".usd").count(), "Edit hides the list of frames"
-    page.click("[data-a=saveC]")
-    page.wait_for_function("ast('Mara').tall == 1.6")
+    assert not page.locator(".usd, [data-ck=cm]").count(), "a view has no height of its own"
+    page.click("[data-a=backC]")
+    page.fill("[data-as=cm]", "160")
+    page.click("[data-a=keepS]")
+    page.wait_for_function("ast('Mara').tall == 1.6 && !MK && !jobs.length")
     # the frames are a list, and open
     assert page.locator(".usd li b").all_inner_texts() == ["Frame 1", "Frame 2", "Frame 3"] and not page.locator(".usd img").count()
     page.locator(".usd li button").first.click()
@@ -1076,7 +1100,9 @@ def test_folders_and_files_in_the_assets_window(studio, tmp_path):
     page.click("[data-a=newref]")
     page.click("[data-a=view][data-k='Brass lamp']")
     page.evaluate("addView('props/lights/brass-lamp.png', '')")
-    page.locator("[data-vn='1']").fill("From above")
+    page.click("[data-a=editA]")
+    page.fill("[data-ck=vn]", "From above")
+    page.click("[data-a=saveC]")
     page.locator("#mv").select_option(label="Backgrounds / Old room")
     page.wait_for_function("assets.at(-1).cat == 'Background'")
     lamp = saved(page)["assets"][-1]
@@ -1297,34 +1323,26 @@ def test_looking_around_leaves_the_camera_where_it_is(studio):
     page.click("[data-a=lookSet]")
     assert page.evaluate("fi(1).cam") == view != cam and page.evaluate("U.look") is None
     pull(page, at(.1, .2), at(.3, .2))
-    page.click("[data-mvcam]")
-    assert page.evaluate("U.look") is None and page.evaluate("fi(1).cam") == view, "the tick goes back to the camera first"
+    page.click("[data-a=lookBack]")
+    assert page.evaluate("U.look") is None and page.evaluate("fi(1).cam") == view
 
 
-def test_the_controlnet_tab_shows_what_h3_gets(studio, pack):
+def test_the_controlnet_tick_shows_what_h3_gets(studio, pack):
     page, _ = studio.open(*placed())
     in_place(page)
-    page.evaluate("""(() => {const f = fi(1); film.pm = 'pimage'; PM.find(m => m.id == 'pimage').posed = true; f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1}; Object.assign(f.stage.who.Mara, {x: 0, y: 0, z: .5, t: 30, h: 1.7, ps: 'stand'}); hiddenBy = () => new Set(); camDone(f)})()""")
-    page.click("[data-a=utab][data-t=net]")
-    assert [t.strip() for t in page.locator(".ct [role=tab]").all_inner_texts()] == ["Picture", "Camera", "ControlNet"]
-    says = lambda: page.evaluate("netSays(fi(1))")
-    assert says() in page.locator(".stg").inner_text() and says().startswith("MiniMax H3 follows these lines")
-    pixels = "(() => {const v = document.querySelector('canvas[data-net]'); return [v.width, v.height, [...v.getContext('2d').getImageData(0, 0, v.width, v.height).data].filter((_, i) => i % 4 < 3)]})()"
-    over = page.evaluate(pixels)[2]
-    page.click("[data-netbg]")
-    w, h, alone = page.evaluate(pixels)
-    assert alone != over
+    page.evaluate("""(() => {const f = fi(1); f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1}; Object.assign(f.stage.who.Mara, {x: 0, y: 0, z: .5, t: 30, h: 1.7, ps: 'stand'}); hiddenBy = () => new Set(); camDone(f)})()""")
+    assert [t.strip() for t in page.locator(".ct [role=tab]").all_inner_texts()] == ["Picture", "Camera"]
+    seen = "document.querySelector('.cv canvas').toDataURL()"
+    plain = page.evaluate(seen)
+    page.check("[data-net]")
+    lines = page.evaluate(seen)
+    assert lines != plain and page.locator("[data-bare]").count() == 1, "a tick beside Texture"
+    w, h, alone = page.evaluate("(() => {const v = document.createElement('canvas'); drawNet(v, fi(1), true); return [v.width, v.height, [...v.getContext('2d').getImageData(0, 0, v.width, v.height).data].filter((_, i) => i % 4 < 3)]})()")
     people = page.evaluate("([W, H]) => JSON.stringify(skeletonOf(fi(1), castOf(fi(1), W, H).P, W, H))", [w, h])
     sent, shown = pack.skeleton.film(people, w, h)[-1] * 255, np.array(alone, dtype=float).reshape(h, w, 3)
     assert sent.max() > 200 and (np.abs(sent - shown).max(axis=2) > 90).sum() < .25 * (sent.max(axis=2) > 0).sum(), "the same lines, but for soft edges"
-    page.evaluate("hiddenBy = () => new Set([9, 10, 12, 13]); null")
-    assert "hides the legs of Mara" in says()
-    page.evaluate("PM.find(m => m.id == 'pimage').posed = false; null")
-    assert "not installed" in says()
-    page.evaluate("film.pm = 'qwen'; null")
-    assert "does not use the ControlNet" in says()
-    page.evaluate("delete fi(1).stage.who.Mara; null")
-    assert "Nobody" in says()
+    page.uncheck("[data-net]")
+    assert page.evaluate(seen) != lines
 
 
 def test_h3_follows_the_joints_of_everybody_when_its_controlnet_is_there(studio, comfy):
