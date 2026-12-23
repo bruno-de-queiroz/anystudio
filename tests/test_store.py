@@ -69,7 +69,7 @@ def test_a_failed_save_leaves_the_film_alone(store, tmp_path):
     assert store.load(id)["rev"] == 1 and not list((tmp_path / id).glob("*.tmp"))
 
 
-@pytest.mark.parametrize("file", ["../other/project.json", "../../x", "frames/../../x", ".", "", "C:/Windows/win.ini", "/etc/passwd"])
+@pytest.mark.parametrize("file", ["../other/project.json", "../../x", "frames/../../x", ".", "", pytest.param("C:/Windows/win.ini", marks=pytest.mark.skipif(os.name != "nt", reason="an ordinary name on other systems")), "/etc/passwd"])
 def test_files_outside_the_film_are_refused(pack, store, file):
     id = store.create("One")
     store.create("Other")
