@@ -577,6 +577,31 @@ def test_an_older_character_shows_its_description(studio, comfy):
     assert "Red <b>hair</b>" in page.locator(".mfrom").inner_text() and "Coat" in page.locator(".mfrom").inner_text()
 
 
+def test_zoom_into_the_picture_of_a_frame(studio, comfy):
+    data = three()
+    data["frames"][0].update(img="frames/a.png", vers=["frames/a.png", "frames/b.png"], v=0)
+    page, _ = studio.open(data, {**FILES, "frames/a.png": made.png(), "frames/b.png": made.png()})
+    card(page, 1).click()
+    page.click("[data-a=zoomF]")
+    percent = lambda: int(page.locator("#dlg [data-z=one]").inner_text().strip("%"))
+    page.wait_for_function("dlg.querySelector('.zs img').style.visibility == 'visible'")
+    fit = percent()
+    b = page.locator("#dlg .zs").bounding_box()
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    page.mouse.wheel(0, -300)
+    page.wait_for_function("n => parseInt($('#dlg [data-z=one]').textContent) > n", arg=fit)
+    page.click('#dlg [data-z="in"]')
+    near = percent()
+    assert not page.locator("#zfu").is_visible(), "the version in use has nothing to choose"
+    page.click('[data-a=zoomV][data-n="1"]')
+    page.wait_for_function("dlg.querySelector('.zs img').complete")
+    assert percent() == near, "the zoom stays, to compare"
+    assert page.evaluate("frames[0].img") == "frames/a.png", "looking changes nothing"
+    page.click("[data-a=zoomUse]")
+    page.wait_for_function("!dlg.open")
+    assert saved(page)["frames"][0]["img"] == "frames/b.png"
+
+
 def test_folders_and_files_in_the_assets_window(studio, tmp_path):
     (tmp_path / "lamp.png").write_bytes(made.png())
     page, id = studio.open(three(), FILES)
