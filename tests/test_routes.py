@@ -123,6 +123,13 @@ def test_clips_and_deleting_them(call, new_film):
     assert call(f"/anystudio/clips/{id}")[1] == [] and call(f"/anystudio/file/{id}/frames/a.png")[0] == 200
 
 
+def test_deleting_the_files_of_an_asset(call, new_film):
+    id = new_film(files={"props/lamp.png": b"x"})
+    assert call(f"/anystudio/files/{id}/delete", {"files": ["project.json"]})[0] == 400
+    assert call(f"/anystudio/files/{id}/delete", {"files": ["props/lamp.png"]})[0] == 200
+    assert call(f"/anystudio/file/{id}/props/lamp.png")[0] == 404
+
+
 def test_the_film_and_the_node_that_gives_it(call, new_film, pack, tmp_path):
     with open(made.clip(tmp_path / "a.mp4", 1), "rb") as f:
         id = new_film(files={"clips/a.mp4": f.read()})

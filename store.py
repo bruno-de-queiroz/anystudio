@@ -150,6 +150,20 @@ class Store:
             if name in have:
                 os.remove(self.path(project, name))
 
+    def delete_files(self, project, files):
+        """Delete pictures and sounds of an asset, and its folder when nothing is left in it. Clips and everything else are refused."""
+        home = os.path.realpath(self.home(project))
+        paths = [self.path(project, name) for name in files]
+        for name, path in zip(files, paths):
+            if os.path.splitext(name)[1].lower() not in IMAGES | SOUNDS or os.path.relpath(os.path.realpath(path), home).split(os.sep)[0] in ("..", "clips"):
+                raise Refused("Only pictures and sounds of this film can be deleted here")
+        for path in paths:
+            if os.path.isfile(path):
+                os.remove(path)
+            folder = os.path.dirname(path)
+            if os.path.isdir(folder) and os.path.dirname(os.path.realpath(folder)) != home and os.path.realpath(folder) != home and not os.listdir(folder):
+                os.rmdir(folder)
+
     def folders(self, project, films):
         """The film's own folder and, when there is one, the folder of its finished films. Links to other places are refused."""
         out = [self.home(project)]

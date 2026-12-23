@@ -1,10 +1,8 @@
 @font-face{font-family:'Commit Mono';font-weight:400;src:url(fonts/commit-mono-latin-300-normal.woff2) format('woff2')}
 @font-face{font-family:'Commit Mono';font-weight:700;src:url(fonts/commit-mono-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:100 900;src:url(fonts/inter-latin-wght-normal.woff2) format('woff2')}
-
 :root{color-scheme:dark;--bg:#171718;--panel:#202121;--field:#262729;--line:#3c3d42;--edge:#5a5b63;--ink:#f3f3f3;--dim:#a6a6a8;--acc:#f2ff59;--acc2:#f8ffa3;--on:#1b1d05;--tint:#34371d;--old:#e9b45f;--bad:#ff8a5c;--ok:#7fbf8e;--mono:"Commit Mono",ui-monospace,Consolas,monospace}
 ::selection{background:var(--acc);color:var(--on)}*{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}input,textarea{caret-color:var(--acc)}::placeholder{color:#97979b;opacity:1}
-
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
 button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
 button.go{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}button.on{background:var(--ink);color:#222;border-color:var(--ink)}button.bare{border:0;padding:4px 8px;color:var(--dim)}button.bare:hover{color:var(--ink)}
@@ -110,19 +108,18 @@ input[type=file]{padding:5px}::file-selector-button{font:inherit;font-size:13px;
 .tg{gap:4px 6px;margin-left:-8px}.tg button{padding:3px 8px}.lb button:not(.ib):hover{background:none;color:var(--acc2)}.ac .ib:hover,.ac:is(button):hover,.pk .plus:hover,.pk .tile:hover{background:var(--line)}
 .rf button.tile.tile,#insp .rf button.tile{padding:4px;margin:-4px;width:calc(100% + 8px)}#big:focus{outline:0}.rf .tile:hover{background:var(--field)}
 .mini button:hover,.pg button:hover,.film2 button:hover,.sw:hover,.segs button:hover{filter:brightness(1.25)}.card>button.open:hover .slate{background:var(--edge)}.card>button.open:hover .pic,.card>button.open:hover .pic *{outline:0}.card>button.open:hover .pic img{filter:brightness(1.12)}button.go:hover{background:var(--acc2);border-color:var(--acc2)}
-
 /* the real window */
 #big{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}#bar{z-index:5}#fname{font-weight:600;border-color:transparent;padding:6px 8px;margin-left:-8px}#will,#total{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}#saved{font-size:13px;color:var(--old)}#saved button{color:var(--acc2);padding:2px 8px}#runb{min-width:96px;white-space:nowrap}.pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}#play a{color:var(--acc2)}
-
 /* our own arrow, so it keeps the same margin from the edge as the text */
 select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:14px!important;padding-right:32px!important;text-overflow:ellipsis}select option{background:var(--field);color:var(--ink)}
 .md{grid-template-columns:repeat(3,1fr)}.md .up{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:4px;padding:6px 4px;white-space:nowrap;font-size:13px;cursor:pointer}.md .up:hover{background:#ffffff12}.md .up:focus-within{outline:2px solid var(--acc)}.md .up[inert]{opacity:.45}.md .up input{position:absolute;opacity:0;width:1px;height:1px}
 .clp{margin-bottom:18px}.clp .md{grid-template-columns:1fr 1fr;margin:0 0 10px}.pvb{width:100%;justify-content:center;margin-bottom:14px}.clp .pic{width:100%;margin-bottom:8px}.clp video{display:block;width:100%;height:100%}.clp .gb{margin-top:10px}
 .dt .bare{white-space:nowrap}
-.vb{margin:14px 0}.vb.mp{width:min(100%,60vh);margin-inline:auto}
+.vb{margin:14px 0;position:relative}.vb.mp{width:min(100%,60vh);margin-inline:auto}
 dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open]{display:flex;flex-direction:column}.vw2 .vb{flex:1;min-height:180px;display:flex;flex-direction:column;margin:12px 0}.vw2 p{margin:0 0 6px}
 .zs{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--bg);border-radius:8px;touch-action:none;cursor:zoom-in}.zs.mv{cursor:grab}.zs.mv:active{cursor:grabbing}.zs img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;visibility:hidden;user-select:none}
-.zb{display:flex;align-items:center;gap:6px;margin-top:8px}.zb button{padding:4px 10px}.zb .num{min-width:64px;text-align:center}
+/* the zoom bar lies on the picture, in every window that has one; the picture can be dragged through it */
+.zb{position:absolute;inset:auto 0 0;z-index:1;display:flex;align-items:center;gap:6px;padding:24px 10px 10px;pointer-events:none;background:linear-gradient(transparent,#000a);border-radius:0 0 8px 8px;color:#fff}.zb>button{pointer-events:auto;background:#17181bd9}.zb button{padding:4px 10px}.zb .num{min-width:64px;text-align:center}
 .zs.ptr{outline:none!important}
 .dt{flex-wrap:wrap;row-gap:4px}.dt .bare{padding-inline:8px}.dt .hint{min-width:0}
 /* progress: a full bar over pictures and players, a thin line under small labels and the Clip tab */
@@ -135,7 +132,7 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .trys{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}.trys button{display:block;padding:4px 4px 6px;text-align:left;border:0;font-size:12px;background:none}.trys button:hover{background:var(--field)}.trys .on{background:var(--tint)}.trys img{display:block;width:100%;border-radius:4px;margin-bottom:4px}.trys small{display:block}
 .tryb{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}.tryb label{gap:6px}.tryb small{flex-basis:100%}
 /* asset groups in the frame's middle column alternate like the scenes on the board */
-.sheetb.fr:not(.drawing)>div:nth-child(2)>.sec.cl{margin:0 -16px;padding:12px 16px 14px}
+.sheetb.fr:not(.drawing)>div:nth-child(2)>.sec.cl{margin:0 -16px!important;padding:12px 16px 14px}
 .sheetb.fr:not(.drawing)>div:nth-child(2)>.sec.cl:nth-of-type(even){--bg:#1e1e20;background:var(--bg)}
 .sheetb.fr:not(.drawing)>div:nth-child(2)>.sec.cl .lb:last-child{margin-bottom:0}
 #now{white-space:nowrap;padding-bottom:3px;background:linear-gradient(var(--acc),var(--acc)) 0 100%/calc(var(--p,0)*100%) 2px no-repeat}#now:empty{display:none}
@@ -146,7 +143,6 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .vsm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.vsm img{width:36px;height:22px;object-fit:cover;border-radius:3px}.vst>.it{margin-top:8px}
 .grs{display:grid;gap:8px;margin:10px 0}.grs>div{display:flex;gap:4px;padding:4px;background:var(--field);border-radius:6px}.grs span{flex:1;min-width:0}.grs b{display:block;font-weight:400}.grs img{display:block;width:100%;height:56px;object-fit:contain}
 .pmr{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:center;width:100%}.pmr>:first-child{flex:1 1 90px;max-width:190px;min-width:0}.pmr select{width:100%;text-overflow:ellipsis}.pmr .go{flex:none;white-space:nowrap}.kb{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;cursor:pointer}
-
 .sheetb.one{grid-template-columns:minmax(0,1fr)}.in2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:12px;border-top:1px solid var(--line);padding-top:16px}.flow+.in2:empty{display:none}@media(max-width:900px){.in2{grid-template-columns:minmax(0,1fr)}}.flh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px}.flh.ft{margin:0}.flh .md{margin:0;grid-template-columns:repeat(2,84px)}.flh label[hidden]{display:none}.flh input{width:72px}.flh .chips button.on,#fxk button.on{border-color:var(--ink)}
 .flg svg{display:block;touch-action:none;user-select:none}.flg .bk{fill:#1e1e20}.flg text{fill:var(--dim);font-size:11px;pointer-events:none}.flg .gr{stroke:var(--line);stroke-width:1}.flg .gr.mid{stroke:var(--edge)}.flg .gr.v{stroke-dasharray:2 4}.flg .ar{fill:var(--acc);opacity:.08}.flg .cu{fill:none;stroke:var(--acc);stroke-width:2}.flg .hit{stroke:transparent;stroke-width:18;cursor:copy}.flg .hl{stroke:var(--dim)}.flg .hh{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;cursor:grab}.flg .pt{fill:var(--acc);stroke:var(--bg);stroke-width:2;cursor:grab}.flg .pt.on{stroke:var(--ink)}
 .flf{position:relative;display:flex;margin:4px 0 8px}.flf button{position:relative;height:40px;padding:0;border:0;border-radius:0;overflow:hidden;background:var(--field);border-right:2px solid var(--bg);min-width:0}.flf img{width:100%;height:100%;object-fit:cover;display:block}.flf .num{position:absolute;left:0;right:0;bottom:0;padding:2px 6px;background:#000b;text-align:left;white-space:nowrap;overflow:hidden}.flf .bd{position:absolute;top:0;bottom:0;width:14px;margin-left:-8px;cursor:ew-resize;touch-action:none}.flf .bd:hover{background:linear-gradient(90deg,transparent 5px,var(--acc) 5px 8px,transparent 8px)}
@@ -166,7 +162,6 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .rmc{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start}.rmc canvas{width:100%;border-radius:6px;display:block;background:var(--field)}#rmp{touch-action:none;cursor:crosshair}#rmp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rmb{display:grid;gap:6px;margin-top:10px}.rmb>div{display:flex;gap:8px;align-items:center;font-size:13px}.rmb b{width:16px}.rmb input{min-height:30px;padding:3px 8px}.rmb input:not([type=number]){flex:1;min-width:0}.rmb input[type=number]{width:76px}
 .refs select{width:100%;margin-top:4px;min-height:30px;padding:3px 26px 3px 8px;font-size:13px}
-.mfrom{margin:0 0 14px}.mfrom dl{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr);gap:4px 14px;margin:6px 0 10px;font-size:14px}.mfrom dt{color:var(--dim)}.mfrom dd{margin:0;overflow-wrap:anywhere}.mfrom figure{margin:0;width:150px;font-size:13px}.mfrom figure img{width:100%;height:84px;object-fit:cover;border-radius:4px;display:block}.mfrom figcaption{margin-top:4px;color:var(--dim);overflow-wrap:anywhere}
 .rms{display:inline-flex;gap:2px;background:var(--field);border-radius:6px;padding:2px}.rms button{border:0;background:none;padding:4px 10px;font-size:13px;min-height:28px}.rms .on{background:var(--acc);color:var(--on)}
 /* a click on the picture of a frame opens it large */
 .zo{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:6px;background:none!important;cursor:zoom-in!important}.pic .zo svg.i{position:absolute;inset:5px 5px auto auto;width:18px;height:18px;box-sizing:content-box;padding:7px;border-radius:6px;background:#000b;color:#fff}.pic .zo:hover svg.i{background:var(--acc);color:var(--on)}.zo:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}.vw2 .film2{flex:none}[hidden]{display:none!important}
@@ -176,7 +171,7 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 /* the control row keeps its full height when it needs two lines */
 .dt{flex:none}
 /* an asset: its pictures on the left, everything about it on the right */
-.asv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:24px;margin-top:14px}/* room for the focus ring, which a scrolling column would cut */.asv>div{min-width:0;min-height:0;overflow:auto;padding:4px;margin:-4px}.asv>div:first-child{display:flex;flex-direction:column}.asv>div+div{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-content:start}.asv .vb{margin-top:0}.asv .vst{flex:none}.asv .mfrom{margin:0}.asv .mfrom dl{grid-template-columns:minmax(0,1fr);gap:0;margin-bottom:0}.asv .mfrom dt{font-size:13px}.asv .mfrom dd{margin-bottom:10px}
+.asv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:24px;margin-top:14px}/* room for the focus ring, which a scrolling column would cut */.asv>div{min-width:0;min-height:0;overflow:auto;padding:4px;margin:-4px}.asv>div:first-child{display:flex;flex-direction:column}.asv>div+div{display:flex;flex-direction:column}.asv .vb{margin-top:0}.asv .vst{flex:none}
 .usd ul{list-style:none;margin:4px 0 0;padding:0}.usd li{display:flex;align-items:center;gap:8px}.usd li select{flex:none;width:auto;max-width:46%;min-height:30px;padding:3px 26px 3px 8px;font-size:13px}.usd li small{flex:none}.usd li button{display:flex;gap:12px;flex:1;min-width:0;padding:7px 8px;border:0;border-radius:6px;background:none;text-align:left;font-size:14px}.usd li button:hover{background:var(--field)}.usd li b{flex:none}.usd li span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* a fact to read has the place and the label of the field that Edit opens */
 .fct>span{display:block;font-size:13px;color:var(--dim);margin-bottom:3px}.fct p{margin:0;font-size:14px;overflow-wrap:anywhere}
@@ -188,4 +183,15 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .rpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:12px;max-height:250px;overflow:auto}.rpg button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:none}.rpg button:hover{border-color:var(--edge)}.rpg .on{border-color:var(--acc)}.rpg img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 .vown{flex:none;margin:14px 0 6px;display:flex;gap:18px;align-items:start}.vown .fields{flex:1;margin:0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.vown .it{flex:none}.vsi>small{display:block;margin-top:5px;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#svr:empty{display:none}.hw select{width:auto;max-width:150px;min-height:28px;padding:2px 24px 2px 8px;font-size:13px}
 .edt .chips{margin-top:6px}
-.vw2 .vb{position:relative}
+/* the frames: below a line, down to the end of the window, with their own scrolling */
+.asv .usd{flex:1 0 170px;min-height:0;display:flex;flex-direction:column;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.usd ul{flex:1;min-height:0;overflow:auto}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dims input{width:100%}
+/* choosing a view is a band of its own, and the facts of that view stand below its line */
+.vst.pickv{background:color-mix(in srgb,var(--panel),#000 22%);border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;padding:12px 14px 14px}
+.vown+.vst{margin-top:22px}
+.lkb{position:absolute;right:8px;top:8px;z-index:1;display:flex;gap:6px}.lkb .ib{padding:7px!important;background:#17181bd9;color:#fff}.lkb .ib:hover{background:var(--edge)}
+/* the lenses and the ticks stay on one line */
+.cv1.dt{flex-wrap:nowrap}.cv1 .txs{padding:0 5px}.cv1>*{flex:none}.cv1>.sp{flex:1}
+.fvr{position:relative;display:block}.fvr>button:first-child{display:block;width:100%}.vsi>.ib,.fvr>.ib{position:absolute;top:6px;right:6px;padding:4px!important;background:#17181bd9;color:#fff;opacity:0}.vsi:hover>.ib,.vsi:focus-within>.ib,.fvr:hover>.ib,.fvr:focus-within>.ib{opacity:1}.dvp{display:block;max-width:100%;max-height:38vh;border-radius:6px;margin:12px 0}@media(hover:none){.vsi>.ib,.fvr>.ib{opacity:1}}
+.nwr .tile .th{outline:2px solid var(--old)!important;outline-offset:-2px}.nwi{position:absolute;left:6px;top:6px;z-index:1;display:grid;padding:3px;border-radius:50%;background:#17181b;color:var(--old);cursor:help}
+#tip{position:fixed;z-index:99;max-width:260px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font-size:13px;line-height:1.4;pointer-events:none}

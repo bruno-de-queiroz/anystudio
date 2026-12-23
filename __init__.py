@@ -311,6 +311,13 @@ async def clip_delete(request):
     return web.json_response({})
 
 
+@routes.post("/anystudio/files/{id}/delete")
+@api
+async def files_delete(request):
+    store.delete_files(request.match_info["id"], [str(f) for f in (await request.json())["files"]])
+    return web.json_response({})
+
+
 @routes.post("/anystudio/film/{id}")
 @api
 async def film_make(request):

@@ -143,6 +143,20 @@ def test_deleting_clips_touches_nothing_else(store):
     assert all(os.path.isfile(store.path(id, f)) for f in ("clips/notes.txt", "frames/frame-1.png", "project.json"))
 
 
+def test_deleting_files_of_an_asset(pack, store):
+    id = store.create("One")
+    for file in ("characters/mara/sheet.png", "characters/mara/old.png", "props/lamp.png", "clips/clip-1.mp4", "clips/still.png"):
+        put(store, id, file)
+    for bad in ("project.json", "clips/clip-1.mp4", "clips/still.png", "../one/project.json"):
+        with pytest.raises(pack.Refused):
+            store.delete_files(id, ["props/lamp.png", bad])
+    assert os.path.isfile(store.path(id, "props/lamp.png")), "one refused file stops all"
+    store.delete_files(id, ["characters/mara/sheet.png", "props/lamp.png", "props/gone.png"])
+    assert os.path.isfile(store.path(id, "characters/mara/old.png"))
+    store.delete_files(id, ["characters/mara/old.png"])
+    assert not os.path.exists(store.path(id, "characters/mara")) and os.path.isdir(store.path(id, "characters"))
+
+
 @pytest.fixture
 def finished(tmp_path_factory):
     return tmp_path_factory.mktemp("finished")

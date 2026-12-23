@@ -612,7 +612,7 @@ def test_a_background_on_a_floor_plan(studio, comfy, tmp_path):
     # everything is shown again, and can be used for the next one
     page.evaluate("view('Flat')")
     shown = page.locator("#dlg").inner_text()
-    assert all(w in shown for w in ("Evening", "Floor plan", "Only colours and materials", "dining table", "Qwen")), shown
+    assert "Evening" in shown and "What the model received" not in shown, shown
     page.click("[data-a=editA]")
     page.wait_for_function("C?.room")
     assert not page.locator("[data-ck=n], [data-ck=look]").count() and page.input_value("[data-ck=wear]") == "Evening" and page.input_value('[data-rb="0"]') == "dining table"
@@ -742,6 +742,141 @@ def test_clothes_belong_to_one_view(studio, comfy):
     assert page.evaluate("[ast('Mara').vs.length, ast('Mara').vs[0].wear, ast('Mara').wear, ast('Mara').look]") == [1, "Red pyjamas", "Grey coat", "Red hair"]
     page.click("[data-a=undoS]")
     assert page.evaluate("ast('Mara').vs[0].wear") == "Blue pyjamas" and not page.locator("[data-a=undoS]").count()
+
+
+def test_weight_and_width_are_told_to_the_models(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.evaluate("view('Lamp')")
+    assert [t for t in page.locator(".dims label").all_inner_texts()] == ["Height, cm", "Width, cm", "Weight, kg"]
+    for k, v in (("cm", "40"), ("w", "25.5"), ("kg", "1.2")):
+        page.fill(f"[data-as={k}]", v)
+    page.click("[data-a=keepS]")
+    page.wait_for_function("!MK && ast('Lamp').i != 'props/lamp.png' && !jobs.length")
+    assert "In reality it is 40 cm tall, is 25.5 cm wide and weighs 1.2 kg." in comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
+    assert page.evaluate("[ast('Lamp').tall, ast('Lamp').wide, ast('Lamp').kg]") == [.4, .255, 1.2]
+    # every size is in the prompt of the video and in both kinds of picture prompts, but old clips stay valid
+    page.evaluate("setTall('Mara', 1.7); assets.find(a => a.n == 'Mara').kg = 62; null")
+    mara, lamp = "Mara is 170 cm tall and weighs 62 kg.", "Lamp is 40 cm tall, is 25.5 cm wide and weighs 1.2 kg."
+    assert all(x in page.evaluate("clipReq(clipOf(fi(1))).prompt") and x in page.evaluate("picReq(fi(1), 'one').text") for x in (mara, lamp))
+    page.evaluate("putOn(fi(1), assets.find(a => a.n == 'Lamp')); null")
+    shown = page.evaluate("picAsk(fi(1)) + stageText(fi(1)).text")
+    assert "170 cm tall, 62 kg" in shown and "40 cm tall, 25.5 cm wide, 1.2 kg" in shown, shown
+    assert page.evaluate("(() => {const k = baseOf(clipOf(fi(1))); assets.find(a => a.n == 'Mara').kg = 70; return k == baseOf(clipOf(fi(1)))})()")
+    page.click("#svr [data-a=undoS]")
+    assert page.evaluate("[ast('Lamp').i, ast('Lamp').wide || 0, ast('Lamp').kg || 0]") == ["props/lamp.png", 0, 0]
+    page.evaluate("view('Mara')")
+    assert page.locator(".dims label").count() == 2 and page.locator("[data-as=w]").count() == 0
+
+
+def test_an_asset_is_deleted_with_everything_of_it(studio):
+    data, files = placed()
+    data["assets"][0].update(vs=[{"i": "characters/mara/night.png", "n": "At night"}], vers=[{"i": "characters/mara/old.png"}, {"i": "characters/mara/sheet.png"}])
+    data["frames"][0].update(how={"Mara": "wet"}, vw={"Mara": "characters/mara/night.png"})
+    files = {**files, "characters/mara/night.png": made.png(), "characters/mara/old.png": made.png()}
+    page, id = studio.open(data, files)
+    in_place(page)
+    home = os.path.join(INPUT, "storyboard", id)
+    page.evaluate("view('Mara')")
+    page.click("[data-a=delA]")
+    text = page.locator("#dlg").inner_text()
+    assert "all its versions" in text and "3 files" in text and "frames 1, 2 and 3" in text, text
+    page.click("#dlg [data-a=view]")
+    assert page.input_value("[data-as=n]") == "Mara", "Cancel changes nothing"
+    page.click("[data-a=delA]")
+    page.click("[data-a=delA2]")
+    page.locator("#note", has_text="Mara is deleted.").wait_for()
+    assert not any(os.path.exists(os.path.join(home, "characters", "mara", n)) for n in ("sheet.png", "night.png", "old.png")) and os.path.isfile(os.path.join(home, "props", "lamp.png"))
+    now = saved(page)
+    assert not any(a["n"] == "Mara" for a in now["assets"]) and "characters/mara" not in str(now["assets"])
+    f = now["frames"][0]
+    assert "Mara" not in f["stage"]["who"] and not f["how"] and not f["vw"] and all("Mara" not in x["chars"] + x["refs"] for x in now["frames"]) and "Mara" not in now["film"]["refs"]
+
+
+def test_all_previous_versions_of_a_frame_can_be_deleted(studio):
+    data, files = placed()
+    data["frames"][0].update(img="frames/two.png", vers=["frames/one.png", "frames/two.png", "frames/three.png"], v=1)
+    page, id = studio.open(data, {**files, **{f"frames/{n}.png": made.png(size=(1376, 736)) for n in ("one", "two", "three")}})
+    here = lambda n: os.path.isfile(os.path.join(INPUT, "storyboard", id, "frames", n + ".png"))
+    page.evaluate("zoomF(fi(1))")
+    order = page.locator("#dlg .row [data-a^=delV]")
+    assert [order.nth(n).get_attribute("data-a") for n in range(order.count())] == ["delVs", "delVz"]
+    page.click("[data-a=delVs]")
+    page.click("[data-a=delV0]")
+    assert page.evaluate("fi(1).vers.length") == 3
+    page.evaluate("zoomF(fi(1))")
+    page.click("[data-a=delVs]")
+    assert "The other 2 pictures are deleted" in page.locator("#dlg").inner_text()
+    page.click("[data-a=delV2]")
+    page.locator("#note", has_text="2 versions are deleted.").wait_for()
+    assert [here(n) for n in ("one", "two", "three")] == [False, True, False]
+    f = saved(page)["frames"][0]
+    assert f["vers"] == ["frames/two.png"] and f["v"] == 0 and f["img"] == "frames/two.png"
+    page.evaluate("zoomF(fi(1))")
+    assert page.locator("#dlg [data-a^=delV]").count() == 0, "nothing to delete with one version"
+
+
+def test_a_frame_tells_when_somebody_has_changed(studio):
+    data, files = placed()
+    data["assets"][0]["vers"] = [{"i": "characters/mara/old.png"}, {"i": "characters/mara/sheet.png"}]
+    data["frames"][0].update(img="frames/one.png", vers=["frames/one.png"], v=0)
+    page, _ = studio.open(data, {**files, "characters/mara/old.png": made.png(), "frames/one.png": made.png(size=(1376, 736))})
+    card(page, 1).click()
+    assert page.locator(".nwi").count() == 0
+    page.evaluate("setVersion('Mara', assets[0].vers[0])")
+    page.hover("#insp .nwr .nwi")
+    assert page.locator("#tip").inner_text().startswith("Mara has changed.") and page.locator(".nwi").count() == 1
+    page.hover("#insp h2, #insp .rt")
+    assert page.locator("#tip").count() == 0
+    page.evaluate("setVersion('Mara', assets[0].vers[1])")
+    assert page.locator(".nwi").count() == 0, "the former version is back"
+    page.evaluate("setVersion('Mara', assets[0].vers[0]); rename('Mara', 'Maria'); draw()")
+    assert page.locator(".nwi").count() == 1
+    page.evaluate("newPic(fi(1), 'frames/a.png'); draw()")
+    assert page.locator(".nwi").count() == 0, "a new picture shows the new version"
+    tall = page.evaluate("[...document.querySelectorAll('#insp .sec.cl')].map(e => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().bottom)])")
+    assert all(a[1] == b[0] for a, b in zip(tall, tall[1:])), "no gaps between the rows"
+
+
+def test_single_versions_can_be_deleted(studio):
+    data, files = placed()
+    data["assets"][0]["vers"] = [{"i": "characters/mara/old.png"}, {"i": "characters/mara/sheet.png"}]
+    data["frames"][0].update(img="frames/two.png", vers=["frames/one.png", "frames/two.png", "frames/three.png"], v=1)
+    files = {**files, "characters/mara/old.png": made.png(), **{f"frames/{n}.png": made.png(size=(1376, 736)) for n in ("one", "two", "three")}}
+    page, id = studio.open(data, files)
+    here = lambda f: os.path.isfile(os.path.join(INPUT, "storyboard", id, *f.split("/")))
+
+    # of an asset: Cancel keeps it, and the one in use gives its place to the other
+    page.evaluate("view('Mara')")
+    page.click("[data-a=delV][data-n='1']", force=True)
+    assert "This version is in use. Version 1 takes its place" in page.locator("#dlg").inner_text()
+    page.click("[data-a=delV0]")
+    assert here("characters/mara/sheet.png") and page.locator(".vsi").count() >= 2
+    page.click("[data-a=delV][data-n='1']", force=True)
+    page.click("[data-a=delV2]")
+    page.locator("#note", has_text="The version is deleted.").wait_for()
+    assert not here("characters/mara/sheet.png") and here("characters/mara/old.png")
+    assert page.evaluate("[ast('Mara').i, assets.find(a => a.n == 'Mara').vers.length]") == ["characters/mara/old.png", 1]
+    assert page.locator("[data-a=delV]").count() == 0, "the last one stays"
+    page.evaluate("dlg.close()")
+
+    # of a frame, from the large picture: another one, then the one in use
+    page.evaluate("zoomF(fi(1), 2)")
+    page.click("[data-a=delVz]")
+    page.click("[data-a=delV2]")
+    page.wait_for_function("fi(1).vers.length == 2")
+    assert page.evaluate("[fi(1).img, fi(1).v]") == ["frames/two.png", 1]
+    page.evaluate("zoomF(fi(1))")
+    page.click("[data-a=delVz]")
+    page.click("[data-a=delV2]")
+    page.wait_for_function("fi(1).vers.length == 1")
+    f = saved(page)["frames"][0]
+    assert f["img"] == "frames/one.png" and f["v"] == 0
+    for _ in range(50):
+        if not here("frames/two.png"):
+            break
+        page.wait_for_timeout(100)
+    assert here("frames/one.png") and not here("frames/two.png") and not here("frames/three.png")
 
 
 def test_a_new_description_makes_every_view_again(studio, comfy):
