@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Versions
+      description: AnyStudio, ComfyUI and operating system.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Graphics card
+      placeholder: RTX 5090, 32 GB
+  - type: textarea
+    attributes:
+      label: ComfyUI log
+      description: Remove anything private first.
+      render: text

@@ -1,6 +1,19 @@
+<div align="center">
+
 <img src="docs/icon.png" width="96" alt="AnyStudio logo">
 
 # AnyStudio
+
+**Storyboard-first film making inside ComfyUI, with models on your own computer.**
+
+[![Release build](https://github.com/bruno-de-queiroz/anystudio/actions/workflows/release.yml/badge.svg)](https://github.com/bruno-de-queiroz/anystudio/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/bruno-de-queiroz/anystudio?color=f2ff59&labelColor=1b1d05)](https://github.com/bruno-de-queiroz/anystudio/releases)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-f2ff59?labelColor=1b1d05)](LICENSE)
+[![ComfyUI](https://img.shields.io/badge/ComfyUI-%E2%89%A5%200.49.3-f2ff59?labelColor=1b1d05)](#install)
+
+[Install](#install) · [Models](#models) · [How it works](#how-it-works) · [Contributing](CONTRIBUTING.md)
+
+</div>
 
 Plan a film frame by frame inside ComfyUI, and render it with models on your own computer. Nothing is sent to a cloud service.
 
