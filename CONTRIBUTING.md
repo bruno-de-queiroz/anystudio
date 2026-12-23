@@ -31,6 +31,8 @@ Releases are made from commit messages, so please use [Conventional Commits](htt
 | `feat: ...` | minor release (0.1.0 to 0.2.0) |
 | `docs:`, `test:`, `ci:`, `chore:` | no release |
 
+A release is only made when the app's code changed since the last one (the Python files outside `tests/`, `app/`, `web/` or `example_workflows/`).
+
 Do not edit `CHANGELOG.md` or the version in `pyproject.toml`. The release does that.
 
 ## Pull requests

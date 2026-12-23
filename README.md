@@ -130,7 +130,7 @@ pip install -r tests/requirements.txt
 python -m pytest tests --cov --cov-config=tests/coverage.ini
 ```
 
-GitHub runs them for every pull request, and before every release. A push to `main` makes the next version by itself, from the commit messages: `fix: ...` makes 0.1.0 into 0.1.1, `feat: ...` into 0.2.0. Whether pictures and films look good is still for people to judge.
+GitHub runs them for every pull request, and before every release. A push to `main` makes the next version by itself, from the commit messages: `fix: ...` makes 0.1.0 into 0.1.1, `feat: ...` into 0.2.0. No version is made unless the app's code changed. Whether pictures and films look good is still for people to judge.
 
 ## Not in this version
 
