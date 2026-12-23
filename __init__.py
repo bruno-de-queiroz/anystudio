@@ -179,8 +179,12 @@ async def picture(request):
     model = b.get("model") or "qwen"
     if model not in graphs.PICTURE:
         raise Refused("This picture model is not known")
+    from nodes import NODE_CLASS_MAPPINGS as known
+    # both need the 8 step LoRA; without it the picture is made the plain way
+    fine = graphs.MODELS["picture_fine"] in folder_paths.get_filename_list("loras")
+    finish = str(b.get("finish") or "") if fine and any(m["id"] == "qwen" for m in graphs.picture_models(folder_paths.get_filename_list, known)) else ""
     graph = graphs.picture(str(b["prompt"]), await asyncio.to_thread(references, project, b["images"]), int(b["width"]), int(b["height"]), int(b["seed"]),
-                           f"storyboard/{project}/{stamp()}-picture", model)
+                           f"storyboard/{project}/{stamp()}-picture", model, fine and bool(b.get("fine")), finish)
     return web.json_response(graph)
 
 

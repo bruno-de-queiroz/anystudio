@@ -35,7 +35,8 @@ let PM=[{id:'qwen',name:'Qwen Image 2.1'}];api('/anystudio/models').then(L=>{if(
 /* one number for all frames of the film: the same scene gives the same picture again, and a change in it is the only thing that changes */
 const SEED=21,seedNow=()=>Number.isInteger(film.seed)&&film.seed>=0?film.seed:SEED,seedIn=()=>`<label class="row sd" title="The same number paints the same picture again. Change it for another version of this film's frames.">Seed<input type="number" data-seed="" min="0" max="999999" step="1" value="${seedNow()}"></label>`;
 /* until a model is chosen, prop sheets start with P-Image: it keeps the object the same from every side */
-const pmOf=()=>PM.some(m=>m.id==film.pm)?film.pm:(C?.t=='Prop'||C?.multi)&&PM.some(m=>m.id=='pimage')?'pimage':PM[0].id,pmSel=()=>PM.length<2?'':`<select data-pm aria-label="Picture model" title="Picture model">${PM.map(m=>`<option value="${m.id}" ${m.id==pmOf()?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
+/* the model for the picture on screen. A character or prop has its own: Qwen keeps skin and hair real, MiniMax H3 keeps the shape of a thing from every side */
+const pmOf=(c=dlg.open?C:null)=>[c?.pm,{Character:'qwen',Prop:'pimage'}[c?.t],film.pm].find(p=>p&&PM.some(m=>m.id==p))||PM[0].id,pmSel=()=>PM.length<2?'':`<select data-pm aria-label="Picture model" title="Picture model">${PM.map(m=>`<option value="${m.id}" ${m.id==pmOf()?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
 
 /* files */
 const upload=async(folder,file,name=file.name,once='')=>(await api(`/anystudio/upload/${PID}?`+new URLSearchParams({folder,name,once}),file)).file,orig=p=>film.moved[p]||p;

@@ -37,6 +37,16 @@ def test_every_picture_model(graphs, model, count):
     assert g[seed[0]]["inputs"][seed[1]] == 7
 
 
+def test_a_finishing_pass_works_on_the_finished_picture(graphs):
+    g = whole(graphs.picture("A watch", ["a.png"], 1344, 768, 7, "x", "pimage", True, "Edit <image1>: worn"))
+    assert g["finish_text"]["inputs"]["images.image_1"] == ["small", 0] and g["save"]["inputs"]["images"] == ["finish_decode", 0]
+    assert g["finish_text"]["inputs"]["prompt"] == "Edit <image1>: worn" and g["finish_sample"]["inputs"]["steps"] == 8
+    assert g["fast"]["inputs"]["lora_name"] == graphs.MODELS["pimage"], "the first model stays as it is"
+    plain, fine = (graphs.picture("x", [], 64, 64, 1, "x", "qwen", f) for f in (False, True))
+    assert (plain["sample"]["inputs"]["steps"], fine["sample"]["inputs"]["steps"]) == (5, 8)
+    assert fine["fast"]["inputs"]["lora_name"] == graphs.MODELS["picture_fine"] != plain["fast"]["inputs"]["lora_name"]
+
+
 @pytest.mark.parametrize("model, words", [("qwen", "<image1> <image2>"), ("klein", "<ref_image_0> <ref_image_1>"), ("pimage", "<Picture 1> <Picture 2>")])
 def test_each_model_gets_its_own_names_for_pictures(graphs, model, words):
     g = graphs.picture("<image1> <image2>", ["a", "b"], 64, 64, 1, "x", model)

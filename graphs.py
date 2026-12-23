@@ -6,6 +6,7 @@ FPS = 24
 MODELS = {
     "picture": "qwen_image_2.1_int8_convrot.safetensors",
     "picture_fast": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
+    "picture_fine": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
     "angle": "QI2.1_AnyAngle.safetensors",
     "picture_clip": "qwen3vl_8b_int8_convrot.safetensors",
     "picture_vae": "qwen_image_2.1_vae_bf16.safetensors",
@@ -40,10 +41,22 @@ def h3_length(seconds):
     return n
 
 
-def picture(prompt, images, width, height, seed, prefix, model="qwen"):
-    """The app writes <image1>, <image2>... in its prompts; each model gets them the way it was trained on."""
+def picture(prompt, images, width, height, seed, prefix, model="qwen", fine=False, finish=""):
+    """The app writes <image1>, <image2>... in its prompts; each model gets them the way it was trained on.
+    fine: Qwen takes 8 steps instead of 5, for skin and hair. finish: what Qwen changes in the finished picture (<image1>).
+    MiniMax H3 keeps shapes right but makes everything look new and smooth, and Qwen adds real surfaces without moving anything."""
     g = PICTURE[model][1](prompt, len(images), width, height, seed)
-    g["save"] = node("SaveImage", images=g.pop("result"), filename_prefix=prefix)
+    last = g.pop("result")
+    if fine and model == "qwen":
+        _fine(g)
+    if finish:
+        more = _fine(_qwen(finish, 1, width, height, seed))
+        end = more.pop("result")
+        more["text"]["inputs"]["images.image_1"] = last
+        inside = lambda v: [f"finish_{v[0]}", v[1]] if isinstance(v, list) and v[0] in more and v is not last else v
+        g.update({f"finish_{k}": {**n, "inputs": {i: inside(v) for i, v in n["inputs"].items()}} for k, n in more.items()})
+        last = [f"finish_{end[0]}", end[1]]
+    g["save"] = node("SaveImage", images=last, filename_prefix=prefix)
     for i, name in enumerate(images, 1):
         g[f"image{i}"] = node("LoadImage", image=name)
     return g
@@ -69,6 +82,12 @@ def _qwen(prompt, count, width, height, seed):
     }
     for i in range(1, count + 1):
         g["text"]["inputs"][f"images.image_{i}"] = [f"image{i}", 0]
+    return g
+
+
+def _fine(g):
+    g["fast"]["inputs"]["lora_name"] = MODELS["picture_fine"]
+    g["sample"]["inputs"]["steps"] = 8
     return g
 
 

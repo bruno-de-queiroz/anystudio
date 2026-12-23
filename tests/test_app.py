@@ -375,6 +375,7 @@ def test_a_new_prop_from_words_goes_into_the_frame(studio, comfy):
     page.locator("#cerr", has_text="describe the prop").wait_for()
     page.fill("[data-ck=look]", "Four glass panes. Dented.")
     page.fill("[data-ck=how]", "always lit")
+    page.select_option("[data-pm]", "klein")
     page.select_option("[data-mp]", "2")
     page.click("[data-a=sheetC]")
     page.wait_for_function("C?.sheet")
@@ -382,7 +383,7 @@ def test_a_new_prop_from_words_goes_into_the_frame(studio, comfy):
     page.wait_for_function("assets.length == 3 && !dlg.open")
     data = saved(page)
     how = data["assets"][2].pop("made")
-    assert how["pm"] == "klein" and how["look"] == "Four glass panes. Dented." and how["mp"] == 2 and how["sheet"] == 1 and "one single object" in how["prompt"] and "First row, four views" in how["prompt"]
+    assert how["pm"] == "klein" and how["real"] and how["look"] == "Four glass panes. Dented." and how["mp"] == 2 and how["sheet"] == 1 and "one single object" in how["prompt"] and "First row, four views" in how["prompt"]
     assert data["assets"][2] == {"t": "Prop", "n": "Brass lantern", "i": "props/brass-lantern/brass-lantern.png", "look": "Four glass panes. Dented.", "how": "always lit"}
     assert data["frames"][0]["refs"] == ["Brass lantern"] and os.path.isfile(os.path.join(INPUT, "storyboard", id, data["assets"][2]["i"]))
     sent = comfy.made("picture")[0]
@@ -705,7 +706,7 @@ def test_each_model_offers_the_sizes_it_can_do(studio):
     page.click("[data-a=backC]")
     page.evaluate("delete film.pm; delete film.mp; view('Mara')")
     page.click("[data-a=editA]")
-    assert page.input_value("[data-pm]") == "qwen" and page.input_value("[data-mp]") == "1"
+    assert page.input_value("[data-pm]") == "qwen" and page.input_value("[data-mp]") == "2"
 
 
 def test_clothes_belong_to_one_view(studio, comfy):
@@ -999,7 +1000,7 @@ def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
         page.click(f"[data-a=vWord][data-n='{name}']")
         assert page.input_value("[data-ck=vn]") == name and page.locator("[data-mp]").input_value() == "2"
         assert "in one sheet." in page.locator(".mkr").inner_text()
-        assert page.locator("[data-pm]").first.input_value() == "pimage", "the model that keeps a face best"
+        assert page.locator("[data-pm]").first.input_value() == "qwen", "the model that keeps skin and hair real"
         page.click("[data-a=sheetC]")
         page.wait_for_function("C && !C.busy && !jobs.length")
         assert say in words() and "Brown hair" in words() and "not a sheet" not in words()
@@ -1017,6 +1018,49 @@ def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
     # another choice makes it a normal view again
     page.click("[data-a=vWord][data-n='The back']")
     assert page.evaluate("C.multi || ''") == ""
+
+
+def test_people_and_things_look_lifelike_unless_the_film_is_drawn(studio, comfy):
+    data, files = placed()
+    page, _ = studio.open(data, files)
+    page.evaluate("PM = [{id: 'qwen', name: 'Qwen'}, {id: 'pimage', name: 'P-Image'}]")
+    asked = page.evaluate
+    asked("window.testAsks = []; const a0 = api; api = (u, b, ...r) => { if (/picture/.test(u)) testAsks.push(b); return a0(u, b, ...r) }; 0")
+
+    def make(kind, before=""):
+        asked(f"newThing('{kind}', () => close()); C.n = 'Ivo ' + testAsks.length; C.look = 'Old and grey'; {before}; charPage()")
+        page.click("[data-a=sheetC]")
+        page.wait_for_function("C && !C.busy && !jobs.length")
+        return asked("testAsks.at(-1)")
+
+    b = make("Character")
+    assert "Six full-body views" in b["prompt"] and "messy strands" in b["prompt"] and b["fine"] and "finish" not in b and b["width"] == 1856
+    b = make("Character", "C.pm = 'pimage'")
+    assert "messy strands" not in b["prompt"] and "messy strands" in b["finish"], "Qwen does it afterwards"
+    b = make("Prop")
+    assert "scratches" not in b["prompt"] and "scratches" in b["finish"]
+    asked("newThing('Prop', () => close()); C.n = 'Cup'; C.look = 'Blue'; charPage()")
+    page.uncheck("[data-creal]")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C && !C.busy && !jobs.length")
+    assert "finish" not in asked("testAsks.at(-1)") and asked("C.made.real") is False
+    # a background has no such choice, and a painted film stays painted
+    asked("newThing('Background', () => close())")
+    assert page.locator("[data-creal]").count() == 0
+    asked("film.art.style = 'Oil painting'")
+    assert "messy strands" not in make("Character")["prompt"] and not page.locator("[data-creal]").is_checked()
+
+
+def test_the_camera_takes_front_side_and_back_from_six_views(studio):
+    page, _ = studio.open(*placed())
+    widths = page.evaluate("""async () => {
+        const c = document.createElement('canvas'); c.width = 1200; c.height = 600
+        const g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 1200, 600); g.fillStyle = '#224'
+        ;[100, 90, 40, 110, 60, 80].forEach((w, i) => g.fillRect(40 + i * 195, 50, w, 480))
+        const i = await upload('camera', await png(c), 'six.png', '1')
+        return (await cutOuts(i)).map(x => x.width)
+    }""")
+    assert [round(w, -1) for w in widths] == [100, 60, 110]
 
 
 def test_an_older_character_shows_its_description(studio, comfy):
