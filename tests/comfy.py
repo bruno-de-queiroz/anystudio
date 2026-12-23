@@ -64,6 +64,9 @@ class Comfy:
                 else:
                     made.clip(full, graph["text"]["inputs"]["length"] / 24, color)
                 outputs[name] = {"images": [{"filename": file, "subfolder": folder, "type": "output"}]}
+            if kind == "AnyStudioSaid":
+                pack = sys.modules["anystudio"]
+                outputs[name] = pack.AnyStudioSaid().said('{"n": 1, "where": "Between the wall and the table."}, {"n": 9, "where": "nowhere"}' if "marked" in graph else '```json\n[{"name": "Mara", "box": [450, 300, 550, 800], "pose": "work"}]\n```')["ui"]
             if kind == "AnyStudioFound":
                 pack = sys.modules["anystudio"]
                 outputs[name] = pack.AnyStudioFound().found(made.ANSWER, *made.seen(pack.look.JOINTS))["ui"]

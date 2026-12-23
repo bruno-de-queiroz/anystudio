@@ -6,3 +6,4 @@ aiohttp
 av
 numpy
 pillow
+scipy

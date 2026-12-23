@@ -1,9 +1,12 @@
 """Extract: turn what the local models saw in a picture into names, boxes, blocked figures and a camera."""
+import base64
+import io
 import json
 import math
 import re
 
 import numpy as np
+from PIL import Image
 
 # nose, neck, right shoulder/elbow/wrist, left shoulder/elbow/wrist, right hip/knee/ankle, left hip/knee/ankle (MHR70 numbers)
 JOINTS = [0, 69, 6, 8, 41, 5, 7, 62, 10, 12, 14, 9, 11, 13]
@@ -43,7 +46,9 @@ def raw(text):
                 items.append(json.loads(part))
             except ValueError:
                 continue
-    return items if isinstance(items, list) else []
+    items = items if isinstance(items, list) else []
+    # sometimes the fixed parts come as a list inside the place
+    return items + [y for x in items if isinstance(x, dict) for v in x.values() if isinstance(v, list) for y in v if isinstance(y, dict)]
 
 
 def fixed(text):
@@ -208,6 +213,27 @@ def scene(points, image, people, focal, place, parts=(), wide=56):
             "blocks": blocks(space, hole, box, parts, base, ground, focal, w, h) if box else []}
 
 
+def shape(points, place, wide=256):
+    """The surface of the place, fine enough to recognise everything in it, as a small PNG in base64: x, y and z side by side,
+    each in mm + 32768 (red: high byte, green: low byte), blue: 255 where something was seen."""
+    base, ground = place
+    h, w = points.shape[:2]
+    wide = min(wide, w)
+    tall = max(8, min(255, round(wide * h / w)))
+    ys, xs = np.linspace(0, h - 1, tall).round().astype(int), np.linspace(0, w - 1, wide).round().astype(int)
+    p = points[ys][:, xs].astype(np.float64)
+    ok = np.isfinite(p).all(-1) & (p[..., 2] > 0)
+    far = np.linalg.norm(np.where(ok[..., None], p, 1), axis=-1)
+    p = np.where(ok[..., None], p * np.minimum(1, 25 / np.maximum(far, 1e-6))[..., None], 0)  # what is outside a window comes closer
+    space = (p * FLIP - ground) @ base.T
+    v = np.concatenate([space[..., k] for k in range(3)], 1)
+    v = np.clip((v * 1000).round() + 32768, 0, 65535).astype(np.uint16)
+    rgb = np.stack([v >> 8, v & 255, np.tile(ok, 3) * 255], -1).astype(np.uint8)
+    out = io.BytesIO()
+    Image.fromarray(rgb).save(out, "PNG")
+    return base64.b64encode(out.getvalue()).decode()
+
+
 def blocks(space, hole, box, parts, base, ground, focal, w, h):
     """Windows and doors as flat panels on a wall, furniture as plain boxes. In the turned room of closed(), cm.
     [kind, x0, x1, y0, y1, z0, z1], a panel is flat in x or z, furniture has its name behind."""
@@ -302,3 +328,23 @@ def fill(a, hole):
         if len(ok) and len(bad):
             for k in range(3):
                 a[r, bad, k] = np.interp(bad, ok, a[r, ok, k])
+
+
+def spots(count, behind=(), floor=()):
+    """The question that names what is around everybody. behind: the numbers of those whose legs furniture hides. floor: of those who are on the floor and seen down to it."""
+    hidden = "".join(f"\nNumber {n} is on the far side of the furniture on which its line ends: begin with "+ '"behind the ..." and name that furniture.' for n in behind)
+    hidden += "".join(f"\nNumber {n} is on the floor, not on or behind furniture: begin with "+ '"on the floor between the ..." and name the two things whose lower ends are nearest to the dot.' for n in floor)
+    entries = ", ".join(f'{{"n": {n}, "where": "..."}}' for n in range(1, count + 1))
+    return f"""The first picture is a photo of a place. The second picture is the same photo with {count} red marks, numbered from 1 to {count}, one for each person who will be there. The red line is as tall as the person up to the shoulders, and the red dot at its lower end is where the feet are.
+For every number say in one short phrase of 8 to 20 words where that person is, by the big, fixed things right around the red dot. Name the nearest thing on either side of the dot, for example "on the floor between the ... and the ...", without the words left and right. Name only things you clearly see in the first picture, and say nothing about numbers, marks, lines or people.{hidden}
+Answer only with JSON, with exactly {count} entries: [{entries}]"""
+
+
+def where(who, ask, poses=()):
+    """The question that finds a place to stand for everybody. who: name and what they are."""
+    listed = ", ".join(f'"{k}" ({n.lower()})' for k, n in poses)
+    people = "\n".join(f"- {n} ({what})" for n, what in who)
+    return f"""This picture shows an empty place. These people will be added to it:
+{people}
+What happens: "{ask}"
+Where does each of them stand? Choose a free spot on the floor that fits what they do: beside or behind the thing they use, never on top of furniture, not in front of each other, and well inside the picture. Say also which pose fits what each person does at this moment, one of: {listed}. Answer with JSON only: [{{"name": "...", "box": [left, top, right, bottom], "pose": "..."}}]. The box is the box of the whole body from the head to the feet, also the part that furniture in front hides, in numbers from 0 to 1000."""

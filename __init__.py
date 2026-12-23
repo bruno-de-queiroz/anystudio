@@ -10,7 +10,7 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
-from . import film, graphs, look, sheet
+from . import film, graphs, look, paste, sheet, skeleton
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -184,6 +184,78 @@ async def picture(request):
     return web.json_response(graph)
 
 
+@routes.post("/anystudio/room/{id}")
+@api
+async def room(request):
+    """The empty place from the camera of a frame: view shows it from there with holes, place is the picture of the background."""
+    project, b = request.match_info["id"], await request.json()
+    turned = graphs.MODELS["angle"] in folder_paths.get_filename_list("loras")
+    return web.json_response(graphs.room(loadable(project, [b["view"], b["place"]]), int(b["width"]), int(b["height"]), int(b["seed"]), f"storyboard/{project}/{stamp()}-room", turned))
+
+
+@routes.post("/anystudio/people/{id}")
+@api
+async def people(request):
+    """Everybody, painted one after the other into the finished place."""
+    project, b = request.match_info["id"], await request.json()
+    model = b.get("model") or "qwen"
+    if model not in graphs.PICTURE:
+        raise Refused("This picture model is not known")
+    width, height, groups = int(b["width"]), int(b["height"]), []
+    if b.get("whole"):
+        if model != "pimage":
+            raise Refused("Only MiniMax H3 paints everybody at once")
+        w = b["whole"]
+        layers = {n: loadable(project, [w[n]])[0] for n in ("things", "figure", "after") if w.get(n)}
+        if w.get("skeleton"):
+            try:
+                pose = json.dumps(w["skeleton"])
+                skeleton.read(pose)
+            except (ValueError, KeyError, TypeError):
+                raise Refused("A pose could not be read") from None
+            layers.pop("figure", None)
+            return web.json_response(graphs.posed(loadable(project, [b["place"]])[0], str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]), pose,
+                                                  width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", **layers))
+        return web.json_response(graphs.together(loadable(project, [b["place"]])[0], str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]),
+                                                 width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", model, **layers))
+    for p in b["people"]:
+        l, t, r, u = (int(v) for v in p["part"])
+        if not (0 <= l < r <= width and 0 <= t < u <= height):
+            raise Refused("Somebody stands outside the picture")
+        groups.append({"prompt": str(p["prompt"]), "images": await asyncio.to_thread(references, project, p["images"]),
+                       "figure": loadable(project, [p["figure"]])[0] if p.get("figure") else None, "part": (l, t, r, u),
+                       "size": [min(2048, max(256, int(v))) for v in p["size"]], "box": [float(v) for v in p["box"]]})
+    if not groups:
+        raise Refused("Nobody is in the place")
+    return web.json_response(graphs.people(loadable(project, [b["place"]])[0], groups, width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", model,
+                                           {"prompt": str(b["blend"]["prompt"]), "images": await asyncio.to_thread(references, project, b["blend"].get("images", []))} if b.get("blend") else None))
+
+
+@routes.post("/anystudio/where/{id}")
+@api
+async def where(request):
+    project, b = request.match_info["id"], await request.json()
+    who = [(str(n), str(what)) for n, what in b["who"]][:8]
+    return web.json_response(graphs.where(look.where(who, str(b["ask"]), [(str(k), str(n)) for k, n in b.get("poses", [])][:40]), loadable(project, [b["image"]])[0]))
+
+
+@routes.post("/anystudio/spots/{id}")
+@api
+async def spots(request):
+    project, b = request.match_info["id"], await request.json()
+    return web.json_response(graphs.where(look.spots(min(6, max(1, int(b["count"]))), *([int(n) for n in b.get(k, [])][:6] for k in ("behind", "floor"))), *loadable(project, [b["image"], b["marked"]])))
+
+
+@routes.post("/anystudio/pose/{id}")
+@api
+async def pose(request):
+    b = await request.json()
+    text = " ".join(str(b["text"]).split())[:200]
+    if not text:
+        raise Refused("Describe the pose first")
+    return web.json_response(graphs.pose(text, int(b["seed"])))
+
+
 @routes.post("/anystudio/clip/{id}")
 @api
 async def clip(request):
@@ -338,8 +410,129 @@ class AnyStudioFound:
         geo = look.scene(points, image, people, focal, place, look.fixed(answer)) if place else None
         for k, figure in zip(order, figures):
             items[who[k]]["fig"] = figure
-        return {"ui": {"storyboard": [json.dumps({"items": items, "cam": cam, "floor": up is not None, "geo": geo})]}}
+        return {"ui": {"storyboard": [json.dumps({"items": items, "cam": cam, "floor": up is not None, "geo": geo, "shape": look.shape(points, place) if place else None})]}}
 
 
-NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound}
-NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioBoxes": "AnyStudio people boxes", "AnyStudioFound": "AnyStudio found items"}
+class AnyStudioSaid:
+    """The answer of the vision model, for the app."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "said"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"answer": ("STRING", {"forceInput": True})}}
+
+    def said(self, answer):
+        return {"ui": {"storyboard": [answer]}}
+
+
+PART = {k: ("INT", {"default": 0, "min": 0, "max": 16384}) for k in ("left", "top", "right", "bottom")}
+
+
+class AnyStudioPart:
+    """A part of a picture, made big enough to paint somebody into it."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "part"
+    RETURN_TYPES = ("IMAGE",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), **PART, "width": ("INT", {"default": 1024, "min": 64, "max": 4096}), "height": ("INT", {"default": 1024, "min": 64, "max": 4096})},
+                "optional": {"figure": ("IMAGE",), "around": ("MASK", {"tooltip": "What of the figure is empty"})}}
+
+    def part(self, image, left, top, right, bottom, width, height, figure=None, around=None):
+        out = paste.picture(image).crop((left, top, right, bottom)).resize((width, height), paste.Image.LANCZOS)
+        return (paste.tensor(out if figure is None else paste.over(out, paste.picture(figure), around)),)
+
+
+class AnyStudioPaste:
+    """Puts what was painted into a part back into the whole picture. Everything else stays as it was.
+    When the grey figure still stands in what was painted, the next try is made; otherwise it never runs."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "put"
+    RETURN_TYPES = ("IMAGE",)
+    TRIES = ("painted", "again", "again2")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "painted": ("IMAGE",), **PART, "box": ("STRING", {"default": "0,0,1,1"})},
+                "optional": {"figure": ("IMAGE",), "around": ("MASK", {"tooltip": "What of the figure is empty"}),
+                             "again": ("IMAGE", {"lazy": True}), "again2": ("IMAGE", {"lazy": True})}}
+
+    @staticmethod
+    def _best(image, tries, part, figure, around):
+        """The try with the least of the figure in it, and how much that is."""
+        whole, rest = paste.picture(image), []
+        for t in tries:
+            rest.append((paste.left_over(whole, paste.picture(t), part, paste.picture(figure), around), len(rest)))
+            if rest[-1][0] < .03:
+                break
+        return min(rest)
+
+    def check_lazy_status(self, image, painted, left, top, right, bottom, box, figure=None, around=None, **more):
+        tries = [painted] + [more[n] for n in self.TRIES[1:] if more.get(n) is not None]
+        waiting = [n for n in self.TRIES[1:] if n in more and more[n] is None]
+        if figure is None or not waiting or self._best(image, tries[-1:], (left, top, right, bottom), figure, around)[0] < .03:
+            return []
+        return waiting[:1]
+
+    def put(self, image, painted, left, top, right, bottom, box, figure=None, around=None, again=None, again2=None):
+        part, tries = (left, top, right, bottom), [t for t in (painted, again, again2) if t is not None]
+        k = self._best(image, tries, part, figure, around)[1] if len(tries) > 1 else 0
+        return (paste.tensor(paste.paste(paste.picture(image), paste.picture(tries[k]), part, [float(v) for v in box.split(",")])),)
+
+
+class AnyStudioBest(AnyStudioPaste):
+    """Of a few tries at the whole picture, the first one in which no grey figure is left. The next try is made only when it is needed."""
+    FUNCTION = "best"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "painted": ("IMAGE",), "figure": ("IMAGE",), "around": ("MASK", {"tooltip": "What of the figure is empty"})},
+                "optional": {"again": ("IMAGE", {"lazy": True}), "again2": ("IMAGE", {"lazy": True})}}
+
+    def check_lazy_status(self, image, painted, figure, around, **more):
+        return super().check_lazy_status(image, painted, 0, 0, image.shape[2], image.shape[1], "", figure, around, **more)
+
+    def best(self, image, painted, figure, around, again=None, again2=None):
+        tries = [t for t in (painted, again, again2) if t is not None]
+        return (tries[self._best(image, tries, (0, 0, image.shape[2], image.shape[1]), figure, around)[1] if len(tries) > 1 else 0],)
+
+
+class AnyStudioSettle:
+    """Takes people and their shadows from a picture that was painted anew as a whole, and leaves the place as it was."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "settle"
+    RETURN_TYPES = ("IMAGE",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "painted": ("IMAGE",), "boxes": ("STRING", {"default": "0,0,1,1", "tooltip": "About where each person is: left, top, right, bottom from 0 to 1, with ; between people"})}}
+
+    def settle(self, image, painted, boxes):
+        return (paste.tensor(paste.settle(paste.picture(image), paste.picture(painted), [[float(v) for v in b.split(",")] for b in boxes.split(";")])),)
+
+
+class AnyStudioSkeleton:
+    """The poses of everybody as a pose video for a ControlNet."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "draw"
+    RETURN_TYPES = ("IMAGE",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"people": ("STRING", {"default": "[]", "tooltip": "Points in the picture, as AnyStudio writes them"}),
+                             "width": ("INT", {"default": 1344, "min": 64, "max": 4096}), "height": ("INT", {"default": 768, "min": 64, "max": 4096})}}
+
+    def draw(self, people, width, height):
+        import torch
+        return (torch.from_numpy(skeleton.film(people, width, height)),)
+
+
+NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioSaid": AnyStudioSaid,
+                       "AnyStudioPart": AnyStudioPart, "AnyStudioPaste": AnyStudioPaste, "AnyStudioBest": AnyStudioBest, "AnyStudioSettle": AnyStudioSettle, "AnyStudioSkeleton": AnyStudioSkeleton}
+NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioBoxes": "AnyStudio people boxes", "AnyStudioFound": "AnyStudio found items",
+                              "AnyStudioSaid": "AnyStudio answer", "AnyStudioPart": "AnyStudio part of a picture", "AnyStudioPaste": "AnyStudio put back", "AnyStudioBest": "AnyStudio best try", "AnyStudioSettle": "AnyStudio people in the light of the place",
+                              "AnyStudioSkeleton": "AnyStudio poses for a ControlNet"}

@@ -6,6 +6,7 @@ FPS = 24
 MODELS = {
     "picture": "qwen_image_2.1_int8_convrot.safetensors",
     "picture_fast": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
+    "angle": "QI2.1_AnyAngle.safetensors",
     "picture_clip": "qwen3vl_8b_int8_convrot.safetensors",
     "picture_vae": "qwen_image_2.1_vae_bf16.safetensors",
     "klein": "flux3-image-klein-int8-convrot.safetensors",
@@ -18,6 +19,8 @@ MODELS = {
     "h3_frames": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "h3_refs": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
     "h3_clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "h3_refs_fast": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+    "h3_control": "minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
     "h3_vae": "minimax_h3_video_vae_int8_convrot.safetensors",
     "body": "sam_3d_body_dinov3_int8_convrot.safetensors",
     "depth": "moge_2_vitl_normal_fp16.safetensors",
@@ -126,11 +129,218 @@ PICTURE = {
 }
 
 
+def room(images, width, height, seed, prefix, turned):
+    """The empty place from another camera. images: how the place looks from there, with holes, and the good picture of it.
+    turned: the AnyAngle LoRA is there. It wants the good picture first, whatever its model card says, or the camera does not move."""
+    empty = "Everything exists only one time. The place is empty, nobody is in it. No text."
+    if turned:
+        text = "Change the camera angle from <image1> to <image2>. " + empty
+        images = images[::-1]
+    else:
+        text = ("Repair <image1>, a damaged picture of a place. The camera, the framing and the position of every wall and thing stay exactly as they are. "
+                "The flat grey patches are missing parts: fill them with what belongs there. Straighten bent edges, and paint torn or melted things new and whole. "
+                "<image2> is a good picture of the same place from another camera: look there what each thing is, but keep the camera and the framing of <image1>. " + empty)
+    g = picture(text, images, width, height, seed, prefix)
+    if turned:
+        g["angle"] = node("LoraLoaderModelOnly", model=["unet", 0], lora_name=MODELS["angle"], strength_model=1.0)
+        g["fast"]["inputs"]["model"] = ["angle", 0]
+    return g
+
+
+AGAIN = "The smooth grey mannequin in <image1> must be gone: repaint it completely as a real person of skin, hair and cloth, in the same spot. "
+
+
+def people(whole, groups, width, height, seed, prefix, model="qwen", blend=None):
+    """Paints people into a finished empty place, one after the other. Each one gets only the part of the picture around them, and only what changed
+    there is put back. Asked for everybody at once, in the whole picture, models paint the same person two or three times.
+    groups: prompt, images (what they look like), figure (the posed figure on nothing, laid over that part), size of the painted part, part (left, top, right, bottom), box (where they are in that part, 0..1).
+    blend: words for a last look at the whole picture, by Qwen, that gives everybody the light of the place, a shadow and a living body. Only the people and their shadows are taken from it."""
+    g = {"whole": node("LoadImage", image=whole), "fit": node("ImageScale", image=["whole", 0], upscale_method="lanczos", width=width, height=height, crop="center")}
+    last, first = ["fit", 0], None
+    for k, p in enumerate(groups):
+        w, h = p["size"]
+        one = PICTURE[model][1](p["prompt"], len(p["images"]) + 1, w, h, seed + k)
+        first = first or one
+        same = set()  # the model files and the like are loaded once for everybody
+        while True:
+            more = {n for n, x in one.items() if n not in same and n != "result" and x == first.get(n)
+                    and all(v[0] in same for v in x["inputs"].values() if isinstance(v, list))}
+            if not more:
+                break
+            same |= more
+        name = lambda n: n if not k or n in same else f"{n}_{k}"
+        done = one.pop("result")
+        raw = dict(one)
+        for i, picture_of in enumerate(p["images"], 2):
+            one[f"image{i}"] = node("LoadImage", image=picture_of)
+        one["image1"] = node("AnyStudioPart", image=last, width=w, height=h, **dict(zip(("left", "top", "right", "bottom"), p["part"])))
+        if p.get("figure"):
+            g[name("figure")] = node("LoadImage", image=p["figure"])
+            one["image1"]["inputs"].update(figure=[name("figure"), 0], around=[name("figure"), 1])
+        for n, x in one.items():
+            if n != "image1":
+                x = {**x, "inputs": {i: [name(v[0]), v[1]] if isinstance(v, list) else v for i, v in x["inputs"].items()}}
+            g[name(n)] = x
+        g[name("paste")] = node("AnyStudioPaste", image=last, painted=[name(done[0]), done[1]], box=",".join(f"{v:.3f}" for v in p["box"]),
+                                **dict(zip(("left", "top", "right", "bottom"), p["part"])))
+        if p.get("figure"):
+            g[name("paste")]["inputs"].update(figure=[name("figure"), 0], around=[name("figure"), 1])
+            for t, more in enumerate(("again", "again2"), 1):  # run only when the figure was left standing in the try before
+                two = PICTURE[model][1](AGAIN + p["prompt"], len(p["images"]) + 1, w, h, seed + k + 1000 * t)
+                end = two.pop("result")
+                as_before = {n for n in two if two[n] == raw[n]}
+                kept = lambda n: n in as_before or n not in two  # the pictures come from outside the recipe
+                while new := {n for n in as_before if any(isinstance(v, list) and not kept(v[0]) for v in two[n]["inputs"].values())}:
+                    as_before -= new  # what comes after something new is new too
+                now = lambda n: name(n) if kept(n) else f"{name(n)}_{more}"
+                for n, x in two.items():
+                    if n not in as_before:
+                        g[now(n)] = {**x, "inputs": {i: [now(v[0]), v[1]] if isinstance(v, list) else v for i, v in x["inputs"].items()}}
+                g[name("paste")]["inputs"][more] = [now(end[0]), end[1]]
+        last = [name("paste"), 0]
+    if blend:
+        two, boxes, same = _qwen(blend["prompt"], len(blend.get("images", [])) + 1, width, height, seed + 500), [], set()
+        done = two.pop("result")
+        while more := {n for n, x in two.items() if n not in same and x == g.get(n) and all(v[0] in same for v in x["inputs"].values() if isinstance(v, list))}:
+            same |= more
+        name = lambda n: n if n in same else f"{n}_blend"
+        for n, x in two.items():
+            g[name(n)] = {**x, "inputs": {i: [name(v[0]), v[1]] if isinstance(v, list) else v for i, v in x["inputs"].items()}}
+        g["image1_blend"] = node("ImageScale", image=last, upscale_method="lanczos", width=width, height=height, crop="disabled")
+        for i, picture_of in enumerate(blend.get("images", []), 2):
+            g[f"image{i}_blend"] = node("LoadImage", image=picture_of)
+        for p in groups:
+            l, t, r, b = p["part"]
+            boxes.append(",".join(f"{v:.4f}" for v in ((l + p["box"][0] * (r - l)) / width, (t + p["box"][1] * (b - t)) / height, (l + p["box"][2] * (r - l)) / width, (t + p["box"][3] * (b - t)) / height)))
+        g["settle"] = node("AnyStudioSettle", image=["fit", 0], painted=[name(done[0]), done[1]], boxes=";".join(boxes))
+        last = ["settle", 0]
+    g["save"] = node("SaveImage", images=last, filename_prefix=prefix)
+    return g
+
+
+def together(whole, prompt, images, width, height, seed, prefix, model="pimage", things=None, figure=None, after=None):
+    """Everybody at once, in one look at the whole place. MiniMax H3 can do that: light, shadows and what hides whom come out right by themselves.
+    All three are pictures on nothing, as big as the place. things: props laid into it before. figure: the posed figures. after: things so small that they would melt when the picture is painted."""
+    full = dict(width=width, height=height, left=0, top=0, right=width, bottom=height)
+    g = {"whole": node("LoadImage", image=whole), "fit": node("ImageScale", image=["whole", 0], upscale_method="lanczos", width=width, height=height, crop="center")}
+    last = ["fit", 0]
+
+    def lay(name, file):
+        nonlocal last
+        g[name] = node("LoadImage", image=file)
+        g[f"with_{name}"] = node("AnyStudioPart", image=last, figure=[name, 0], around=[name, 1], **full)
+        last = [f"with_{name}", 0]
+
+    if things:
+        lay("things", things)
+    place = last
+    if figure:
+        lay("figure", figure)
+    if figure or things:
+        guide = last
+        one = PICTURE[model][1](prompt, len(images) + 1, width, height, seed)
+        last = one.pop("result")
+        g.update(one)
+        g["image1"] = node("ImageScale", image=guide, upscale_method="lanczos", width=width, height=height, crop="disabled")
+        for i, picture_of in enumerate(images, 2):
+            g[f"image{i}"] = node("LoadImage", image=picture_of)
+        if figure:
+            g["best"] = node("AnyStudioBest", image=place, painted=last, figure=["figure", 0], around=["figure", 1])
+            for t, more in enumerate(("again", "again2"), 1):  # run only when a figure was left standing in the try before
+                g[f"noise_{more}"] = node("RandomNoise", noise_seed=seed + 1000 * t)
+                for n in ("sample", "decode", "small"):
+                    g[f"{n}_{more}"] = {**one[n], "inputs": dict(one[n]["inputs"])}
+                g[f"sample_{more}"]["inputs"]["noise"] = [f"noise_{more}", 0]
+                g[f"decode_{more}"]["inputs"]["samples"] = [f"sample_{more}", 0]
+                g[f"small_{more}"]["inputs"]["image"] = [f"decode_{more}", 0]
+                g["best"]["inputs"][more] = [f"small_{more}", 0]
+            last = ["best", 0]
+    if after:
+        lay("after", after)
+    g["save"] = node("SaveImage", images=last, filename_prefix=prefix)
+    return g
+
+
+POSED = ("h3_refs", "h3_refs_fast", "h3_control", "h3_clip", "h3_vae")
+POSED_FRAME = 19  # of 22: everybody holds the pose, and the end of a clip is a little worse
+
+
+def posed(whole, prompt, images, skeleton, width, height, seed, prefix, things=None, after=None):
+    """Everybody at once with MiniMax H3 and its pose ControlNet: 22 frames in which the people only settle into their pose, and one of them is the picture.
+    prompt: in the form H3 knows from its training, <image1> is the place. skeleton: see skeleton.py. The control ends early, so H3 paints skin and cloth on its own;
+    much stronger than this, or up to the last step, burns the skin."""
+    full = dict(width=width, height=height, left=0, top=0, right=width, bottom=height)
+    g = {
+        "whole": node("LoadImage", image=whole),
+        "image1": node("ImageScale", image=["whole", 0], upscale_method="lanczos", width=width, height=height, crop="center"),
+        "unet": node("UNETLoader", unet_name=MODELS["h3_refs"], weight_dtype="default"),
+        "fast": node("LoraLoaderModelOnly", model=["unet", 0], lora_name=MODELS["h3_refs_fast"], strength_model=1.0),
+        "shift": node("MiniMaxH3SigmaShift", model=["fast", 0], shift_video=12.0, shift_audio=3.0),
+        "clip": node("CLIPLoader", clip_name=MODELS["h3_clip"], type="minimax", device="default"),
+        "vae": node("VAELoader", vae_name=MODELS["h3_vae"]),
+        "patch": node("ModelPatchLoader", name=MODELS["h3_control"]),
+        "skeleton": node("AnyStudioSkeleton", people=skeleton, width=width, height=height),
+        "control": node("MiniMaxH3FunControlNetApply", model=["shift", 0], model_patch=["patch", 0], vae=["vae", 0], strength=1.2, start_percent=0.0, end_percent=.6, control_video=["skeleton", 0]),
+        "text": node("MiniMaxH3ReferenceToVideo", clip=["clip", 0], vae=["vae", 0], prompt=_named(prompt, lambda n: f"<Picture {n}>"), width=width, height=height, length=22, ref_image_size="match"),
+        "noise": node("RandomNoise", noise_seed=seed),
+        "sampler": node("KSamplerSelect", sampler_name="euler"),
+        "sigmas": node("BasicScheduler", model=["control", 0], scheduler="simple", steps=8, denoise=1),
+        "guider": node("BasicGuider", model=["control", 0], conditioning=["text", 0]),
+        "sample": node("SamplerCustomAdvanced", noise=["noise", 0], guider=["guider", 0], sampler=["sampler", 0], sigmas=["sigmas", 0], latent_image=["text", 1]),
+        "decode": node("VAEDecode", samples=["sample", 0], vae=["vae", 0]),
+        "result": node("ImageFromBatch", image=["decode", 0], batch_index=POSED_FRAME, length=1),
+    }
+    last = ["result", 0]
+    if things:
+        g["things"] = node("LoadImage", image=things)
+        g["with_things"] = node("AnyStudioPart", image=["image1", 0], figure=["things", 0], around=["things", 1], **full)
+    g["text"]["inputs"]["ref_images.ref_image_0"] = ["with_things" if things else "image1", 0]
+    for i, name in enumerate(images[:8], 2):
+        g[f"image{i}"] = node("LoadImage", image=name)
+        g["text"]["inputs"][f"ref_images.ref_image_{i - 1}"] = [f"image{i}", 0]
+    if after:
+        g["after"] = node("LoadImage", image=after)
+        g["with_after"] = node("AnyStudioPart", image=last, figure=["after", 0], around=["after", 1], **full)
+        last = ["with_after", 0]
+    g["save"] = node("SaveImage", images=last, filename_prefix=prefix)
+    return g
+
+
+def where(question, image, marked=None):
+    """Asks the vision model where people would stand in a place, or, with a second picture in which their spots are marked, what is around them."""
+    g = {
+        "frame": node("LoadImage", image=image),
+        "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
+        "ask": {"class_type": "TextGenerateV2", "inputs": {"clip": ["clip", 0], "prompt": question, "max_length": 700, "sampling_mode": "off", "images.image1": ["frame", 0]}},
+        "said": node("AnyStudioSaid", answer=["ask", 0]),
+    }
+    if marked:
+        g["marked"] = node("LoadImage", image=marked)
+        g["ask"]["inputs"]["images.image2"] = ["marked", 0]
+    return g
+
+
+def pose(text, seed):
+    """A pose in words becomes joints: a picture of somebody in that pose, and the 3D body model reads it."""
+    prompt = (f"Full-body photo of one person alone in an empty light grey studio with a plain floor. The pose: {text} The whole body from head to feet is in the picture with room around it, "
+              "seen a little from the side at chest height. Tight plain clothes, bare arms, so both arms, both hands and both legs are clearly seen. Things the pose needs, like a seat, are plain grey boxes. No other people, no text.")
+    g = picture(prompt, [], 1024, 1024, seed, "")
+    g.pop("save")
+    whole = '[{"type":"person","name":"pose","box":[0,0,1000,1000]},{"type":"place","name":"studio"}]'
+    for name in ("depth", "space", "fov", "body", "pose", "found", "boxes"):
+        g[name] = extract("", [""])[name]
+    g["space"]["inputs"]["image"] = g["pose"]["inputs"]["image"] = g["boxes"]["inputs"]["image"] = ["color", 0]
+    g["color"] = node("SplitImageWithAlpha", image=["decode", 0])  # the 3D models take no transparency
+    g["boxes"]["inputs"]["answer"] = g["found"]["inputs"]["answer"] = whole
+    return g
+
+
 def picture_models(files, nodes):
-    """The picture models this computer can run. files(folder) lists file names."""
-    have = {f for folder in ("diffusion_models", "loras", "text_encoders", "vae") for f in files(folder)}
+    """The picture models this computer can run. files(folder) lists file names. posed: the H3 pose ControlNet is there too."""
+    have = {f for folder in ("diffusion_models", "loras", "text_encoders", "vae", "model_patches") for f in files(folder)}
     needs = {"klein": "Flux3PDDLoader", "pimage": "PH3ImageConditioning", "qwen": "TextEncodeQwenImage21"}
-    return [{"id": k, "name": name} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
+    posed = "MiniMaxH3FunControlNetApply" in nodes and all(MODELS[p] in have for p in POSED)
+    return [{"id": k, "name": name, "posed": k == "pimage" and posed} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
 
 
 def extract(question, images):

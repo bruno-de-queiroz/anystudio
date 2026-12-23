@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import av
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 RATE = 48000
 
@@ -14,6 +14,18 @@ RATE = 48000
 def png(color=(120, 90, 60), size=(160, 90)):
     out = io.BytesIO()
     Image.new("RGB", size, color).save(out, "PNG")
+    return out.getvalue()
+
+
+def sheet(skin=(200, 150, 120), dress=(60, 60, 140)):
+    """A character sheet: front, side and back, on a plain light background."""
+    im = Image.new("RGB", (672, 384), (225, 225, 224))
+    d = ImageDraw.Draw(im)
+    for x, w in ((112, 60), (336, 34), (560, 60)):
+        d.rectangle((x - w / 2, 90, x + w / 2, 350), fill=dress)
+        d.ellipse((x - 24, 40, x + 24, 96), fill=skin)
+    out = io.BytesIO()
+    im.save(out, "PNG")
     return out.getvalue()
 
 

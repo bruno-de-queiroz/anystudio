@@ -14,7 +14,7 @@ def graphs(pack):
 def whole(graph):
     assert not broken(graph)
     used = {v[0] for n in graph.values() for v in n["inputs"].values() if isinstance(v, list)}
-    ends = {"SaveImage", "SaveVideo", "AnyStudioFound"}
+    ends = {"SaveImage", "SaveVideo", "AnyStudioFound", "AnyStudioSaid"}
     assert not [k for k, n in graph.items() if k not in used and n["class_type"] not in ends], "every part is used"
     return graph
 
@@ -51,6 +51,10 @@ def test_only_installed_picture_models_are_offered(graphs):
     assert offered(everything, nodes - {"Flux3PDDLoader"}) == ["qwen", "pimage"]
     assert offered([f for f in everything if f != graphs.MODELS["klein_vae"]], nodes) == ["qwen", "pimage"]
     assert offered([], nodes) == []
+    posed = lambda files, nodes: [m["id"] for m in graphs.picture_models(lambda folder: files, nodes) if m["posed"]]
+    assert posed(everything, nodes) == [], "ComfyUI is too old for the ControlNet"
+    assert posed(everything, nodes | {"MiniMaxH3FunControlNetApply"}) == ["pimage"]
+    assert posed([f for f in everything if f != graphs.MODELS["h3_control"]], nodes | {"MiniMaxH3FunControlNetApply"}) == []
 
 
 def test_reading_a_picture(graphs):
@@ -106,3 +110,80 @@ def test_the_readme_names_every_model_file(graphs):
     with open(os.path.join(ROOT, "README.md"), encoding="utf8") as f:
         text = f.read()
     assert [f for f in graphs.MODELS.values() if f.removesuffix(".safetensors") not in text] == []
+
+
+def test_the_empty_place_from_another_camera(graphs):
+    turned = whole(graphs.room(["view.png", "place.png"], 1376, 736, 5, "x/room", True))
+    assert [turned[k]["inputs"]["image"] for k in ("image1", "image2")] == ["place.png", "view.png"], "AnyAngle wants the good picture first"
+    assert turned["fast"]["inputs"]["model"] == ["angle", 0]
+    plain = whole(graphs.room(["view.png", "place.png"], 1376, 736, 5, "x/room", False))
+    assert plain["image1"]["inputs"]["image"] == "view.png" and "angle" not in plain and "Repair <image1>" in plain["text"]["inputs"]["prompt"]
+
+
+def test_people_are_painted_one_after_the_other(graphs):
+    one = {"prompt": "<image1> and <image2>", "images": ["mara.png"], "figure": "figure.png", "size": (1024, 1024), "part": (10, 20, 410, 420), "box": (.1, .1, .9, 1)}
+    for model in graphs.PICTURE:
+        g = whole(graphs.people("place.png", [one, {**one, "images": ["ben.png", "hat.png"], "figure": None, "part": (500, 0, 900, 400)}], 1376, 736, 5, "x/picture", model))
+        kinds = [n["class_type"] for n in g.values()]
+        assert kinds.count("UNETLoader") == kinds.count("VAELoader") == kinds.count("CLIPLoader") == 1, "the model is loaded once"
+        assert g["image1"]["inputs"]["image"] == ["fit", 0] and g["image1"]["inputs"]["figure"] == ["figure", 0] and g["image1"]["inputs"]["right"] == 410
+        assert g["image1_1"]["inputs"]["image"] == ["paste", 0] == g["paste_1"]["inputs"]["image"], "the second one sees the first"
+        assert "figure" not in g["image1_1"]["inputs"] and g["image3_1"]["inputs"]["image"] == "hat.png"
+        assert g["save"]["inputs"]["images"] == ["paste_1", 0]
+        for t in ("again", "again2"):  # when the figure is left standing: other noise, stronger words, the same models and pictures
+            end = g["paste"]["inputs"][t][0]
+            assert end.endswith("_" + t) and g[f"text_{t}"]["inputs"]["prompt" if "prompt" in g["text"]["inputs"] else "text"].count("must be gone") == 1
+            noise = "noise" if f"noise_{t}" in g else "sample"
+            assert g[f"{noise}_{t}"]["inputs"] != g[noise]["inputs"]
+        assert "again" not in g["paste_1"]["inputs"], "no figure, nothing to be left"
+        g = whole(graphs.people("place.png", [one, {**one, "part": (500, 0, 900, 400)}], 1000, 500, 5, "x/picture", model, {"prompt": "one picture"}))
+        assert g["save"]["inputs"]["images"] == ["settle", 0] and g["settle"]["inputs"]["image"] == ["fit", 0], "the place stays as it was"
+        assert g["image1_blend"]["inputs"]["image"] == ["paste_1", 0] and g["text_blend"]["inputs"]["prompt"] == "one picture"
+        assert g["settle"]["inputs"]["boxes"] == "0.0500,0.1200,0.3700,0.8400;0.5400,0.0800,0.8600,0.8000"
+        assert [n["class_type"] for n in g.values()].count("UNETLoader") == (1 if model == "qwen" else 2)
+
+
+def test_where_people_stand(graphs, pack):
+    text = pack.look.where([("Mara", "a woman, 165 cm tall")], "Mara cooks.", [("stand", "Stand"), ("work", "Work at a table")])
+    assert "- Mara (a woman, 165 cm tall)" in text and '"Mara cooks."' in text and '"work" (work at a table)' in text and '[{"name"' in text
+    assert whole(graphs.where(text, "place.png"))["ask"]["inputs"]["prompt"] == text
+
+
+def test_what_is_around_people(graphs, pack):
+    text = pack.look.spots(3, [2], [3])
+    assert "numbered from 1 to 3" in text and text.count('"where"') == 3 and "Number 2 is on the far side" in text and "Number 1 is" not in text and "Number 3 is on the floor" in text
+    g = whole(graphs.where(text, "place.png", "marked.png"))
+    assert g["ask"]["inputs"]["images.image2"] == ["marked", 0] and g["marked"]["inputs"]["image"] == "marked.png"
+
+
+def test_a_pose_from_words(graphs):
+    g = graphs.pose("She waves.", 5)
+    assert not broken(g) and "She waves." in g["text"]["inputs"]["prompt"] and g["sample"]["inputs"]["seed"] == 5
+    assert "save" not in g and "SaveImage" not in {n["class_type"] for n in g.values()}, "the picture is only read"
+    assert g["pose"]["inputs"]["image"] == g["space"]["inputs"]["image"] == ["color", 0]
+
+
+def test_h3_paints_everybody_at_once(graphs):
+    g = whole(graphs.together("place.png", "<image1> and <image2>", ["mara.png"], 1376, 736, 5, "x/picture", things="lamp.png", figure="figure.png", after="ring.png"))
+    assert g["with_things"]["inputs"]["image"] == ["fit", 0] and g["with_figure"]["inputs"]["image"] == ["with_things", 0] == g["best"]["inputs"]["image"]
+    assert g["image1"]["inputs"]["image"] == ["with_figure", 0] and g["image2"]["inputs"]["image"] == "mara.png"
+    assert g["with_after"]["inputs"]["image"] == ["best", 0] and g["save"]["inputs"]["images"] == ["with_after", 0], "tiny things are laid in last"
+    assert [n["class_type"] for n in g.values()].count("UNETLoader") == 1
+    noises = {g[g[f"sample{t}"]["inputs"]["noise"][0]]["inputs"]["noise_seed"] for t in ("", "_again", "_again2")}
+    assert len(noises) == 3 and g["best"]["inputs"]["again2"] == ["small_again2", 0]
+    g = whole(graphs.together("place.png", "a", [], 1376, 736, 5, "x/picture", things="lamp.png"))
+    assert "best" not in g and g["save"]["inputs"]["images"] == ["small", 0]
+    g = whole(graphs.together("place.png", "a", [], 1376, 736, 5, "x/picture", after="ring.png"))
+    assert "sample" not in g and g["with_after"]["inputs"]["image"] == ["fit", 0], "nothing for the model to do"
+
+
+def test_h3_follows_poses_with_its_controlnet(graphs):
+    g = whole(graphs.posed("place.png", "<image1>, <image2>, <image3>", ["mara.png", "ada.png"], "[]", 1376, 736, 5, "x/picture", things="lamp.png", after="ring.png"))
+    text = g["text"]["inputs"]
+    assert text["prompt"] == "<Picture 1>, <Picture 2>, <Picture 3>" and g["noise"]["inputs"]["noise_seed"] == 5
+    assert [text[f"ref_images.ref_image_{i}"] for i in range(3)] == [["with_things", 0], ["image2", 0], ["image3", 0]]
+    assert g["control"]["inputs"]["control_video"] == ["skeleton", 0] and g["skeleton"]["inputs"]["people"] == "[]"
+    assert graphs.h3_length(text["length"] / graphs.FPS) == text["length"] > g["result"]["inputs"]["batch_index"]
+    assert g["with_after"]["inputs"]["image"] == ["result", 0] and g["save"]["inputs"]["images"] == ["with_after", 0]
+    g = whole(graphs.posed("place.png", "a", [], "[]", 1376, 736, 5, "x/picture"))
+    assert g["text"]["inputs"]["ref_images.ref_image_0"] == ["image1", 0] and g["save"]["inputs"]["images"] == ["result", 0]

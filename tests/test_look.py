@@ -1,7 +1,10 @@
 """From what the models saw in a picture to names, figures, a camera and a plain 3D room. The room here is made up, so the right answers are known."""
+import base64
+import io
 import json
 
 import numpy as np
+from PIL import Image
 import pytest
 
 import made
@@ -139,3 +142,22 @@ def test_the_node_with_two_people_starts_with_the_bigger_one(pack):
     items = json.loads(pack.AnyStudioFound().found(answer, pose, space)["ui"]["storyboard"][0])["items"]
     middle = {i["n"]: np.mean(i["fig"], 0) for i in items}
     assert abs(middle["Near"][0]) < .1 < abs(middle["Far"][0])
+
+
+def test_fixed_parts_inside_the_place_are_found(look):
+    text = '[{"type":"place","name":"flat","box":[0,0,1000,1000],"fixed":[{"type":"furniture","name":"sofa","box":[380,730,999,999]}]}]'
+    assert look.fixed(text)[0][::2] == ("furniture", "sofa") and [i["n"] for i in look.read(text)] == ["flat"]
+
+
+def test_the_fine_surface_of_a_place(look):
+    points = np.zeros((90, 160, 3))
+    ys, xs = np.mgrid[0:90, 0:160]
+    points[..., 0], points[..., 1], points[..., 2] = (xs - 80) / 50, (ys - 45) / 50, 3
+    points[0, 0] = np.inf
+    points[0, 159] = [30, -20, 90]
+    png = Image.open(io.BytesIO(base64.b64decode(look.shape(points, (np.eye(3), np.array([0, -1.2, 0]))))))
+    a = np.asarray(png).astype(int)
+    assert a.shape == (90, 480, 3) and a[0, 0, 2] == 0 and a[45, 80, 2] == 255
+    x, y, z = ((a[45, 80 + 160 * k, 0] * 256 + a[45, 80 + 160 * k, 1] - 32768) / 1000 for k in range(3))
+    assert (x, y, z) == (0, 1.2, -3), "metres, above the floor"
+    assert abs(a[0, 159 + 320, 0] * 256 + a[0, 159 + 320, 1] - 32768) < 25000, "what is far outside a window comes closer"

@@ -264,16 +264,24 @@ def drag(page, target, by, start=(.5, .5)):
     page.mouse.up()
 
 
-def test_dragging_the_camera_in_the_view_and_on_the_plan(studio):
+def test_a_frame_without_a_background_has_the_same_camera(studio, comfy):
     page, _ = studio.open(three(), FILES)
     card(page, 1).click()
     page.click("#insp [data-a=utab][data-t=cam]")
-    drag(page, page.locator(".cv canvas"), (-60, 20))
+    page.wait_for_function("fi(1).stage && !fi(1).stage.n")
+    assert page.locator(".cp, [data-bare], [data-a=matchPic]").count() == 0, "one mode, no small map"
+    assert not page.evaluate("fi(1).stage.mine || blockedSet(fi(1))"), "opening it changes nothing in the picture"
+    drag(page, page.locator(".cv canvas"), (-60, 20), (.1, .15))
     turned = page.evaluate("fi(1).cam")
-    assert (turned["yaw"], turned["pitch"], turned["dist"]) == (30, 14, 5.2)
-    drag(page, page.locator(".cp .map button.me"), (0, -25))
-    moved = page.evaluate("fi(1).cam")
-    assert moved["dist"] < 5.2 and moved["pitch"] == 14 and saved(page)["frames"][0]["cam"] == moved
+    assert turned["yaw"] == 18 and turned["pitch"] == 14 and saved(page)["frames"][0]["cam"] == turned
+    page.click('[data-a=stagePick][data-k="Mara"]')
+    page.fill("#posein", "crouch")
+    page.press("#posein", "Enter")
+    f = page.evaluate("fi(1)")
+    assert f["stage"]["who"]["Mara"]["ps"] == "crouch" and f["figs"][0]["n"] == "Mara" and max(p[1] for p in f["figs"][0]["j"]) < 1.2
+    page.evaluate("fi(1).ask = 'Mara hides.'; A.gen(); null")
+    page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
+    assert "/camera/blocks-" in comfy.made("picture")[-1]["image1"]["inputs"]["image"], "the picture follows the pose"
 
 
 def test_a_drawing_with_a_note_reaches_h3_as_words(studio):
@@ -562,11 +570,75 @@ def test_a_background_on_a_floor_plan(studio, comfy, tmp_path):
     page.evaluate("view('Flat')")
     shown = page.locator(".mfrom").inner_text()
     assert all(w in shown for w in ("Evening", "Floor plan", "Only colours and materials", "dining table", "Qwen")), shown
-    page.click("[data-a=remake]")
+    page.click("[data-a=editA]")
     page.wait_for_function("C?.room")
-    assert page.input_value("[data-ck=n]") == "Flat 2" and page.input_value("[data-ck=wear]") == "Evening" and page.input_value('[data-rb="0"]') == "dining table"
+    assert page.input_value("[data-ck=n]") == "Flat" and page.locator("[data-ck=n]").get_attribute("readonly") is not None and page.input_value("[data-ck=wear]") == "Evening" and page.input_value('[data-rb="0"]') == "dining table"
     page.evaluate("C.room.boxes[0].n = 'desk'")
     assert saved(page)["assets"][-1]["made"]["room"]["boxes"][0]["n"] == "dining table", "the first one keeps its values"
+
+
+def test_a_changed_asset_is_changed_in_the_whole_film(studio, comfy):
+    data, files = placed()
+    page, _ = studio.open(data, files)
+    in_place(page)
+    page.evaluate("""() => {const f = fi(1); f.img = 'frames/frame-1.png'; (f.made ??= {})[f.img] = picSig(f); for (const g of frames) film.renders[ownKey(g)] = 'clips/p.mp4'; for (const c of clips()) film.renders[heldKey(c)] = 'clips/a.mp4'; film.last = {key: 'x', file: 'film.mp4'}; draw()}""")
+    assert page.evaluate("[isOld(fi(1)), !!rendered(clipOf(fi(1))), !!pvFile(fi(1))]") == [False, True, True]
+    page.evaluate("view('Lamp')")
+    page.click("[data-a=editA]")
+    assert page.input_value("[data-ck=n]") == "Lamp" and page.locator("#dlg", has_text="Edit Lamp").count()
+    page.fill("[data-ck=look]", "A green lamp")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C?.sheet && C.sheet != 'props/lamp.png' && !C.busy")
+    page.click("[data-a=saveC]")
+    page.wait_for_function("ast('Lamp').i != 'props/lamp.png'")
+    assert "green lamp" in comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
+    lamp = next(a for a in saved(page)["assets"] if a["n"] == "Lamp")
+    assert [v["i"] for v in lamp["vers"]] == ["props/lamp.png", lamp["i"]] and lamp["look"] == "A green lamp."
+    gone = "isOld(fi(1)) && !rendered(clipOf(fi(1))) && !pvFile(fi(1)) && !film.last"
+    assert page.evaluate(gone)
+    page.evaluate("A.undel()")
+    assert page.evaluate("ast('Lamp').i == 'props/lamp.png' && !isOld(fi(1)) && !!rendered(clipOf(fi(1))) && !!pvFile(fi(1)) && !!film.last && !ast('Lamp').vers")
+    # a version can be chosen again
+    page.evaluate("setVersion('Lamp', {i: 'characters/mara/sheet.png', look: 'Other'}); view('Lamp')")
+    page.click("[data-a=useV][data-n='0']")
+    assert page.evaluate("ast('Lamp').i") == "props/lamp.png" and page.evaluate("ast('Lamp').vers.length") == 2
+
+
+def test_another_view_of_a_prop_is_painted(studio, comfy):
+    page, _ = studio.open(*placed())
+    page.evaluate("view('Lamp')")
+    assert not page.locator("[data-vadd]").count(), "nothing to upload"
+    for n, name in enumerate(("From the side", "From the back", "From above"), 1):
+        page.click("[data-a=vNew]")
+        page.wait_for_function("n => ast('Lamp').vs?.length == n && !jobs.length", arg=n)
+        assert page.evaluate("ast('Lamp').vs.at(-1).n") == name
+        sent = comfy.made("picture")[-1]
+        assert sent["image1"]["inputs"]["image"].endswith("props/lamp.png") and "very same object" in sent["text"]["inputs"]["prompt"]
+    assert not page.locator("[data-a=vNew]").count(), "four pictures are the most"
+    seen = page.evaluate("""() => {const c = n => ({width: 40, height: 80, n}); ast('Lamp').vs.forEach(v => cuts[v.i] = [c(v.n)]); cuts['props/lamp.png'] = [c('own')]; const a = ast('Lamp'), p = {x: 0, y: 0, z: 0, t: 0, h: .4};
+        return [[0, .5, 3], [3, .5, 0], [-3, .5, 0], [0, .5, -3], [0, 3, .5]].map(e => {const s = propCut(a, p, {e}); return [s.c.n, s.flip]})}""")
+    assert seen == [["own", False], ["From the side", True], ["From the side", False], ["From the back", False], ["From above", False]]
+
+
+def test_a_dragged_joint_stays_human(studio):
+    page, _ = studio.open(*placed())
+    far = page.evaluate("Object.values(POSES).map(([, , J]) => Math.max(...human(J).map((q, i) => V3.len(V3.sub(q, J[i])))))")
+    assert max(far) < .04, "the poses of the app are possible"
+    arm = page.evaluate("""() => {const J = POSES.stand[2].map(q => [...q]); J[3] = [-.25, 1.3, -.25]; J[4] = [-.25, 1.04, -.25]; const o = human(J), again = human(o); return {hand: V3.len(V3.sub(o[4], J[4])), moved: V3.len(V3.sub(o[3], J[3])), twice: V3.len(V3.sub(again[3], o[3]))}}""")
+    assert arm["hand"] < .01 and arm["moved"] > .08 and arm["twice"] < .01
+    knee = page.evaluate("() => {const J = POSES.stand[2].map(q => [...q]); J[9] = [-.11, .5, -.25]; J[10] = [-.11, .15, 0]; return human(J)[9][2]}")
+    assert knee > -.12, "a knee does not bend backwards"
+
+
+def test_the_seed_is_kept_for_the_whole_film(studio, comfy):
+    page, _ = studio.open(three(), FILES)
+    card(page, 1).click()
+    assert page.input_value("[data-seed]") == str(page.evaluate("SEED"))
+    page.fill("[data-seed]", "77")
+    page.keyboard.press("Tab")
+    page.evaluate("fi(1).ask = 'Mara waits.'; A.gen(); null")
+    page.wait_for_function("!jobs.length && fi(1).img == 'frames/frame-1.png'")
+    assert '77' in str([n["inputs"].get("seed", n["inputs"].get("noise_seed")) for n in comfy.made("picture")[-1].values()]) and saved(page)["film"]["seed"] == 77
 
 
 def test_an_older_character_shows_its_description(studio, comfy):
@@ -575,6 +647,224 @@ def test_an_older_character_shows_its_description(studio, comfy):
     page, _ = studio.open(data, FILES)
     page.evaluate("n => view(n)", data["assets"][0]["n"])
     assert "Red <b>hair</b>" in page.locator(".mfrom").inner_text() and "Coat" in page.locator(".mfrom").inner_text()
+
+
+def placed():
+    """Mara and a lamp in a room that has a picture. They belong to the film, not to the frame."""
+    data = three()
+    data["film"]["refs"] = ["Mara", "Lamp"]
+    data["frames"][0].update(chars=[], ask="Mara is cooking.", cam={"yaw": 30, "pitch": 12, "dist": 4, "lens": 35})
+    data["scenes"][0]["d"]["art"] = {"set": "Flat"}
+    data["assets"] = [{"t": "Character", "n": "Mara", "i": "characters/mara/sheet.png", "look": "Brown hair, 165 cm tall"},
+                      {"t": "Prop", "n": "Lamp", "i": "props/lamp.png"}, {"t": "Background", "n": "Flat", "i": "backgrounds/flat.png"}]
+    return data, {**FILES, "characters/mara/sheet.png": made.sheet(), "props/lamp.png": made.png(), "backgrounds/flat.png": made.png(size=(1376, 736))}
+
+
+def in_place(page):
+    """Opens the camera of frame 1 and waits until everybody stands in the real place."""
+    card(page, 1).click()
+    page.click("[data-a=utab][data-t=cam]")
+    page.wait_for_function("staged(fi(1)) && !jobs.length && fi(1).stage.who.Mara?.said && cuts['props/lamp.png'] !== null && pics['backgrounds/flat.png'] && shapes[staged(fi(1)).room.shape]")
+
+
+def pull(page, start, end):
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(*end, steps=4)
+    page.mouse.up()
+
+
+def test_the_real_place_is_the_normal_camera(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    who = page.evaluate("fi(1).stage.who")
+    assert list(who) == ["Mara"] and who["Mara"]["h"] == 1.65, "characters come by themselves, a prop when you place it"
+    assert who["Mara"]["ps"] == "work", "the pose that fits the text"
+    asked = len(comfy.jobs)
+    page.evaluate("fi(1).ask = 'Mara runs.'; stageAuto(fi(1)); null")
+    assert page.evaluate("fi(1).stage.who") == who and len(comfy.jobs) == asked, "after that nobody moves by themselves"
+
+    # drag her over the floor, the empty view to turn the camera, and with Shift to slide it
+    page.evaluate("(() => {const f = fi(1); f.cam = {yaw: 0, pitch: 12, dist: 4, lens: 24, ty: 1}; Object.assign(f.stage.who.Mara, {x: 0, z: 0, t: 0, ps: 'stand'}); f.stage.sel = ''; camDone(f)})()")
+    b = page.locator(".cv canvas").bounding_box()
+    at = lambda x, y: (b["x"] + b["width"] * x, b["y"] + b["height"] * y)
+    pull(page, at(.5, .5), at(.6, .5))
+    page.keyboard.down("Shift")
+    pull(page, at(.1, .2), at(.2, .2))
+    page.keyboard.up("Shift")
+    f = page.evaluate("fi(1)")
+    assert f["stage"]["who"]["Mara"]["x"] > .3 and abs(f["stage"]["who"]["Mara"]["z"]) < .1
+    assert f["cam"]["yaw"] == 0 and f["cam"]["tx"] < -.2, "slid, not turned"
+    pull(page, at(.1, .2), at(.2, .2))
+    assert page.evaluate("fi(1).cam.yaw") != 0
+
+    # a pose from the list, then a hand by hand
+    page.evaluate("(() => {const f = fi(1); f.cam = {yaw: 0, pitch: 5, dist: 3, lens: 24, ty: 1}; Object.assign(f.stage.who.Mara, {x: 0, z: 0, t: 0}); f.stage.sel = 'Mara'; camDone(f)})()")
+    page.fill("#posein", "Crouch")
+    page.press("#posein", "Enter")
+    assert page.evaluate("poseSays(fi(1).stage.who.Mara)").startswith("crouches low")
+    page.fill("#posein", "stand")
+    page.click("[data-pose] button")
+    b = page.locator(".cv canvas").bounding_box()
+    x, y = page.evaluate("(() => {const q = gripsOf(fi(1), 1000, 1000 / AR()).find(q => q.n == 'Left hand'); return [q.x / 1000, q.y * AR() / 1000]})()")
+    pull(page, at(x, y), at(x + .05, y - .45))
+    mara = page.evaluate("fi(1).stage.who.Mara")
+    assert mara["j"][7][1] > 1.6 and mara["j"][4] == [-.24, .88, .06] and mara["x"] == 0, "only this arm moved"
+    assert page.evaluate("poseSays(fi(1).stage.who.Mara)") == "stands, with the left arm raised"
+
+    # after that a click moves nothing, and dragging the body does not make her jump
+    b = page.locator(".cv canvas").bounding_box()
+    body = page.evaluate("(() => {const g = gripsOf(fi(1), 1000, 1000 / AR()), y = n => g.find(q => q.n == n).y, q = g.find(q => q.n == 'Hips'); return [q.x / 1000, (y('Chest') * .45 + y('Hips') * .55) * AR() / 1000]})()")
+    page.mouse.click(*at(*body))
+    page.mouse.move(*at(.9, .9))
+    assert page.evaluate("fi(1).stage.who.Mara") == mara, "a click"
+    drag_by = 12
+    x, y = at(*body)
+    pull(page, (x, y), (x + drag_by, y))
+    moved = page.evaluate("fi(1).stage.who.Mara")
+    assert 0 < moved["x"] < .25 and abs(moved["z"]) < .05 and moved["j"] == mara["j"], "only as far as the mouse"
+
+    # the point on the face turns the head and nothing else
+    x, y = page.evaluate("(() => {const q = gripsOf(fi(1), 1000, 1000 / AR()).find(q => q.n == 'Head'); return [q.x / 1000, q.y * AR() / 1000]})()")
+    x, y = at(x, y)
+    pull(page, (x, y), (x + 40, y + 6))
+    j = page.evaluate("fi(1).stage.who.Mara.j")
+    assert j[1:] == mara["j"][1:] and j[0][0] > .05 and j[0][1] < 1.52, "to the right of the picture, and down"
+    assert "The head is turned: Mara does not look at us but to the right edge" in page.evaluate("crews(fi(1))[0].text")
+
+    # the texture is the picture of the background, also when a model has already finished the place from this camera
+    assert page.evaluate("""async () => {
+        const f = fi(1), look = () => {const v = document.createElement('canvas'); v.width = 320; v.height = 180; drawStage(v, f); return v.toDataURL()}, was = look()
+        loadPic('frames/a.png'); while (!pics['frames/a.png']) await sleep(20)
+        f.stage.plate = {k: plateKey(f), i: 'frames/a.png'}
+        const now = look(); delete f.stage.plate; return now == was}""")
+
+    page.click('[data-a=stagePick][data-k="Lamp"]')
+    page.fill("[data-sth=y]", "80")
+    page.press("[data-sth=y]", "Tab")
+    page.click('[data-a=stageTurn][data-t="45"]')
+    page.click("[data-a=stageAim]")
+    f = page.evaluate("fi(1)")
+    assert f["stage"]["who"]["Lamp"]["y"] == .8 and f["cam"]["tx"] == f["stage"]["who"]["Lamp"]["x"]
+    page.click("[data-a=stageOut]")
+    assert list(page.evaluate("fi(1).stage.who")) == ["Mara"]
+
+    # only the look changes without the texture
+    was = page.evaluate("JSON.stringify([fi(1), picSig(fi(1))])")
+    look = "document.querySelector('.cv canvas').toDataURL()"
+    before = page.evaluate(look)
+    page.click("[data-bare]")
+    assert page.evaluate("film.bare") is True and page.evaluate(look) != before
+    assert page.evaluate("JSON.stringify([fi(1), picSig(fi(1))])") == was
+    page.click("[data-a=stageHome]")
+    assert page.evaluate("fi(1).cam.yaw == staged(fi(1)).room.cam.yaw && !fi(1).cam.tx")
+
+
+def test_a_pose_in_words(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.click('[data-a=stagePick][data-k="Mara"]')
+    page.fill("#posein", "ties her shoe")
+    page.press("#posein", "Enter")
+    page.wait_for_function("fi(1).stage.who.Mara.say == 'ties her shoe'")
+    graph = comfy.jobs[-1]
+    assert "ties her shoe." in graph["text"]["inputs"]["prompt"] and "save" not in graph
+    mara = page.evaluate("fi(1).stage.who.Mara")
+    assert len(mara["j"]) == 14 and min(p[1] for p in mara["j"]) == .08, "she stands on the floor"
+    assert "The pose in words: ties her shoe" in page.evaluate("crews(fi(1))[0].text")
+    count = len(comfy.jobs)
+    page.evaluate("setPose(fi(1), 'Mara', 'ties her shoe'); null")
+    assert len(comfy.jobs) == count, "the same words are not worked out twice"
+    page.evaluate("fi(1).stage.who.Mara.x = 1; setPose(fi(1), 'Mara', 'Kneel'); null")
+    assert page.evaluate("[fi(1).stage.who.Mara.ps, fi(1).stage.who.Mara.j ?? 0, fi(1).stage.who.Mara.say ?? 0]") == ["kneel", 0, 0]
+
+
+def test_the_height_belongs_to_the_character(studio):
+    data, files = placed()
+    data["frames"][1].update(chars=[], sc=1)
+    page, _ = studio.open(data, files)
+    in_place(page)
+    page.click('[data-a=stagePick][data-k="Mara"]')
+    page.fill("[data-sth=h]", "182")
+    page.press("[data-sth=h]", "Tab")
+    assert page.evaluate("[ast('Mara').tall, fi(1).stage.who.Mara.h]") == [1.82, 1.82]
+    page.evaluate("pk = {lv: 'frame', id: 2}; draw(); U.tab = 'cam'; draw()")
+    page.wait_for_function("fi(2).stage?.who.Mara && !jobs.length")
+    assert page.evaluate("fi(2).stage.who.Mara.h") == 1.82, "the next frame knows it"
+    page.evaluate("view(ast('Mara').k)")
+    page.fill("[data-tall]", "160")
+    page.press("[data-tall]", "Tab")
+    assert page.evaluate("[fi(1).stage.who.Mara.h, fi(2).stage.who.Mara.h]") == [1.6, 1.6]
+    assert saved(page)["assets"][0]["tall"] == 1.6
+
+
+def test_everybody_is_painted_apart_in_their_pose(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.evaluate("(() => {const f = fi(1); f.ask = \"Mara is cooking. The lamp glows.\"; f.cam = {yaw: 0, pitch: 12, dist: 4, lens: 24, ty: 1}; Object.assign(f.stage.who.Mara, {x: 0, z: 0, t: 90, ps: 'kneel'}); camDone(f)})()")
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
+    place, picture = comfy.made("picture")
+    assert "/camera/view-" in place["image2"]["inputs"]["image"] and place["image1"]["inputs"]["image"].endswith("backgrounds/flat.png")
+    assert "nobody is in it" in place["text"]["inputs"]["prompt"]
+    text, part = picture["text"]["inputs"]["prompt"], picture["image1"]["inputs"]
+    assert picture["whole"]["inputs"]["image"].endswith("camera/room.png") and "/camera/figure-" in picture["figure"]["inputs"]["image"]
+    assert 0 <= part["left"] < part["right"] <= 1376 and part["width"] % 16 == 0 and part["height"] % 16 == 0
+    assert "/camera/one-" in picture["image2"]["inputs"]["image"] and picture["image2"]["inputs"]["image"].endswith("-1.png"), "one person seen once, from the side the camera sees"
+    assert "Mara kneels on the floor" in text and "faces the right edge" in text and "Mara is cooking. The lamp glows." in text and "exactly one person" in text
+    assert picture["image3"]["inputs"]["image"].endswith("props/lamp.png"), "a thing that the sentence names"
+    last = picture["text_blend"]["inputs"]["prompt"]
+    assert picture["save"]["inputs"]["images"] == ["settle", 0] and "Mara, " in last and "kneels on the floor" in last and "soft shadows" in last
+    assert "pose comes only from the mannequin" in text and "decide what is in front" in text
+    assert not any(w in text + last for w in ("furniture", "window", "chest", "hides")), "the model judges the place by itself"
+    assert page.evaluate("!isOld(fi(1)) && !!staged(fi(1))"), "the picture does not change the stage it was made on"
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).vers.length == 3 || fi(1).vers.length == 2 && fi(1).img != 'frames/frame-1.png'")
+    assert len(comfy.made("picture")) == 3, "the finished place is used again"
+
+
+def test_from_the_camera_of_the_place_itself_one_step_is_enough(studio, comfy):
+    page, _ = studio.open(*placed())
+    page.evaluate("film.format = '1.85:1'")
+    card(page, 1).click()
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
+    assert len(comfy.made("picture")) == 1 and page.evaluate("!!staged(fi(1))"), "without opening the Camera tab"
+
+
+def test_who_does_what(studio):
+    page, _ = studio.open(*placed())
+    does = lambda ask, *names: page.evaluate("([a, n]) => n.map(deeds(a, n))", [ask, list(names)])
+    assert does("MARA cooks dinner and Ben is playing. Only one of each.", "Mara", "Ben") == ["MARA cooks dinner.", "Ben is playing."]
+    assert does("Mara hugs Ben. It rains.", "Mara", "Ben") == ["Mara hugs Ben. It rains."] * 2
+    assert does("Mara sits. Ben runs.", "Mara", "Ben") == ["Mara sits.", "Ben runs."]
+
+
+def test_a_pose_keeps_the_length_of_the_bones(studio):
+    page, _ = studio.open(*placed())
+    bad = page.evaluate("""() => {const B = [[2, 3], [3, 4], [5, 6], [6, 7], [8, 9], [9, 10], [11, 12], [12, 13]], L = J => B.map(([a, b]) => V3.len(V3.sub(J[a], J[b]))), bad = [];
+        for (const [k, [, , J]] of Object.entries(POSES)) for (const [i] of GRIPS.slice(1)) for (const T of [[.3, 1.2, .4], [-.5, .1, -.3]]) {
+            const o = moveJoint(J, i, T), a = L(J); if (o.flat().some(v => !isFinite(v)) || L(o).some((v, n) => Math.abs(v - a[n]) > .03)) bad.push([k, i])} return bad}""")
+    assert bad == []
+    words = page.evaluate("Object.fromEntries(Object.entries(POSES).map(([k, p]) => [k, poseWords(p[2]).split(/[ ,]/)[0]]))")
+    assert words == {"stand": "stands", "walk": "stands", "run": "stands", "work": "stands", "reach": "stands", "hold": "stands", "point": "stands", "cheer": "stands",
+                     "bend": "bends", "crouch": "crouches", "kneel": "kneels", "sit": "sits", "floor": "sits", "lie": "lies"}
+    same = page.evaluate("ownJoints(POSES.work[2].map(([x, y, z]) => [z + 2, y, -x + 1]))")
+    assert same[7] == pytest.approx([.1, 1.05, .42], abs=.03), "a pose from a picture is turned to the person's own front"
+
+
+def test_grey_figures_are_the_people_of_the_film(studio):
+    data = three()
+    figure = [[0, 1.6, 0]] * 13 + [[0, 0, 0]]
+    data["assets"] += [{"t": "Character", "n": "Ada", "i": "characters/ada.png", "look": "4 year old girl"}]
+    data["film"]["refs"] = ["Mara", "Ada"]
+    data["frames"][0].update(chars=[], figs=[{"n": "Mother", "j": figure}, {"n": "Child", "j": figure}])
+    page, _ = studio.open(data, {**FILES, "characters/ada.png": made.png()})
+    assert page.evaluate("figList(fi(1)).map(x => x.n)") == ["Mara", "Ada"]
+    text = page.evaluate("blockText(fi(1), '<image1>')")
+    assert "Mother" not in text and "exactly 2 people" in text and "window" not in text
+    tall = "t => tallOf({t: 'Character', look: t})"
+    assert [page.evaluate(tall, t) for t in ("mom of a 2 year old, 170cm tall", "mother of a 2 year old", "4 year old toddler", "a small boy", "1.82 m")] == [1.7, 1.7, 1.03, 1.2, 1.82]
 
 
 def test_zoom_into_the_picture_of_a_frame(studio, comfy):
@@ -615,7 +905,7 @@ def test_folders_and_files_in_the_assets_window(studio, tmp_path):
     page.fill("#rn", "Brass lamp")
     page.click("[data-a=newref]")
     page.click("[data-a=view][data-k='Brass lamp']")
-    page.set_input_files("[data-vadd]", str(tmp_path / "lamp.png"))
+    page.evaluate("addView('props/lights/brass-lamp.png', '')")
     page.locator("[data-vn='1']").fill("From above")
     page.locator("#mv").select_option(label="Backgrounds / Old room")
     page.wait_for_function("assets.at(-1).cat == 'Background'")
@@ -786,3 +1076,83 @@ def test_the_button_and_the_app_view_inside_comfyui(studio, new_film):
     app.locator("#fname").click()
     app.locator(f'[data-a=openFilm][data-id="{other}"]').click()
     page.wait_for_function("id => comfy.graph.nodes[0].widgets[0].value == id", arg=other)
+
+
+def test_h3_gets_the_whole_place_with_everybody_in_it(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.evaluate("(() => {const f = fi(1), w = f.stage.who; film.pm = 'pimage'; f.ask = 'Mara is cooking.'; f.cam = {yaw: 0, pitch: 12, dist: 4, lens: 24, ty: 1}; Object.assign(w.Mara, {x: 0, z: 0, t: 0, ps: 'stand'}); w.Lamp = {x: 1, y: 0, z: 0, t: 0, h: .6}; cuts['props/lamp.png'] = [Object.assign(document.createElement('canvas'), {width: 40, height: 80})]; camDone(f)})()")
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
+    g = comfy.made("picture")[-1]
+    text = g["text"]["inputs"]["prompt"]
+    assert "/camera/figure-" in g["figure"]["inputs"]["image"] and "/camera/things-" in g["things"]["inputs"]["image"] and "after" not in g and "paste" not in g
+    assert g["image2"]["inputs"]["image"].endswith("-c.png") and "The mannequin is Mara" in text
+    assert "Lamp" not in text, "what is laid into the place is never named: it would be painted twice"
+    assert "exactly one person" in text and "facing us" in text and "decide what is really in front" in text
+    assert page.evaluate("picAsk(fi(1)).startsWith('<image1> is a photo of a real place')"), "the app shows what is sent"
+    cast = lambda: page.evaluate("(() => {const c = castOf(fi(1)); return [c.P, c.big, c.small].map(L => L.map(q => q.a.n))})()")
+    page.evaluate("fi(1).stage.who.Lamp.h = .03; null")
+    assert cast() == [["Mara"], [], ["Lamp"]], "too small to survive being painted"
+
+
+def test_h3_follows_the_joints_of_everybody_when_its_controlnet_is_there(studio, comfy):
+    data, files = placed()
+    data["assets"].append({"t": "Character", "n": "Ada", "i": "characters/mara/sheet.png", "look": "4 year old girl, 100 cm tall"})
+    data["film"]["refs"].append("Ada")
+    page, _ = studio.open(data, files)
+    in_place(page)
+    page.evaluate("""(() => {const f = fi(1), w = f.stage.who; film.pm = 'pimage'; PM.find(m => m.id == 'pimage').posed = true; f.ask = 'Mara is cooking.'; f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1};
+        Object.assign(w.Mara, {x: 0, y: 0, z: .5, t: 0, h: 1.7, ps: 'stand'}); w.Ada = {...w.Mara, x: .9, t: 180, h: 1}; window.behind = hiddenBy; hiddenBy = () => new Set(); camDone(f)})()""")
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
+    g = comfy.made("picture")[-1]
+    text, people = g["text"]["inputs"]["prompt"], json.loads(g["skeleton"]["inputs"]["people"])
+    assert "figure" not in g and "mannequin" not in text, "H3 traced the grey figures"
+    assert len(people) == 2 and all(len(p["to"]) == len(p["from"]) == 18 for p in people)
+    tall = sorted(max(y for _, y in p["to"]) - min(y for _, y in p["to"]) for p in people)
+    assert .5 < tall[0] / tall[1] < .7, "the child keeps her size"
+    assert [p["hide"] for p in sorted(people, key=lambda p: p["to"][1][0])] == [[], [0, 14, 15]], "who looks away has no nose or eyes"
+    parts = ["subject_definitions:", "summary:", "retention_analysis:", "detailed_description:", "overall_soundscape:", "non_diegetic_music:"]
+    assert [text.index(p) for p in parts] == sorted(text.index(p) for p in parts)
+    assert "exactly 2 people" in text and "Mara is cooking." in text and "in the centre of the frame" in text and "seen from behind" in text
+    assert text.count("<Picture 2>") and text.count("<Picture 3>") and "<Picture 4>" not in text
+    assert page.evaluate("picAsk(fi(1)).startsWith('subject_definitions:')"), "the app shows what is sent"
+    hidden = page.evaluate("""() => {const f = fi(1), W = 1344, H = 768, see = () => {const L = castOf(f, W, H); return [skeletonOf(f, L.P, W, H).at(-1).hide, posedText(f, L, W, H).text]}, real = castOf(f).P.map(q => [q.a.n, [...behind(f, q, W, H)]]);
+        hiddenBy = () => new Set([8, 9, 10, 11, 12, 13]); const o = [...see(), Object.fromEntries(real)]; hiddenBy = () => new Set(); return o}""")
+    assert {8, 9, 10, 11, 12, 13} <= set(hidden[0]) and "only the upper body rises above the furniture" in hidden[1] and "half hidden behind furniture" in hidden[1] and "hidden" not in text
+    assert hidden[2]["Mara"] == [] and hidden[2]["Ada"], "the surface of the place is in front of Ada"
+    small = page.evaluate("""() => {const f = fi(1), w = f.stage.who; cuts['props/lamp.png'] = [Object.assign(document.createElement('canvas'), {width: 40, height: 80})]; const say = p => {w.Lamp = p; const L = castOf(f); return posedText(f, L, 1344, 768).text.split('\\n').find(x => x.startsWith('[Shot 1]'))};
+        const hand = toPlace(w.Mara)(jointsOf(w.Mara)[4]); return [say({x: hand[0], y: hand[1], z: hand[2], t: 0, h: .03}), say({x: -1, y: .8, z: .5, t: 0, h: .03}), say({x: -1, y: 0, z: .5, t: 0, h: .8})]}""")
+    assert "is at the hand of Mara" in small[0] and "lies about" in small[1] and "really stands about" in small[2]
+    assert "is on the floor, in the centre" in text and not [g for g in comfy.jobs if "marked" in g], "what is measured needs no vision model"
+    text = page.evaluate("""async () => {const f = fi(1), L = castOf(f, 1344, 768); hiddenBy = (f, q) => new Set(q.a.n == 'Mara' ? [9, 10, 12, 13] : []); await nameSpots(f, L.P, f.stage.plate.i, 1344, 768); return posedText(f, L, 1344, 768).text}""")
+    asked = [g for g in comfy.jobs if "marked" in g]
+    assert len(asked) == 1 and "/camera/spots-" in asked[0]["marked"]["inputs"]["image"] and asked[0]["frame"]["inputs"]["image"] == g["whole"]["inputs"]["image"]
+    assert "is between the wall and the table, in the centre" in text and "is on the floor, right" in text and "nowhere" not in text
+    moved = page.evaluate("""async () => {const f = fi(1), L = () => castOf(f, 1344, 768); w = f.stage.who; delete w.Lamp; const had = () => posedText(f, L(), 1344, 768).text.includes('between the wall'), o = [had()]; w.Mara.x += .3; o.push(had());
+        const real = api; api = async (u, b) => {if (u.includes('/spots/')) throw Error('no vision model'); return real(u, b)}; await nameSpots(f, L().P, 'backgrounds/flat.png', 1344, 768); api = real; return [...o, had(), jobs.length]}""")
+    among = page.evaluate("""() => {const f = fi(1), w = f.stage.who, say = (x, z) => {w.Ada.x = x; w.Ada.z = z; w.Mara.x = 0; const P = inOrder(castOf(f, 1344, 768).P); return amongUs(f, P, q => q.a.n, 1344, 768)}; return [say(.6, .5), say(1.4, -.6), say(-1.3, .5)]}""")
+    assert "Ada is to the right of Mara, directly beside each other" in among[0] and "The left third of the frame is empty" in among[0]
+    assert "Ada is behind and to the right of Mara, about 2 metres away." in among[1] and "Mara is to the right of Ada, about one and a half metres away. The right third" in among[2]
+    assert moved == [True, False, False, 0], "a spot is only named for where somebody is now, and a picture is made without it too"
+    refused = page.evaluate("""fetch('/anystudio/people/' + PID, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({place: 'backgrounds/room.png', width: 640, height: 480, seed: 1, model: 'pimage', whole: {prompt: 'a', images: [], skeleton: [{to: [], from: []}]}})}).then(async r => [r.status, await r.text()])""")
+    assert refused[0] >= 400 and "could not be read" in refused[1]
+
+
+def test_who_cannot_be_seen_is_not_asked_for(studio):
+    data, files = placed()
+    data["assets"].append({"t": "Character", "n": "Ada", "i": "characters/mara/sheet.png", "look": "4 year old girl, 100 cm tall"})
+    data["film"]["refs"].append("Ada")
+    page, _ = studio.open(data, files)
+    in_place(page)
+    who = lambda x, z: page.evaluate("""([x, z]) => {const f = fi(1), w = f.stage.who; f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1}; film.pm = 'pimage';
+        Object.assign(w.Mara, {x: 0, y: 0, z: .5, t: 0, h: 1.7, ps: 'stand'}); w.Ada = {x, y: 0, z, t: 0, h: 1, ps: 'stand'}; delete w.Ada.j; const c = castOf(f); return [c.P.map(q => q.a.n).sort(), wholeText(f, c).text]}""", [x, z])
+    names, text = who(.9, .5)
+    assert names == ["Ada", "Mara"] and "The big mannequin on the left is Mara" in text and "The small mannequin on the right is Ada" in text and "exactly 2 people" in text
+    names, text = who(0, -.5)
+    assert names == ["Mara"] and "exactly one person" in text
+    names, text = who(.3, 1.2)
+    assert "The mannequin in front is Ada" in text and "The mannequin behind is Mara" in text
+    bits = page.evaluate("""() => {const v = newLayer(200, 200), g = v.getContext('2d'); g.fillRect(20, 20, 80, 120); g.fillRect(150, 150, 12, 12); const d = mainPiece(v).getContext('2d'); return [[60, 80], [155, 155]].map(p => d.getImageData(...p, 1, 1).data[3])}""")
+    assert bits == [255, 0], "crumbs of a figure are not sent"

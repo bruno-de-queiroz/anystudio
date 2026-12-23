@@ -173,3 +173,6 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .rms{display:inline-flex;gap:2px;background:var(--field);border-radius:6px;padding:2px}.rms button{border:0;background:none;padding:4px 10px;font-size:13px;min-height:28px}.rms .on{background:var(--acc);color:var(--on)}
 /* a click on the picture of a frame opens it large */
 .zo{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:6px;background:none!important;cursor:zoom-in!important}.pic .zo svg.i{position:absolute;inset:5px 5px auto auto;width:18px;height:18px;box-sizing:content-box;padding:7px;border-radius:6px;background:#000b;color:#fff}.pic .zo:hover svg.i{background:var(--acc);color:var(--on)}.zo:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}.vw2 .film2{flex:none}[hidden]{display:none!important}
+.it.wide{width:100%;justify-content:center;margin-bottom:10px}.stg{display:grid;gap:8px;margin:10px 0 14px}.stg .row{flex-wrap:wrap;gap:6px 10px}.stg input{width:74px}.stg .it.on{border-color:var(--edge)}.stg .it.sl{border-color:var(--acc)}
+.stg .pose{flex-wrap:nowrap}.stg .pose input{flex:1;width:auto;min-width:0}.txs{gap:6px;white-space:nowrap;padding:0 8px;font-size:13px}
+.sd{flex:none;gap:6px;font-size:13px;color:var(--dim)}.sd input{width:76px}

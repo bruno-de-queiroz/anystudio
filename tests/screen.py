@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from comfy import ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ["app/app.js", "app/engine.js", "app/flow.js", "app/plan.js", "app/rooms.js", "web/anystudio.js"]
+FILES = ["app/app.js", "app/engine.js", "app/flow.js", "app/plan.js", "app/rooms.js", "app/poses.js", "app/stage.js", "web/anystudio.js"]
 PLACES = {"app": "/anystudio/app/", "web": "/extensions/comfyui-anystudio/"}
 ran = {}  # file: one flag for each character
 
