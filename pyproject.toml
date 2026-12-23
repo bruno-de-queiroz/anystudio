@@ -1,0 +1,17 @@
+[project]
+name = "comfyui-anystudio"
+version = "0.1.0"
+description = "Storyboard-first film making inside ComfyUI, with local models only: 3D cameras read from your pictures, floor plans, transitions, pacing curves and MiniMax H3 clips."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/bruno-de-queiroz/anystudio"
+
+[tool.comfy]
+PublisherId = ""
+DisplayName = "AnyStudio"
+Icon = "https://raw.githubusercontent.com/bruno-de-queiroz/anystudio/main/docs/icon.png"
+requires-comfyui = ">=0.49.3"

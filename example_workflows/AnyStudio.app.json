@@ -1,0 +1,65 @@
+{
+ "id": "6d0c2b1e-6a0e-4f4e-9a55-5b0a3f7f1c01",
+ "revision": 0,
+ "last_node_id": 1,
+ "last_link_id": 0,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "AnyStudio",
+   "pos": [
+    100,
+    100
+   ],
+   "size": [
+    320,
+    110
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "project",
+     "type": "STRING",
+     "widget": {
+      "name": "project"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "film",
+     "type": "VIDEO",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "AnyStudio"
+   },
+   "widgets_values": [
+    "",
+    ""
+   ]
+  }
+ ],
+ "links": [],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "linearMode": true,
+  "linearData": {
+   "inputs": [
+    [
+     1,
+     "open"
+    ]
+   ],
+   "outputs": [
+    1
+   ]
+  }
+ },
+ "version": 0.4
+}
