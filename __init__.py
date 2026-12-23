@@ -100,6 +100,24 @@ async def project_put(request):
         return web.json_response({"rev": store.save(request.match_info["id"], data)})
 
 
+def finished():
+    return os.path.join(folder_paths.get_output_directory(), "storyboard")
+
+
+@routes.get("/anystudio/project/{id}/contents")
+@api
+async def project_contents(request):
+    return web.json_response(await asyncio.to_thread(store.contents, request.match_info["id"], finished()))
+
+
+@routes.delete("/anystudio/project/{id}")
+@api
+async def project_delete(request):
+    async with lock, making:
+        await asyncio.to_thread(store.remove, request.match_info["id"], finished())
+    return web.json_response({})
+
+
 @routes.get("/anystudio/file/{id}/{path:.*}")
 @api
 async def project_file(request):

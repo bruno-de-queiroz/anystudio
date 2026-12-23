@@ -150,6 +150,47 @@ class Store:
             if name in have:
                 os.remove(self.path(project, name))
 
+    def folders(self, project, films):
+        """The film's own folder and, when there is one, the folder of its finished films. Links to other places are refused."""
+        out = [self.home(project)]
+        if os.path.isdir(os.path.join(films, project)):
+            out.append(os.path.join(films, project))
+        for full in out:
+            if os.path.normcase(os.path.realpath(full)) != os.path.normcase(os.path.join(os.path.realpath(os.path.dirname(full)), project)):
+                raise Refused("This film's folder is a link to another place, so it can't be deleted here")
+        return out
+
+    def contents(self, project, films):
+        """What deleting the film would take away."""
+        count = {"assets": 0, "clips": 0, "films": 0, "size": 0}
+        for n, folder in enumerate(self.folders(project, films)):
+            for at, _, files in os.walk(folder):
+                for name in files:
+                    kind = os.path.splitext(name)[1].lower()
+                    count["size"] += os.path.getsize(os.path.join(at, name))
+                    if n and re.fullmatch(re.escape(project) + r"-\d{8}-\d{6}\.mp4", name):
+                        count["films"] += 1
+                    elif not n and kind in VIDEOS:
+                        count["clips"] += 1
+                    elif not n and kind in IMAGES | SOUNDS and os.path.relpath(at, folder).split(os.sep)[0] not in ("camera", "grids"):
+                        count["assets"] += 1
+        return count
+
+    def remove(self, project, films):
+        """Delete a film with everything in it. All of it is set aside first, so a file in use stops this before anything is gone."""
+        aside = []
+        try:
+            for folder in self.folders(project, films):
+                away = os.path.join(os.path.dirname(folder), f".deleted-{project}-{time.time_ns()}")
+                os.rename(folder, away)
+                aside.append((folder, away))
+        except OSError as e:
+            for folder, away in aside:
+                os.rename(away, folder)
+            raise Refused("A file of this film is in use, so nothing was deleted. Close it and try again.", 409) from e
+        for _, away in aside:
+            shutil.rmtree(away, ignore_errors=True)
+
 
 def stamp():
     return time.strftime("%Y%m%d-%H%M%S")
