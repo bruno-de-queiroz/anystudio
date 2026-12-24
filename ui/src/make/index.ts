@@ -29,7 +29,7 @@ export interface Make {
   /** All views of a state again, after its words or size changed. */
   views(asset: Id, state: Id): Promise<void>;
   /** The short clip of one frame. */
-  preview(frame: number): Promise<void>;
+  preview(frame: number, knobs?: GenerateValues): Promise<void>;
   /** The clip that starts at this frame. */
   clip(frame: number, knobs?: GenerateValues): Promise<void>;
   /** Everything that is missing, then the film. */

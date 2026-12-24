@@ -1,5 +1,5 @@
 /** What lib/prompts/clip and lib/flow say about a film's clips, for Make, the header and the frame screen. */
-import { flowData } from '../components/organisms';
+import { flowData, type GenerateValues } from '../components/organisms';
 import { clipSummaries, flowKey, pluralize } from '../lib/flow';
 import {
   baseOf,
@@ -112,18 +112,21 @@ function retake(project: Project, frame: number, kind: 'preview' | 'clip'): Proj
   return { ...project, film: { ...project.film, takes: { ...p.film.takes, [key]: (p.film.takes[key] ?? 0) + 1 } } };
 }
 
+const chosen = <T extends object>(body: T, knobs?: GenerateValues) => {
+  const loras = knobs?.loras[knobs.model];
+  return { ...body, ...(knobs && !knobs.faces && { faces: [] }), ...(loras && { loras }) };
+};
+
 export const clipPrompts: Pick<Prompts, 'preview' | 'clip' | 'film' | 'plan' | 'retake'> = {
-  preview({ project }, frame) {
+  preview({ project }, frame, knobs) {
     const p = asClips(project);
     const { f } = frameAndClip(p, frame);
-    return { body: clipRequest(p, [f], 'preview'), frame, key: pvKey(p, f) };
+    return { body: chosen(clipRequest(p, [f], 'preview'), knobs), frame, key: pvKey(p, f) };
   },
   clip({ project }, frame, knobs) {
     const p = asClips(project);
     const { clip } = frameAndClip(p, frame);
-    const loras = knobs?.loras[knobs.model];
-    const body = { ...clipRequest(p, clip, 'clip'), ...(knobs && !knobs.faces && { faces: [] }), ...(loras && { loras }) };
-    return { body, frame: clip[0]!.id, key: heldKey(p, clip) };
+    return { body: chosen(clipRequest(p, clip, 'clip'), knobs), frame: clip[0]!.id, key: heldKey(p, clip) };
   },
   film: filmRequest,
   plan,

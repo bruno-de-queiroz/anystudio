@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Tabs, type DataProps, type Tab } from '../atoms';
 import { ROLES, type Place, type RoleId } from '../../model';
+import { useSelection, useSelectionActions } from '../../state';
 import { NoteFields } from './NoteFields';
 
 const TIPS: Record<Place['level'], string> = {
@@ -23,10 +24,16 @@ export interface NotesPanelProps extends DataProps {
 }
 
 export function NotesPanel({ at, look = 'column', label, extra, director, preview, footer, tab, onTab, className, ...rest }: NotesPanelProps) {
-  const [own, setOwn] = useState('director');
-  const open = tab ?? own;
-  const choose = (id: string) => (onTab ? onTab(id) : setOwn(id));
   const isRole = (id: string): id is RoleId => id in ROLES;
+  const last = useSelection((s) => s.role ?? 'director');
+  const { setRole } = useSelectionActions();
+  const [other, setOther] = useState<string>();
+  const open = tab ?? other ?? last;
+  const choose = (id: string) => {
+    if (isRole(id)) setRole(id);
+    if (onTab) onTab(id);
+    else setOther(isRole(id) ? undefined : id);
+  };
   const role = isRole(open) ? open : undefined;
   return (
     <section className={className} {...rest}>

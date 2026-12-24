@@ -12,7 +12,7 @@ const TEXT_LIMIT = 300;
 const CLIP = [{ id: 'clip', label: 'Clip', props: { 'data-a': 'clipT' } }];
 
 export const Notes = memo(function Notes({ id }: { id: number }) {
-  const [tab, setTab] = useState('director');
+  const [tab, setTab] = useState<string>();
   const make = useMake();
   const { fail } = useOverlayActions();
   return (

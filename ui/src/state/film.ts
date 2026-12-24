@@ -1,6 +1,7 @@
 /** The open film: one store, named actions, undo and saving. */
 import * as model from '../model';
-import type { AssetFields, Id, Place, Project, StateFields, View } from '../model';
+import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
+import type { Curve } from '../lib/flow';
 import type { Backend } from './backend';
 import * as edits from './edits';
 import { createHistory } from './history';
@@ -121,6 +122,31 @@ export function createFilm(backend: Backend) {
       change('Move frame', (p) => edits.reorder(p, 'frames', id, to, scene)),
     moveScene: (id: number, to: number) => change('Move scene', (p) => edits.reorder(p, 'scenes', id, to)),
     deleteScene: (id: number) => change('Delete scene', (p) => model.removeScene(p, id)),
+
+    /** Adds a frame before index `at`, or a copy of `from`. Returns its id. */
+    addFrame(scene: number, at: number, from?: Frame): number {
+      let id = 0;
+      change('Add frame', (p) => {
+        const made = edits.addFrame(p, scene, at, from);
+        id = made.id;
+        return made.project;
+      });
+      return id;
+    },
+    removeFrame: (id: number) => change('Delete frame', (p) => edits.removeFrame(p, id)),
+    addScene(at: number): number {
+      let id = 0;
+      change('Add scene', (p) => {
+        const made = edits.addScene(p, at);
+        id = made.id;
+        return made.project;
+      });
+      return id;
+    },
+    removeScene: (id: number) => change('Delete scene', (p) => edits.removeScene(p, id)),
+    /** The curves and frame lengths of a scene; `merge` makes a run of key presses one step. */
+    editFlow: (scene: number, curves: { pace?: Curve; speed?: Curve }, lengths?: number[], o?: ChangeOptions) =>
+      change('Edit flow', (p) => edits.editFlow(p, scene, curves, lengths), o),
 
     async open(id: Id) {
       if (!(await saver.settle())) throw new Error('This film is not saved yet. Try again when ComfyUI answers.');

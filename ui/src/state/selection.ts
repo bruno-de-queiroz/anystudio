@@ -1,5 +1,5 @@
 /** What is open. The router will drive it through `show`. */
-import type { Id } from '../model';
+import type { Id, RoleId } from '../model';
 import { createStore } from './store';
 
 export interface Selection {
@@ -10,13 +10,14 @@ export interface Selection {
   asset?: Id;
   state?: Id;
   tab?: string;
+  role?: RoleId;
 }
 
 export function createSelection(start: Selection = { film: null }) {
   const store = createStore<Selection>(start);
   /** Every key, so that what is left out is closed. */
   const show = (to: Selection) =>
-    store.set({ scene: undefined, frame: undefined, asset: undefined, state: undefined, tab: undefined, ...to });
+    store.set({ scene: undefined, frame: undefined, asset: undefined, state: undefined, tab: undefined, role: store.get().role, ...to });
   const film = () => store.get().film;
   const actions = {
     show,
@@ -29,6 +30,7 @@ export function createSelection(start: Selection = { film: null }) {
     openAsset: (asset: Id, state?: Id) => store.set({ asset, state }),
     closeAsset: () => store.set({ asset: undefined, state: undefined }),
     setTab: (tab: string) => store.set({ tab }),
+    setRole: (role: RoleId) => store.set({ role }),
   };
   return { store, actions };
 }

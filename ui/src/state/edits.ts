@@ -1,7 +1,8 @@
 /** The changes the model has no function for: plain fields, order, and a new picture. */
 import { move } from '../lib/shared';
 import { changeHolder, formatSize, updateAsset, updateState, updateView } from '../model';
-import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
+import type { AssetFields, Frame, Id, Place, Project, Scene, StateFields, View } from '../model';
+import { tidyFlow, type Curve } from '../lib/flow';
 
 /** The object with the fields set; undefined takes a field away. The same object when nothing differs. */
 export function patch<T extends object>(o: T, fields: Partial<T>): T {
@@ -102,5 +103,59 @@ export function addPicture(p: Project, frame: number, pic: Picture): Project {
         ...(gk && { gk: { i: file, k: gk } }),
       };
     }),
+  };
+}
+
+/** The fields that belong to one picture: a copy of a frame has none of them. */
+const PICTURE_FIELDS = ['img', 'vers', 'v', 'old', 'made', 'pf', 'seeds', 'gk', 'clip', 'takes', 'pv'];
+
+/** A new frame in a scene, before index `at` of the film. Given a frame, it is a copy without its pictures. */
+export function addFrame(p: Project, sc: number, at: number, from?: Frame): { project: Project; id: number } {
+  const id = p.nextId;
+  const base: Record<string, unknown> = from
+    ? { ...from }
+    : { links: [], ask: '', dur: 3 };
+  for (const k of PICTURE_FIELDS) delete base[k];
+  const frames = [...p.frames];
+  frames.splice(at, 0, { ...base, id, sc } as Frame);
+  return { project: { ...p, frames, nextId: id + 1 }, id };
+}
+
+export function removeFrame(p: Project, id: number): Project {
+  return p.frames.some((f) => f.id === id) ? { ...p, frames: p.frames.filter((f) => f.id !== id) } : p;
+}
+
+/** A new scene before index `at`. Its frames come after it; a film keeps at least one scene. */
+export function addScene(p: Project, at: number): { project: Project; id: number } {
+  const id = p.nextId;
+  const scenes = [...p.scenes];
+  scenes.splice(at, 0, { id, links: [] } as Scene);
+  return { project: { ...p, scenes, nextId: id + 1 }, id };
+}
+
+/** A scene and all its frames. */
+export function removeScene(p: Project, id: number): Project {
+  if (p.scenes.length < 2) return p;
+  return { ...p, scenes: p.scenes.filter((s) => s.id !== id), frames: p.frames.filter((f) => f.sc !== id) };
+}
+
+/**
+ * A scene's pacing and speed curves, and the lengths of its frames in order. A flat curve of two points is
+ * dropped, as the old flow did. Lengths are given only when the pacing changed them.
+ */
+export function editFlow(
+  p: Project,
+  sc: number,
+  curves: { pace?: Curve; speed?: Curve },
+  lengths?: number[],
+): Project {
+  const tidy = tidyFlow({ frames: [], ...curves });
+  let i = 0;
+  return {
+    ...p,
+    scenes: p.scenes.map((s) => (s.id === sc ? (patch(s, { pace: tidy.pace, speed: tidy.speed }) as Scene) : s)),
+    frames: lengths
+      ? p.frames.map((f) => (f.sc === sc ? { ...f, dur: lengths[i++] ?? f.dur } : f))
+      : p.frames,
   };
 }

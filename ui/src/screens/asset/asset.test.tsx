@@ -42,7 +42,6 @@ async function mount(node: ReactNode) {
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 });
 beforeEach(() => void (calls.length = 0));
 afterEach(() => {
