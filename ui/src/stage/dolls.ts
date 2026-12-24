@@ -25,8 +25,12 @@ export function dollsFor(store: ReadStore<FilmState>, frame: number) {
     if (!stage()) return;
     const now = figures();
     const log = logFor(kept.log, place(), now);
-    if (log.now === snapshotOf(now)) kept.log = log;
-    else kept.log = kept.quiet ? { ...log, now: snapshotOf(now) } : keepUndo(log, place(), now);
+    const shot = snapshotOf(now);
+    if (log.now === shot) kept.log = log;
+    else if (kept.quiet) kept.log = { ...log, now: shot };
+    // the film's own undo went back to the step before: that one is used up
+    else if (log.steps.at(-1) === shot) kept.log = { ...log, steps: log.steps.slice(0, -1), now: shot };
+    else kept.log = keepUndo(log, place(), now);
   }
 
   return {
