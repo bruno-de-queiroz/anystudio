@@ -16,7 +16,7 @@ export function SaveRow({ changed, again, busy, error, onSave, onDiscard, onUndo
       <p className="tw:m-0 tw:text-bad tw:empty:hidden" role="alert">
         {error}
       </p>
-      <div className="tw:flex tw:flex-wrap tw:gap-8 tw:empty:hidden">
+      <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-8 tw:empty:hidden">
         {changed && (
           <>
             <Button variant="go" disabled={busy} onClick={onSave} data-a="keepS">
