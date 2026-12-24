@@ -155,6 +155,22 @@ def test_the_small_drafts_of_before_are_still_good(app):
     assert not app.evaluate("rendered(clips()[0])")
 
 
+def test_a_still_camera_and_nobody_else(app):
+    firm = lambda set="": app.evaluate("""set => { const f = frames.at(-1); f.d = {...f.d, photo: {move: 'No camera movement'}}; f.end = null; f.chars = ['Mara']; f.action = 'Mara reads a letter.'; f.says = f.script = '';
+        eval(set); const b = clipReq([f]), key = keyOf([f]), r = firm([f], b); return {was: b.prompt, now: r.prompt, same: key == keyOf([f]), keys: b.keyframes.length} }""", set)
+    r = firm()
+    assert r["same"] and "No camera movement" in r["was"] and "No camera movement" not in r["now"] and "locked on a tripod" in r["now"]
+    assert "exactly one person" in r["now"] and "who stays in the picture. Nobody else" in r["now"]
+    assert "tripod" not in firm("f.d.photo.move = 'Slow push in'")["now"]
+    assert "tripod" in firm("f.action = 'Mara talks to a waiter.'")["now"] and "Nobody else" not in firm("f.action = 'Mara talks to a waiter.'")["now"], "the text brings in somebody"
+    leaves = firm("f.action = 'Mara leaves the room.'")["now"]
+    assert "exactly one person" in leaves and "stays in the picture" not in leaves
+    whip = app.evaluate("(() => { const f = fi(1); f.d = {...f.d, photo: {move: 'No camera movement'}}; return firm([f], clipReq([f])).prompt })()")
+    assert "tripod" not in whip, "its transition moves the camera"
+    two = firm("assets.push({t: 'Character', n: 'Ben', i: 'characters/mara/mara.png'}); f.chars = ['Mara', 'Ben']")["now"]
+    assert "exactly 2 people" in two and "each of them only once" in two
+
+
 def test_several_views_go_out_as_one_numbered_grid(app):
     app.evaluate("assets[0].vs = [{i: 'characters/mara/back.png', n: 'back view'}]")
     r = app.evaluate("clipReq(clips()[0])")
