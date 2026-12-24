@@ -1,4 +1,3 @@
-/** What can be added where the library stands: a new asset, a file, a folder. */
 import { memo, useState } from 'react';
 import { Button, ConfirmDialog, SectionHeader, TextField, UploadButton } from '../../components';
 import { addAsset, addFolder, assetsIn, CATEGORY, foldersOf, MADE, madeType, removeFolder, slug, type AssetType } from '../../model';
@@ -8,7 +7,6 @@ import type { Place } from './Tree';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A sound is kept as one, a file of a character's folder is something else that belongs to them. */
 export function typeOfFile(cat: AssetType, sound: boolean): AssetType | string {
   if (sound && cat !== 'Sound' && cat !== 'Character' && cat !== 'Other') return "Put sounds in Sounds, or in a character's folder.";
   if (!sound && cat === 'Sound') return 'This folder takes sound files.';

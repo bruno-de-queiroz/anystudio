@@ -7,12 +7,10 @@ export interface NumberFieldProps extends Omit<InputProps, 'onChange' | 'value'>
   unit: string;
   value: number | '';
   onChange: (value: number | '') => void;
-  /** In one line: label, number, unit. Else the unit stands in the label. */
   inline?: boolean;
 }
 
 export function NumberField({ label, unit, value, onChange, inline, className, ...rest }: NumberFieldProps) {
-  // what is being typed stays on screen until the field is left, also when it is no number yet
   const [typed, setTyped] = useState<string | null>(null);
   const input = (
     <Input

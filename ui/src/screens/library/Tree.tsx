@@ -1,4 +1,3 @@
-/** The types and, under the open one, its folders. */
 import { memo } from 'react';
 import { Button, cx } from '../../components';
 import { ASSET_TYPES, assetsIn, CATEGORY, categoryOf, foldersOf, type AssetType } from '../../model';
@@ -18,7 +17,6 @@ const Entry = ({ label, count, on, sub, onClick, ...rest }: { label: string; cou
 
 export const Tree = memo(({ cat, dir, onGo }: Place & { onGo: (to: Place) => void }) => {
   const counts = useFilm((s) => ASSET_TYPES.map((c) => s.project.assets.filter((a) => categoryOf(a) === c).length));
-  // each folder with its count, as one text so that other changes draw nothing
   const folders = useFilm((s) => foldersOf(s.project, cat).map((d) => JSON.stringify([d, assetsIn(s.project, cat, d).length])));
   return (
     <nav className="tw:overflow-auto tw:px-16 tw:py-14" aria-label="Folders" data-tree="">

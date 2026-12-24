@@ -1,4 +1,3 @@
-/** The folders of a type, or the files of a folder. */
 import { memo } from 'react';
 import { AssetGrid, AssetTile, Button } from '../../components';
 import { assetsIn, CATEGORY, foldersOf, type Asset, type Id } from '../../model';
@@ -26,7 +25,6 @@ const File = memo(({ id, onOpen, onDelete }: { id: Id; onOpen: (id: Id) => void;
 });
 
 const Folder = memo(({ cat, dir, onGo }: Place & { onGo: (to: Place) => void }) => {
-  // the first one with a picture stands for the folder
   const first = useFilm((s) => {
     const list = assetsIn(s.project, cat, dir);
     return (list.find((a) => a.states[0]!.views.length) ?? list[0])?.id;

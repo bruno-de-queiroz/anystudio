@@ -1,4 +1,3 @@
-/* Changes of the stage of frames, as pure functions of the film. Nothing here asks a model */
 import { ownJoints, type Joints } from '../lib/poses';
 import { flatFigures, putAll, type StageFigure, type Who } from '../lib/stage';
 import type { Project } from '../model';
@@ -7,24 +6,20 @@ import {
   type StageData, type StageFrame,
 } from './scene';
 
-/** The same project with fields of one frame changed. */
 export function setFrame(p: Project, id: number, fields: Partial<StageFrame>): Project {
   return { ...p, frames: p.frames.map((f) => (f.id === id ? { ...f, ...fields } : f)) };
 }
 
-/** In a plain room, what is set in the view is what the blocks for the picture model show. */
 function flat(stage: StageData, real: boolean): Partial<StageFrame> {
   return real ? { stage } : { stage: { ...stage, mine: 1 }, figs: flatFigures(stage.who) };
 }
 
-/** The fields after the figures changed; the picture no longer fits. */
 export function figureFields(p: Project, frame: number, who: Who, more: Partial<StageData> = {}): Partial<StageFrame> {
   const f = stageFrame(p, frame)!;
   const real = !!placeRoom(p, stageResolved(p, frame), f.stage?.n);
   return { ...flat({ ...f.stage!, ...more, who }, real), ...(f.img && { old: true }) };
 }
 
-/** A height belongs to the asset, so it is the same in every frame. The same project when all fit. */
 export function syncHeights(p: Project): Project {
   let out = p;
   for (const f of p.frames as StageFrame[]) {
@@ -45,14 +40,12 @@ export function syncHeights(p: Project): Project {
 
 const POSE_KEYS = ['ps', 'ph', 'j', 'say'] as const;
 
-/** A figure takes over the pose it had before. */
 function wearPose(figure: StageFigure, was: StageFigure | undefined): StageFigure {
   if (!was) return figure;
   const kept = Object.fromEntries(POSE_KEYS.filter((k) => was[k] != null).map((k) => [k, was[k]]));
   return { ...figure, ...kept };
 }
 
-/** Puts in every character who is not there and was not taken out. */
 function everybody(p: Project, frame: number, stage: StageData): Who {
   const cast = stageResolved(p, frame);
   const room = placeRoom(p, cast, stage.n);
@@ -69,7 +62,6 @@ function everybody(p: Project, frame: number, stage: StageData): Who {
   );
 }
 
-/** The figures that were read from the frame's own picture stand as they are in it. */
 function asInPicture(p: Project, frame: StageFrame, who: Who): Who {
   const out = { ...who };
   for (const [id, figure] of Object.entries(who)) {
@@ -89,7 +81,6 @@ function asInPicture(p: Project, frame: StageFrame, who: Who): Who {
   return out;
 }
 
-/** No background: a plain room, or the one read from the frame's picture. */
 function plainRoom(p: Project, frame: number): Project {
   const f = stageFrame(p, frame)!;
   const home = !f.stage?.n;
@@ -103,7 +94,6 @@ function plainRoom(p: Project, frame: number): Project {
   return setFrame(next, frame, { stage: { ...stage, who } });
 }
 
-/** The first figures of a new place. */
 export function begin(p: Project, frame: number): Project {
   const stage = stageFrame(p, frame)?.stage;
   if (!stage?.first) return p;
@@ -115,10 +105,6 @@ export function begin(p: Project, frame: number): Project {
   return setFrame(p, frame, { stage: { ...rest, who: dressed } });
 }
 
-/**
- * Brings the stage of a frame up to what the frame links to: its place, and somebody new in it.
- * `plain`: the shape of the background cannot be read. The same project when nothing is to do.
- */
 export function arrange(p: Project, frame: number, plain = false): Project {
   const f = stageFrame(p, frame);
   if (!f) return p;

@@ -1,4 +1,3 @@
-/* Each role writes notes for the film, a scene or one frame. A frame uses its own note, then the scene's, then the film's. */
 import type { Level } from './types';
 
 type Fields = [key: string, label: string][];
@@ -31,5 +30,4 @@ export const ROLES: Record<RoleId, { n: string } & Record<Level, Fields>> = {
   },
 };
 
-/** How much fits in one note. */
 export const NOTE_LIMIT: Record<Level, number> = { film: 100, scene: 160, frame: 120 };

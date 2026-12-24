@@ -1,4 +1,3 @@
-/* What the video model gets for the clip of this frame, and how much of it there may be. */
 import { memo, useMemo, useState } from 'react';
 import { useFilm } from '../../state';
 import { useMore } from './more';

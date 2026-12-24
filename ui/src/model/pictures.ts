@@ -1,9 +1,7 @@
-/* The pictures of the frames: their versions, and which files nothing uses any more. */
 import type { Frame, Project } from './project';
 
 export const versionsOf = (f: Frame): string[] => (f.vers as string[] | undefined) ?? (f.img ? [f.img as string] : []);
 
-/** Every picture of the film: of the frames and of the assets. */
 export function projectPictures(p: Project): string[] {
   const frames = p.frames.flatMap(versionsOf);
   const assets = p.assets
@@ -12,7 +10,6 @@ export function projectPictures(p: Project): string[] {
   return [...new Set([...frames, ...assets].filter(Boolean))];
 }
 
-/** Takes versions out of one frame, with what was noted about them. The one in use gives way to its neighbour. */
 export function removeFrameVersions(p: Project, frame: number, files: string[]): Project {
   return {
     ...p,
@@ -34,7 +31,6 @@ export function removeFrameVersions(p: Project, frame: number, files: string[]):
   };
 }
 
-/** Of these files, those that nothing in the film names. */
 export function unusedFiles(p: Project, files: string[]): string[] {
   const rest = JSON.stringify(p, (k, v) => (k === 'with' ? undefined : v));
   return files.filter((i) => !rest.includes(JSON.stringify(i)));

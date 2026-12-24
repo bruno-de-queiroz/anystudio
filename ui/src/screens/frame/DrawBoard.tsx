@@ -1,4 +1,3 @@
-/* One drawing, large: draw with a drag, click a line to write what it means, drag a picked one to move it. */
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button, IconButton, TextArea } from '../../components';
 import { useFileSrc, useFilmActions } from '../../state';
@@ -7,7 +6,6 @@ import { box, guess, hit, INK, says } from './ink';
 import { Marks } from './Marks';
 
 type Point = [number, number];
-/* strokes that follow each other this closely are one drawing */
 const JOIN_MS = 900;
 const ASK_MS = 800;
 
@@ -27,7 +25,6 @@ export function DrawBoard({ id, drawing, number, aspect, onDone }: Props) {
   const [ink, setInk] = useState('red');
   const [picked, setPicked] = useState('');
   const [hidden, setHidden] = useState(false);
-  /** The drawings while the pointer is down; the film gets them when it is let go. */
   const [live, setLive] = useState<Mark[] | null>(null);
   const last = useRef({ id: '', t: 0, timer: 0 });
   useEffect(() => () => clearTimeout(last.current.timer), []);
@@ -86,7 +83,6 @@ export function DrawBoard({ id, drawing, number, aspect, onDone }: Props) {
       film.endStep();
       save(next);
       if (moving) return;
-      // a pause after a stroke asks what it means
       last.current = { id: own, t: Date.now(), timer: window.setTimeout(() => setPicked(own), ASK_MS) };
     };
     el.addEventListener('pointermove', move);

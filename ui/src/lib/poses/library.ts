@@ -1,18 +1,13 @@
-/* The pose library: 14 ready poses, each with a name, the words for the picture model and the
-   joints in the figure's own measures (about 1.70 m, facing +z, standing at 0, 0; the person's right is -x). */
 import type { Joints, Vec3 } from './types';
 
-/* A pose set in words is read by the picture model and back into joints; these are the names in the list */
 export interface PoseDef {
   name: string;
   words: string;
   joints: Joints;
 }
 
-/* The same joints mirrored to the person's left: x changes sign */
 const mirror = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
 
-/* The standing figure, from which the poses move a few joints */
 const NOSE_UP: Vec3 = [0, 1.58, 0.11];
 const NECK_UP: Vec3 = [0, 1.42, 0];
 const SHOULDER_UP: Vec3 = [-0.19, 1.4, 0];
@@ -40,7 +35,6 @@ interface LeftOverrides {
   leftAnkle?: Vec3;
 }
 
-/* Builds the 14 joints. The left side is the mirror of the right, unless a pose gives it */
 function buildJoints(right: RightSide, left: LeftOverrides = {}): Joints {
   return [
     right.nose,
@@ -60,8 +54,6 @@ function buildJoints(right: RightSide, left: LeftOverrides = {}): Joints {
   ];
 }
 
-/* The figure stays straight and the words say how somebody stands: MiniMax H3 follows an outline closely,
-   and a figure with a tilted hip and wide elbows got ghost shoulders */
 export const POSE_LIBRARY = {
   stand: {
     name: 'Stand',
@@ -204,7 +196,6 @@ export type PoseKey = keyof typeof POSE_LIBRARY;
 
 export const POSE_KEYS = Object.keys(POSE_LIBRARY) as PoseKey[];
 
-/* The pose of a figure that has none, or an unknown one, is the standing pose */
 export const DEFAULT_POSE: PoseKey = 'stand';
 
 export function poseOf(key: string | undefined): PoseDef {
@@ -215,7 +206,6 @@ export function isPoseKey(key: string | undefined): key is PoseKey {
   return key !== undefined && Object.prototype.hasOwnProperty.call(POSE_LIBRARY, key);
 }
 
-/* The default figure of the room drawing, before any pose is set: the joints of 1.70 m, not the library */
 export const DEFAULT_FIGURE_JOINTS: Joints = [
   [0.02, 1.37, 0.27], [0.02, 1.17, 0.12], [-0.22, 1.05, 0.1], [-0.27, 0.62, 0.2], [-0.2, 0.1, 0.32],
   [0.22, 1.05, 0.1], [0.52, 0.97, 0.05], [0.41, 1.3, 0.24], [-0.12, 0.48, -0.1], [-0.33, 0.12, 0.22],

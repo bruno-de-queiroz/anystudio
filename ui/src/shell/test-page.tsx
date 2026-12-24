@@ -1,4 +1,3 @@
-/** The page on a server in memory, for the tests of the shell. Call usePage() once in a test file. */
 import { createMemoryHistory } from '@tanstack/react-router';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -26,7 +25,6 @@ const storage = {
 export const $ = <T extends Element = HTMLElement>(q: string) => document.querySelector<T>(q)!;
 export const text = () => document.body.textContent;
 export const settle = (ms = 30) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
-/** Waits, with React drawing, until the check passes. */
 export async function until(check: () => void, ms = 4000) {
   const end = Date.now() + ms;
   for (;;) {

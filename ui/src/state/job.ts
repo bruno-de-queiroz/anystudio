@@ -1,26 +1,19 @@
-/** What a job is, and how the app speaks of it. */
 export type JobKind = 'pic' | 'look' | 'place' | 'room' | 'where' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
-  /** Ours, from before the prompt has an id. */
   uid: string;
   kind: JobKind;
-  /** The prompt id, once it is queued. */
   id?: string;
-  /** The frame id. Named as in the stored jobs of the old app. */
   f?: number | string;
   key?: string;
   pv?: boolean;
-  /** ComfyUI runs it. */
   on?: boolean;
   finishing?: boolean;
-  /** The number of sampler parts. */
   n?: number;
   says?: string;
   [key: string]: unknown;
 }
 
-/** The job a frame shows. `clipStart` is the first frame of its clip. */
 export function jobOf(jobs: Job[], frame: number, clip?: 'pv' | 'film', clipStart = frame): Job | undefined {
   const mine = (kinds: JobKind[]) => jobs.find((j) => kinds.includes(j.kind) && j.f === frame);
   return (
@@ -32,10 +25,8 @@ export function jobOf(jobs: Job[], frame: number, clip?: 'pv' | 'film', clipStar
 
 const SHOWN = ['uid', 'kind', 'pv', 'on', 'finishing', 'says', 'auto'];
 
-/** Nothing on screen differs: the prompt id and the like are not shown. */
 export const sameShown = (a: Job | undefined, b: Job | undefined) => a === b || (!!a && !!b && SHOWN.every((k) => a[k] === b[k]));
 
-/** Changes only when a job starts or finishes its steps, never with a tick. The percent is drawn apart. */
 export function saysJob(j: Job): string {
   if (j.finishing) return 'Finishing';
   const words: Partial<Record<JobKind, string>> = {

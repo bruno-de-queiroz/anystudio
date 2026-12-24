@@ -1,4 +1,3 @@
-/** Inside FilmProvider and OverlayProvider: jobs belong to the open film and report their errors as toasts. */
 import { createContext, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
 import type { Id, Project } from '../model';
 import type { Backend, HistoryEntry } from './backend';
@@ -12,7 +11,6 @@ import { useOverlayActions } from './OverlayProvider';
 import { paintProgress } from './progress';
 import { useStoreValue } from './store';
 
-/** What a finished job works with. The film is the one the job was started in. */
 export interface FinishContext {
   id: Id;
   film: FilmActions;
@@ -21,7 +19,6 @@ export interface FinishContext {
   jobs: JobActions;
 }
 
-/** What a finished job does with the film. What it gives back is what `start` resolves to. */
 export type Finish = (job: Job, entry: HistoryEntry, context: FinishContext) => unknown;
 
 const Context = createContext<ReturnType<typeof createJobs> | null>(null);
@@ -44,7 +41,6 @@ function only(film: FilmActions, id: string | null, now: () => string | null): F
 interface Props {
   backend: Backend;
   storage?: Storage;
-  /** Taken once, when the page starts. */
   finish: Finish;
   children: ReactNode;
 }

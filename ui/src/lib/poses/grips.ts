@@ -1,10 +1,8 @@
-/* Where the user can take hold of a figure in the picture: the points that can be dragged */
 import { jointsOf, placeFigure } from './figure';
 import { midpoint } from './vectors';
 import { lensOf } from './camera';
 import { JOINT, type Camera, type Figure, type JointIndex } from './types';
 
-/* A point is only taken when it is in front of the camera by more than this (metres) */
 const MIN_DEPTH = 0.15;
 
 export interface GripDef {
@@ -12,10 +10,8 @@ export interface GripDef {
   label: string;
 }
 
-/* The hips are not a joint: they are the middle of the two hip joints. They reuse the index of the right hip */
 export const HIPS_INDEX: JointIndex = JOINT.rightHip;
 
-/* The points that can be taken, with the names the interface shows. The hips reuse index 8 */
 export const GRIPS: GripDef[] = [
   { index: JOINT.nose, label: 'Head' },
   { index: JOINT.neck, label: 'Chest' },
@@ -39,7 +35,6 @@ export interface Grip {
   depth: number;
 }
 
-/* The grips of the chosen figure in the view. Only a character can be moved by hand */
 export function gripsOf(
   person: Figure | undefined,
   selectedIsCharacter: boolean,

@@ -9,7 +9,6 @@ export interface CheckboxProps extends DataProps {
   'aria-label'?: string;
 }
 
-/** The box alone; a label around it names it. */
 export function Checkbox({ checked, onChange, ...rest }: CheckboxProps) {
   return (
     <Base

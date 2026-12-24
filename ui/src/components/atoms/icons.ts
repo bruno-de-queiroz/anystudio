@@ -1,4 +1,3 @@
-/* The line drawings of the app, the same paths as IC in app/app.js. A test keeps them equal. */
 export const ICONS = {
   dice: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7.250 8h1.500M15.250 8h1.500M11.250 12h1.500M7.250 16h1.500M15.250 16h1.500',
   sweep: 'M3 6h11M6 6V4h5v2M4.500 6l1 14h6l1-14M16 10h5M16 14h5M16 18h3',

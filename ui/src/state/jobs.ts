@@ -1,4 +1,3 @@
-/** Starting, following and stopping jobs, as send, follow, watchJob and stopRun in engine.js. */
 import type { Id } from '../model';
 import type { Backend, HistoryEntry, ProgressEvent } from './backend';
 import { failedText, type Job } from './job';
@@ -12,14 +11,11 @@ export type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeIt
 export interface JobsOptions {
   backend: Backend;
   storage?: Storage;
-  /** Takes the result into the film. What it gives back is what `start` resolves to. */
   finish(job: Job, entry: HistoryEntry): Promise<unknown> | unknown;
-  /** For jobs nobody waits for, after a reload. */
   failed(error: unknown): void;
 }
 
 const keyOf = (film: Id) => `storyboard.jobs.${film}`;
-/** These have no place to put a result after a reload. */
 const passing = (j: Job) => j.kind === 'sheet' || j.f === 'place';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,7 +23,6 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   const store = createStore<{ jobs: Job[] }>({ jobs: [] });
   const progress = createProgress();
   let film: Id | null = null;
-  /** Counts film changes, so that old followers end. */
   let era = 0;
   let count = 0;
 
@@ -47,7 +42,6 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     keep();
   };
 
-  /** Resolves to undefined when the job was stopped or the film closed. */
   async function follow(uid: string, prompt: string): Promise<unknown> {
     const mine = era;
     const gone = () => mine !== era || !find(uid);
@@ -72,7 +66,6 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       if (entry.status.status_str !== 'success') {
         drop(uid);
         const error = entry.status.messages.find((m) => m[0] === 'execution_error')?.[1];
-        // no error: somebody interrupted it
         if (!error) return undefined;
         throw new Error(failedText(job, error.exception_message));
       }
@@ -104,16 +97,13 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   const storedOf = (id: Id): Job[] => JSON.parse(storage?.getItem(keyOf(id)) || '[]');
 
   const actions = {
-    /** The jobs as they are now; screens read them with useJobs. */
     list: () => store.get().jobs as readonly Job[],
-    /** `graph` builds what is queued; the job shows as waiting meanwhile. */
     async start(spec: Partial<Job> & Pick<Job, 'kind'>, graph: () => unknown): Promise<unknown> {
       const uid = newUid();
       const mine = era;
       store.set({ jobs: [...list(), { ...spec, uid, id: undefined }] });
       try {
         const prompt = await backend.send(await graph());
-        // stopped or closed while it was being built
         if (mine !== era || !find(uid)) {
           await backend.cancel([prompt]);
           return undefined;
@@ -138,7 +128,6 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       keep();
       await cancel(all);
     },
-    /** Stops what a film still has in the queue, whether it is open or not. */
     async stopFilm(id: Id) {
       if (id === film) return actions.stopAll();
       await cancel(storedOf(id));
@@ -150,7 +139,6 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     store,
     progress,
     actions,
-    /** Takes up the jobs that the film still had. Its queue entries go on when it is closed. */
     openFilm(id: Id | null) {
       if (id === film) return;
       film = id;
@@ -160,7 +148,6 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       for (const j of list()) follow(j.uid, j.id!).catch(failed);
     },
     listen: () => backend.onProgress(progressed),
-    /** Ends every follower without touching the queue. */
     close() {
       film = null;
       era++;

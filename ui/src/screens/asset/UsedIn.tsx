@@ -1,4 +1,3 @@
-/** The frames that show an asset, under the state they use, where it can be changed. */
 import { memo } from 'react';
 import { Button, SectionHeader, StateSelect } from '../../components';
 import { framesUsing, type Id } from '../../model';

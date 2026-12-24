@@ -1,0 +1,16 @@
+import type { GenerateValues } from '../../components/organisms';
+import type { ViewDraft } from '../../make';
+import type { Film } from '../../make/tools';
+import type { Id, Project } from '../../model';
+import type { ModelInfo, PictureRequest, SceneFacts } from './picture';
+
+export type Wanted = { frame: number; knobs: GenerateValues } | { asset: Id; state: Id; draft: ViewDraft };
+
+export interface Drawn {
+  scene?: SceneFacts;
+  models?: ModelInfo[];
+  project?: Project;
+  fill(request: PictureRequest): Promise<PictureRequest>;
+}
+
+export type Draw = (film: Film, wanted: Wanted) => Promise<Drawn>;

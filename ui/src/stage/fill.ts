@@ -1,7 +1,3 @@
-/*
- * Gives a picture request its pictures: every '@...' name of it is drawn from the stage, uploaded and replaced
- * by the file, under the names the old app used. Each one is drawn once until something it shows changes.
- */
 import {
   drawRoom, hash, nodePictures, onePicture, studioPose,
   type Blocked, type NodePictures, type StageScene, type TurnMode,
@@ -12,7 +8,6 @@ import { resolve, type Id, type Project } from '../model';
 import { png, srcIn, type StageContext } from './context';
 import { sceneOfFrame, stageFrame, stageResolved, wallsOf, START_CAMERA } from './scene';
 
-/** The parts of a picture request that can name pictures which are drawn first. */
 export interface Drawn {
   images?: (string | { grid: string[] })[];
   place?: string;
@@ -24,7 +19,6 @@ export interface Drawn {
 
 export type FillContext = Pick<StageContext, 'id' | 'project' | 'api' | 'resources'>;
 
-/** The tiles of a picture, shuffled: a model takes the colours from it and cannot copy the place. */
 function paintSamples(picture: HTMLImageElement): HTMLCanvasElement {
   const n = 6;
   const tile = 160;
@@ -56,7 +50,6 @@ export function createFiller() {
   const uploads = new Cache<Promise<string>>(64);
   const drawings = new Cache<Promise<NodePictures>>(4);
 
-  /* a failed try is not kept */
   function once<T>(box: Cache<Promise<T>>, key: string, make: () => Promise<T>): Promise<T> {
     const known = box.get(key);
     if (known) return known;
@@ -67,16 +60,15 @@ export function createFiller() {
 
   const send = (ctx: FillContext, name: string, canvas: () => HTMLCanvasElement | Promise<HTMLCanvasElement>) =>
     once(uploads, `${ctx.id} ${name}`, async () => ctx.api.upload(ctx.id, 'camera', await png(await canvas()), name, true));
-  /* named by what is in it */
   const sendDrawn = (ctx: FillContext, kind: string, canvas: HTMLCanvasElement) =>
     send(ctx, `${kind}-${hash(canvas.toDataURL())}.png`, () => canvas);
 
   const origin = (p: Project, file: string) => (p.film as { moved?: Record<string, string> }).moved?.[file] || file;
 
-  /** One person, seen once: cut from the sheet for the side the camera sees. */
-  async function one(ctx: FillContext, frame: number, asset: Id, side: number, left: boolean): Promise<string> {
+  async function one(ctx: FillContext, frame: number | undefined, asset: Id, side: number, left: boolean): Promise<string> {
     const p = ctx.project();
-    const r = stageResolved(p, frame).find((x) => x.asset.id === asset) ?? resolve(p, { level: 'film' }).find((x) => x.asset.id === asset);
+    const here = frame === undefined ? [] : stageResolved(p, frame);
+    const r = here.find((x) => x.asset.id === asset) ?? resolve(p, { level: 'film' }).find((x) => x.asset.id === asset);
     const view = r?.views[0] ?? p.assets.find((a) => a.id === asset)?.states[0]?.views[0];
     if (!view?.i) throw new Error('A person of this frame has no picture yet.');
     if (p.assets.find((a) => a.id === asset)?.t !== 'Character' || view.multi === '') return view.i;
@@ -88,7 +80,6 @@ export function createFiller() {
     return send(ctx, name, () => onePicture(cuts[k]!, flip));
   }
 
-  /** A plain room with its blocked figures, for the frames whose camera has no real place. */
   function blocks(ctx: FillContext, frame: number): Promise<string> {
     const p = ctx.project();
     const f = stageFrame(p, frame)!;
@@ -110,12 +101,23 @@ export function createFiller() {
     return once(drawings, key, () => nodePictures(scene, ctx.resources, { width, height }));
   }
 
-  /** `place`: the file of the place from the frame's camera, asked for only when the request names it. */
-  async function fill<T extends Drawn>(ctx: FillContext, frame: number, body: T, place: () => Promise<string>): Promise<T> {
-    const drawn = () => pictures(ctx, sceneOfFrame(ctx.project(), frame, srcIn(ctx.api, ctx.id)), body.width, body.height);
+  async function fill<T extends Drawn>(
+    ctx: FillContext,
+    frame: number | undefined,
+    body: T,
+    place: () => Promise<string>,
+    extra: Record<string, () => Promise<string>> = {},
+  ): Promise<T> {
+    const at = () => {
+      if (frame === undefined) throw new Error('This picture can only be drawn for a frame.');
+      return frame;
+    };
+    const drawn = () => pictures(ctx, sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id)), body.width, body.height);
     const file = async (name: string): Promise<string> => {
+      if (extra[name]) return extra[name]();
+      if (name === '@plan') throw new Error('A floor plan cannot be drawn yet.');
       if (name === '@stage' || name === '@plate') return place();
-      if (name === '@view') return blocks(ctx, frame);
+      if (name === '@view') return blocks(ctx, at());
       if (name === '@poses' || name === '@map' || name === '@spots') {
         const kind = name.slice(1) as 'poses' | 'map' | 'spots';
         return sendDrawn(ctx, kind, (await drawn())[kind]);
@@ -142,7 +144,6 @@ export function createFiller() {
     return out;
   }
 
-  /** The pose of a studio camera as the picture node gets it, and in how many rows. */
   async function studio(ctx: FillContext, scene: StageScene, mode: TurnMode, width: number, height: number) {
     await ctx.resources.ready(scene);
     const { canvas, rows } = studioPose(scene, mode, ctx.resources, width, height);

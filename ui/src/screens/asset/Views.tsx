@@ -1,4 +1,3 @@
-/** The pictures of one state: the chosen one large, its facts above, the views and versions below. */
 import { memo, useState } from 'react';
 import { Button, Fact, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
@@ -11,7 +10,6 @@ interface Props {
   id: Id;
   state: Id;
   busy?: string;
-  /** The editor: of a view, or for a new one. */
   onEdit: (view?: Id) => void;
 }
 
@@ -26,7 +24,6 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
   const view = found.views[shown];
   const made = madeType(asset.t);
   const full = found.views.length >= MAX_VIEWS;
-  // pictures of the same folder that are not yet a view of this state
   const others = useFilm((s) =>
     assetsIn(s.project, categoryOf(asset), folderOf(asset))
       .filter((a) => a.id !== id && a.t !== 'Sound' && a.states[0]!.views[0] && !s.project.assets.find((x) => x.id === id)!.states.some((st) => st.views.some((v) => v.i === a.states[0]!.views[0]!.i)))

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** The asset page, its editor and the library, with a made-up film and a fake Make. */
 import { act, Profiler, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -16,7 +15,6 @@ let film: FilmActions;
 let project: () => Project;
 let draws = 0;
 
-// the test takes hold of the film here
 /* oxlint-disable react/globals */
 function Hands({ children }: { children: ReactNode }) {
   film = useFilmActions();
@@ -42,7 +40,6 @@ async function mount(node: ReactNode) {
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 });
 beforeEach(() => void (calls.length = 0));
 afterEach(() => {
@@ -76,7 +73,6 @@ describe('asset page', () => {
     expect($<HTMLTextAreaElement>('[data-fields=state] [data-ss=wear]').value).toBe('Grey sweater, jeans');
     expect($('[data-used-state=home]').querySelectorAll('[data-used]')).toHaveLength(2);
     expect($('[data-used-state=rain]').querySelectorAll('[data-used]')).toHaveLength(1);
-    // own look and size is off until switched on, then shows the asset's values
     expect(document.querySelector('[data-fields=state] [data-as=cm]')).toBeNull();
     await click('[data-own]');
     expect($<HTMLInputElement>('[data-fields=state] [data-as=cm]').placeholder).toBe('170');
@@ -90,7 +86,6 @@ describe('asset page', () => {
     await type('[data-fields=asset] [data-as=look]', 'Long hair');
     commits = draws;
     await type('[data-fields=asset] [data-as=look]', 'Long hair, tall');
-    // one commit per letter, and the film is not touched
     expect(draws - commits).toBeLessThanOrEqual(1);
     expect(asset('mara').look).toBe('Short dark hair, round face');
     expect($('[data-usedin]').innerHTML).toBe(list);

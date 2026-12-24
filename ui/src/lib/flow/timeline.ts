@@ -5,7 +5,6 @@ import { clipSpeedSamples, filmDuration } from './timing';
 import { filmEffectAfter, filmEffectSeconds } from './transitions';
 import type { FilmData, Frame, Transition } from './types';
 
-/* one clip as the film sees it: its length, its speed samples and the film effect it ends with */
 export interface ClipSummary {
   seconds: number;
   speed?: number[];
@@ -24,19 +23,16 @@ export function clipSummaries(film: FilmData): ClipSummary[] {
   });
 }
 
-/* the text that identifies the film's speeds. Null when nothing is slowed or sped up, so the clips keep their key */
 export function flowKeyPayload(film: FilmData): string | null {
   const clips = clipSummaries(film);
   return clips.some((x) => x.speed || x.next) ? JSON.stringify(clips) : null;
 }
 
-/* the key of the film's speeds: a bar and the hash of the payload. The hash function is given by the caller */
 export function flowKey(film: FilmData, hash: (text: string) => string | number): string {
   const payload = flowKeyPayload(film);
   return payload === null ? '' : `|${hash(payload)}`;
 }
 
-/* where one frame lies in the film. a is its start and b its end. A dissolve or wipe lets the next frame start over its last part */
 export interface FrameSpan {
   f: Frame;
   a: number;
@@ -58,10 +54,8 @@ export function frameSpans(film: FilmData): FrameSpan[] {
   });
 }
 
-/* the length of the whole film in seconds */
 export const filmLength = (film: FilmData): number => frameSpans(film).at(-1)?.b || 0;
 
-/* the film's length as the header says it: the frames' own time, and how long it plays when the speed changes it */
 export function filmSaysText(film: FilmData): string {
   const a = roundTenth(sumSeconds(film.frames));
   const b = roundTenth(filmLength(film));

@@ -1,4 +1,3 @@
-/* The pure parts against what the old app/stage.js answered, see ui/scripts/record-stage.mjs */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';

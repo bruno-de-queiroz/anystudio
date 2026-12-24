@@ -1,4 +1,3 @@
-/** The states of an asset: choose, add, reorder, delete. The first one is the default. */
 import { memo, useState } from 'react';
 import { Button, ConfirmDialog, Field, IconButton, Popover, Select, Tabs } from '../../components';
 import { addState, duplicateState, moveState, removeState, type Id, type State } from '../../model';

@@ -12,7 +12,6 @@ import { backgroundOf, stageFrame, stageResolved } from './scene';
 import { fakeApi, figure, ROOM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
-/* the real film and jobs on a server in memory; `answer` gives what the next job returns */
 async function open(data = stageFilm()) {
   const backend = fakeBackend({ one: data });
   const { store, actions } = createFilm(backend);

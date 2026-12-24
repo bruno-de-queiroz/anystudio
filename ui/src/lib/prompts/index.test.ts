@@ -1,0 +1,178 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { GenerateValues } from '../../components/organisms';
+import { migrate } from '../../model/migrate';
+import { oldFilm } from '../../model/sample';
+import type { Project } from '../../model';
+import { createPrompts, pictureSettings, type Drawn, type Wanted } from '.';
+import { pictureSignature } from './picture';
+
+function film(): Project {
+  const p = migrate(oldFilm());
+  return {
+    ...p,
+    trans: {},
+    frames: p.frames.map((f) => ({ ...f, dur: 3, ask: 'Mara waits.', cam: { lens: 35, dist: 4, yaw: 0, pitch: 5 }, stage: undefined, figs: undefined })),
+  };
+}
+
+type Request = Parameters<Drawn['fill']>[0];
+
+const drawing = (extra: Partial<Drawn> = {}) => {
+  const asked: string[] = [];
+  const wanted: Wanted[] = [];
+  const file = (name: string) => {
+    if (!name.startsWith('@')) return name;
+    asked.push(name);
+    return `drawn/${name.slice(1)}.png`;
+  };
+  const fill = async (r: Request): Promise<Request> => ({
+    ...r,
+    images: r.images.map((i) => (typeof i === 'string' ? file(i) : i)),
+    ...(typeof r.poses === 'string' && { poses: file(r.poses) }),
+    ...(r.spots && { spots: file(r.spots) }),
+    ...(r.place && { place: file(r.place) }),
+  });
+  const made = createPrompts({
+    drawn: async (_film, w) => {
+      wanted.push(w);
+      return { ...extra, fill };
+    },
+  });
+  return { made, asked, wanted };
+};
+
+const prompts = drawing().made;
+
+const knobs: GenerateValues = { model: 'klein', mp: 1, seed: 7, layout: 'single', lifelike: false, faces: true, control: 0.5, loras: { klein: [{ name: 'a.safetensors', on: true, strength: 1 }] } };
+const open = (project: Project) => ({ id: 'film', project });
+const assetNamed = (p: Project, n: string) => p.assets.find((a) => a.n === n)!;
+
+describe('picture', () => {
+  it('takes LoRAs, strength, seed, faces and size from the knobs', async () => {
+    const p = film();
+    const { made } = drawing();
+    const got = await made.picture(open(p), p.frames[0]!.id, knobs);
+    const body = got.body as Record<string, unknown>;
+    expect(body).toMatchObject({ model: 'klein', seed: 7, control: 0.5, loras: knobs.loras.klein, width: 1344, height: 768 });
+    expect((body.faces as unknown[]).length).toBeGreaterThan(0);
+    expect(body.images).not.toContain('@one');
+    expect(got).toMatchObject({ seed: 7, fmt: '16:9', keep: false });
+    expect(got.sig).toBe(String(pictureSignature(p, p.frames[0]!.id, 'klein')));
+    const bare = await made.picture(open(p), p.frames[0]!.id, { ...knobs, faces: false, mp: 2 });
+    expect(bare.body).toMatchObject({ faces: [], width: 1856 });
+  });
+
+  it('asks the stage for the scene of a real place and for what has to be drawn', async () => {
+    const base = film();
+    const flat = assetNamed(base, 'Flat');
+    const mara = assetNamed(base, 'Mara');
+    const p = { ...base, frames: base.frames.map((f, i) => (i ? f : { ...f, stage: { n: flat.id, who: {} } })) };
+    const person = {
+      id: mara.id,
+      heightM: 1.7,
+      centreX: 0.5,
+      depthM: 3,
+      floor: [0, 0] as [number, number],
+      standDepthM: 3,
+      turnDeg: 0,
+      looks: 'left' as const,
+      liftsClothes: false,
+      hidden: 'none' as const,
+      onFloor: true,
+      seen: { middleX: 0.5, topY: 0.2, bottomY: 0.9 },
+      span: [0.4, 0.6] as [number, number],
+      pose: 'stands',
+      head: { neckDeg: 0, awayDeg: 0, elevationDeg: 45 },
+    };
+    const scene = { place: 'flat/main.png', people: [person], things: [], joints: [] };
+    const { made, asked } = drawing({ scene, models: [{ id: 'qwen', posed: true }] });
+    const got = await made.picture(open(p), p.frames[0]!.id, knobs);
+    expect(got.keep).toBe(true);
+    expect(got.body).toMatchObject({ model: 'qwen', poses: 'drawn/poses.png', spots: 'drawn/spots.png', place: 'flat/main.png', loras: [] });
+    expect(asked).toContain('@poses');
+    await expect(drawing().made.picture(open(p), p.frames[0]!.id, knobs)).rejects.toThrow('could not be measured');
+  });
+
+});
+
+describe('view', () => {
+  it('paints a new view of an asset into its folder', async () => {
+    const p = film();
+    const lamp = assetNamed(p, 'Lamp');
+    const state = lamp.states[0]!;
+    const { made } = drawing();
+    const draft = { n: 'From the back', say: 'Seen from behind', pics: [{ i: state.views[0]!.i, use: '' }], knobs };
+    const got = await made.view(open(p), lamp.id, state.id, draft);
+    expect(got).toMatchObject({ dir: 'props/lamp', name: 'lamp-from-the-back' });
+    expect(got.body).toMatchObject({ seed: 7, model: 'klein', loras: knobs.loras.klein });
+    expect((got.body as { prompt: string }).prompt).toContain('Seen from behind');
+    expect(made.words(p, { asset: lamp.id, state: state.id, draft })).toBe((got.body as { prompt: string }).prompt);
+  });
+
+  it('makes the views again as the old app did', async () => {
+    const old = JSON.parse(readFileSync(new URL('./picture/old-requests.json', import.meta.url), 'utf8')) as {
+      remakes: { films: unknown[]; cases: { film: number; asset: string; bodies: { prompt: string; images: string[]; seed: number; model: string; width: number; lifelike?: string }[] }[] };
+    };
+    for (const c of old.remakes.cases) {
+      const p = migrate(old.remakes.films[c.film]);
+      const asset = assetNamed(p, c.asset);
+      const state = asset.states[0]!;
+      const { made } = drawing({ models: [{ id: 'qwen' }, { id: 'klein' }, { id: 'pimage' }] });
+      const drafts = made.views(p, asset.id, state.id);
+      expect(drafts.length).toBe(c.bodies.length);
+      for (const [k, draft] of drafts.entries()) {
+        const { body } = await made.view(open(p), asset.id, state.id, draft);
+        const was = c.bodies[k]!;
+        expect(body).toMatchObject({ prompt: was.prompt, seed: was.seed === 5 ? expect.any(Number) : was.seed, model: was.model, width: was.width, lifelike: was.lifelike ?? 'off' });
+        expect((body as { images: string[] }).images).toEqual(was.images.map((i) => (i === '@main' ? state.views[0]!.i : i.startsWith('@one') ? expect.any(String) : i)));
+      }
+    }
+  });
+});
+
+const rendered = (p: Project, keys: string[]): Project => ({ ...p, film: { ...p.film, renders: Object.fromEntries(keys.map((k) => [k, `videos/${k}.mp4`])) } });
+const pictured = (p: Project): Project => ({ ...p, frames: p.frames.map((f) => ({ ...f, img: f.img ?? 'frames/x.png', old: false, made: undefined })) });
+
+describe('clips, the film and Run', () => {
+  it('names a preview and a clip by what they are made from', async () => {
+    const p = film();
+    const id = p.frames[0]!.id;
+    const preview = await prompts.preview(open(p), id);
+    const clip = await prompts.clip(open(p), id, { ...knobs, faces: false, model: 'h3', loras: { h3: [] } });
+    expect(preview.key.startsWith('c') || preview.key.startsWith('p')).toBe(true);
+    expect(clip).toMatchObject({ frame: id, body: { faces: [], loras: [], seconds: 3 } });
+    expect(clip.key.startsWith('c')).toBe(true);
+  });
+
+  it('plans pictures, clips and the join, once for each project', async () => {
+    expect(prompts.plan({ ...film(), frames: [] })).toMatchObject({ label: 'Run', says: 'Add a frame to begin', join: false });
+    const p = film();
+    const first = prompts.plan(p);
+    expect(first).toBe(prompts.plan(p));
+    expect(first).toMatchObject({ label: 'Run 2 clips', clips: p.frames.map((f) => f.id), join: false });
+    expect(first.says).toBe(`2 of 2 clips to render, ${first.pictures.length} picture${first.pictures.length > 1 ? 's' : ''} to make first`);
+    expect(first.pictures[0]!.knobs).toEqual(pictureSettings(p));
+
+    const ready = pictured(p);
+    const keys = await Promise.all(ready.frames.map(async (f) => (await prompts.clip(open(ready), f.id)).key));
+    const done = rendered(ready, keys);
+    expect(prompts.plan(done)).toMatchObject({ label: 'Join film', says: 'All clips are ready to join', pictures: [], clips: [], join: true });
+    const joined = prompts.film(done);
+    expect(joined.body).toMatchObject({ width: 1344, height: 768 });
+    expect(joined.body.clips).toEqual(keys.map((k) => ({ file: `videos/${k}.mp4`, seconds: 3 })));
+    const after = { ...done, film: { ...done.film, last: { key: joined.key } } };
+    expect(prompts.plan(after)).toMatchObject({ label: 'Run', says: 'Everything is rendered', join: false });
+  });
+
+  it('does not run a clip that is too long', () => {
+    const p = film();
+    const long = { ...p, frames: p.frames.map((f) => ({ ...f, dur: 20 })) };
+    expect(prompts.plan(long)).toMatchObject({ clips: [], pictures: [], says: 'A clip is longer than 15 seconds. Use a hard cut inside it.' });
+  });
+
+  it('shows the words of a frame with its references', () => {
+    const p = film();
+    expect(prompts.words(p, { frame: p.frames[0]!.id })).toContain('<image1>  ');
+  });
+});

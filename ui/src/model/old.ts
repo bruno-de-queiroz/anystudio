@@ -1,5 +1,3 @@
-/** The project format 1, as the old scripts write it. Only what the model reads is named. */
-
 export interface OldView {
   i: string;
   n?: string;
@@ -10,7 +8,6 @@ export interface OldView {
   [key: string]: unknown;
 }
 
-/** One entry of an asset's versions: everything about its pictures at that time. */
 export interface OldWords {
   i?: string;
   one?: boolean;

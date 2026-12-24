@@ -1,5 +1,3 @@
-/* The camera of a character that is being made: a plain studio with one person in it, who is posed like in a
-   frame. A sheet shows the pose from several sides */
 import { headOf, jointsOf, lensOf, placeFigure, turnHead, JOINT } from '../poses';
 import { viewSize } from './camera';
 import { context2d, layer } from './canvas';
@@ -11,12 +9,10 @@ import type { Camera, StageFigure, StageScene } from './types';
 
 export const ME = '@me';
 
-/* one picture, a turntable of six views, or a grid of eight portraits */
 export type TurnMode = '' | 'body' | 'face';
 
 export interface StudioInput {
   height: number; // of the person, in metres
-  /** The person and the camera as they were when the picture was made. */
   made?: { cam: Camera; who: StageFigure };
   view?: string; // the name of the view that is made: "The face", "The back"
   faces?: boolean; // a grid of faces
@@ -24,7 +20,6 @@ export interface StudioInput {
 
 const START: Record<string, Partial<StageFigure>> = { 'The back': { t: 180 }, 'The side': { t: -90 }, Sitting: { ps: 'sit' } };
 
-/** Where the camera of the studio stands at first. */
 export function studioHome({ height: h, view, faces }: StudioInput): Camera {
   const near = !!view && (view === 'The face' || !!faces);
   return {
@@ -53,7 +48,6 @@ export function studioScene(input: StudioInput): StageScene {
   };
 }
 
-/* the person turns: six views of the whole body, or eight portraits, the last two with the chin up and down */
 const SIDES = { body: [0, 40, 90, 180, -90, -40], face: [0, 40, 90, 180, -40, -90, 0, 0] };
 
 export interface Doll {
@@ -65,7 +59,6 @@ export interface Doll {
   box: [number, number, number, number];
 }
 
-/* the figures as the picture model gets them: each in its own part of the picture, as large as fits, or as the camera cuts it */
 export function dollsOf(scene: StageScene, mode: TurnMode, res: Resources, W: number, H: number): { rows: number; dolls: Doll[] } | null {
   const p = scene.who[ME]!;
   if (!mode) {
@@ -122,7 +115,6 @@ function drawDolls(g: CanvasRenderingContext2D, dolls: Doll[], res: Resources, W
   }
 }
 
-/** The small picture of all views beside the camera. */
 export function drawTurntable(canvas: HTMLCanvasElement, scene: StageScene, mode: TurnMode, res: Resources): void {
   const g = context2d(canvas);
   const W = canvas.width;
@@ -133,7 +125,6 @@ export function drawTurntable(canvas: HTMLCanvasElement, scene: StageScene, mode
   if (got) drawDolls(g, got.dolls, res, W, H, true);
 }
 
-/** The pose as a picture of skeletons, for the picture node. */
 export function studioPose(scene: StageScene, mode: TurnMode, res: Resources, W: number, H: number): { canvas: HTMLCanvasElement; rows: number } {
   const got = dollsOf(scene, mode, res, W, H);
   if (!got) throw new Error('Nobody is seen from this camera. Reset the camera.');
@@ -144,7 +135,6 @@ export function studioPose(scene: StageScene, mode: TurnMode, res: Resources, W:
   return { canvas, rows: got.rows };
 }
 
-/** The lines over the figure in the studio view. */
 export function drawStudioLines(canvas: HTMLCanvasElement, scene: StageScene, res: Resources): void {
   const size = viewSize(scene, canvas.width);
   const spots = spotsOf(scene, res, size.width, size.height).filter((q) => q.w);

@@ -1,28 +1,12 @@
-/* The one panel that has the frame's picture made. Its settings count for the whole film and are kept in it. */
 import { useQuery } from '@tanstack/react-query';
 import { memo, useMemo } from 'react';
 import { lorasQuery, modelsQuery } from '../../api/queries';
 import { CheckField, GeneratePanel, type GenerateValues } from '../../components';
+import { pictureSettings } from '../../lib/prompts/settings';
 import { useMake } from '../../make';
-import { formatSize, loraPanel, type Project } from '../../model';
+import { formatSize, loraPanel } from '../../model';
 import { isOutdated, useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
 import { frameOf, useEditFrame, useF } from './data';
-
-const SEED = 21;
-
-function settings(p: Project, loras: GenerateValues['loras']): GenerateValues {
-  const film = p.film as { pm?: string; fmp?: number; seed?: number; noFaces?: boolean; control?: number; loras?: GenerateValues['loras'] };
-  return {
-    model: film.pm ?? 'qwen',
-    mp: Number(film.fmp) || 2,
-    seed: film.seed ?? SEED,
-    layout: 'single',
-    lifelike: false,
-    faces: !film.noFaces,
-    control: film.control ?? 1,
-    loras: { ...loras, ...film.loras },
-  };
-}
 
 export const Generate = memo(function Generate({ id }: { id: number }) {
   const make = useMake();
@@ -41,14 +25,13 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
     return !!f && isOutdated(s.project, f);
   });
   const posed = useF(id, (f) => Object.keys(f.stage?.who ?? {}).length > 0);
-  // blocks that can stay as they are: of an extracted picture, or moved by hand
   const blocks = useF(id, (f) => !!(f.geo || f.stage?.mine));
   const free = useF(id, (f) => !!f.free);
   const edit = useEditFrame(id);
 
   const list = useMemo(() => (models ?? []).map((m) => ({ id: m.id, name: m.name, poses: m.posed })), [models]);
   const lora = useMemo(() => loraPanel(loras), [loras]);
-  const values = useMemo(() => settings(store.get().project, lora.usual), [store, lora]);
+  const values = useMemo(() => pictureSettings(store.get().project, lora.usual), [store, lora]);
   const size = useMemo(() => formatSize(format), [format]);
 
   const keep = (v: GenerateValues) =>
@@ -70,7 +53,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
 
   return (
     <GeneratePanel
-      // what comes later from the server starts the panel again
       key={`${!!loras}`}
       type="Frame"
       models={list}

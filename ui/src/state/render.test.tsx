@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** How often each part draws. The rows are what a screen would write. */
 import { act, memo, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,7 +51,6 @@ let film: FilmActions;
 let jobs: JobActions;
 let overlay: ReturnType<typeof useOverlayActions>;
 let selection: ReturnType<typeof useSelectionActions>;
-// the test takes hold of the actions here, to call them from outside
 /* oxlint-disable react/globals */
 const Hands = () => {
   film = useFilmActions();
@@ -119,7 +117,6 @@ describe('drawing', () => {
 
   it('changing a state draws only the frames that use it', async () => {
     const seen = await since(() => film.editState('kitchen', 'day', { wear: 'rain' }));
-    // the tile shows the asset that holds the state
     expect(seen).toEqual({ row1: 1, row2: 1, tile: 1 });
     expect(await since(() => film.editState('kitchen', 'night', { wear: 'fog' }))).toEqual({ row3: 1, tile: 1 });
   });
@@ -128,14 +125,12 @@ describe('drawing', () => {
     const started = await since(() => void jobs.start({ kind: 'pic', f: 2 }, () => ({})));
     expect(started).toEqual({ row2: 1, bar: 1 });
     const tick = (value: number) => () => server.emit({ type: 'progress', id: 'p1', value, max: 10, node: 'sample' });
-    // the first message also says that the job runs
     expect(await since(tick(2))).toEqual({ row2: 1, bar: 1 });
     expect(await since(tick(5))).toEqual({});
     const bar = box.querySelector<HTMLElement>('[role=progressbar]')!;
     expect(bar.style.getPropertyValue('--p')).toBe('0.5');
     expect(bar.getAttribute('aria-valuenow')).toBe('50');
     server.finish('p1');
-    // one draw for the new picture, one as the job goes; no other row
     expect(await since(() => vi.advanceTimersByTimeAsync(1000))).toEqual({ row2: 2, bar: 1 });
     expect(box.querySelector('[role=progressbar]')).toBeNull();
   });

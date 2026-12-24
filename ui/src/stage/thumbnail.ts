@@ -1,9 +1,7 @@
-/* The small picture of a frame's camera, where there is no picture yet */
 import { drawRoom, drawStage, type Resources } from '../lib/stage';
 import type { Project } from '../model';
 import { sceneOfFrame, stageFrame, stageResolved, wallsOf } from './scene';
 
-/** A real place with its figures, or the plain room with its blocks. Draws what has arrived. */
 export function drawThumbnail(canvas: HTMLCanvasElement, p: Project, frame: number, res: Resources, src: (file: string) => string): void {
   const f = stageFrame(p, frame);
   if (!f) return;

@@ -17,17 +17,14 @@ export interface Option {
   value: string;
   label: string;
   disabled?: boolean;
-  /** Why it can't be chosen. */
   title?: string;
 }
 
 export interface SelectProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'value'>, DataProps {
   options: Option[];
-  /** null shows the placeholder. */
   value: string | null;
   onChange: (value: string) => void;
   placeholder?: ReactNode;
-  /** A search field over the list; its placeholder. */
   search?: string;
   small?: boolean;
 }

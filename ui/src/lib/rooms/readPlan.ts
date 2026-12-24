@@ -3,46 +3,30 @@ import type { Size } from '../shared';
 import { boxFilter, closeMask, openMask } from './morphology';
 import type { RoomPlan } from './types';
 
-/* Reading a floor plan picture: which pixels are walls, windows and doors. Sizes in the code are
-   in metres and become pixels with the scale found from the walls. */
-
-/* Ink levels: a grey below this is black ink, below the second one is dark ink. */
 const BLACK_INK_MAX = 70;
 const DARK_INK_MAX = 130;
-/* A pixel that is see-through, or coloured by more than this, is a note on the plan, not a wall. */
 const OPAQUE_ALPHA_MIN = 128;
 const COLOUR_SPREAD_MAX = 50;
 const PAPER_LEVEL = 255;
-/* Walls at least this many pixels thick are the outer walls; below it the plan has no walls we trust. */
 const MIN_WALL_PX = 5;
-/* The outer walls are what is left after opening with a box of this share of the wall thickness. */
 const OUTER_BOX_SHARE = 0.55;
-/* With no wall to scale from and no width given, the building is taken as this many metres wide. */
 const FALLBACK_WIDTH_M = 10;
-/* Pieces of ink smaller than these (in metres) are letters or symbols, not parts of the plan. */
 const SMALL_INK_M = 0.5;
 const WORD_PIECE_M = 1.4;
-/* Closing box that joins the letters of one wall. */
 const JOIN_BOX_M = 0.1;
-/* The bars that find straight walls: a long box along the wall, a thin box across it. */
 const BAR_LONG_M = 0.42;
 const BAR_THIN_M = 0.06;
-/* Gaps between two pieces of one wall: the run of wall kept, the thin line, the width of the gap. */
 const GAP_RUN_M = 0.38;
 const GAP_THIN_M = 0.05;
 const GAP_WIDTH_M = 0.23;
-/* How far a gap may be bridged along the wall: a window is wide, a door is narrower. */
 const WINDOW_BRIDGE_M = 2.8;
 const DOOR_BRIDGE_M = 1.15;
-/* Lines drawn across a window, or just beside it, are not walls: this box around the glass finds them. */
 const NEAR_WINDOW_M = 0.16;
 
-/** Make a box side an odd pixel count, at least 3, so it has a middle. */
 function oddSize(pixels: number): number {
   return Math.max(3, Math.round(pixels) | 1);
 }
 
-/** A mask of the pixels where the test is true. */
 function maskWhere(count: number, test: (index: number) => boolean): Uint8Array {
   const mask = new Uint8Array(count);
   for (let i = 0; i < count; i++) {
@@ -51,7 +35,6 @@ function maskWhere(count: number, test: (index: number) => boolean): Uint8Array 
   return mask;
 }
 
-/** Grey level of each pixel; coloured, see-through and white pixels all become paper. */
 function greyLevels(pixels: ArrayLike<number>, count: number): Uint8Array {
   const grey = new Uint8Array(count);
   for (let i = 0; i < count; i++) {
@@ -65,7 +48,6 @@ function greyLevels(pixels: ArrayLike<number>, count: number): Uint8Array {
   return grey;
 }
 
-/** Thickness, in pixels, of the usual black run: the half of all runs that are at least this thick. */
 function typicalWallThickness(black: Uint8Array, size: Size): number {
   const { width, height } = size;
   const acrossRun = new Uint16Array(width * height);
@@ -82,7 +64,6 @@ function typicalWallThickness(black: Uint8Array, size: Size): number {
       x = end;
     }
   }
-  /* Count the runs going down; each pixel of a run counts with its own sideways run, capped by the run down. */
   const histogram = new Uint32Array(Math.max(width, height) + 1);
   for (let x = 0; x < width; x++) {
     let y = 0;
@@ -109,7 +90,6 @@ function typicalWallThickness(black: Uint8Array, size: Size): number {
   return 0;
 }
 
-/** Left and right columns of the outer walls. With none, the whole picture counts. */
 function outerBounds(outer: Uint8Array, size: Size): { left: number; right: number } {
   const { width, height } = size;
   let left = width;
@@ -126,7 +106,6 @@ function outerBounds(outer: Uint8Array, size: Size): { left: number; right: numb
   return { left, right };
 }
 
-/** Pixels per metre, from a width given by the user, from the wall, or from the fallback width. */
 function metresPerPixel(
   plannedWidth: number | undefined,
   bounds: { left: number; right: number },
@@ -147,7 +126,6 @@ interface Piece {
   held: boolean;
 }
 
-/** Flood fill of the 8-connected piece of mask that starts at `start`. Its pixels are left in `stack`. */
 function fillPiece(
   mask: Uint8Array,
   size: Size,
@@ -187,7 +165,6 @@ function fillPiece(
   return piece;
 }
 
-/** Removes small pieces of ink from the mask (in place), unless the hold mask marks them. */
 function dropSmallPieces(
   mask: Uint8Array,
   size: Size,
@@ -209,7 +186,6 @@ function dropSmallPieces(
   return mask;
 }
 
-/** Finds the gaps in walls: places where a straight run of wall stops, with a bridge across. */
 function findOpenings(
   mask: Uint8Array,
   size: Size,
@@ -242,7 +218,6 @@ function findOpenings(
   return found;
 }
 
-/** Turns a plan picture into its walls, windows and doors. Pixels are labelled with WALL, GLASS or DOOR. */
 export function readPlan(
   pixels: ArrayLike<number>,
   width: number,
@@ -272,7 +247,6 @@ export function readPlan(
   const barThinPx = oddSize(BAR_THIN_M * metres);
   const horizontal = openMask(joined, size, barLongPx, barThinPx);
   const vertical = openMask(joined, size, barThinPx, barLongPx);
-  /* Letters whose strokes touch form a bar too; they are small and away from the outer walls. */
   const wall = dropSmallPieces(
     maskWhere(count, (i) => horizontal[i] === 1 || vertical[i] === 1 || outer[i] === 1),
     size,
@@ -293,7 +267,6 @@ export function readPlan(
     else if (wall[i] && !nearGlass[i]) labels[i] = WALL;
     else if (door[i]) labels[i] = DOOR;
   }
-  /* Nothing outside the building counts. */
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       if (x < bounds.left || x > bounds.right) labels[y * width + x] = 0;

@@ -1,5 +1,3 @@
-/* The view on a canvas. It draws on the next frame, and only when something has changed. Dragging stays in here:
-   the owner hears of it when the gesture ends */
 import { aimAt, viewSize, zoom } from './camera';
 import { drawCameraOutline, drawStage } from './draw';
 import { press } from './gestures';
@@ -15,9 +13,7 @@ export interface StageProps {
   scene: StageScene;
   layers: Layers;
   selected: string;
-  /** Something is being made: the view can be looked at, not changed. */
   busy: boolean;
-  /** The small picture of all views of a turntable or a grid. */
   turntable?: { canvas: HTMLCanvasElement; mode: TurnMode } | null;
 }
 
@@ -25,14 +21,12 @@ export interface StageOptions extends Partial<StageProps>, StageEvents {
   scene: StageScene;
   look?: Camera | null;
   resources?: Resources;
-  /** false: there is nothing to take back here, so the key goes on. */
   onUndo?(): void | boolean;
   onError?(error: Error): void;
 }
 
 export interface Stage {
   update(props: Partial<StageProps>): void;
-  /** New handlers; nothing is drawn. */
   listen(events: Omit<StageOptions, keyof StageProps>): void;
   lookBack(): void;
   putCamera(): void;
@@ -42,7 +36,6 @@ export interface Stage {
   destroy(): void;
 }
 
-/* the look ends this long after the last turn of the wheel */
 const WHEEL_REST_MS = 400;
 
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions): Stage {
@@ -112,7 +105,6 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('wheel', onWheel, { passive: false });
-  // before the page's own undo, which leaves a key alone that was taken
   document.addEventListener('keydown', onKey, true);
   const unsubscribe = res.subscribe(redraw);
   redraw();

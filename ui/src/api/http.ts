@@ -1,7 +1,5 @@
-/** One way to talk to the server: every answer is checked, and every failure is one kind of error. */
 import type { z } from 'zod';
 
-/** status is 0 when there was no answer, 409 when the film was changed in another window. */
 export class ApiError extends Error {
   readonly status: number;
   constructor(message: string, status = 0) {
@@ -13,7 +11,6 @@ export class ApiError extends Error {
 
 export interface Call {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  /** A Blob goes as it is, anything else as JSON. */
   body?: unknown;
 }
 
@@ -21,11 +18,9 @@ const WRONG = 'The answer of the server could not be read';
 
 interface Refusal {
   error?: string | { message?: string };
-  /** ComfyUI says here which part of a graph it did not take. */
   node_errors?: Record<string, { errors?: { message?: string; details?: string }[] }>;
 }
 
-/** The server's error in plain words. This and ApiError are the one place for them: what is shown is error.message. */
 async function reason(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as Refusal | null;
   const part = Object.values(body?.node_errors ?? {})[0]?.errors?.[0];

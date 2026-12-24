@@ -1,8 +1,7 @@
-/** Inside Providers: makes the Make of the page and hands it to the screens, and what Run is doing to the header. */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { clipGraph, extractGraph, fileUrl, joinFilm, pictureGraph, upload } from '../api';
 import { FrameMoreProvider } from '../screens/frame/more';
-import { useFilm, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue } from '../state';
+import { AssetMoreProvider, useFilm, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue } from '../state';
 import { MakeProvider } from '.';
 import { createMake } from './create';
 import { browserMedia } from './media';
@@ -14,7 +13,6 @@ const Context = createContext<(ReturnType<typeof createMake> & { prompts: Prompt
 interface Props {
   prompts: Prompts;
   stage: Stage;
-  /** Shows the frame `to`, when the frame `from` is on screen. */
   go: (to: number, from: number) => void;
   children: ReactNode;
 }
@@ -54,13 +52,14 @@ export function MakeRoot({ prompts, stage, go, children }: Props) {
   return (
     <Context value={made}>
       <MakeProvider value={made.make}>
-        <FrameMoreProvider value={more}>{children}</FrameMoreProvider>
+        <FrameMoreProvider value={more}>
+          <AssetMoreProvider value={more}>{children}</AssetMoreProvider>
+        </FrameMoreProvider>
       </MakeProvider>
     </Context>
   );
 }
 
-/** What the Run button shows. */
 export function useRun() {
   const made = useContext(Context);
   if (!made) throw new Error('No MakeRoot');

@@ -9,7 +9,6 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-/** The old markup of the app, as text, beside the component. */
 export function Compare({ old, width = 400, children }: { old: string; width?: number; children: ReactNode }) {
   const box = { width, border: '1px dashed var(--line)', padding: '14px 16px', containerType: 'inline-size' as const };
   return (

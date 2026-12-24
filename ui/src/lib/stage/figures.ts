@@ -1,4 +1,3 @@
-/* The grey figures and their place in the picture */
 import { bodyLimbs, type Lens, type Vec3 } from '../poses';
 import { limbColour } from './colours';
 import type { StageFigure } from './types';
@@ -9,7 +8,6 @@ export function bodyOf(p: StageFigure, order: number): Capsule[] {
   return bodyLimbs(p).map((l) => [l.from, l.to, l.radius, limbColour(order, l.shade)]);
 }
 
-/* drawn into a view of w x h that shows the whole picture of W x H */
 export function drawBody(g: CanvasRenderingContext2D, lens: Lens, body: Capsule[], W: number, H: number, w = W, h = H): void {
   const sx = w / W;
   const sy = h / H;

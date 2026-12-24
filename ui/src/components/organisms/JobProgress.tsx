@@ -5,11 +5,9 @@ import { cx, type DataProps } from '../atoms';
 export interface JobProgressProps extends DataProps {
   uid: string;
   says: string;
-  /** Lies over the picture or player it is about. */
   over?: boolean;
 }
 
-/** The bar of a running job. A tick only sets --p on it, so nothing draws. */
 export function JobProgress({ uid, says, over = true, ...rest }: JobProgressProps) {
   const ref = useRef<HTMLSpanElement>(null);
   useProgress(uid, ref);

@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => ({
   // React's test helpers need the development build
   define: mode === 'test' ? {} : { 'process.env.NODE_ENV': '"production"' },
   publicDir: false,
+  test: { setupFiles: ['src/test-setup.ts'] },
   build: {
     outDir: '../app',
     emptyOutDir: false,

@@ -10,8 +10,6 @@ import {
 } from '../../../scripts/sample-inputs.mjs';
 import { boxFilter, drawRoomView, firstCamera, readPlan, rubPlan, type RoomBox } from './index';
 
-/* The new code must give the same results as the old app/rooms.js on the same made-up inputs. */
-
 interface OldCase<I, E> {
   readonly input: I;
   readonly expect: E;
@@ -51,7 +49,6 @@ function picture(name: string) {
   return plans[name];
 }
 
-/** The sample box set with the given index, as room boxes. */
 function boxesOf(index: number): RoomBox[] {
   return SAMPLE_BOX_SETS[index].map(([x0, y0, x1, y1, height]) => [x0, y0, x1, y1, height] as const);
 }

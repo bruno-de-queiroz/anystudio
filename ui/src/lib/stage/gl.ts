@@ -1,4 +1,3 @@
-/* The place in 3D: one WebGL canvas for all places, and one mesh for each */
 import { newCanvas, context2d } from './canvas';
 import { lensOf } from '../poses';
 import { clayLight, distances, triangles, vertices, type Shape } from './shape';
@@ -8,7 +7,6 @@ const VERTEX =
   'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying float y;void main(){vec3 d=p-e;float z=dot(d,f);q=z;y=p.y;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
 const FRAGMENT =
   'precision mediump float;varying vec2 v;uniform sampler2D m;uniform float o;varying float q;varying float y;void main(){if(o>0.&&(q>o||y<.15))discard;gl_FragColor=texture2D(m,v);}';
-/* nearer than this is not drawn */
 const NEAR = 0.35;
 const MAX_TEXTURE = 2048;
 
@@ -20,9 +18,7 @@ export interface Mesh {
 }
 
 export interface MeshDraw {
-  /** Only what is nearer than this and no floor, on nothing: to cut it out of somebody behind it. */
   before?: number;
-  /** Let what is behind the holes show. */
   over?: boolean;
 }
 
@@ -50,7 +46,6 @@ export class Renderer {
     this.program = p;
   }
 
-  /** bare: the shapes only, lit like clay. */
   mesh(place: ScenePlace, shape: Shape, picture: HTMLImageElement, bare: boolean): Mesh {
     const g = this.gl;
     const D = distances(shape.P, lensOf(place.cam, 16, 9).eye);
@@ -113,13 +108,11 @@ export class Renderer {
     this.gl.deleteTexture(m.tx);
   }
 
-  /** Gives the graphics memory back; a browser allows only a few of these. */
   dispose(): void {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }
 
-/* the picture of the place, not larger than a graphics card takes; for clay a ramp of greys */
 function texture(picture: HTMLImageElement, bare: boolean): HTMLCanvasElement {
   const s = newCanvas(128, 4);
   if (bare) {

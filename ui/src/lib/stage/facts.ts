@@ -1,5 +1,3 @@
-/* What can be measured about a scene: who is in the picture, who hides whom, who stands on the floor.
-   Plain data: whoever writes words about it does so elsewhere */
 import { jointsOf, lensOf, placeFigure, JOINT, type Vec3 } from '../poses';
 import { Cache } from './cache';
 import { context2d, newCanvas } from './canvas';
@@ -17,7 +15,6 @@ export interface Cast {
   small: Spot[];
 }
 
-/* who is in a picture of W x H, and how much of each person the others leave to be seen */
 function crowd(scene: StageScene, res: Resources, W: number, H: number): { S: Spot[]; seen: Map<Spot, number> } {
   const S = spotsOf(scene, res, W, H).filter((q) => q.x + q.w > W * 0.01 && q.x < W * 0.99 && q.y < H && q.y + q.h > 0);
   const w = Math.round(W / 8);
@@ -64,7 +61,6 @@ export function castOf(scene: StageScene, res: Resources, W: number, H: number):
   return { S, P: S.filter((q) => q.body), big: things.filter((q) => !tiny(q)), small: things.filter(tiny) };
 }
 
-/* how far away the nearest thing of the place is, in a picture of 160 dots width */
 const depths = new Cache<DepthBuffer>(4);
 
 export function depthOf(scene: StageScene, res: Resources, W: number, H: number): DepthBuffer | null {
@@ -75,7 +71,6 @@ export function depthOf(scene: StageScene, res: Resources, W: number, H: number)
   return depths.get(key) ?? depths.set(key, depthBuffer(shape, place.cam, scene.camera, W, H));
 }
 
-/* the joints from the shoulders down that something of the place hides: lines alone do not tell what is in front */
 export function hiddenBy(scene: StageScene, res: Resources, p: StageFigure, W: number, H: number): Set<number> {
   const depth = depthOf(scene, res, W, H);
   const out = new Set<number>();
@@ -104,7 +99,6 @@ export function onFloor(scene: StageScene, res: Resources, p: StageFigure, W: nu
   return !legsHidden(hiddenBy(scene, res, p, W, H)) && feet < 0.2;
 }
 
-/** People from left to right, as they are in the picture. */
 export const inOrder = (P: Spot[]): Spot[] => [...P].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2);
 
 export interface PersonFacts {
@@ -115,7 +109,6 @@ export interface PersonFacts {
   depth: number;
   height: number; // metres
   at: Vec3; // where the feet are in the place
-  /** Only for people. */
   person?: {
     seen: Seen;
     head: HeadSeen;
@@ -127,7 +120,6 @@ export interface PersonFacts {
   };
 }
 
-/** Everybody and everything in the picture, from left to right. */
 export function sceneFacts(scene: StageScene, res: Resources, W: number, H: number): PersonFacts[] {
   const { S, seen } = crowd(scene, res, W, H);
   const lens = lensOf(scene.camera, W, H);

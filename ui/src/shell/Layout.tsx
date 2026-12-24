@@ -1,4 +1,3 @@
-/** The page: header, timeline, the sheet under it, and what lies on top. */
 import { useCallback, useState } from 'react';
 import { Button, cx, Dialog, ProgressBar } from '../components';
 import { useGo } from '../routes';
@@ -15,7 +14,6 @@ import { useFilmLook } from './useFilmLook';
 import { useRouteSelection } from './useRouteSelection';
 import { useUndoKeys } from './useUndoKeys';
 
-/** The asset lies over the frame or scene it was opened from. */
 function AssetOverlay() {
   const asset = useSelection((s) => s.asset);
   const state = useSelection((s) => s.state);
@@ -33,7 +31,6 @@ function AssetOverlay() {
   );
 }
 
-/** Loading, or why there is no film. */
 function NoFilm() {
   const loading = useShellState((s) => s.loading);
   const error = useShellState((s) => s.error);

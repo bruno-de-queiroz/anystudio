@@ -30,6 +30,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     const { id, project } = store.get();
     return { id: id!, project };
   };
+  const working = () => ({ ...open(), work: { project: () => store.get().project, film, jobs } });
   const since = () => {
     const mine = stops;
     const { id } = store.get();
@@ -39,7 +40,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
 
   async function picture(frame: number, knobs: GenerateValues) {
     if (busy(['pic', 'place', 'where', 'pose', 'room'], frame)) return;
-    const film = open();
+    const film = working();
     const off = since();
     const { body, ...noted } = await prompts.picture(film, frame, knobs);
     if (off()) return;
@@ -92,9 +93,9 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   const again = (frame: number, kind: 'preview' | 'clip') => {
     if (prompts.retake && !jobs.list().some((j) => j.kind === 'clip' && j.f === frame)) film.result((p) => prompts.retake!(p, frame, kind));
   };
-  const preview = async (frame: number) => {
+  const preview = async (frame: number, knobs?: GenerateValues) => {
     const film = open();
-    await clip(await prompts.preview(film, frame), film.id, true);
+    await clip(await prompts.preview(film, frame, knobs), film.id, true);
   };
   const render = async (frame: number, knobs?: GenerateValues) => {
     const film = open();
@@ -147,7 +148,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
           await view(asset, state, draft, false);
         }
       }),
-    preview: (frame) => told(async () => (again(frame, 'preview'), preview(frame))),
+    preview: (frame, knobs) => told(async () => (again(frame, 'preview'), preview(frame, knobs))),
     clip: (frame, knobs) => told(async () => (again(frame, 'clip'), render(frame, knobs))),
     async run() {
       if (running.get().says !== undefined) return;

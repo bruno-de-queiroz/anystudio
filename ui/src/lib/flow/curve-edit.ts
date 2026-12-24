@@ -1,4 +1,3 @@
-/* Edits of a curve. Each one returns a new curve and leaves the input as it was */
 import {
   DERIVATIVE_STEP,
   MAX_DOUBLINGS,
@@ -14,10 +13,8 @@ import { clamp } from '../shared';
 import { roundTenth } from './math';
 import type { Curve, Handle } from './types';
 
-/* the first and the last point stay at the ends of the scene. Only the points between can move along it */
 export const isInnerPoint = (p: Curve, i: number): boolean => i > 0 && i < p.length - 1;
 
-/* a point is kept between its neighbours. A value close to the middle line snaps onto it */
 export function movePoint(p: Curve, i: number, x: number, y: number): Curve {
   const next = cloneCurve(p);
   const q = next[i];
@@ -26,7 +23,6 @@ export function movePoint(p: Curve, i: number, x: number, y: number): Curve {
   return next;
 }
 
-/* a keyboard step: the same limits as a drag */
 export function nudgePoint(p: Curve, i: number, dx: number, dy: number): Curve {
   const next = cloneCurve(p);
   const q = next[i];
@@ -42,7 +38,6 @@ export function removePoint(p: Curve, i: number): Curve {
   return next;
 }
 
-/* a point at x on the curve's own height, with handles along its slope. Null when there is no room for handles */
 export function addPoint(p: Curve, x: number): { curve: Curve; index: number } | null {
   const v = curveFn(p);
   const y = Math.log2(v(x));
@@ -58,18 +53,15 @@ export function addPoint(p: Curve, x: number): { curve: Curve; index: number } |
   return { curve, index: i };
 }
 
-/* a new point halfway between point i and the one after it. The last point uses the pair before it */
 export function addPointBetween(p: Curve, i: number): { curve: Curve; index: number } | null {
   const j = Math.min(i, p.length - 2);
   return addPoint(p, (p[j].x + p[j + 1].x) / 2);
 }
 
-/* a handle follows the pointer. With mirror on, the handle on the other side turns to stay on the same line */
 export function moveHandle(p: Curve, i: number, k: 'a' | 'b', x: number, y: number, mirror: boolean): Curve {
   const next = cloneCurve(p);
   const q = next[i];
   const other: 'a' | 'b' = k === 'a' ? 'b' : 'a';
-  /* the b handle points right, the a handle points left, and neither can be flat */
   const dx = k === 'b' ? clamp(x - q.x, MIN_HANDLE_REACH, 1) : clamp(x - q.x, -1, -MIN_HANDLE_REACH);
   const dy = y - q.y;
   q[k] = [dx, dy];
@@ -78,7 +70,6 @@ export function moveHandle(p: Curve, i: number, k: 'a' | 'b', x: number, y: numb
   return next;
 }
 
-/* dragging the line between two frames moves the time between them. Both durations come back rounded to a tenth */
 export function moveBoundary(
   startA: number,
   startB: number,

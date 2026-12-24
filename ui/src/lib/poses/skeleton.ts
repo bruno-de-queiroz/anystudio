@@ -1,12 +1,9 @@
-/* The skeleton of each person as points and lines, for the picture model that reads a pose from a drawn figure.
-   The maths is here; drawing goes to a canvas context that the caller passes in. */
 import { placeFigure, jointsOf, headScale } from './figure';
 import { lensOf, type Lens } from './camera';
 import { POSE_LIBRARY } from './library';
 import { JOINT, type Camera, type Figure, type Vec3 } from './types';
 import { sub, unit } from './vectors';
 
-/* The skeleton has 18 points: the 14 joints and four points of the face */
 export const SKELETON_POINT = {
   ...JOINT,
   rightEye: 14,
@@ -16,7 +13,6 @@ export const SKELETON_POINT = {
 } as const;
 export type SkeletonPoint = (typeof SKELETON_POINT)[keyof typeof SKELETON_POINT];
 
-/* Each line of the skeleton: from one point to the next */
 export const SKELETON_BONES: [SkeletonPoint, SkeletonPoint][] = [
   [JOINT.neck, JOINT.rightShoulder],
   [JOINT.neck, JOINT.leftShoulder],
@@ -37,22 +33,17 @@ export const SKELETON_BONES: [SkeletonPoint, SkeletonPoint][] = [
   [SKELETON_POINT.leftEye, SKELETON_POINT.leftEar],
 ];
 
-/* One colour for each line and each point; the lines are drawn darker than the points */
 export const SKELETON_COLOURS: [number, number, number][] = [
   [255, 0, 0], [255, 85, 0], [255, 170, 0], [255, 255, 0], [170, 255, 0], [85, 255, 0],
   [0, 255, 0], [0, 255, 85], [0, 255, 170], [0, 255, 255], [0, 170, 255], [0, 85, 255],
   [0, 0, 255], [85, 0, 255], [170, 0, 255], [255, 0, 255], [255, 0, 170], [255, 0, 85],
 ];
 const LINE_SHADE = 0.6;
-/* A point is drawn as a circle that ends at this angle (radians) */
 const FULL_CIRCLE_END = 7;
-/* A person whose face is turned this far (degrees) away from the camera hides its far eye and ear */
 const SIDE_VIEW_DEG = 55;
 const BACK_VIEW_DEG = 115;
 const NEAR_EDGE_DEG = 25;
-/* A point closer to the camera than this is not hidden (metres) */
 const MIN_DEPTH = 0.15;
-/* The 2D points keep one decimal, which is what the picture model reads */
 const DIGITS = 1;
 
 export interface SkeletonFigure {
@@ -66,7 +57,6 @@ export interface SkeletonInput {
   z: number; // depth of the person for the order of drawing
 }
 
-/* Shape of the points that are not part of the 14 joints: the face points, placed from the nose */
 const FACE_OFFSETS: [number, number, number][] = [
   [0.033, 0.035, -0.01], // right eye
   [-0.033, 0.035, -0.01], // left eye
@@ -74,7 +64,6 @@ const FACE_OFFSETS: [number, number, number][] = [
   [-0.075, 0.015, -0.1], // left ear
 ];
 
-/* The points and lines of every person, the far ones first. hiddenFor says what is behind something else in the picture */
 export function skeletonOf(
   cam: Camera,
   people: SkeletonInput[],
@@ -100,7 +89,6 @@ function skeletonFigure(lens: Lens, input: SkeletonInput, behind: Set<number>): 
     J[JOINT.nose].map((v, i) => v + big * (side[i] * sideways + (i === 1 ? up : 0) + forward[i] * ahead)) as Vec3;
   const all: Vec3[] = [...J, ...FACE_OFFSETS.map(([a, u, b]) => facePoint(a, u, b))];
 
-  // the points start from the standing pose, when the person is down on the floor
   const low = J[JOINT.rightHip][1] < 0.7;
   const rest = POSE_LIBRARY.stand.joints;
   const start = all.map((v, i) => {
@@ -109,7 +97,6 @@ function skeletonFigure(lens: Lens, input: SkeletonInput, behind: Set<number>): 
     return v.map((x, k) => x + 0.45 * (rest[i][k] - x)) as Vec3;
   });
 
-  // the face turns away from the camera: the far eye and ear are hidden
   const eye = lens.eye;
   const nose = place(J[JOINT.nose]);
   const facing = placeFigure({ ...p, x: 0, y: 0, z: 0 })(forward);
@@ -129,7 +116,6 @@ function skeletonFigure(lens: Lens, input: SkeletonInput, behind: Set<number>): 
   return { to, from, hide: [...hide].sort((a, b) => a - b) };
 }
 
-/* Which points are hidden by the turn of the face: from the side, the far eye and ear; from the back, the face */
 function hiddenByTurn(away: number, turn: number): SkeletonPoint[] {
   if (away > BACK_VIEW_DEG) return [JOINT.nose, SKELETON_POINT.rightEye, SKELETON_POINT.leftEye];
   if (away > SIDE_VIEW_DEG) return turn > 0 ? [SKELETON_POINT.rightEye, SKELETON_POINT.rightEar] : [SKELETON_POINT.leftEye, SKELETON_POINT.leftEar];
@@ -141,7 +127,6 @@ function round(v: number): number {
   return +v.toFixed(DIGITS);
 }
 
-/* The minimal drawing surface the skeleton needs. A CanvasRenderingContext2D has all of these */
 export interface SkeletonCanvas {
   fillStyle: string;
   beginPath(): void;
@@ -150,7 +135,6 @@ export interface SkeletonCanvas {
   fill(): void;
 }
 
-/* Draws the lines and then the points of each person. thickness is the radius of the points */
 export function drawSkeleton(ctx: SkeletonCanvas, figures: SkeletonFigure[], thickness: number): void {
   for (const figure of figures) {
     SKELETON_BONES.forEach(([a, b], i) => {

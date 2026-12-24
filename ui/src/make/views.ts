@@ -1,4 +1,3 @@
-/** Where a made view goes. */
 import { keepVersion, type Id, type Project, type State, type View } from '../model';
 
 /**
@@ -20,7 +19,6 @@ export function putView(p: Project, asset: Id, state: Id, view: View, n: number,
   };
 }
 
-/** The state as it is, kept as a version, unless the screen that asked has done so already. */
 export function keepBefore(p: Project, asset: Id, state: Id): Project {
   const now = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
   if (!now || now.vers?.some((v) => v.views[0]?.i === now.views[0]?.i)) return p;

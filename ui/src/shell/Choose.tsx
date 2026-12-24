@@ -1,4 +1,3 @@
-/** An asset for who asked: one of the film's, one from a file, or a new one in the editor. It gives it back. */
 import { useState } from 'react';
 import { upload } from '../api';
 import { AssetPicker, Dialog, TextField, UploadButton } from '../components';

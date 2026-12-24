@@ -1,12 +1,10 @@
 import { cx } from './cx';
 
-/** plain has a line, go starts work, bare has none, danger deletes, link is a word in a label row. */
 export type ButtonVariant = 'plain' | 'go' | 'bare' | 'danger' | 'link' | 'icon' | 'over';
 
 export interface ButtonLook {
   variant?: ButtonVariant;
   small?: boolean;
-  /** With an icon beside the text. */
   icon?: boolean;
 }
 
@@ -23,7 +21,6 @@ const LOOKS: Record<ButtonVariant, string> = {
   over: 'tw:border tw:border-transparent tw:bg-over tw:text-white tw:leading-0 tw:hover:bg-edge tw:aria-expanded:bg-edge',
 };
 
-/** The look of a button, also for what is one only to the eye, like the label of a file input. */
 export function buttonClass({ variant = 'plain', small, icon }: ButtonLook = {}, more?: string): string {
   const padding =
     variant === 'icon' || variant === 'over' ? 'tw:p-7' : variant === 'link' ? 'tw:p-0' : small ? 'tw:px-10 tw:py-4 tw:text-sm' : variant === 'bare' ? 'tw:px-8 tw:py-4' : 'tw:px-12 tw:py-6';

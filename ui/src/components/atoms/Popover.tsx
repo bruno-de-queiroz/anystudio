@@ -5,9 +5,7 @@ import type { DataProps } from './data';
 import { popupClass } from './popupClass';
 
 export interface PopoverProps extends DataProps {
-  /** The button that opens it. */
   trigger: ReactElement;
-  /** Names what is inside. */
   label: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -17,7 +15,6 @@ export interface PopoverProps extends DataProps {
   children: ReactNode;
 }
 
-/** A flyout beside its button. */
 export function Popover({ trigger, label, open, onOpenChange, side = 'top', align = 'start', className, children, ...rest }: PopoverProps) {
   return (
     <Base open={open} onOpenChange={onOpenChange && ((o) => onOpenChange(o))}>

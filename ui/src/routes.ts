@@ -4,10 +4,8 @@ import { useMemo } from 'react';
 import { z } from 'zod';
 import type { Id } from './model';
 
-// what is no number finds no scene or frame, and so goes to the film
 const number = z.coerce.number().int().catch(-1);
 
-/** `shell` is the page. The routes draw nothing themselves: the selection follows them, and the page follows that. */
 export function createAppRouter(shell?: RouteComponent, history: RouterHistory = createHashHistory()) {
   const root = createRootRoute({ component: shell, notFoundComponent: () => null });
   const parent = () => root;
@@ -37,7 +35,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/** Opening another place. Screens use this, not the selection actions. */
 export function useGo() {
   const navigate = useNavigate();
   return useMemo(

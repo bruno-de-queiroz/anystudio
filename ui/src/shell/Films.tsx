@@ -7,7 +7,6 @@ import { useShellActions } from './ShellProvider';
 
 const count = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
 
-/** "This deletes the whole film: ..." */
 export function deleteText(c: FilmContents): string {
   const assets = c.assets === 1 ? '1 picture or sound' : c.assets ? `${c.assets} pictures and sounds` : '';
   const parts = [assets, count(c.clips, 'clip'), count(c.films, 'finished film')].filter(Boolean);
@@ -16,7 +15,6 @@ export function deleteText(c: FilmContents): string {
   return `This deletes the whole film${listed} (${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB). It can't be undone.`;
 }
 
-/** The list of films, and a new one. */
 export function Films({ onClose }: { onClose: () => void }) {
   const { data: films } = useQuery(filmsQuery());
   const queries = useQueryClient();

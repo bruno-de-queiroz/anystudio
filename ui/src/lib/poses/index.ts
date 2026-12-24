@@ -1,4 +1,3 @@
-/* The figure maths of the storyboard: poses, joints, grips, skeleton and undo. No HTML and no DOM in here */
 export * from './types';
 export * from './vectors';
 export * from './library';

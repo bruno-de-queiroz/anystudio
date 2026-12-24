@@ -1,4 +1,3 @@
-/* The picture that would end this frame and start the next: yours to accept, make again, or drop. */
 import { useState } from 'react';
 import { Button, CheckField, JobProgress, PictureStage, Thumb } from '../../components';
 import { saysJob, useFileSrc, useFilm, useFilmActions, useJobActions, useJobs, useOverlayActions } from '../../state';

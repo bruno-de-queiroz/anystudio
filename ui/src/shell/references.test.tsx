@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** The real frame screen on the page: an asset it opens can be closed again. */
 import { describe, expect, it, vi } from 'vitest';
 import { $, click, router, start, until, usePage } from './test-page';
 

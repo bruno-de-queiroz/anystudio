@@ -1,4 +1,3 @@
-/* The one view of the camera. A real place shows its picture on its 3D shape, or the bare shape like clay */
 import { lensOf } from '../poses';
 import { atHome } from './camera';
 import { context2d } from './canvas';
@@ -10,11 +9,8 @@ import { drawOne, gripsIn, spotsOf } from './spots';
 import type { Camera, StageScene } from './types';
 
 export interface DrawOptions {
-  /** Off: the bare shapes of the place. */
   texture?: boolean;
-  /** What the picture model gets: only the place, with grey holes. */
   empty?: boolean;
-  /** Name tags and the grips of the chosen one, for the view that is worked in. */
   marks?: { selected: string };
 }
 
@@ -39,7 +35,6 @@ function tag(g: CanvasRenderingContext2D, W: number, text: string, x: number, y:
   g.fillText(text, x + W / 120, y + W / 78);
 }
 
-/* false: the shape of the place has not arrived yet */
 export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Resources, o: DrawOptions = {}): boolean {
   const { place, camera } = scene;
   const W = canvas.width;
@@ -77,7 +72,6 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   return ok;
 }
 
-/* where the camera of the frame is, seen from somewhere else: its eye and the edges of its picture */
 export function drawCameraOutline(canvas: HTMLCanvasElement, camera: Camera, from: Camera): void {
   const W = canvas.width;
   const H = canvas.height;

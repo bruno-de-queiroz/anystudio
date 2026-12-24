@@ -1,4 +1,3 @@
-/* The new flow functions must give what the old app/flow.js gave. old-results.json is written by scripts/record-flow.mjs */
 import { clamp } from '../shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
@@ -22,11 +21,9 @@ const recorded = JSON.parse(
   readFileSync(new URL('./old-results.json', import.meta.url), 'utf8'),
 ) as { count: number; cases: RecordedCase[] };
 
-/* the box the plot is drawn in, the same as the recorder's */
 const BOX = { left: 100, top: 50, width: 400, height: 120 };
 const SAMPLE_XS = [0, 0.13, 0.37, 0.5, 0.81, 1];
 
-/* the JSON the old code gives: undefined is left out and -0 becomes 0 */
 const canon = (x: unknown): unknown => JSON.parse(JSON.stringify(x ?? null));
 
 function filmOf(j: FilmJson): FilmData {
@@ -56,13 +53,11 @@ const stepIn = (key: string): [number, number] => {
   return s;
 };
 
-/* the scene and the toast as the old code left them after an edit */
 function outputOf(film: FilmData, sceneId: number, message: string | null): unknown {
   const s = sceneIn(film, sceneId);
   return canon({ pace: s.pace, speed: s.speed, durs: film.frames.map((f) => f.dur), toast: message });
 }
 
-/* one edit of a scene's curve, the way the handlers do it: the weights come from the curve before the change */
 function editScene(
   film: FilmData,
   sceneId: number,
@@ -79,10 +74,8 @@ function editScene(
   return outputOf(done.film, sceneId, done.message);
 }
 
-/* a point of the plot from the pixels the pointer reports, as the handlers read it */
 const pointAt = (clientX: number, clientY: number): [number, number] => flow.pointerToCurve(clientX, clientY, BOX);
 
-/* the functions for each recorded group. Each takes the recorded input and returns what the new code gives */
 const impl: Record<string, (i: Input) => unknown> = {
   curve: (i) => {
     const v = flow.curveFn((i.p as Curve | null) ?? undefined);
@@ -188,7 +181,6 @@ const impl: Record<string, (i: Input) => unknown> = {
     const curve = before[flK] ?? flow.steadyCurve();
     const [x] = pointAt(BOX.left + 400 * (i.x as number), BOX.top + 60);
     const added = flow.addPoint(curve, flow.clampAddX(x));
-    /* a point that cannot get handles is not added, and the handler returns before it says anything */
     if (!added) return outputOf(film, 1, null);
     const done = flow.finishEdit(film, 1, before, flow.withCurve(before, flK, added.curve));
     return outputOf(done.film, 1, done.message);
@@ -278,7 +270,6 @@ describe('pure helpers', () => {
   });
 });
 
-/* helpers whose old code was inline in the handlers and drawing, so no recorded call covers them. Expectations follow the old lines */
 describe('helpers moved out of the handlers and the drawing', () => {
   const film: FilmData = {
     frames: [
@@ -334,12 +325,7 @@ describe('helpers moved out of the handlers and the drawing', () => {
     expect(flow.megabyteText(9.96)).toBe('10.0');
     expect(flow.megabyteText(12.4)).toBe('12');
     expect(flow.totalMegabytes([{ file: 'a', size: 2000000 }])).toBe(2);
-    expect(flow.planHeirId([{ id: 2, d: { art: { set: 'hall' } } }], film.scenes[0], () => false)).toBe(2);
-    expect(flow.planHeirId([{ id: 2, d: { art: { set: 'hall' } } }], film.scenes[0], () => true)).toBeUndefined();
     expect(flow.rendersWithout({ a: 'x.mp4', b: 'y.mp4' }, ['x.mp4'])).toEqual({ b: 'y.mp4' });
-    const without = flow.filmWithoutScene({ ...film, joins: { 2: { text: 'Cut', len: 1 } } }, 2);
-    expect(without.frames.map((f) => f.id)).toEqual([1, 2]);
-    expect(without.joins).toEqual({});
     const files = flow.sceneClipFiles(
       { ...film, rendered: (c) => (c[0].id === 1 ? 'clips/clip-1.mp4' : c[0].id === 3 ? 'clips/clip-3.mp4' : undefined) },
       film.frames.filter((f) => f.sc === 1),

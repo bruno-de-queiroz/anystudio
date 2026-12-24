@@ -38,7 +38,6 @@ const click = (q: string) => act(() => $(q).click());
 const key = (el: Element, k: string) => act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
 function type(q: string, value: string) {
   const el = $<HTMLInputElement>(q);
-  // React only sees a value that was set past its own setter
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
   act(() => { el.dispatchEvent(new Event('input', { bubbles: true })); });
 }
@@ -55,7 +54,6 @@ test('icons are the same paths as in app.js', () => {
   expect(ICONS).toEqual(old);
 });
 
-// the tests of the app find elements by data-*, so no component may swallow them
 const h = { 'data-hook': 'x' };
 const PARTS: [string, ReactNode][] = [
   ['Icon', <Icon name="x" {...h} />],
@@ -150,7 +148,6 @@ test('segments say which one is chosen', () => {
   expect($('[aria-pressed=true]').textContent).toBe('35 mm');
   click('button');
   expect(seen).toHaveBeenLastCalledWith('24');
-  // pressing the chosen one does not take the choice away
   click('[aria-pressed=true]');
   expect(seen).toHaveBeenLastCalledWith('35');
   expect($('[aria-pressed=true]').textContent).toBe('35 mm');

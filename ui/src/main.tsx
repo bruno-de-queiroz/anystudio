@@ -1,9 +1,8 @@
-/** The app: app/index.html loads the build of this as ui.js. */
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { collect, upload } from './api';
-import { clipPrompts } from './make/clips';
-import { todoPrompts } from './make/tools';
+import { createPrompts } from './lib/prompts';
+import { createDraw } from './stage/drawn';
 import { createAppRouter } from './routes';
 import { App, createQueryClient } from './shell/App';
 import { Layout } from './shell/Layout';
@@ -19,5 +18,5 @@ const finish = createFinish({
 });
 
 createRoot(document.getElementById('app')!).render(
-  <App router={router} backend={serverBackend()} finish={finish} queries={createQueryClient()} prompts={{ ...todoPrompts, ...clipPrompts }} stage={stage} />,
+  <App router={router} backend={serverBackend()} finish={finish} queries={createQueryClient()} prompts={createPrompts({ drawn: createDraw() })} stage={stage} />,
 );

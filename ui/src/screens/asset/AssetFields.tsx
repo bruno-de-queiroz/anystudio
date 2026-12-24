@@ -1,4 +1,3 @@
-/** What holds for the asset in every state. */
 import { useForm } from '@tanstack/react-form';
 import { memo, useState } from 'react';
 import { TextAreaField, TextField } from '../../components';
@@ -11,7 +10,6 @@ import { keepAll, useRegenerate, type Work } from './useRegenerate';
 
 const formOf = (a: Asset) => ({ n: a.n, look: a.look ?? '', how: a.how ?? '', size: sizeForm(a) });
 
-/** The states whose pictures show these fields: they have views and nothing of their own in place. */
 function affected(a: Asset, v: ReturnType<typeof formOf>): Id[] {
   if (!madeType(a.t)) return [];
   const size = sizeOf(a.t, v.size);
@@ -102,7 +100,6 @@ function Form({ asset, busy, work }: Omit<Props, 'id'> & { asset: Kept }) {
 
 export const AssetFields = memo(({ id, busy, work }: Props) => {
   const asset = useAsset(id) as Kept;
-  // what was saved or undone elsewhere starts the form again
   const key = useFilm((s) => {
     const a = s.project.assets.find((x) => x.id === id) as Kept;
     return JSON.stringify([formOf(a), !!a.before]);

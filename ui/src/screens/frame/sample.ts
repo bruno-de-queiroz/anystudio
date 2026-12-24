@@ -1,9 +1,7 @@
-/* A made-up film for the tests and the dev page. */
 import type { Project } from '../../model';
 
 const colours = ['#7a5c8e', '#3f7d6b', '#a0643c', '#48648f', '#8f4a5a', '#6b7a3a'];
 
-/** A flat synthetic picture with a word on it. */
 export const picture = (word: string, k = 0) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='1344' height='768' viewBox='0 0 1344 768'><rect width='1344' height='768' fill='${colours[k % colours.length]}'/><circle cx='${300 + k * 90}' cy='330' r='150' fill='#ffffff33'/><rect y='560' width='1344' height='208' fill='#00000044'/><text x='672' y='420' font-size='120' font-family='sans-serif' fill='white' text-anchor='middle'>${word}</text></svg>`,

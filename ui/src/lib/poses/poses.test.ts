@@ -1,4 +1,3 @@
-/* The new figure maths against the old code. The old answers were recorded by ui/scripts/record-poses.mjs */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as P from './index';
@@ -45,7 +44,6 @@ const old = JSON.parse(readFileSync(new URL('./old-results.json', import.meta.ur
 
 const TOLERANCE = 1e-9;
 
-/* Numbers within 1e-9, everything else exactly. Arrays and objects are compared item by item */
 function expectSame(actual: unknown, expected: unknown, path = 'result'): void {
   if (typeof expected === 'number') {
     expect(typeof actual, path).toBe('number');
@@ -68,7 +66,6 @@ function expectSame(actual: unknown, expected: unknown, path = 'result'): void {
   expect(actual, path).toEqual(expected);
 }
 
-/* The old limb is [from, to, radius, colour]; the colour is BASE for the base shade and BASE|factor for the others */
 function oldLimb(limb: P.Limb): unknown[] {
   const colour = limb.shade === 'base' ? 'BASE' : `BASE|${P.SHADE_FACTOR[limb.shade]}`;
   return [limb.from, limb.to, limb.radius, colour];

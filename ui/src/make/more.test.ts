@@ -1,4 +1,3 @@
-/** Each thing the frame screen asks for, on a server in memory. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFilm } from '../state/film';
 import { fakeBackend } from '../state/fake';

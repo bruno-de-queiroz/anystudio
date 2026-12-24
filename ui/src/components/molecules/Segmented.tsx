@@ -8,21 +8,17 @@ export interface Segment {
   icon?: IconName;
   title?: string;
   disabled?: boolean;
-  /** data-* hooks. */
   props?: DataProps;
 }
 
 export interface SegmentedProps extends DataProps {
   label: string;
   segments: Segment[];
-  /** The chosen one, if one is. */
   value?: string;
   onChange: (id: string) => void;
-  /** md: full width. lens: small, in one line. tools: the tools of a floor plan. */
   look?: 'md' | 'lens' | 'tools';
   disabled?: boolean;
   className?: string;
-  /** What else stands in the row, like the upload button. */
   children?: ReactNode;
 }
 
@@ -39,7 +35,6 @@ const ITEMS = {
   tools: 'tw:min-h-28 tw:rounded-md tw:px-10 tw:py-4 tw:text-sm tw:hover:bg-field tw:data-pressed:bg-acc tw:data-pressed:text-on',
 };
 
-/** One of a few, side by side. */
 export function Segmented({ label, segments, value, onChange, look = 'md', disabled, className, children, ...rest }: SegmentedProps) {
   return (
     <ToggleGroup
@@ -47,7 +42,6 @@ export function Segmented({ label, segments, value, onChange, look = 'md', disab
       className={cx(BOXES[look], className)}
       aria-label={label}
       value={value === undefined ? [] : [value]}
-      // pressing the chosen one again keeps it chosen and says so
       onValueChange={(v, details) => {
         details.cancel();
         const id = (v as string[]).find((x) => x !== value) ?? value;

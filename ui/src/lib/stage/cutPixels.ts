@@ -14,7 +14,6 @@ export interface CutPixels {
   L: Piece[];
 }
 
-/* small: a piece must be at least this part of the largest; low: and this part of the height */
 export function cutPixels(d: Uint8ClampedArray, W: number, H: number, small = 0.35, low = 0.25): CutPixels {
   const N = W * H;
   const B: number[][] = [[], [], []];
@@ -47,7 +46,6 @@ export function cutPixels(d: Uint8ClampedArray, W: number, H: number, small = 0.
       st.push(i);
     }
   walk();
-  /* gaps between legs and arms */
   for (let i = 0; i < N; i++)
     if (!out[i] && off(i) < 9 && tint(i) < 4) {
       const x = i % W;
@@ -92,14 +90,12 @@ export function cutPixels(d: Uint8ClampedArray, W: number, H: number, small = 0.
   };
 }
 
-/* Which pieces of a sheet the camera view uses, in the order it needs them. row: a prop sheet, whose upper row shows its sides */
 export function pickPieces(all: Piece[], H: number, row: boolean): Piece[] {
   const upper = all.filter((b) => b.y0 + b.y1 < H);
   const L =
     row && upper.length
       ? upper.filter((b) => !upper.some((o) => o.a > b.a && Math.min(o.x1, b.x1) - Math.max(o.x0, b.x0) > 0.5 * (b.x1 - b.x0)))
       : all.slice();
-  /* six views can stand in two rows */
   if (!row && L.length === 6) {
     const y = (b: Piece) => (b.y0 + b.y1) / 2;
     const Y = L.map(y);
@@ -107,6 +103,5 @@ export function pickPieces(all: Piece[], H: number, row: boolean): Piece[] {
     const hi = Math.max(...Y);
     if (hi - lo > H * 0.3) L.sort((a, b) => Number(y(a) > (lo + hi) / 2) - Number(y(b) > (lo + hi) / 2) || a.x0 - b.x0);
   }
-  /* a sheet of six views turns step by step. The camera view needs its front, its side that looks to the right, and its back */
   return !row && L.length === 6 ? [L[0]!, L[4]!, L[3]!] : L;
 }

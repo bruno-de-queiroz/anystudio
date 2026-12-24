@@ -19,7 +19,6 @@ export const PictureTab = memo(function PictureTab({ id, mode, onMode }: { id: n
     if (!file || open === null) return;
     try {
       const i = await upload(open, 'frames', file, file.name);
-      // the answer may come after another film was opened
       if (store.get().id === open) film.addPicture(id, { file: i });
     } catch (e) {
       fail(e);

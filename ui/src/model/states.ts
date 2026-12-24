@@ -1,4 +1,3 @@
-/** Changing assets, their states, views and versions. Every function returns a new project. */
 import { move } from '../lib/shared';
 import { assetById, changeHolders, newId, type Holder, type Project } from './project';
 import type { Asset, AssetType, Id, State, Version, View } from './types';
@@ -28,11 +27,8 @@ function changeState(p: Project, assetId: Id, stateId: Id, change: (s: State) =>
   }));
 }
 
-/** Drops keys that were set to undefined, so that "take away" leaves no trace. */
 const tidy = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
-
-/* ---------- states ---------- */
 
 export type StateFields = Partial<Pick<State, 'n' | 'wear' | 'note' | 'look' | 'tall' | 'wide' | 'kg' | 'room'>>;
 
@@ -51,7 +47,6 @@ export function addState(p: Project, assetId: Id, fields: StateFields & { n: str
   return { project: changeAsset(counted, assetId, (a) => ({ ...a, states: [...a.states, state] })), id };
 }
 
-/** A copy with the same words and pictures, after the one it was made from. Versions are not copied. */
 export function duplicateState(p: Project, assetId: Id, stateId: Id, name?: string): { project: Project; id: Id } {
   const asset = needAsset(p, assetId);
   const from = needState(p, assetId, stateId);
@@ -71,7 +66,6 @@ export function duplicateState(p: Project, assetId: Id, stateId: Id, name?: stri
   return { project, id };
 }
 
-/** Name, wardrobe, note, look, size. A field given as undefined is taken away. */
 export function updateState(p: Project, assetId: Id, stateId: Id, fields: StateFields): Project {
   return changeState(p, assetId, stateId, (s) => tidy({ ...s, ...fields }));
 }
@@ -79,7 +73,6 @@ export function updateState(p: Project, assetId: Id, stateId: Id, fields: StateF
 export const renameState = (p: Project, assetId: Id, stateId: Id, n: string): Project =>
   updateState(p, assetId, stateId, { n });
 
-/** Every link to the removed state moves to the replacement. The last state stays. */
 export function removeState(p: Project, assetId: Id, stateId: Id, replacement?: Id): Project {
   const asset = needAsset(p, assetId);
   needState(p, assetId, stateId);
@@ -94,7 +87,6 @@ export function removeState(p: Project, assetId: Id, stateId: Id, replacement?: 
   }));
 }
 
-/** The first state is the default, so place 0 makes a state the default. Links keep their state. */
 export function moveState(p: Project, assetId: Id, stateId: Id, to: number): Project {
   needState(p, assetId, stateId);
   return changeAsset(p, assetId, (a) => ({
@@ -104,8 +96,6 @@ export function moveState(p: Project, assetId: Id, stateId: Id, to: number): Pro
 }
 
 export const makeDefault = (p: Project, assetId: Id, stateId: Id): Project => moveState(p, assetId, stateId, 0);
-
-/* ---------- views ---------- */
 
 export function addView(p: Project, assetId: Id, stateId: Id, view: Omit<View, 'id'>): { project: Project; id: Id } {
   const [id, counted] = newId(p, 'v');
@@ -124,7 +114,6 @@ export function removeView(p: Project, assetId: Id, stateId: Id, viewId: Id): Pr
   return changeState(p, assetId, stateId, (s) => ({ ...s, views: s.views.filter((v) => v.id !== viewId) }));
 }
 
-/** Place 0 makes a view the main one. */
 export function moveView(p: Project, assetId: Id, stateId: Id, viewId: Id, to: number): Project {
   return changeState(p, assetId, stateId, (s) => {
     const from = s.views.findIndex((v) => v.id === viewId);
@@ -132,17 +121,12 @@ export function moveView(p: Project, assetId: Id, stateId: Id, viewId: Id, to: n
   });
 }
 
-/* ---------- versions: former views and words of one state ---------- */
-
-/** The state as it is now, as a version. */
 function versionOf(asset: Asset, s: State): Version {
   return tidy({ look: s.look ?? asset.look, wear: s.wear, views: structuredClone(s.views) });
 }
 
-/** The main file tells which version is in use. */
 const sameAs = (s: State) => (v: Version) => v.views[0]?.i === s.views[0]?.i;
 
-/** The state's versions with its current form written into them. */
 function kept(asset: Asset, s: State): Version[] {
   const list = [...(s.vers ?? [])];
   const at = list.findIndex(sameAs(s));
@@ -156,7 +140,6 @@ export function keepVersion(p: Project, assetId: Id, stateId: Id): Project {
   return changeState(p, assetId, stateId, (s) => ({ ...s, vers: kept(asset, s) }));
 }
 
-/** The state takes the look, clothes and views of a version; what it had is kept as a version. */
 export function restoreVersion(p: Project, assetId: Id, stateId: Id, index: number): Project {
   const asset = needAsset(p, assetId);
   const v = needState(p, assetId, stateId).vers?.[index];
@@ -172,7 +155,6 @@ export function restoreVersion(p: Project, assetId: Id, stateId: Id, index: numb
   );
 }
 
-/** Deleting the version in use puts the one next to it in its place. */
 export function deleteVersion(p: Project, assetId: Id, stateId: Id, index: number): Project {
   const s = needState(p, assetId, stateId);
   const v = s.vers?.[index];
@@ -184,8 +166,6 @@ export function deleteVersion(p: Project, assetId: Id, stateId: Id, index: numbe
     return tidy({ ...now, vers: vers.length ? vers : undefined });
   });
 }
-
-/* ---------- assets ---------- */
 
 function freeAssetName(p: Project, name: string, self?: Id): string {
   const n = name.trim();
@@ -219,7 +199,6 @@ export function updateAsset(p: Project, assetId: Id, fields: AssetFields): Proje
   return changeAsset(p, assetId, (a) => tidy({ ...a, ...fields }));
 }
 
-/** Links use ids, so only the name changes, and the library folder that is named after it. */
 export function renameAsset(p: Project, assetId: Id, name: string): Project {
   const old = needAsset(p, assetId).n;
   const n = freeAssetName(p, name, assetId);
@@ -235,7 +214,6 @@ export function renameAsset(p: Project, assetId: Id, name: string): Project {
 
 type Loose = Record<string, any>;
 
-/** Everything about one asset leaves a holder: links, skips, notes and what the 3D stage kept. */
 function forget(h: Holder, id: Id): Holder {
   const out: Loose = structuredClone(h);
   out.links = out.links.filter((l: { a: Id }) => l.a !== id);

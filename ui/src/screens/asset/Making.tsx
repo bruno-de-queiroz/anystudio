@@ -1,4 +1,3 @@
-/** The progress bar of the picture that is being made. */
 import { useRef } from 'react';
 import { ProgressBar } from '../../components';
 import { saysJob, useJobs, useProgress } from '../../state';

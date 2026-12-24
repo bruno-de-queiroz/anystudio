@@ -1,4 +1,3 @@
-/* The flow of a film as pure functions: curves, speeds, the timeline, the edits and the labels. No screen code here. */
 export * from './constants';
 export * from './types';
 export * from './math';

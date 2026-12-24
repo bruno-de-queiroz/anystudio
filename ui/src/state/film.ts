@@ -1,6 +1,6 @@
-/** The open film: one store, named actions, undo and saving. */
 import * as model from '../model';
-import type { AssetFields, Id, Place, Project, StateFields, View } from '../model';
+import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
+import type { Curve } from '../lib/flow';
 import type { Backend } from './backend';
 import * as edits from './edits';
 import { createHistory } from './history';
@@ -12,13 +12,11 @@ export interface FilmState {
   id: Id | null;
   project: Project;
   status: SaveStatus;
-  /** The names of the next step back and forth. */
   undo?: string;
   redo?: string;
 }
 
 export interface ChangeOptions {
-  /** Changes with the same key in a row are one step: one field being typed into. */
   merge?: string;
 }
 
@@ -29,7 +27,6 @@ export interface Changed {
 
 export const emptyProject = (): Project => ({ v: 2, film: { links: [] }, scenes: [], frames: [], assets: [], nextId: 1 });
 
-/** The file without its revision, and with the one scene the old app gives an empty film. */
 function read(raw: unknown): { project: Project; rev: number } {
   const { rev, ...data } = raw as { rev?: number };
   let project = model.migrate(data);
@@ -67,7 +64,6 @@ export function createFilm(backend: Backend) {
   async function load(id: Id) {
     const mine = ++opening;
     const got = read(await backend.load(id));
-    // a later open wins
     if (mine !== opening) return;
     history.clear();
     saver.start(id, got.rev, got.project);
@@ -76,21 +72,17 @@ export function createFilm(backend: Backend) {
 
   const actions = {
     change,
-    /** Ends the run of typing, for example when a field loses focus. */
     endStep: history.end,
     undo,
     redo: () => jump(history.redo(store.get().project)),
-    /** For the Undo of a toast: only while that step is still the last one. */
     undoStep: (step: number | undefined) => step !== undefined && history.top() === step && undo(),
 
-    /** A job's result. It is no step, and no undo takes it away. */
     result(edit: (p: Project) => Project) {
       const project = edit(store.get().project);
       history.rewrite((old) => {
         try {
           return markOutdated(project, edit(old)).project;
         } catch {
-          // what the result belongs to is not there in that step
           return old;
         }
       });
@@ -120,12 +112,35 @@ export function createFilm(backend: Backend) {
     moveFrame: (id: number, to: number, scene?: number) =>
       change('Move frame', (p) => edits.reorder(p, 'frames', id, to, scene)),
     moveScene: (id: number, to: number) => change('Move scene', (p) => edits.reorder(p, 'scenes', id, to)),
+    deleteScene: (id: number) => change('Delete scene', (p) => model.removeScene(p, id)),
+
+    addFrame(scene: number, at: number, from?: Frame): number {
+      let id = 0;
+      change('Add frame', (p) => {
+        const made = edits.addFrame(p, scene, at, from);
+        id = made.id;
+        return made.project;
+      });
+      return id;
+    },
+    removeFrame: (id: number) => change('Delete frame', (p) => model.removeFrame(p, id)),
+    addScene(at: number): number {
+      let id = 0;
+      change('Add scene', (p) => {
+        const made = edits.addScene(p, at);
+        id = made.id;
+        return made.project;
+      });
+      return id;
+    },
+    removeScene: (id: number) => change('Delete scene', (p) => model.removeScene(p, id)),
+    editFlow: (scene: number, curves: { pace?: Curve; speed?: Curve }, lengths?: number[], o?: ChangeOptions) =>
+      change('Edit flow', (p) => edits.editFlow(p, scene, curves, lengths), o),
 
     async open(id: Id) {
       if (!(await saver.settle())) throw new Error('This film is not saved yet. Try again when ComfyUI answers.');
       await load(id);
     },
-    /** After a conflict: takes the other window's version and drops what was not saved. */
     async reload() {
       const { id } = store.get();
       if (id !== null) await load(id);
@@ -134,7 +149,6 @@ export function createFilm(backend: Backend) {
     /** Stops saving, so that a film can be deleted. `release` takes it back when that fails. */
     hold: saver.hold,
     release: saver.release,
-    /** Forgets the open film: nothing is open. */
     close() {
       opening++;
       history.clear();

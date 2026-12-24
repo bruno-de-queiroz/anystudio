@@ -1,4 +1,3 @@
-/* What a camera is to its place: the camera of the picture, how far it has moved, and the moves of the gestures */
 import { lensOf } from '../poses';
 import { clamp, type Size } from '../shared';
 import { hash } from './hash';
@@ -6,10 +5,8 @@ import type { Camera, ScenePlace, StageFigure, StageScene } from './types';
 
 export const aspectOf = (size: Size): number => size.width / size.height;
 
-/* a studio view is wide, whatever the film is */
 const STUDIO_ASPECT = 1.75;
 
-/** The size of the view on screen for a canvas of this width. */
 export function viewSize(scene: StageScene, width = 960): Size {
   return { width, height: Math.round(width / (scene.studio ? STUDIO_ASPECT : aspectOf(scene.format))) };
 }
@@ -25,7 +22,6 @@ export function homeCam(c: Camera, home: Camera): boolean {
   );
 }
 
-/** The view is the picture of the place: the same camera, and a picture of about the film's aspect. */
 export function atHome(scene: StageScene, picture: HTMLImageElement | null): boolean {
   return (
     !!scene.place &&
@@ -35,12 +31,10 @@ export function atHome(scene: StageScene, picture: HTMLImageElement | null): boo
   );
 }
 
-/* names the empty place as painted from this camera. format: the name of the film's format */
 export function plateKey(place: Pick<ScenePlace, 'id'>, c: Camera, format: string): number {
   return hash(JSON.stringify([place.id, c.yaw, c.pitch, c.dist, c.lens, c.ty, c.tx || 0, c.tz || 0, format]));
 }
 
-/* dragging the empty view looks around */
 export function orbit(c: Camera, dx: number, dy: number): Camera {
   return {
     ...c,
@@ -49,7 +43,6 @@ export function orbit(c: Camera, dx: number, dy: number): Camera {
   };
 }
 
-/* Shift: the eye moves sideways, up and down, and keeps looking the same way. width and height: of the view on screen */
 export function slide(c: Camera, dx: number, dy: number, width: number, height: number): Camera {
   const L = lensOf(c, width, height);
   const k = c.dist / L.scale;
@@ -67,7 +60,6 @@ export function zoom(c: Camera, wheel: number): Camera {
   return { ...c, dist: +clamp(c.dist * Math.exp(clamp(wheel, -120, 120) * 0.0012), 0.8, 12).toFixed(2) };
 }
 
-/* "Look here": the same eye, turned to a figure */
 export function aimAt(c: Camera, p: StageFigure): Camera {
   const e = lensOf(c, 16, 9).eye;
   const ty = (p.y || 0) + p.h * 0.7;

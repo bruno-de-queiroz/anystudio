@@ -18,7 +18,7 @@ export interface Make {
   place(frame: number): Promise<void>;
   view(asset: Id, state: Id, draft: ViewDraft): Promise<void>;
   views(asset: Id, state: Id): Promise<void>;
-  preview(frame: number): Promise<void>;
+  preview(frame: number, knobs?: GenerateValues): Promise<void>;
   clip(frame: number, knobs?: GenerateValues): Promise<void>;
   run(): Promise<void>;
   stop(uid?: string): Promise<void>;

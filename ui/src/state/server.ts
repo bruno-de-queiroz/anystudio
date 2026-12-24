@@ -1,18 +1,15 @@
-/** The real Backend: our routes and ComfyUI's, through api/. */
 import * as api from '../api';
 import type { Id, Project } from '../model';
 import type { Backend, HistoryEntry, ProgressEvent } from './backend';
 
 const CLIENT_KEY = 'storyboard.client';
 
-/** ComfyUI sends the progress of a job to the client that queued it, so a reload keeps the name. */
 export function clientId(storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage): string {
   let id = storage.getItem(CLIENT_KEY);
   if (!id) storage.setItem(CLIENT_KEY, (id = crypto.randomUUID()));
   return id;
 }
 
-/** An old or new film may lack what the app and the clip texts count on; the same as apply() in engine.js. */
 export function withDefaults(p: Project): Project {
   const film = { format: '16:9', q: 'Draft', takes: {}, renders: {}, moved: {}, ...p.film };
   const scenes = p.scenes.length ? p.scenes : [{ id: 1, links: [], d: {} }];

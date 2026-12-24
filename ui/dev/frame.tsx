@@ -8,7 +8,7 @@ import { createQueryClient } from '../src/shell/App';
 import { MakeProvider, type Make } from '../src/make';
 import FrameScreen, { FrameMoreProvider, type FrameMore } from '../src/screens/frame';
 import { sampleFilm } from '../src/screens/frame/sample';
-import { useFilmActions } from '../src/state';
+import { AssetMoreProvider, useFilmActions } from '../src/state';
 import { fakeBackend } from '../src/state/fake';
 import { Providers } from '../src/state/Providers';
 
@@ -17,7 +17,7 @@ const make: Make = {
   picture: done, place: done, view: done, views: done, preview: done, clip: done, run: done, stop: done,
   words: () => 'Mara sits by the window.\n\n<image1>  Mara\n<image2>  Flat',
 };
-const more: FrameMore = { extract: done, continueClip: done, newAsset: () => {}, library: () => {}, clipInfo: () => ({ words: 'Mara waits.', images: 3, sounds: 0 }) };
+const more: FrameMore = { extract: done, continueClip: done, clipInfo: () => ({ words: 'Mara waits.', images: 3, sounds: 0 }) };
 const backend = fakeBackend({ one: sampleFilm() });
 const queries = createQueryClient();
 queries.setQueryData(['models'], [{ id: 'qwen', name: 'Qwen Image 2.1', posed: true }, { id: 'pimage', name: 'P-Image', posed: false }]);
@@ -39,7 +39,9 @@ createRoot(root).render(
     <Providers backend={backend} finish={() => {}}>
       <MakeProvider value={make}>
         <FrameMoreProvider value={more}>
-          <Page />
+          <AssetMoreProvider value={{ newAsset: () => {}, library: () => {} }}>
+            <Page />
+          </AssetMoreProvider>
         </FrameMoreProvider>
       </MakeProvider>
     </Providers>

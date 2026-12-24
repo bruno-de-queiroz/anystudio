@@ -1,5 +1,3 @@
-/* One press on the view: a grip of the chosen person, somebody to move over the floor, or the empty view to look
-   around. It changes the model while the button is down and reports when it comes up */
 import { lensOf } from '../poses';
 import { orbit, slide } from './camera';
 import { follow } from './pointer';
@@ -9,7 +7,6 @@ import { ME } from './studio';
 import { gripsIn, spotAt, spotsOf } from './spots';
 import type { StageState } from './state';
 
-/* a click with a trembling hand moves nothing */
 const TREMBLE = 3;
 
 export interface GestureHost {
@@ -21,7 +18,6 @@ export interface GestureHost {
   done(): void;
 }
 
-/** Starts a gesture and returns how to break it off. */
 export function press(host: GestureHost, e: PointerEvent): () => void {
   const { state, res, canvas, redraw } = host;
   const view = state.view();
@@ -36,7 +32,6 @@ export function press(host: GestureHost, e: PointerEvent): () => void {
     .sort((a, b) => a.d - b.d)[0];
   canvas.setPointerCapture?.(e.pointerId);
 
-  /* calls go once the pointer has really moved, and tells at the end whether anything did */
   const pull = (go: (v: PointerEvent) => boolean, end: (moved: boolean) => void) => {
     let far = false;
     let moved = false;

@@ -1,4 +1,3 @@
-/** The picture formats of a film: its name and its size at one megapixel. The same table as FMT in app.js. */
 export const FORMATS: Record<string, { name: string; size: [number, number] }> = {
   '16:9': { name: 'Widescreen', size: [1344, 768] },
   '1.85:1': { name: 'Cinema', size: [1376, 736] },
@@ -16,7 +15,6 @@ export const formatOf = (format: unknown) => FORMATS[String(format)] ?? FORMATS[
 
 export const formatSize = (format: unknown): [number, number] => formatOf(format).size;
 
-/** The words of a format in a menu: "16:9 Widescreen, 1344 x 768". */
 export const formatLabel = (format: string): string => {
   const { name, size } = formatOf(format);
   return `${format} ${name}, ${size[0]} x ${size[1]}`;

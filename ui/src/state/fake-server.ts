@@ -1,4 +1,3 @@
-/** The routes of ComfyUI and of the pack in memory, behind fetch and WebSocket, for the tests of what sits on api/. */
 import { vi } from 'vitest';
 
 export class FakeSocket {
@@ -20,13 +19,10 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export function fakeServer(films: Record<string, object> = {}) {
   const server = {
     films: structuredClone(films) as Record<string, any>,
-    /** "METHOD /path" of every request. */
     asked: [] as string[],
-    /** The bodies of the last request of each "METHOD /path". */
     sent: {} as Record<string, any>,
     queued: [] as string[],
     history: {} as Record<string, object>,
-    /** Set to refuse the next request with this status and body. */
     refuse: undefined as { status: number; body: object } | undefined,
     down: false,
     sockets: [] as FakeSocket[],
@@ -35,7 +31,6 @@ export function fakeServer(films: Record<string, object> = {}) {
 
   function route(method: string, path: string, body: any): [number, unknown] {
     const [, a, b, c, d] = path.split('/');
-    // the routes that build a graph
     if (b === 'clip' || b === 'picture') return [200, { 1: { class_type: b } }];
     if (a === 'prompt') {
       const id = `job-${++prompts}`;

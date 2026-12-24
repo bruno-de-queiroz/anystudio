@@ -1,4 +1,3 @@
-/* The surface of a place seen from a camera, without the floor, as distances in a small grid. Pure maths */
 import { lensOf, type Vec3 } from '../poses';
 import { tears, type Shape } from './shape';
 import type { Camera } from './types';
@@ -17,7 +16,6 @@ export function depthBuffer(shape: Shape, home: Camera, cam: Camera, W: number, 
   const lens = lensOf(cam, w, h);
   const e = lensOf(home, 16, 9).eye;
   const Z = new Float32Array(w * h).fill(1e9);
-  /* x, y and depth from the camera, the distance from the camera of the picture, the height */
   const Q = shape.P.map((p) => p && [...lens.toScreen(p), Math.hypot(...p.map((v, i) => v - e[i]!)), (p as Vec3)[1]]);
   for (let r = 0; r < shape.h - 1; r++)
     for (let c = 0; c < shape.w - 1; c++) {

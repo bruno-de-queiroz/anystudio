@@ -1,11 +1,9 @@
-/* A made-up film and a fake server for the tests of the stage */
 import { vi } from 'vitest';
 import type { Project } from '../model';
 import type { StageApi } from './context';
 
 export const ROOM_CAM = { yaw: 0, pitch: 8, dist: 5, lens: 35 };
 
-/* a flat floor of 6 by 6 metres, read as a grid of 9 by 9 points */
 const GEO = {
   w: 8,
   h: 8,
@@ -54,7 +52,6 @@ export function fakeApi() {
   } satisfies StageApi;
 }
 
-/** A canvas in jsdom draws nothing; each one gets a text of its own, so that uploads have names. */
 export function fakeCanvas() {
   const context = new Proxy(
     {

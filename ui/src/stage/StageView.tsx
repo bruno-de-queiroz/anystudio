@@ -1,16 +1,13 @@
-/* The camera view in React. It only passes on what has changed: drawing and dragging happen on the canvas */
 import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { createStage, type Camera, type Layers, type Stage, type StageOptions, type StageScene, type TurnMode } from '../lib/stage';
 
 export type StageHandle = Pick<Stage, 'lookBack' | 'putCamera' | 'resetCamera' | 'lookAtSelected' | 'turnSelected'>;
 
 export interface StageViewProps extends Omit<StageOptions, 'scene' | 'layers' | 'selected' | 'busy' | 'turntable'> {
-  /** A new object only when the scene changes. */
   scene: StageScene;
   layers: Layers;
   selected: string;
   busy?: boolean;
-  /** Set for a turntable or a grid: a small picture of all views. */
   turntable?: TurnMode;
   label?: string;
   className?: string;

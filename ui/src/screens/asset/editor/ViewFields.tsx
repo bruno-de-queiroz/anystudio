@@ -1,4 +1,3 @@
-/** The words of the editor: of a new asset, and of the view. */
 import type { ReactNode } from 'react';
 import { Button, CheckField, TextAreaField, TextField } from '../../../components';
 import { MADE, type MadeType, type View } from '../../../model';

@@ -1,4 +1,3 @@
-/** A server in memory, with the revision rule of store.py. */
 import type { Backend, HistoryEntry, ProgressEvent } from './backend';
 
 export interface FakeBackend extends Backend {
@@ -7,7 +6,6 @@ export interface FakeBackend extends Backend {
   queued: string[];
   cancelled: string[];
   done: Record<string, HistoryEntry>;
-  /** Set to make the next saves fail as a network would. */
   offline: boolean;
   emit(e: ProgressEvent): void;
   finish(id: string, status?: string, error?: string): void;

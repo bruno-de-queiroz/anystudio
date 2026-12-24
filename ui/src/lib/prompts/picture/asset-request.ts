@@ -1,0 +1,144 @@
+import { dot, tallOf } from '../shared';
+import { makeAsk, viewAsk } from './asset';
+import { isDrawn, lively } from './lifelike';
+import { MODELS, type ModelInfo } from './models';
+import { planAsk, type FurnitureFacts } from './plan-ask';
+import { emptyPlaceRequest, pictureRequest, type FilmFacts } from './request';
+import { sizeAt } from './size';
+import { megapixels } from '../../../model/sizes';
+import { formatSize } from '../../../model/formats';
+import { studioAsk, turnOf, type StudioFacts } from './studio';
+import type { MakeInput, MakePicture, Model, PictureRequest } from './types';
+
+export interface AssetFilm extends Pick<FilmFacts, 'format'> {
+  model?: string;
+  placeMegapixels?: number;
+  world?: string;
+  style?: string;
+  hasStyleAsset?: boolean;
+  models?: ModelInfo[];
+}
+
+export interface MovedCamera {
+  place: string;
+  more: boolean;
+  made: boolean;
+}
+
+export interface Shot {
+  seed: number;
+  studio?: StudioFacts;
+  moved?: MovedCamera;
+  furniture?: FurnitureFacts[];
+}
+
+export interface AssetRequests {
+  first?: PictureRequest;
+  request: PictureRequest;
+}
+
+export function assetModel(c: MakeInput, film: Pick<AssetFilm, 'model' | 'models'>): Model {
+  const have = film.models?.length ? film.models.map((m) => m.id) : MODELS;
+  const kind: Partial<Record<MakeInput['t'], string>> = { Character: 'qwen', Prop: 'pimage' };
+  const picked = [c.pm, kind[c.t], film.model].find((m) => m && have.includes(m as Model));
+  return (picked as Model | undefined) ?? have[0]!;
+}
+
+export function assetMegapixels(c: MakeInput, model: Model, film: AssetFilm): number {
+  const byKind =
+    (model === 'pimage' && c.t === 'Prop') || !!c.multi || (c.t === 'Character' && !c.view)
+      ? 2
+      : (c.t === 'Background' && Number(film.placeMegapixels)) || 1;
+  return Math.min(Number(c.mp) || byKind, megapixels(model).at(-1)!);
+}
+
+export function assetSize(c: MakeInput, model: Model, film: AssetFilm): [number, number] {
+  const base: [number, number] = c.t === 'Background' ? formatSize(film.format) : [1344, 768];
+  return sizeAt(base, assetMegapixels(c, model, film));
+}
+
+export function asksMore(c: MakeInput, pictureMade: boolean, stored?: { look: string; wear: string; say?: string }): boolean {
+  const t = (x: string | undefined) => (x || '').trim();
+  if (stored) return t(c.look) !== t(stored.look) || t(c.wear) !== t(stored.wear) || (!c.view && t(c.say) !== t(stored.say));
+  return !!(t(c.look) || t(c.wear) || (!pictureMade && c.pics.length > 1));
+}
+
+function standing(c: MakeInput): StudioFacts {
+  return { turnDeg: 0, looks: 'right', heightM: Number(c.cm) > 0 ? Number(c.cm) / 100 : tallOf({ t: c.t, look: c.look, wear: c.wear }), sits: false, rows: 1 };
+}
+
+function studioFor(c: MakeInput, studio: StudioFacts | undefined): StudioFacts | undefined {
+  if (c.t !== 'Character') return undefined;
+  return studio ?? (!c.view && !turnOf(c) ? standing(c) : undefined);
+}
+
+interface Body {
+  ask: string;
+  images: string[];
+  poseFirst?: boolean;
+  posed?: boolean;
+}
+
+const lookAt = (p: MakePicture) => (p.as === 'look' ? '@paint:' + p.i : p.i);
+
+function posedBody(c: MakeInput, pictures: MakePicture[], studio: StudioFacts, model: Model): Body {
+  const v = c.view;
+  const single = !!v && !turnOf(c) && v.t === 'Character' && !v.one;
+  const images = pictures.map((p) => (single && p.i === v.main ? `@one0r:${v.id}` : p.i));
+  const poseFirst = !turnOf(c) && model === 'qwen';
+  return { ask: studioAsk(c, pictures, studio), images: poseFirst ? ['@pose', ...images] : [...images, '@pose'], poseFirst, posed: true };
+}
+
+function bodyOf(c: MakeInput, pictures: MakePicture[], shot: Shot, model: Model, film: AssetFilm): Body {
+  const studio = studioFor(c, shot.studio);
+  if (c.t === 'Background' && !shot.moved && c.pics.some((p) => p.as === 'plan')) {
+    const others = c.pics.filter((p) => p.as !== 'plan');
+    const words = others.length ? '' : ' ' + [dot(film.world), dot(film.style)].join(' ');
+    return { ask: planAsk(c, others, shot.furniture ?? []) + words, images: ['@plan', ...others.map(lookAt)] };
+  }
+  if (studio) return posedBody(c, pictures, studio, model);
+  const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
+  return { ask, images: pictures.map((p) => (c.t === 'Background' ? lookAt(p) : p.i)) };
+}
+
+function artOf(c: MakeInput, pictures: number, film: AssetFilm): string {
+  if (pictures) return c.t === 'Background' ? '' : 'Keep the art style of <image1>.';
+  return [c.t === 'Character' ? '' : dot(film.world), dot(film.style)].filter(Boolean).join(' ');
+}
+
+function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, words: string): string {
+  const prompt = [
+    body.ask,
+    !c.view && c.say?.trim() ? `The picture also shows: ${dot(c.say.trim())}` : '',
+    c.remake && body.images.length ? 'Where the description and the pictures differ, the description counts.' : '',
+    artOf(c, pictures, film),
+    words,
+  ]
+    .join(' ')
+    .replace(/ {2,}/g, ' ');
+  if (!body.poseFirst) return prompt.trim();
+  return prompt.replace(/<image(\d+)>/g, (_m, n: string) => `<image${Number(n) >= body.images.length ? 1 : Number(n) + 1}>`).trim();
+}
+
+export function assetRequest(c: MakeInput, film: AssetFilm, shot: Shot): AssetRequests {
+  const model = assetModel(c, film);
+  const size = assetSize(c, model, film);
+  const { moved, seed } = shot;
+  const first = moved && emptyPlaceRequest('@view', moved.place, size, seed);
+  if (moved && !moved.more) return { request: first! };
+  const pictures: MakePicture[] = moved ? [{ i: '@plate', use: '' }, ...(moved.made ? [] : c.pics.slice(1))] : c.pics;
+  const body = bodyOf(c, pictures, shot, model, film);
+  const drawn = isDrawn(film.style, film.hasStyleAsset);
+  const life = lively(c, model, film.models, drawn);
+  const request = pictureRequest({
+    model,
+    prompt: promptOf(c, body, pictures.length, film, life.words),
+    images: body.images,
+    size,
+    seed,
+    lifelike: life.after,
+    drawn: life.after !== 'off' && drawn,
+    drawn_pose: body.posed,
+  });
+  return { ...(first && { first }), request };
+}

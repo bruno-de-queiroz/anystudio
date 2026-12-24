@@ -7,10 +7,8 @@ import { Tooltip } from './Tooltip';
 
 export interface IconButtonProps extends PressableProps {
   icon: IconName;
-  /** The name for screen readers, and the tooltip when there is no tip. */
   label: string;
   tip?: string;
-  /** over: on top of a picture. */
   look?: 'over';
 }
 

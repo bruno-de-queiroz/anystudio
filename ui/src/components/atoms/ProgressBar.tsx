@@ -5,11 +5,8 @@ import type { DataProps } from './data';
 
 export interface ProgressBarProps extends DataProps {
   says: string;
-  /** 0 to 1; 0 means it has not started. */
   progress: number;
-  /** Lies over the picture or player it is about; else it stands in the row. */
   over?: boolean;
-  /** With ref, for useProgress: the bar follows --p without a draw, and progress is not used. */
   painted?: boolean;
   ref?: Ref<HTMLSpanElement>;
 }

@@ -1,4 +1,3 @@
-/* Where everybody stands in the view, and one of them drawn alone */
 import { gripsOf, lensOf, type Grip } from '../poses';
 import { layer } from './canvas';
 import { PLAIN_PROP } from './colours';
@@ -21,10 +20,8 @@ export interface Spot {
   h: number;
 }
 
-/** Those of the cast who stand in the place, in the order of the cast. */
 export const placed = (scene: StageScene): Stander[] => scene.cast.filter((a) => scene.who[a.name]);
 
-/* from far to near */
 export function spotsOf(scene: StageScene, res: Resources, W: number, H: number): Spot[] {
   const lens = lensOf(scene.camera, W, H);
   return placed(scene)
@@ -47,7 +44,6 @@ export function spotsOf(scene: StageScene, res: Resources, W: number, H: number)
       const cut = propCut(res, a, p, lens);
       const h = b[1] - t[1];
       const w = cut ? (h * cut.c.width) / cut.c.height : h * 0.3;
-      /* from above the true width counts, not the height that is hardly seen */
       if (cut?.top) {
         const wide = (p.h * cut.top * lens.scale) / b[2];
         const high = (wide * cut.c.height) / cut.c.width;
@@ -59,12 +55,10 @@ export function spotsOf(scene: StageScene, res: Resources, W: number, H: number)
     .sort((a, b) => b.z - a.z);
 }
 
-/** The nearest one under a point of the view. */
 export function spotAt(spots: Spot[], x: number, y: number): Spot | undefined {
   return [...spots].reverse().find((q) => x > q.x - 3 && x < q.x + q.w + 3 && y > q.y && y < q.y + q.h);
 }
 
-/* one of them alone on nothing. What seems to be in front of them hides them */
 export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H: number, tone: Rgb = WHITE): HTMLCanvasElement {
   const [y, k] = layer(W, H);
   if (q.body) drawBody(k, lensOf(scene.camera, W, H), q.body, W, H);
@@ -88,7 +82,6 @@ export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H
   return y;
 }
 
-/** What can be dragged on the chosen person. */
 export function gripsIn(scene: StageScene, selected: string, W: number, H: number): Grip[] {
   const character = scene.cast.some((a) => a.name === selected && a.kind === 'Character');
   return gripsOf(scene.who[selected], character, scene.camera, W, H);

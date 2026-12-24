@@ -1,7 +1,3 @@
-/**
- * Format 1 (links by name, one set of views per asset) to format 2 (states, links by id).
- * Pure and idempotent; the same file gives the same ids. Fields it does not know stay where they are.
- */
 import type { OldAsset, OldView, OldWords } from './old';
 import { assetById, type Frame, type Holder, type Project, type Scene } from './project';
 import { resolve, withLink } from './links';
@@ -11,7 +7,6 @@ import { wearOf, words } from './words';
 type Loose = Record<string, any>;
 type Ids = (prefix: 'a' | 's' | 'v') => Id;
 
-/** Only these can pick another view in a frame, as in app.js. */
 const PICKS_VIEW = ['Character', 'Prop'];
 
 const defined = <T extends object>(o: T): T =>
@@ -45,22 +40,17 @@ export function migrate(input: unknown): Project {
   return project;
 }
 
-/* ---------- assets ---------- */
-
 function toView(id: Id, v: OldView, multi: View['multi']): View {
   const { wear: _wear, ...rest } = v;
   return defined({ ...rest, id, n: v.n ?? '', multi }) as View;
 }
 
-/** The first picture of an old asset or version, as a view. */
 function mainView(t: string, a: OldWords, id: Id): View[] {
   if (a.i === undefined) return [];
-  // only a character says whether its first picture is a sheet of views
   const multi = t === 'Character' ? (a.one ? '' : 'body') : undefined;
   return [defined({ id, n: a.vn ?? '', i: a.i, multi, say: a.say, made: a.made }) as View];
 }
 
-/** Clothes of a view that differ from the asset's, else ''. */
 const otherWear = (v: OldView, base: string) => {
   const w = (v.wear ?? '').trim();
   return w === base ? '' : w;
@@ -75,7 +65,6 @@ function toAsset(old: OldAsset, ids: Ids): Asset {
 
   const stateId = ids('s');
   const views = mainView(t, old, ids('v'));
-  // other clothes make another state; views in the same clothes share it
   const others = new Map<string, OldView[]>();
   for (const v of vs) {
     const w = otherWear(v, base);
@@ -102,7 +91,6 @@ function toAsset(old: OldAsset, ids: Ids): Asset {
 
   return defined({
     ...rest,
-    // `one` is read from the main view of a character
     one: t === 'Character' ? undefined : one,
     id,
     look: own.look,
@@ -111,7 +99,6 @@ function toAsset(old: OldAsset, ids: Ids): Asset {
   }) as unknown as Asset;
 }
 
-/** An old version held every view; each state gets the ones in its clothes. */
 function addVersions(t: string, states: State[], vers: OldWords[], ids: Ids) {
   const [first, ...others] = states as [State, ...State[]];
   const wears = new Set(others.map((s) => s.wear));
@@ -126,7 +113,6 @@ function addVersions(t: string, states: State[], vers: OldWords[], ids: Ids) {
     const list = old.vs ?? [];
     const rest = list
       .filter((v) => !moved(v))
-      // clothes that no state has stay on the view, so they are not lost
       .map((v) => defined({ ...v, id: ids('v'), n: v.n ?? '' }) as View);
     perState[0]!.push(defined({ ...words(t, old), views: [...mainView(t, old, ids('v')), ...rest] }) as Version);
     others.forEach((s, k) => {
@@ -139,19 +125,14 @@ function addVersions(t: string, states: State[], vers: OldWords[], ids: Ids) {
   others.forEach((s, k) => {
     const files = (v: View[]) => v.map((x) => x.i).join('|');
     const seen = new Map(perState[k + 1]!.map((v) => [files(v.views), v]));
-    // a version that only repeats what the state shows is no former version
     if ([...seen.keys()].some((key) => key !== files(s.views))) s.vers = [...seen.values()];
   });
 }
 
-/* ---------- holders: names become ids ---------- */
-
-/** The same object with asset names as keys turned into ids; other keys stay. */
 function rekey<T>(o: Record<string, T>, byName: Map<string, Asset>): Record<string, T> {
   return Object.fromEntries(Object.entries(o).map(([k, v]) => [byName.get(k)?.id ?? k, v]));
 }
 
-/** frame.with, frame.figs and frame.stage also point at assets by name. */
 function rekeyFrame(f: Loose, byName: Map<string, Asset>): Loose {
   const id = (name: string) => byName.get(name)?.id ?? name;
   if (f.with) for (const pic of Object.keys(f.with)) f.with[pic] = rekey(f.with[pic], byName);
@@ -173,7 +154,6 @@ function toHolder(h: Loose, byName: Map<string, Asset>, setFirst = false): Holde
   const add = (asset: Asset) => {
     if (!linked.some((l) => l.a === asset.id)) linked.push({ a: asset.id, s: asset.states[0]!.id });
   };
-  // what is not an asset (a floor plan "map:3", a lost name) stays in its old list
   for (const key of ['chars', 'refs']) {
     if (!h[key]) continue;
     const unknown = h[key].filter((name: string) => {
@@ -187,7 +167,6 @@ function toHolder(h: Loose, byName: Map<string, Asset>, setFirst = false): Holde
 
   const set = byName.get(h.d?.art?.set);
   if (set) {
-    // the set is the background that counts, so it stands before any other one
     const at = linked.findIndex((l) => l.a === set.id);
     if (at >= 0) linked.splice(at, 1);
     const firstBg = linked.findIndex((l) =>
@@ -210,7 +189,6 @@ function toHolder(h: Loose, byName: Map<string, Asset>, setFirst = false): Holde
   return { ...h, links: linked };
 }
 
-/** frame.vw chose a view by its file. A view that became a state is now a link to that state; the rest is dropped. */
 function pickStates(p: Project, frameId: number, byName: Map<string, Asset>): Project {
   const frame = p.frames.find((f) => f.id === frameId)!;
   const vw = frame.vw as Record<string, string> | undefined;

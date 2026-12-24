@@ -6,12 +6,10 @@ export interface StateChoice {
 }
 
 export interface StateSelectProps extends DataProps {
-  /** The asset. */
   name: string;
   states: StateChoice[];
   value: string;
   onChange: (stateId: string) => void;
-  /** Show the asset's name before the list, where the tile does not. */
   showName?: boolean;
   disabled?: boolean;
   small?: boolean;

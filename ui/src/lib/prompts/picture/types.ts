@@ -1,0 +1,159 @@
+import type { SkeletonFigure } from '../../poses/skeleton';
+
+export type Model = 'qwen' | 'klein' | 'pimage';
+export type Layout = 'single' | 'grid' | 'turntable';
+export type Lifelike = 'off' | 'people' | 'object' | 'place';
+export type Wardrobe = 'picture' | 'words';
+export type ImageRef = string | { grid: string[] };
+
+export interface PictureRequest {
+  model: Model;
+  prompt: string;
+  images: ImageRef[];
+  width: number;
+  height: number;
+  seed: number;
+  faces: FaceRef[];
+  layout: Layout;
+  lifelike: Lifelike;
+  control: number;
+  loras: LoraSetting[];
+  drawn: boolean;
+  drawn_pose: boolean;
+  poses?: string | SkeletonFigure[];
+  place?: string;
+  spots?: string;
+  view?: string;
+}
+
+export interface FaceRef {
+  name: string;
+  what: string;
+  image: string;
+}
+
+export interface LoraSetting {
+  name: string;
+  on: boolean;
+  strength: number;
+}
+
+export interface Camera {
+  lens: number;
+  dist?: number;
+  yaw: number;
+  pitch: number;
+  ty?: number;
+}
+
+export interface LookWords {
+  feature?: string;
+  dressing?: string;
+  wardrobe?: string;
+  style?: string;
+  palette?: string;
+  world?: string;
+}
+
+export interface LightWords {
+  light?: string;
+  temp?: string;
+}
+
+export interface SourceView {
+  i: string;
+  n: string;
+  multi?: 'body' | 'face' | '';
+}
+
+export interface PictureSource {
+  id: string;
+  t: string;
+  n: string;
+  i: string;
+  vn: string;
+  one: boolean;
+  sheet: boolean;
+  look: string;
+  wear: string;
+  how: string;
+  tall?: number;
+  wide?: number;
+  kg?: number;
+  vs: SourceView[];
+}
+
+export interface LikeSource {
+  id: number;
+  number: number;
+  img: string;
+  how?: string;
+}
+
+export interface BlockedFacts {
+  figures: string[];
+  otherBlocks: boolean;
+}
+
+export interface FrameInput {
+  id: number;
+
+  number: number;
+  ask: string;
+  free: boolean;
+  cam: Camera;
+  aspect: number;
+  art: LookWords;
+  photo: LightWords;
+  assets: PictureSource[];
+  ownCharacters: string[];
+  likes: LikeSource[];
+  turns: Record<string, number>;
+  blocked?: BlockedFacts;
+  faces: PictureSource[];
+  noFaces: boolean;
+  model: Model;
+  wardrobe: Wardrobe;
+}
+
+export interface MakePicture {
+  i: string;
+  use: string;
+  as?: 'look' | 'plan' | '';
+}
+
+export interface MakeInput {
+  t: 'Character' | 'Prop' | 'Background';
+  n: string;
+  look: string;
+  wear: string;
+  how: string;
+  cm: number;
+  w: number;
+  kg: number;
+  forms?: string;
+  say?: string;
+  pm?: string;
+  mp?: number;
+  multi?: 'body' | 'face' | '';
+  pics: MakePicture[];
+  vn?: string;
+  real?: boolean;
+  remake?: boolean;
+  wardrobe?: Wardrobe;
+  view?: ViewOf;
+}
+
+export interface ViewOf {
+  asset: string;
+  t: 'Character' | 'Prop' | 'Background';
+  look: string;
+  wear: string;
+  tall?: number;
+  wide?: number;
+  kg?: number;
+  how?: string;
+  id?: string;
+  main?: string;
+  one?: boolean;
+}

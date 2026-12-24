@@ -1,4 +1,3 @@
-/** The page's title, and the shape of its pictures from the film's format, as shape() in app.js. */
 import { useEffect } from 'react';
 import { formatOf } from '../model';
 import { useFilm } from '../state';

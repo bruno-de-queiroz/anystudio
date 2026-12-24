@@ -1,4 +1,3 @@
-/** The pictures a view is made from, each with what to take from it. */
 import { memo } from 'react';
 import { AddTile, AssetGrid, AssetTile, SectionHeader, TextArea } from '../../../components';
 import { MAX_REFERENCES } from '../../../model';

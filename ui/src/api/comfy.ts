@@ -1,4 +1,3 @@
-/** ComfyUI's own routes: start a job, watch it, stop it. */
 import { z } from 'zod';
 import { call, get } from './http';
 
@@ -11,7 +10,6 @@ const job = z.looseObject({
 });
 export type Job = z.infer<typeof job>;
 
-/** An entry of the queue is [number, prompt id, ...]. */
 const entry = z.tuple([z.number(), z.string()], z.unknown());
 const queue = z.looseObject({ queue_running: z.array(entry), queue_pending: z.array(entry) });
 
@@ -22,13 +20,11 @@ export async function queuePrompt(prompt: object, clientId: string): Promise<str
   return answer.prompt_id;
 }
 
-/** null while the job has not finished. */
 export async function history(id: string): Promise<Job | null> {
   const all = await get(z.record(z.string(), job), `/history/${encodeURIComponent(id)}`);
   return all[id] ?? null;
 }
 
-/** The ids of the jobs that run or wait. */
 export async function queuedIds(): Promise<string[]> {
   const q = await get(queue, '/queue');
   return [...q.queue_running, ...q.queue_pending].map((e) => e[1]);

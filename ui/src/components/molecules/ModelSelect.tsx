@@ -10,13 +10,11 @@ export interface ModelSelectProps extends DataProps {
   models: PictureModel[];
   value: string;
   onChange: (id: string) => void;
-  /** Models that can follow the figures; the others can't be chosen. */
   only?: string[];
   label?: string;
   className?: string;
 }
 
-/** With one model there is nothing to choose, so nothing shows. */
 export function ModelSelect({ models, value, onChange, only, label = 'Picture model', ...rest }: ModelSelectProps) {
   if (models.length < 2) return null;
   return (

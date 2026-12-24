@@ -4,19 +4,13 @@ import { Button, cx, IconButton, type DataProps } from '../atoms';
 export interface ZoomImageProps extends DataProps {
   src?: string;
   alt: string;
-  /** What shows when there is no picture. */
   empty?: string;
-  /** A ProgressBar over it. */
   busy?: ReactNode;
   className?: string;
 }
 
 const MOST = 8;
 
-/**
- * A large picture: wheel zooms at the pointer, drag moves, double-click and 0 fit, + and - zoom.
- * The view is written to the element's style, so looking closer draws nothing.
- */
 export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomImageProps) {
   const box = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -25,7 +19,6 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
     const { s, x, y } = view.current;
     if (img.current) img.current.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
   };
-  /** Zoom around a point, measured from the middle. */
   const zoom = (by: number, cx0 = 0, cy0 = 0) => {
     const v = view.current;
     const s = Math.min(MOST, Math.max(1, v.s * by));

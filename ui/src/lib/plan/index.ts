@@ -1,4 +1,3 @@
-/* The scene from above: the map, the floor plan, cameras and people on it, and dragging the plan. */
 export * from './constants';
 export * from './types';
 export { planCorners } from './corners';

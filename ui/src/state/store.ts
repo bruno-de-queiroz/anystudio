@@ -1,4 +1,3 @@
-/** A store with no dependency: a context holds it for good, components subscribe to parts of it. */
 import { useRef, useSyncExternalStore } from 'react';
 import { shallow, type Equal } from './equal';
 

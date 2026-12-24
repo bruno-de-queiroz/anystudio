@@ -1,4 +1,3 @@
-/* What the stage jobs work with: the open film, the jobs and the server. Tests give a fake one */
 import { extractGraph, fileSrc, pictureGraph, poseGraph, spotsGraph, upload, whereGraph } from '../api';
 import { retainResources, type Resources } from '../lib/stage';
 import type { Id, Project } from '../model';
@@ -16,7 +15,6 @@ export interface StageContext {
   resources: Resources;
 }
 
-/** All stage jobs of a page share the pictures that were read. */
 let shared: Resources | null = null;
 export const stageResources = (): Resources => (shared ??= retainResources());
 

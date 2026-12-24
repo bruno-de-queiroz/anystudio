@@ -1,5 +1,4 @@
-/** What lib/prompts/clip and lib/flow say about a film's clips, for Make, the header and the frame screen. */
-import { flowData } from '../components/organisms';
+import { flowData, type GenerateValues } from '../components/organisms';
 import { clipSummaries, flowKey, pluralize } from '../lib/flow';
 import {
   baseOf,
@@ -7,9 +6,7 @@ import {
   clipRequest,
   clipsOf,
   clipSpec,
-  FORMATS,
   gridKey,
-  hash,
   heldKey,
   overLimit,
   previewFileOf,
@@ -23,11 +20,19 @@ import {
   type ClipFrame,
   type ClipProject,
 } from '../lib/prompts/clip';
+import { pictureSignature } from '../lib/prompts/picture/signature';
+import { pictureSettings } from '../lib/prompts/settings';
+import { hash } from '../lib/stage/hash';
 import type { Project } from '../model';
+import { formatSize } from '../model/formats';
+import { isOutdated } from '../state/selectors';
 import type { ClipInfo } from '../screens/frame/more';
 import type { Plan, Prompts } from './tools';
 
-export const asClips = (p: Project) => p as unknown as ClipProject;
+export const asClips = (p: Project): ClipProject => {
+  const film = p.film as Partial<ClipProject['film']>;
+  return { ...p, film: { ...p.film, format: film.format ?? '16:9', q: film.q ?? 'Draft', takes: film.takes ?? {}, renders: film.renders ?? {} } } as ClipProject;
+};
 
 export function frameAndClip(p: ClipProject, frame: number): { f: ClipFrame; clip: Clip } {
   const f = p.frames.find((x) => x.id === frame);
@@ -49,23 +54,24 @@ export function clipInfo(project: Project, frame: number): ClipInfo {
   };
 }
 
-/** What tells whether the joined film is still the film. */
 export const filmKey = (p: ClipProject) => clipsOf(p).map((c) => gridKey(p, c)).join() + flowKey(flowData(p), hash);
 
 function filmRequest(project: Project) {
   const p = asClips(project);
   const summaries = clipSummaries(flowData(project));
-  const [width, height] = FORMATS[p.film.format]!;
+  const [width, height] = formatSize(p.film.format);
   const clips = clipsOf(p).map((c, i) => ({ file: rendered(p, c), ...summaries[i]! }));
   return { body: { clips, width, height }, key: filmKey(p) };
 }
 
-/** As will() in app.js. */
-function plan(project: Project): Plan {
+const signatureOf = (p: Project, frame: { id: number }) => String(pictureSignature(p, frame.id));
+
+function planNow(project: Project): Plan {
   const p = asClips(project);
   const all = clipsOf(p);
   const { clips, previews } = runPlan(p);
   const bad = clips.find((c) => overLimit(p, c));
+  const stale = clips.flat().filter((f) => !!String(f.ask ?? '').trim() && (!f.img || isOutdated(project, f, signatureOf)));
   const join = !clips.length && !!all.length && (p.film.last as { key?: string } | undefined)?.key !== filmKey(p);
   const says = !all.length
     ? 'Add a frame to begin'
@@ -74,18 +80,25 @@ function plan(project: Project): Plan {
         ? 'A clip is longer than 15 seconds. Use a hard cut inside it.'
         : 'A clip has more than H3 can take. Open the frame marked in red.'
       : clips.length
-        ? `${clips.length} of ${all.length} clips to render${previews.length ? `, ${pluralize(previews.length, 'preview')} to make first` : ''}`
+        ? `${clips.length} of ${all.length} clips to render${previews.length ? `, ${pluralize(previews.length, 'preview')}${stale.length ? '' : ' to make first'}` : ''}${stale.length ? `, ${pluralize(stale.length, 'picture')} to make first` : ''}`
         : join
           ? 'All clips are ready to join'
           : 'Everything is rendered';
   return {
     label: clips.length ? `Run ${pluralize(clips.length, 'clip')}` : join ? 'Join film' : 'Run',
     says,
-    pictures: [],
+    pictures: bad ? [] : stale.map((f) => ({ frame: f.id, knobs: pictureSettings(project) })),
     previews: bad ? [] : previews.map((f) => f.id),
     clips: bad ? [] : clips.map((c) => c[0]!.id),
     join,
   };
+}
+
+const planned = new WeakMap<Project, Plan>();
+
+function plan(project: Project): Plan {
+  if (!planned.has(project)) planned.set(project, planNow(project));
+  return planned.get(project)!;
 }
 
 /** A clip that is there is made again with a new take, else the same seed would give the same clip. */
@@ -97,16 +110,21 @@ function retake(project: Project, frame: number, kind: 'preview' | 'clip'): Proj
   return { ...project, film: { ...project.film, takes: { ...p.film.takes, [key]: (p.film.takes[key] ?? 0) + 1 } } };
 }
 
+const chosen = <T extends object>(body: T, knobs?: GenerateValues) => {
+  const loras = knobs?.loras[knobs.model];
+  return { ...body, ...(knobs && !knobs.faces && { faces: [] }), ...(loras && { loras }) };
+};
+
 export const clipPrompts: Pick<Prompts, 'preview' | 'clip' | 'film' | 'plan' | 'retake'> = {
-  preview({ project }, frame) {
+  preview({ project }, frame, knobs) {
     const p = asClips(project);
     const { f } = frameAndClip(p, frame);
-    return { body: clipRequest(p, [f], 'preview'), frame, key: pvKey(p, f) };
+    return { body: chosen(clipRequest(p, [f], 'preview'), knobs), frame, key: pvKey(p, f) };
   },
-  clip({ project }, frame) {
+  clip({ project }, frame, knobs) {
     const p = asClips(project);
     const { clip } = frameAndClip(p, frame);
-    return { body: clipRequest(p, clip, 'clip'), frame: clip[0]!.id, key: heldKey(p, clip) };
+    return { body: chosen(clipRequest(p, clip, 'clip'), knobs), frame: clip[0]!.id, key: heldKey(p, clip) };
   },
   film: filmRequest,
   plan,

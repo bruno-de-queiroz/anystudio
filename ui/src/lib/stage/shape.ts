@@ -1,4 +1,3 @@
-/* The fine surface of a place: points in metres, how light each one is as plain clay, and its triangles. Pure maths */
 import { add, cross, len, sub, unit, type Vec3 } from '../poses';
 
 export interface Shape {
@@ -7,7 +6,6 @@ export interface Shape {
   P: (Vec3 | null)[];
 }
 
-/* The server writes three tiles side by side: x, y and z. Each number is two bytes; blue says that there is a point */
 export function decodeShape(rgba: Uint8ClampedArray, tileWidth: number, h: number): Shape {
   const w = tileWidth;
   const P: (Vec3 | null)[] = [];
@@ -19,12 +17,10 @@ export function decodeShape(rgba: Uint8ClampedArray, tileWidth: number, h: numbe
   return { w, h, P };
 }
 
-/* How far each point is from a camera; 0 where there is none */
 export function distances(P: (Vec3 | null)[], eye: Vec3): number[] {
   return P.map((q) => (q ? Math.hypot(...q.map((v, i) => v - eye[i]!)) : 0));
 }
 
-/* where the depth jumps, the surface is torn open, so nothing is smeared over what the picture did not see */
 export function tears(distance: number[], w: number): boolean {
   return Math.min(...distance) > 0 && Math.max(...distance) / Math.min(...distance) < 1 + (0.05 * 256) / w;
 }
@@ -44,7 +40,6 @@ export function triangles({ w, h }: Shape, D: number[]): { cells: number[]; inde
   return { cells, index };
 }
 
-/* light from above and the side, darker in corners and behind edges, so things stand out from each other without any colour */
 export function clayLight({ w, h, P }: Shape, D: number[], cells: number[]): number[] {
   let N: Vec3[] = P.map(() => [0, 0, 0]);
   for (const i of cells) {
@@ -80,7 +75,6 @@ export function clayLight({ w, h, P }: Shape, D: number[], cells: number[]): num
   });
 }
 
-/** Five numbers for each point: x, y, z and where it is on the texture. With light, the texture is a grey ramp */
 export function vertices({ w, h, P }: Shape, light: number[] | null): number[] {
   const V: number[] = [];
   for (let i = 0; i < w * h; i++)

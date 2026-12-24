@@ -3,13 +3,11 @@ import { PictureStrip } from './PictureStrip';
 
 export interface VersionStripProps extends DataProps {
   images: string[];
-  /** The one in use. */
   current: number;
   onUse: (index: number) => void;
   onDelete: (index: number) => void;
 }
 
-/** The former versions of an asset. With one version there is nothing to choose, so nothing shows. */
 export function VersionStrip({ images, current, onUse, onDelete, ...rest }: VersionStripProps) {
   if (images.length < 2) return null;
   return (

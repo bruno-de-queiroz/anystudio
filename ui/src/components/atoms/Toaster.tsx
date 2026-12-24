@@ -3,14 +3,12 @@ import { buttonClass } from './buttonClass';
 import type { DataProps } from './data';
 
 export { createToaster };
-/** The app's messages: toaster('Lamp deleted', { action: { label: 'Undo', onAction } }). */
 export const toaster = createToaster();
 
 export interface ToasterProps extends DataProps {
   queue?: typeof toaster;
 }
 
-/** Where the messages show, at the bottom of the page. */
 export function Toaster({ queue = toaster, ...rest }: ToasterProps) {
   return (
     <ToastRegion

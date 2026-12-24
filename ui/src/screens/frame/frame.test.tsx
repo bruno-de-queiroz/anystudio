@@ -50,11 +50,6 @@ let box: HTMLElement;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
 });
 
 beforeEach(async () => {
@@ -107,7 +102,6 @@ describe('frame screen', () => {
     expect(await since(() => type(field, 'A'))).toEqual({});
     expect(await since(() => type(field, 'Ab'))).toEqual({});
     expect(frame().ask).toBe('Ab');
-    // the counters do count
     expect((await since(() => act(async () => void film.editFrame(1, { img: undefined })))).PictureStage).toBeGreaterThan(0);
     await act(async () => void film.undo());
     await act(async () => void film.undo());
@@ -182,13 +176,6 @@ describe('frame screen', () => {
     await click('[data-pre="Whip pan"]');
     await click('[data-a="settrans"]');
     expect((store.get().project.trans as Record<number, unknown>)[1]).toEqual({ text: 'Whip pan', len: 1 });
-  });
-
-  it('asks before the frame is deleted', async () => {
-    await click('[data-a="del"]');
-    expect(store.get().project.frames).toHaveLength(2);
-    await click('[data-answer="yes"]');
-    expect(store.get().project.frames.map((f) => f.id)).toEqual([2]);
   });
 
   it('draws on the picture and removes a drawing with undo', async () => {

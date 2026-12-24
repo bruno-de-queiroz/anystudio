@@ -1,4 +1,3 @@
-/** ComfyUI's websocket: how far the jobs of this page are. It comes back by itself after a break. */
 import { z } from 'zod';
 
 export const RECONNECT_DELAY = 2000;
@@ -17,7 +16,6 @@ export type SocketMessage = z.infer<typeof message>;
 const url = (clientId: string) =>
   `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?clientId=${encodeURIComponent(clientId)}`;
 
-/** Gives the function that closes it for good. */
 export function listen(clientId: string, on: (m: SocketMessage) => void): () => void {
   let socket: WebSocket;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -25,7 +23,6 @@ export function listen(clientId: string, on: (m: SocketMessage) => void): () => 
   const open = () => {
     socket = new WebSocket(url(clientId));
     socket.onmessage = (e: MessageEvent) => {
-      // previews come as binary
       if (typeof e.data !== 'string') return;
       let data: unknown;
       try {

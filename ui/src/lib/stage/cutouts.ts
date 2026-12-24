@@ -1,4 +1,3 @@
-/* The pieces of a sheet as pictures of their own, with a soft edge */
 import { context2d, layer, newCanvas } from './canvas';
 import { cutPixels, pickPieces } from './cutPixels';
 

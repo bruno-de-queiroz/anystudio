@@ -6,7 +6,6 @@ export interface FieldProps extends LabelHTMLAttributes<HTMLLabelElement>, DataP
   note?: ReactNode;
 }
 
-/** A label over its control, with an optional note under it. */
 export function Field({ label, note, children, ...rest }: FieldProps) {
   return (
     <label className="tw:block" {...rest}>

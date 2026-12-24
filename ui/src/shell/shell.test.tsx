@@ -69,6 +69,25 @@ describe('the shell', () => {
     expect($('[data-place=asset]')).not.toBeNull();
   });
 
+  it('names the scene beside the title, and deletes from there after asking', async () => {
+    await start('/frame/2');
+    await until(() => expect(title()).toBe('Frame 2'));
+    await click('[data-a=del]');
+    await click('[data-answer=yes]');
+    await until(() => expect(title()).toBe('Scene 1'));
+    expect(text()).toContain('Frame 2 deleted');
+    expect($<HTMLButtonElement>('[data-a=delS]').disabled).toBe(true);
+  });
+
+  it('closes the sheet until something is opened, also the same', async () => {
+    await start('/frame/2');
+    await until(() => expect(title()).toBe('Frame 2'));
+    await click('[data-a=shut]');
+    expect($('[data-panel]')).toBeNull();
+    await go('/frame/2');
+    expect(title()).toBe('Frame 2');
+  });
+
   it('lays the asset over the frame, and goes back to it', async () => {
     await start('/frame/2');
     await go('/asset/kitchen/night');
