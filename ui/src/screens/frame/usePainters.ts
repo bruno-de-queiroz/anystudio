@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import type { ModelInfo } from '../../api';
+import { frameModels, type ModelInfo as Offer } from '../../lib/prompts/picture/models';
 import { shallow, useResolved } from '../../state';
 import { useF } from './data';
-
-const H3_PEOPLE = 8;
 
 /** The models that can follow the figures of this frame in their place. Nothing when any model will do. */
 export function usePainters(id: number, models: ModelInfo[] | undefined): string[] | undefined {
@@ -15,7 +14,7 @@ export function usePainters(id: number, models: ModelInfo[] | undefined): string
     const people = seen.filter((r) => r.asset.t === 'Character').length;
     const figures = people > 0 || seen.some((r) => r.asset.t === 'Prop' && there?.includes(r.asset.id));
     const placed = !plain && seen.some((r) => r.asset.t === 'Background');
-    if (!placed || !figures || !models?.find((m) => m.id === 'qwen')?.posed) return undefined;
-    return models.filter((m) => m.posed && (m.id !== 'pimage' || (people > 0 && people <= H3_PEOPLE))).map((m) => m.id);
+    const offered = frameModels((models ?? []) as Offer[], { inPlace: placed, characters: people, figures });
+    return offered.some((m) => m.off) ? offered.filter((m) => !m.off).map((m) => m.id) : undefined;
   }, [refs, plain, there, models]);
 }

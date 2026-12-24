@@ -40,7 +40,7 @@ export const StageView = memo(function StageView(props: StageViewProps) {
   useEffect(() => stage.current?.update({ scene, selected, busy }), [scene, selected, busy]);
   useEffect(() => {
     stage.current?.update({ turntable: turntable ? { canvas: small.current!, mode: turntable } : null });
-  }, [turntable]);
+  }, [turntable, small]);
 
   useImperativeHandle(
     ref,

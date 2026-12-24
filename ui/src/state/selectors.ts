@@ -56,8 +56,6 @@ export function changedSince(p: Project, frame: number, r: Resolved): boolean {
   return !!was && !!now && firstFile(p, was) !== now;
 }
 
-const ofScene = perProject((p, id) => p.frames.filter((f) => f.sc === Number(id)));
-export const framesOfScene = (p: Project, scene: number): Frame[] => ofScene(p, String(scene));
 
 const using = perProject((p, key) => {
   const [asset, state] = key.split(' ') as [Id, Id?];

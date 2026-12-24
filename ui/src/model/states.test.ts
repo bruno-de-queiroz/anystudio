@@ -3,8 +3,8 @@ import { resolve, setState } from './links';
 import { migrate } from './migrate';
 import type { Project } from './project';
 import {
-  addAsset, addState, addView, deleteVersion, duplicateState, keepVersion, makeDefault, moveView, removeAsset,
-  removeState, removeView, renameAsset, renameState, restoreVersion, updateState, updateView,
+  addAsset, addState, addView, deleteVersion, duplicateState, keepVersion, moveState, removeAsset,
+  removeState, removeView, renameAsset, restoreVersion, updateState, updateView,
 } from './states';
 import { oldFilm } from './sample';
 
@@ -19,13 +19,13 @@ describe('states', () => {
     const added = addState(p, a, { n: 'Red dress' });
     expect(asset(added.project, 'Mara').states.at(-1)!.n).toBe('Red dress 2');
     const copy = duplicateState(added.project, a, asset(p, 'Mara').states[0]!.id);
-    p = renameState(copy.project, a, copy.id, 'Wet coat');
+    p = updateState(copy.project, a, copy.id, { n: 'Wet coat' });
     expect(asset(p, 'Mara').states.map((s) => s.n)).toEqual(['Default', 'Wet coat', 'Red dress', 'Red dress 2']);
     const [first, second] = asset(p, 'Mara').states;
     expect(second!.views.map((v) => v.i)).toEqual(first!.views.map((v) => v.i));
     expect(second!.views[0]!.id).not.toBe(first!.views[0]!.id);
     expect(second!.vers).toBeUndefined();
-    p = makeDefault(p, a, copy.id);
+    p = moveState(p, a, copy.id, 0);
     expect(asset(p, 'Mara').states[0]!.n).toBe('Wet coat');
     p = updateState(p, a, copy.id, { wear: undefined, note: 'after rain' });
     expect(asset(p, 'Mara').states[0]).not.toHaveProperty('wear');
@@ -45,14 +45,13 @@ describe('states', () => {
     expect(p.assets).toEqual(base().assets);
   });
 
-  test('views: add, change, make main, remove', () => {
+  test('views: add, change, remove', () => {
     let p = base();
     const lamp = asset(p, 'Lamp');
     const s = lamp.states[0]!.id;
     const added = addView(p, lamp.id, s, { n: 'From above', i: 'lamp/top.png' });
-    p = moveView(added.project, lamp.id, s, added.id, 0);
-    p = updateView(p, lamp.id, s, added.id, { say: 'from the top' });
-    expect(asset(p, 'Lamp').states[0]!.views[0]).toMatchObject({ i: 'lamp/top.png', say: 'from the top' });
+    p = updateView(added.project, lamp.id, s, added.id, { say: 'from the top' });
+    expect(asset(p, 'Lamp').states[0]!.views.at(-1)).toMatchObject({ i: 'lamp/top.png', say: 'from the top' });
     p = removeView(p, lamp.id, s, added.id);
     expect(asset(p, 'Lamp').states[0]!.views.map((v) => v.i)).toEqual(['lamp/main.png', 'lamp/side.png']);
   });

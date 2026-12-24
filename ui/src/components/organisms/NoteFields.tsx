@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { DataProps } from '../atoms';
-import { holderOf, inheritedNote, NOTE_LIMIT, noteOf, ROLES, withNote, type Place, type RoleId } from '../../model';
+import { holderOf, inheritedNote, NOTE_LIMIT, noteChange, noteOf, ROLES, type Place, type RoleId } from '../../model';
 import { NoteField } from '../molecules';
 import { useFilm, useFilmActions, useFilmStore } from '../../state';
 
@@ -13,11 +13,11 @@ const NoteRow = memo(function NoteRow({ at, role, field, label }: { at: Place; r
   const write = (next: string) => {
     const now = holderOf(store.get().project, at);
     if (!now) return;
-    const d = withNote(now, role, field, next).d;
+    const change = noteChange(now, role, field, next);
     const options = { merge: `note:${at.level}:${at.level === 'film' ? '' : at.id}:${role}:${field}` };
-    if (at.level === 'film') film.editFilm({ d }, options);
-    else if (at.level === 'scene') film.editScene(at.id, { d }, options);
-    else film.editFrame(at.id, { d }, options);
+    if (at.level === 'film') film.editFilm(change, options);
+    else if (at.level === 'scene') film.editScene(at.id, change, options);
+    else film.editFrame(at.id, change, options);
   };
   return (
     <NoteField

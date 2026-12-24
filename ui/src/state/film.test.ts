@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallow } from './equal';
 import { fakeBackend } from './fake';
 import { createFilm } from './film';
-import { framesOfScene, framesUsingState, changedSince, isOutdated, outdatedFrames, resolvedAt } from './selectors';
+import { framesUsingState, changedSince, isOutdated, outdatedFrames, resolvedAt } from './selectors';
 import { testFilm } from './test-film';
 
 async function open() {
@@ -110,7 +110,6 @@ describe('selectors', () => {
     const { project } = await open();
     const at = { level: 'frame', id: 1 } as const;
     expect(resolvedAt(project(), at)).toBe(resolvedAt(project(), at));
-    expect(framesOfScene(project(), 1)).toBe(framesOfScene(project(), 1));
     expect(framesUsingState(project(), 'kitchen', 'day')).toBe(framesUsingState(project(), 'kitchen', 'day'));
     expect(outdatedFrames(project())).toBe(outdatedFrames(project()));
   });

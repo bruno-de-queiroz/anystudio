@@ -32,6 +32,4 @@ export const useFilmStore = () => useFilmContext().store;
 
 export const useFrame = (id: number): Frame | undefined => useFilm((s) => s.project.frames.find((f) => f.id === id));
 export const useAsset = (id: Id): Asset | undefined => useFilm((s) => s.project.assets.find((a) => a.id === id));
-export const useFrameIds = (scene?: number): number[] =>
-  useFilm((s) => s.project.frames.filter((f) => scene === undefined || f.sc === scene).map((f) => f.id));
 export const useResolved = (at: Place): Resolved[] => useFilm((s) => resolvedAt(s.project, at), sameResolved);

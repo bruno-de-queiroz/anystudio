@@ -14,12 +14,12 @@ export function Strip({ frames, onShare }: { frames: StripFrame[]; onShare: (e: 
   const total = frames.reduce((a, f) => a + f.dur, 0) || 1;
   const starts = frameStarts(frames);
   return (
-    <div className="tw:relative tw:mt-4 tw:mb-8 tw:flex" data-frames="">
+    <div className="tw:relative tw:mt-4 tw:flex tw:flex-none" data-frames="">
       {frames.map((f) => (
         <Button
           key={f.id}
           variant="bare"
-          className="tw:relative tw:h-40 tw:min-w-0 tw:overflow-hidden tw:rounded-none! tw:border-r-2! tw:border-r-bg! tw:bg-field! tw:p-0!"
+          className="tw:relative tw:h-90 tw:min-w-0 tw:overflow-hidden tw:rounded-none! tw:border-r-2! tw:border-r-bg! tw:bg-field! tw:p-0!"
           style={{ width: `${(f.dur / total) * 100}%` }}
           aria-label={`Frame ${f.number}, ${f.dur} seconds`}
           title={`Frame ${f.number}`}

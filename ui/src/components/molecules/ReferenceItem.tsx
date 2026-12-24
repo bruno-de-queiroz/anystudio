@@ -8,7 +8,6 @@ export interface Reference extends TileInfo {
   how?: string;
   hint?: string;
   fixed?: boolean;
-  wide?: boolean;
 }
 
 export interface ReferenceItemProps extends DataProps {
@@ -17,18 +16,17 @@ export interface ReferenceItemProps extends DataProps {
   onRemove: () => void;
   onState?: (stateId: string) => void;
   onHow?: (how: string) => void;
-  plain?: boolean;
+  place?: 'film' | 'scene' | 'frame';
 }
 
-export function ReferenceItem({ item: r, onOpen, onRemove, onState, onHow, plain, ...rest }: ReferenceItemProps) {
+export function ReferenceItem({ item: r, onOpen, onRemove, onState, onHow, place = 'frame', ...rest }: ReferenceItemProps) {
   return (
     <AssetTile
       asset={r}
       title="Look closer"
       onPick={onOpen}
-      corner={r.fixed ? undefined : { icon: 'x', label: plain ? `Remove ${r.name}` : `Take ${r.name} out of this frame`, tip: plain ? 'Remove' : 'Take out', onClick: onRemove }}
-      note={onHow && { label: `How to use ${r.name} in this frame`, value: r.how ?? '', onChange: onHow, inherited: r.hint, props: { 'data-how': r.id } }}
-      className={r.wide ? 'tw:col-span-2 tw:[&_[data-thumb]]:aspect-[16/8.4]' : undefined}
+      corner={r.fixed ? undefined : { icon: 'x', label: `Take ${r.name} out of this ${place}`, tip: 'Take out', onClick: onRemove }}
+      note={onHow && { label: `How to use ${r.name} in this ${place}`, value: r.how ?? '', onChange: onHow, inherited: r.hint, props: { 'data-how': r.id } }}
       {...rest}
     >
       {onState && r.states && r.states.length > 1 && (

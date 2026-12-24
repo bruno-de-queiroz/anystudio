@@ -8,7 +8,6 @@ import { AskContext, type Asking } from './shared';
 
 export function TimelineScreen() {
   const ids = useFilm((s) => s.project.scenes.map((x) => x.id), shallow);
-  const role = useSelection((s) => s.role ?? 'director');
   const selected = useSelection((s) => s.frame);
   const film = useFilmActions();
   const store = useFilmStore();
@@ -40,9 +39,9 @@ export function TimelineScreen() {
   return (
     <AskContext value={setAsking}>
       <div data-timeline="" onKeyDown={keys}>
-        <FilmBlock role={role} />
+        <FilmBlock />
         {ids.map((id) => (
-          <SceneBlock key={id} id={id} role={role} />
+          <SceneBlock key={id} id={id} />
         ))}
         <div className="tw:-mx-14 tw:border-t tw:border-line tw:px-14 tw:pt-16 tw:pb-14">
           <AddTile label="Add scene" className="tw:h-48 tw:w-full" onClick={() => go.scene(film.addScene(store.get().project.scenes.length))} data-a="addscene" />

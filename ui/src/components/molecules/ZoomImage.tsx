@@ -16,6 +16,7 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
   const img = useRef<HTMLImageElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
+  const free = !busy;
   const seat = () => {
     const { naturalWidth: iw = 0, naturalHeight: ih = 0 } = img.current ?? {};
     if (!box.current || !bar.current || !iw || !ih) return;
@@ -57,7 +58,7 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
     const watch = new ResizeObserver(seat);
     watch.observe(box.current!);
     return () => watch.disconnect();
-  }, [src, !busy]);
+  }, [src, free]);
 
   const drag = (e: PointerEvent) => {
     if (e.buttons !== 1 || view.current.s === 1) return;

@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
-import { cx, type DataProps } from '../../components/atoms';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Dialog, IconButton, type DataProps } from '../../components/atoms';
 import { ConfirmDialog, SectionHeader } from '../../components/molecules';
+import { PictureStage } from '../../components/organisms';
 import { fileSrc } from '../../api';
 import type { Asset } from '../../model';
 import type { PlacedPlan, PlanPose } from '../../lib/plan';
-import { useFilm, useFilmActions, useFilmStore, useSelectionActions, shallow } from '../../state';
+import { shallow, useFileSrc, useFilm, useFilmActions, useFilmStore, useSelectionActions } from '../../state';
 import { PlanControls } from './PlanControls';
 import { PlanMap } from './PlanMap';
 import { PlanPicker } from './PlanPicker';
-import { imageRatio, planFor, planOwnerId, sceneMap } from './planGeometry';
+import { imageRatio, MAP_SIZE, planFor, planOwnerId, sceneMap } from './planGeometry';
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -17,32 +18,54 @@ const choicesOf = (plans: (string | undefined)[], assets: readonly Asset[]): str
   return [...new Set([...plans, ...firsts])].filter((x): x is string => !!x);
 };
 
-export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps) {
-  const film = useFilmActions();
-  const store = useFilmStore();
-  const filmId = useFilm((s) => s.id ?? '');
+function usePlan(sceneId: number, held?: PlacedPlan) {
   const frames = useFilm((s) => s.project.frames);
   const assets = useFilm((s) => s.project.assets);
   const plan = useFilm((s) => planFor(s.project, sceneId));
+  const fit = held ?? plan;
+  const map = useMemo(() => sceneMap(frames, assets, sceneId, fit), [frames, assets, sceneId, fit]);
+  return { assets, plan, map };
+}
+
+const still = { editing: false, onCommit: () => undefined, onNudge: () => undefined, onNudgeEnd: () => undefined };
+
+export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps) {
+  const src = useFileSrc();
+  const { plan, map } = usePlan(sceneId);
+  const { openFrame } = useSelectionActions();
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="tw:mb-18" {...rest}>
+      <SectionHeader title="Floor plan" />
+      <div className="tw:max-w-280" style={{ '--ar': MAP_SIZE.width / MAP_SIZE.height } as CSSProperties}>
+        <PictureStage corner={<IconButton icon="max" look="over" label="Open the floor plan" onClick={() => setOpen(true)} data-a="planBig" />}>
+          <PlanMap {...map} {...still} plan={plan} planSrc={plan && src(plan.i)} onOpenFrame={openFrame} />
+        </PictureStage>
+      </div>
+      {open && <PlanDialog sceneId={sceneId} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
+function PlanDialog({ sceneId, onClose }: { sceneId: number; onClose: () => void }) {
+  const film = useFilmActions();
+  const store = useFilmStore();
+  const filmId = useFilm((s) => s.id ?? '');
   const owner = useFilm((s) => planOwnerId(s.project, sceneId));
-  const here = useFilm((s) => s.project.frames.some((f) => f.sc === sceneId));
   const shared = useFilm((s) => {
     const i = planOwnerId(s.project, sceneId);
     return i === undefined ? [] : s.project.scenes.flatMap((x, n) => (x.id !== sceneId && planOwnerId(s.project, x.id) === i ? [n + 1] : []));
   }, shallow);
-  const plans = useFilm((s) => s.project.scenes.map((x) => (x.plan as { i?: string } | undefined)?.i), (a, b) => a.length === b.length && a.every((x, i) => x === b[i]));
-  const choices = useMemo(() => choicesOf(plans, assets), [plans, assets]);
-  const select = useSelectionActions();
-
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [before, setBefore] = useState<PlacedPlan | undefined>();
-  const active = editing && !!plan;
   // while the plan is edited the map keeps the fit of the plan it started from, so that it does not jump
-  const fit = editing && before ? before : plan;
-  const map = useMemo(() => sceneMap(frames, assets, sceneId, fit), [frames, assets, sceneId, fit]);
-  const current = plan;
+  const { assets, plan: current, map } = usePlan(sceneId, editing ? before : undefined);
+  const active = editing && !!current;
+  const plans = useFilm((s) => s.project.scenes.map((x) => (x.plan as { i?: string } | undefined)?.i), (a, b) => a.length === b.length && a.every((x, i) => x === b[i]));
+  const choices = useMemo(() => choicesOf(plans, assets), [plans, assets]);
+  const { openFrame } = useSelectionActions();
 
   const now = (): PlacedPlan | undefined => store.get().project.scenes.find((s) => s.id === owner)?.plan as PlacedPlan | undefined;
   const write = (change: Partial<PlacedPlan>, merge?: string) => {
@@ -61,18 +84,19 @@ export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps)
   };
 
   return (
-    <section className="tw:mb-18" {...rest}>
-      <SectionHeader title={active ? 'Place the floor plan' : 'Floor plan'}>
-        <span>{active ? 'Move it until it fits the cameras' : here ? 'Choose a camera to open its frame' : ''}</span>
-      </SectionHeader>
-      <div className={cx('tw:mx-auto', active ? 'tw:max-w-420' : 'tw:max-w-280')}>
+    <Dialog open onClose={onClose} label="Floor plan" size="view">
+      <div className="tw:mb-10 tw:flex tw:items-center tw:gap-8">
+        <h2 className="tw:m-0 tw:text-lg tw:font-bold">{active ? 'Place the floor plan' : 'Floor plan'}</h2>
+        <span className="tw:flex-1" />
+        <IconButton icon="x" label="Close" onClick={onClose} data-a="planShut" />
+      </div>
+      <div className="tw:mx-auto tw:w-full" style={{ maxWidth: `calc((94vh - 230px) * ${MAP_SIZE.width / MAP_SIZE.height})` }}>
       <PlanMap
-        layout={map.layout}
-        frames={map.frames}
+        {...map}
         plan={current}
         planSrc={current && fileSrc(filmId, current.i)}
         editing={active}
-        onOpenFrame={(id) => select.openFrame(id)}
+        onOpenFrame={openFrame}
         onCommit={commit}
         onNudge={(dx, dy) => {
           const p = now();
@@ -120,6 +144,6 @@ export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps)
       >
         <p>The floor plan goes from this scene. Choose it again to bring it back.</p>
       </ConfirmDialog>
-    </section>
+    </Dialog>
   );
 }

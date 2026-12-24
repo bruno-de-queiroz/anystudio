@@ -70,9 +70,6 @@ export function updateState(p: Project, assetId: Id, stateId: Id, fields: StateF
   return changeState(p, assetId, stateId, (s) => tidy({ ...s, ...fields }));
 }
 
-export const renameState = (p: Project, assetId: Id, stateId: Id, n: string): Project =>
-  updateState(p, assetId, stateId, { n });
-
 export function removeState(p: Project, assetId: Id, stateId: Id, replacement?: Id): Project {
   const asset = needAsset(p, assetId);
   needState(p, assetId, stateId);
@@ -95,8 +92,6 @@ export function moveState(p: Project, assetId: Id, stateId: Id, to: number): Pro
   }));
 }
 
-export const makeDefault = (p: Project, assetId: Id, stateId: Id): Project => moveState(p, assetId, stateId, 0);
-
 export function addView(p: Project, assetId: Id, stateId: Id, view: Omit<View, 'id'>): { project: Project; id: Id } {
   const [id, counted] = newId(p, 'v');
   const project = changeState(counted, assetId, stateId, (s) => ({ ...s, views: [...s.views, { ...view, id }] }));
@@ -112,13 +107,6 @@ export function updateView(p: Project, assetId: Id, stateId: Id, viewId: Id, fie
 
 export function removeView(p: Project, assetId: Id, stateId: Id, viewId: Id): Project {
   return changeState(p, assetId, stateId, (s) => ({ ...s, views: s.views.filter((v) => v.id !== viewId) }));
-}
-
-export function moveView(p: Project, assetId: Id, stateId: Id, viewId: Id, to: number): Project {
-  return changeState(p, assetId, stateId, (s) => {
-    const from = s.views.findIndex((v) => v.id === viewId);
-    return from < 0 ? s : { ...s, views: move(s.views, from, to) };
-  });
 }
 
 function versionOf(asset: Asset, s: State): Version {

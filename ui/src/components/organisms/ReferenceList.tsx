@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { IconButton, type DataProps } from '../atoms';
-import { AddTile, ReferenceItem, SectionHeader, type Reference } from '../molecules';
+import { ReferenceItem, SectionHeader, type Reference, type ReferenceItemProps } from '../molecules';
 import { AssetGrid } from './AssetGrid';
 
 export interface ReferenceListProps extends DataProps {
@@ -13,33 +13,21 @@ export interface ReferenceListProps extends DataProps {
   onRemove: (id: string) => void;
   onState?: (id: string, stateId: string) => void;
   onHow?: (id: string, how: string) => void;
-  look?: 'list' | 'tiles';
+  place?: ReferenceItemProps['place'];
 }
 
-export function ReferenceList({ title, items, adding, onToggleAdd, picker, onOpen, onRemove, onState, onHow, look = 'list', ...rest }: ReferenceListProps) {
-  const tiles = look === 'tiles';
+export function ReferenceList({ title, items, adding, onToggleAdd, picker, onOpen, onRemove, onState, onHow, place, ...rest }: ReferenceListProps) {
   const list = items.map((r) => (
     <ReferenceItem
       key={r.id}
       item={r}
-      plain={tiles}
+      place={place}
       onOpen={() => onOpen(r.id)}
       onRemove={() => onRemove(r.id)}
       onState={onState && ((s) => onState(r.id, s))}
       onHow={onHow && ((h) => onHow(r.id, h))}
     />
   ));
-  if (tiles)
-    return (
-      <div className="tw:mb-18 tw:min-w-0" data-slot="section" {...rest}>
-        <SectionHeader title={title} className="tw:mb-6!" />
-        {adding && picker}
-        <AssetGrid className="tw:grid-cols-[repeat(auto-fill,minmax(76px,1fr))]!">
-          {list}
-          <AddTile label={`Add to ${title}`} aria-expanded={adding} onClick={onToggleAdd} />
-        </AssetGrid>
-      </div>
-    );
   return (
     <div className="tw:mb-14" data-slot="section" {...rest}>
       <SectionHeader title={title} className="tw:mb-2! tw:min-h-30 tw:items-center!">

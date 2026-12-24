@@ -66,23 +66,3 @@ export function remakeForms(p: Project, assetId: string, stateId?: string): { ma
   }));
   return { main, views };
 }
-
-function photoOf(state: State): string {
-  const versions = (state.vers ?? []).map((v) => v.views[0]);
-  let made = state.views[0]?.made;
-  for (let n = 0; made && n < 30; n++) {
-    const picture = made.pics?.[0];
-    if (!picture || picture.use?.trim()) return '';
-    const older = versions.find((v) => v?.i === picture.i);
-    if (!older) return /\/sheet(-\d+)?\.\w+$/.test(picture.i) ? '' : picture.i;
-    made = older.made;
-  }
-  return '';
-}
-
-export function startPictures(p: Project, assetId: string, multi: MakeInput['multi'], stateId?: string): MakePicture[] {
-  const { asset, state } = stateById(p, assetId, stateId);
-  const main = state.views[0]?.i ?? '';
-  const photo = asset.t === 'Character' && multi === 'face' && photoOf(state);
-  return photo ? [{ i: photo, use: '' }, { i: main, use: 'the clothes' }] : [{ i: main, use: '' }];
-}

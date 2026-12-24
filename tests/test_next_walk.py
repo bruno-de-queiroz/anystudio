@@ -182,3 +182,41 @@ def test_only_drawings_on_the_current_picture_reach_the_clip(studio, pack, comfy
     text = page.locator("details[open]", has=page.locator("summary", has_text="What H3 receives"))
     text.get_by_text("Note two.").first.wait_for()
     assert "Note one" not in text.inner_text()
+
+
+def test_film_scene_and_notes_in_three_columns(studio, pack, comfy):
+    page, film_id = studio.open_next(*placed(), "#/", width=1600, height=950)
+    page.set_default_timeout(3000)
+    story = page.locator("[data-panel] [data-n=story]")
+    story.fill("A nurse finds a letter")
+    story.blur()
+    page.locator("[data-role=art]").click()
+    style = page.locator("[data-panel] [data-n=style]")
+    style.fill("Warm and grainy")
+    style.blur()
+    film = page.locator("[data-timeline] [data-pk=film]")
+    assert "A nurse finds a letter" in film.inner_text(), "the main view keeps the director's words"
+
+    def reaches_the_bottom():
+        strip = page.locator("[data-panel] [data-frames]").first.bounding_box()
+        panel = page.locator("[data-panel]").bounding_box()
+        left = panel["y"] + panel["height"] - strip["y"] - strip["height"]
+        assert 0 <= left < 32, left
+
+    reaches_the_bottom()
+    page.locator("[data-pk=scene]").first.click()
+    page.locator("[data-a=planBig]").wait_for()
+    reaches_the_bottom()
+    page.locator("[data-a=maxi]").click()
+    page.wait_for_timeout(200)
+    reaches_the_bottom()
+    page.locator("[data-a=maxi]").click()
+    page.locator("[data-a=planBig]").click()
+    page.locator("[data-a=planShut]").click()
+    page.wait_for_function("() => !document.querySelector('[data-a=planShut]')")
+    film.click()
+    assert style.input_value() == "Warm and grainy"
+    page.wait_for_timeout(1500)
+    page.reload()
+    page.locator("[data-role=art]").click()
+    assert style.input_value() == "Warm and grainy", "a note of the film is still there after a reload"

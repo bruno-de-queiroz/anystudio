@@ -1,4 +1,4 @@
-import { clipFilmSeconds, filmDuration } from './timing';
+import { clipFilmSeconds } from './timing';
 import { pluralize, roundTenth, sumSeconds } from './math';
 import type { FilmData, Frame, FlowMode } from './types';
 
@@ -13,11 +13,6 @@ export function flowSaysText(film: FilmData, frames: readonly Frame[], mode: Flo
   }
   if (planned == played) return `${planned} s${level === 'film' ? '' : ', normal speed'}`;
   return `${planned} s plays in ${played} s`;
-}
-
-export function playedChange(film: FilmData, f: Frame): number | null {
-  const played = roundTenth(filmDuration(film, f));
-  return played != roundTenth(+f.dur) ? played : null;
 }
 
 export const curveEndLabels = (mode: FlowMode): [string, string] => (mode === 'pace' ? ['Quick', 'Long'] : ['Fast', 'Slow']);

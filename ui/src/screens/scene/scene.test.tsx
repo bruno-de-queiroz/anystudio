@@ -50,12 +50,13 @@ const button = (name: string) => [...document.querySelectorAll('button')].find((
 describe('one scene', () => {
   it('what comes from the film is marked and stays; what is the scene\'s own can be removed', () => {
     expect(document.body.textContent).toContain('From film');
-    expect(button('Remove Warm grain')).toBeUndefined();
-    act(() => button('Remove Lamp').click());
+    expect(button('Take Warm grain out of this scene')).toBeUndefined();
+    act(() => button('Take Lamp out of this scene').click());
     expect(scene(1).links.map((l) => l.a)).toEqual(['flat', 'mara']);
   });
 
   it('arrow keys move the plan, and one run of keys is one step', () => {
+    act(() => button('Open the floor plan').click());
     act(() => button('Move or resize').click());
     const handle = document.querySelector<SVGRectElement>('rect[data-pl="move"]')!;
     const press = (key: string) => act(() => handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));

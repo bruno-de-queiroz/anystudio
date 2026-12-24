@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx, IconButton, type DataProps } from '../atoms';
+import { HOVER_CORNER } from '../molecules';
 
 export interface PickerPicture {
   id: string;
@@ -69,7 +70,7 @@ export function PicturePicker({ label, groups, disabled, empty, actions, onClose
                         label={`Delete ${p.name}`}
                         onClick={() => g.onDelete!(p.id)}
                         look="over"
-                        className="tw:absolute tw:top-6 tw:right-6 tw:p-4! tw:opacity-0 tw:group-focus-within:opacity-100 tw:group-hover:opacity-100 tw:[@media(hover:none)]:opacity-100"
+                        className={HOVER_CORNER}
                       />
                     )}
                   </span>

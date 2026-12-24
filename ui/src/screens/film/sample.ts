@@ -19,7 +19,8 @@ export const DEMO_FILM = (): Project & { rev: number } => ({
   film: {
     format: '16:9',
     links: [{ a: 'style', s: 'warm' }],
-    d: { director: { story: 'A nurse finds a letter in the lamp.', tone: 'Quiet' }, art: { style: 'Warm and grainy' } },
+    director: { story: 'A nurse finds a letter in the lamp.', tone: 'Quiet' },
+    art: { style: 'Warm and grainy' },
     last: undefined,
   },
   scenes: [

@@ -3,7 +3,6 @@ import { Cache } from './cache';
 import { context2d, newCanvas } from './canvas';
 import { drawBody } from './figures';
 import type { Resources } from './resources';
-import { headSeen, seenAs, type HeadSeen, type Seen } from './seen';
 import { depthBuffer, type DepthBuffer } from './depth';
 import { spotsOf, type Spot } from './spots';
 import type { StageFigure, StageScene } from './types';
@@ -100,51 +99,3 @@ export function onFloor(scene: StageScene, res: Resources, p: StageFigure, W: nu
 }
 
 export const inOrder = (P: Spot[]): Spot[] => [...P].sort((a, b) => a.x + a.w / 2 - b.x - b.w / 2);
-
-export interface PersonFacts {
-  name: string;
-  kind: 'Character' | 'Prop';
-  order: number; // in the cast that is placed
-  box: { x: number; y: number; w: number; h: number }; // in the picture
-  depth: number;
-  height: number; // metres
-  at: Vec3; // where the feet are in the place
-  person?: {
-    seen: Seen;
-    head: HeadSeen;
-    joints: Vec3[]; // on the picture: x, y, depth
-    hidden: number[]; // joints behind something of the place
-    legsHidden: boolean;
-    onFloor: boolean;
-    visible: number; // share of the body that nearer people leave to be seen
-  };
-}
-
-export function sceneFacts(scene: StageScene, res: Resources, W: number, H: number): PersonFacts[] {
-  const { S, seen } = crowd(scene, res, W, H);
-  const lens = lensOf(scene.camera, W, H);
-  return inOrder(S).map((q) => {
-    const facts: PersonFacts = {
-      name: q.a.name,
-      kind: q.a.kind,
-      order: q.order,
-      box: { x: q.x, y: q.y, w: q.w, h: q.h },
-      depth: q.z,
-      height: q.p.h,
-      at: [q.p.x, q.p.y || 0, q.p.z],
-    };
-    if (!q.body) return facts;
-    const hidden = hiddenBy(scene, res, q.p, W, H);
-    const place = placeFigure(q.p);
-    facts.person = {
-      seen: seenAs(scene.camera, q.p),
-      head: headSeen(scene.camera, q.p),
-      joints: jointsOf(q.p).map((v) => lens.toScreen(place(v))),
-      hidden: [...hidden].sort((a, b) => a - b),
-      legsHidden: legsHidden(hidden),
-      onFloor: onFloor(scene, res, q.p, W, H),
-      visible: seen.get(q) ?? 1,
-    };
-    return facts;
-  });
-}

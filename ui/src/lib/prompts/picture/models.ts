@@ -34,5 +34,3 @@ export function frameModels(models: ModelInfo[], stage?: FigureFacts): OfferedMo
     return id === 'pimage' && !h3Fits(stage.characters) ? { id, off: H3_PEOPLE } : { id };
   });
 }
-
-export const frameModel = (chosen: Model, offered: OfferedModel[]): Model => (offered.some((m) => m.id === chosen && m.off) ? 'qwen' : chosen);

@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, type DragEvent } from 'react';
 import { Button, cx, IconButton } from '../../components';
 import { useGo } from '../../routes';
-import { DEFAULT_FORMAT, type RoleId } from '../../model';
 import { useFilm, useFilmActions, useFilmStore, useFrame, useSelection } from '../../state';
 import { landing } from './flow';
 import { FrameStatus } from './FrameStatus';
@@ -9,13 +8,11 @@ import { FramePicture } from './Picture';
 import { carry, carrying, useAsk } from './shared';
 import { statusOf } from './status';
 import { Mini } from './Tags';
-import { frameLane, type Noted } from './text';
 
-export const FrameCard = memo(function FrameCard({ id, role }: { id: number; role: RoleId }) {
+export const FrameCard = memo(function FrameCard({ id }: { id: number }) {
   const frame = useFrame(id);
   const number = useFilm((s) => s.project.frames.findIndex((f) => f.id === id) + 1);
   const status = useFilm((s) => statusOf(s.project, id));
-  const format = useFilm((s) => String(s.project.film.format ?? DEFAULT_FORMAT));
   const selected = useSelection((s) => s.frame === id);
   const actions = useFilmActions();
   const store = useFilmStore();
@@ -32,7 +29,7 @@ export const FrameCard = memo(function FrameCard({ id, role }: { id: number; rol
   if (!frame) return null;
   const dur = Number(frame.dur) || 0;
   const word = status.split('|')[1];
-  const lane = frameLane(frame as unknown as Noted, role, format);
+  const script = typeof frame.script === 'string' ? frame.script : '';
 
   const drop = (e: DragEvent) => {
     const c = carrying();
@@ -81,7 +78,7 @@ export const FrameCard = memo(function FrameCard({ id, role }: { id: number; rol
         </span>
       </Button>
       <div className="tw:mt-6 tw:flex tw:h-30 tw:items-start tw:gap-4">
-        <Mini id={id} role={role} />
+        <Mini id={id} />
         {selected && (
           <span className="tw:ml-auto tw:flex tw:items-center tw:opacity-0 tw:group-focus-within/card:opacity-100 tw:group-hover/card:opacity-100">
             <Button small variant="bare" data-a="copy" onClick={copy}>Copy</Button>
@@ -98,7 +95,7 @@ export const FrameCard = memo(function FrameCard({ id, role }: { id: number; rol
         data-lane=""
         className="tw:mt-6 tw:flex tw:min-h-54 tw:w-full tw:flex-1 tw:flex-col tw:items-start tw:justify-start tw:bg-bg! tw:px-11! tw:py-9! tw:text-left tw:hover:bg-[#343638]!"
       >
-        <span className={cx('tw:line-clamp-3', role === 'director' && 'tw:font-mono tw:text-sm tw:leading-normal', lane.empty ? 'tw:text-dim' : 'tw:text-ink')}>{lane.text}</span>
+        <span className={cx('tw:line-clamp-3 tw:font-mono tw:text-sm tw:leading-normal', script ? 'tw:text-ink' : 'tw:text-dim')}>{script || 'No script yet'}</span>
       </Button>
     </div>
   );

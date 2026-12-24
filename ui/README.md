@@ -9,7 +9,6 @@ npm run typecheck
 npm run lint      # also checks which folder may import which
 npm test
 npm run build     # writes app/ui.js and app/ui.css; commit them with the change that made them
-npm run gallery   # then open /gallery.html: every component, some beside the old markup
 ```
 
 | Folder | What is in it |
@@ -31,9 +30,11 @@ Two utilities for the same property don't win in the order they are written. A c
 
 | Size | Components |
 |---|---|
-| atoms | `Badge`, `Button`, `Checkbox`, `Dialog`, `FileInput`, `Icon`, `IconButton`, `Input`, `Popover`, `ProgressBar`, `Select`, `Slider`, `Switch`, `Tabs`, `TextArea`, `Thumb`, `Toaster`, `Tooltip` |
-| molecules | `AddTile`, `AssetTile`, `CheckField`, `ConfirmDialog`, `Fact`, `Field`, `FloatingPanel`, `LoraList`, `MegapixelSelect`, `ModelSelect`, `NumberField`, `NumberSlider`, `ReferenceItem`, `SectionHeader`, `SeedField`, `Segmented`, `StateSelect`, `StrengthField`, `TextAreaField`, `TextField`, `UploadButton`, `VersionStrip` |
-| organisms | `AssetGrid`, `AssetPicker`, `CameraPanel`, `GeneratePanel`, `PictureStage`, `ReferenceList` |
+| atoms | `Badge`, `Button`, `Checkbox`, `Dialog`, `FileInput`, `Icon`, `IconButton`, `Input`, `Popover`, `ProgressBar`, `Select`, `Slider`, `Switch`, `Tabs`, `TextArea`, `Thumb`, `Toaster`, `Tooltip`, `Warning` |
+| molecules | `AddTile`, `AssetTile`, `CheckField`, `Collapsible`, `ConfirmDialog`, `Fact`, `Field`, `FloatingPanel`, `LoraList`, `MegapixelSelect`, `ModelSelect`, `NoteButton`, `NoteField`, `NumberField`, `NumberSlider`, `PictureRow`, `PictureStrip`, `ReferenceItem`, `SectionHeader`, `SeedField`, `Segmented`, `StageSize`, `StateSelect`, `StrengthField`, `TextAreaField`, `TextField`, `UploadButton`, `VersionStrip`, `ZoomImage` |
+| organisms | `AssetGrid`, `AssetPicker`, `CameraPanel`, `CameraStage`, `Columns`, `GeneratePanel`, `JobProgress`, `LinkedAssets`, `NoteFields`, `NotesPanel`, `PicturePicker`, `PictureStage`, `PoseControls`, `ReferenceList`, `TransitionDialog` |
+
+Reuse one of these before writing markup. A new component needs a reason why none of them fits.
 
 Each takes and passes on `data-*`: the tests find elements by them.
 

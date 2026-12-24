@@ -17,7 +17,6 @@ export const Notes = memo(function Notes({ id }: { id: number }) {
   return (
     <NotesPanel
       at={{ level: 'frame', id }}
-      look="side"
       label="Notes and clip"
       tab={tab}
       onTab={setTab}

@@ -4,15 +4,8 @@ import { ROLES, type Place, type RoleId } from '../../model';
 import { useSelection, useSelectionActions } from '../../state';
 import { NoteFields } from './NoteFields';
 
-const TIPS: Record<Place['level'], string> = {
-  film: 'Applies to every scene unless a scene changes it.',
-  scene: 'Applies to every frame in this scene.',
-  frame: 'Empty fields follow the scene or the film.',
-};
-
 export interface NotesPanelProps extends DataProps {
   at: Place;
-  look?: 'column' | 'side';
   label: string;
   extra?: { tabs: Tab[]; content: Record<string, ReactNode> };
   director?: ReactNode;
@@ -23,7 +16,7 @@ export interface NotesPanelProps extends DataProps {
   className?: string;
 }
 
-export function NotesPanel({ at, look = 'column', label, extra, director, preview, footer, tab, onTab, className, ...rest }: NotesPanelProps) {
+export function NotesPanel({ at, label, extra, director, preview, footer, tab, onTab, className, ...rest }: NotesPanelProps) {
   const isRole = (id: string): id is RoleId => id in ROLES;
   const last = useSelection((s) => s.role ?? 'director');
   const { setRole } = useSelectionActions();
@@ -38,7 +31,7 @@ export function NotesPanel({ at, look = 'column', label, extra, director, previe
   return (
     <section className={className} {...rest}>
       <Tabs
-        look={look === 'column' ? 'sheet' : look}
+        look="side"
         label={label}
         value={open}
         onChange={choose}
@@ -48,23 +41,7 @@ export function NotesPanel({ at, look = 'column', label, extra, director, previe
         ]}
       />
       {preview?.(open)}
-      {role ? (
-        <>
-          {role === 'director' && director ? (
-            director
-          ) : (
-            <>
-              <small className="tw:mb-10 tw:block tw:text-xs tw:text-dim">
-                {TIPS[at.level]}
-                {role === 'director' ? ' These notes guide the other roles and are not sent to H3.' : ''}
-              </small>
-              <NoteFields at={at} role={role} className={look === 'column' ? 'tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-12' : undefined} />
-            </>
-          )}
-        </>
-      ) : (
-        extra?.content[open]
-      )}
+      {role === 'director' && director ? director : role ? <NoteFields at={at} role={role} /> : extra?.content[open]}
       {footer}
     </section>
   );

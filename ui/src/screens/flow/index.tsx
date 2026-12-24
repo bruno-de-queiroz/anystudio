@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Button, Input, Segmented } from '../../components';
 import {
   filmColumnWidth, flowSaysText, lengthFieldLimits, lengthFromInput, presetCurve, FLOW_PRESET_NAMES, frameWeights,
@@ -18,18 +18,16 @@ let shownMode: FlowMode = 'pace';
 
 const says = (frames: number[]) => frames.reduce((a, b) => a + b, 0);
 
-function Tip({ mode }: { mode: FlowMode }) {
-  return (
-    <small className="tw:text-xs tw:text-dim" title="Click the line to add a point, click a point to remove it. Drag points and handles to shape the curve.">
-      {mode === 'pace' ? 'High is short, low is long. Frames that change length need new clips.' : 'Above the middle is faster, below is slower. Nothing is rendered again.'}{' '}
-      Click the line to add a point, click a point to remove it, drag it to move it.
-    </small>
-  );
-}
+const Graphs = ({ children }: { children: ReactNode }) => (
+  <div className="tw:relative tw:flex tw:min-h-0 tw:flex-1">
+    <div className="tw:flex tw:min-w-0 tw:flex-1 tw:gap-4 tw:overflow-x-auto">{children}</div>
+    <small className="tw:pointer-events-none tw:absolute tw:right-10 tw:bottom-100 tw:text-xs tw:text-dim">Click the line to add a point, or a point to remove it</small>
+  </div>
+);
 
 const ROW = 'tw:mb-8 tw:flex tw:flex-wrap tw:items-center tw:gap-x-16 tw:gap-y-8';
 
-function SceneFlow({ scene, mode, head, onPlay }: { scene: number; mode: FlowMode; head: React.ReactNode; onPlay: () => void }) {
+function SceneFlow({ scene, mode, head, onPlay }: { scene: number; mode: FlowMode; head: ReactNode; onPlay: () => void }) {
   const seconds = useFilm((s) => sceneSeconds(s.project, scene), shallow);
   const text = useFilm((s) => flowSaysText(filmOf(s.project), flowOf(s.project, scene).frames, mode, 'scene'));
   const last = useFilm((s) => framesIn(s.project, scene).at(-1));
@@ -90,19 +88,17 @@ function SceneFlow({ scene, mode, head, onPlay }: { scene: number; mode: FlowMod
             <Button key={name} small onClick={() => preset(name)} data-a="flP" data-k={name}>{name}</Button>
           ))}
         </span>
-        <Button icon="play" title="Play this scene's pictures at this pace" onClick={onPlay} data-a="playS">Play</Button>
-      </div>
-      <SceneGraph scene={scene} mode={mode} />
-      <div className={ROW}>
-        <Tip mode={mode} />
-        <span className="tw:flex-1" />
         {!!next && (
           <>
             <span className="tw:text-dim">{goes ? 'Goes into' : 'Cuts to'} scene {next}</span>
             <TransitionButton frame={last} scene={0} />
           </>
         )}
+        <Button icon="play" title="Play this scene's pictures at this pace" onClick={onPlay} data-a="playS">Play</Button>
       </div>
+      <Graphs>
+        <SceneGraph scene={scene} mode={mode} />
+      </Graphs>
     </>
   );
 }
@@ -115,7 +111,7 @@ const Column = memo(function Column({ scene, mode, first }: { scene: number; mod
   const goesOn = useFilm((s) => !!nextFrame(s.project, last)?.scene);
   const go = useGo();
   return (
-    <div style={{ flex: `${width.flex} 1 0`, minWidth: width.minWidth }} data-column-scene={scene}>
+    <div style={{ flex: `${width.flex} 1 0`, minWidth: width.minWidth }} className="tw:flex tw:flex-col" data-column-scene={scene}>
       <div className="tw:flex tw:h-28 tw:items-center tw:justify-between tw:gap-4">
         <Button variant="bare" className="tw:min-w-0 tw:truncate tw:p-0!" title={`Open scene ${number}`} onClick={() => go.scene(scene)} data-pk="scene" data-id={scene}>
           <b>Scene {number}</b> <span className="tw:text-dim">{text}</span>
@@ -144,14 +140,14 @@ export function FlowPanel({ scene }: { scene?: number }) {
         setMode(shownMode);
       }}
       segments={[
-        { id: 'pace', label: 'Pacing', title: 'How long each frame is' },
-        { id: 'speed', label: 'Speed', title: 'How fast the finished clips play' },
+        { id: 'pace', label: 'Pacing', title: 'How long each frame is. Frames that change length need new clips.' },
+        { id: 'speed', label: 'Speed', title: 'How fast the finished clips play. Nothing is rendered again.' },
       ]}
     />
   );
 
   return (
-    <section className="tw:mb-12" aria-label={scene === undefined ? 'Flow of the whole film' : 'Flow of this scene'} data-flow={scene ?? 'film'}>
+    <section className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col" aria-label={scene === undefined ? 'Flow of the whole film' : 'Flow of this scene'} data-flow={scene ?? 'film'}>
       {scene === undefined ? (
         <>
           <div className={ROW}>
@@ -160,11 +156,10 @@ export function FlowPanel({ scene }: { scene?: number }) {
             <span className="tw:flex-1" />
             <Button icon="play" title="Play all pictures at this pace" onClick={() => setPlaying(true)} data-a="play">Play</Button>
           </div>
-          <div className="tw:flex tw:gap-4 tw:overflow-x-auto">
+          <Graphs>
             {scenes.map((id, i) => <Column key={id} scene={id} mode={mode} first={i === 0} />)}
-          </div>
-          <Tip mode={mode} />
-        </>
+          </Graphs>
+          </>
       ) : (
         <SceneFlow scene={scene} mode={mode} head={head} onPlay={() => setPlaying(true)} />
       )}

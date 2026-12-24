@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog, IconButton } from '../../components';
+import { Button, Dialog, IconButton, PictureStage } from '../../components';
 import { dot } from '../../lib/prompts/clip';
 import { drawnWords } from '../../model';
 import { useFilm } from '../../state';
@@ -52,7 +52,7 @@ export function Player({ scene, onClose }: { scene?: number; onClose: () => void
   return (
     <Dialog open onClose={onClose} label="Playing the pictures" size="big" data-play="">
       <div className="tw:mx-auto tw:w-[min(100%,960px,calc(62vh*var(--ar,1.75)))]">
-        <span className="tw:relative tw:block tw:aspect-(--ar,1.75) tw:overflow-hidden tw:rounded-md tw:bg-picture" data-showing={f.id}>
+        <PictureStage data-showing={f.id}>
           <FramePicture key={f.id} id={f.id} />
           {now.over !== null && next && (
             <span className="tw:absolute tw:inset-0" style={now.wipe ? { clipPath: `inset(0 ${100 - now.over * 100}% 0 0)` } : { opacity: now.over }}>
@@ -60,7 +60,7 @@ export function Player({ scene, onClose }: { scene?: number; onClose: () => void
             </span>
           )}
           <span className="tw:pointer-events-none tw:absolute tw:inset-0" style={{ opacity: now.dark, background: now.white ? '#fff' : '#000' }} />
-        </span>
+        </PictureStage>
       </div>
       <div className="tw:mt-12 tw:flex tw:gap-3">
         {spans.map((x, i) => (

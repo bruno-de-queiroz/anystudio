@@ -4,8 +4,6 @@ export const sceneOf = (film: FilmData, id: number): Scene | undefined => film.s
 
 export const sceneFrames = (film: FilmData, scene: Scene): Frame[] => film.frames.filter((f) => f.sc === scene.id);
 
-export const scenesWithFrames = (film: FilmData): Scene[] => film.scenes.filter((s) => sceneFrames(film, s).length > 0);
-
 export const joinOf = (film: FilmData, f: Frame): JoinTo | undefined => film.joins[f.id];
 
 export function clipsOf(film: FilmData): Frame[][] {

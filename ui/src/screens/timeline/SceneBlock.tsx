@@ -2,7 +2,7 @@ import { Fragment, memo, useCallback, type DragEvent } from 'react';
 import { AddTile, Button, cx } from '../../components';
 import { sumSeconds } from '../../lib/flow';
 import { useGo } from '../../routes';
-import type { Frame, RoleId } from '../../model';
+import type { Frame } from '../../model';
 import { shallow, useFilm, useFilmActions, useFilmStore, useSelection } from '../../state';
 import { BLOCK } from './FilmBlock';
 import { endOfScene, framesIn, landing, sceneSeconds } from './flow';
@@ -14,10 +14,10 @@ import { brief, type Noted } from './text';
 
 const NEW_CAM = { yaw: 30, pitch: 12, dist: 5.2, lens: 35 };
 
-export const SceneBlock = memo(function SceneBlock({ id, role }: { id: number; role: RoleId }) {
+export const SceneBlock = memo(function SceneBlock({ id }: { id: number }) {
   const number = useFilm((s) => s.project.scenes.findIndex((x) => x.id === id) + 1);
   const head = useFilm((s) => String((s.project.scenes.find((x) => x.id === id) as Noted | undefined)?.d?.director?.head || 'Untitled scene'));
-  const text = useFilm((s) => brief(s.project.scenes.find((x) => x.id === id) as Noted | undefined, 'scene', role));
+  const text = useFilm((s) => brief(s.project.scenes.find((x) => x.id === id) as Noted | undefined, 'scene'));
   const ids = useFilm((s) => framesIn(s.project, id), shallow);
   const seconds = useFilm((s) => Math.round(sumSeconds(sceneSeconds(s.project, id).map((dur) => ({ dur }))) * 10) / 10);
   const picked = useSelection((s) => s.scene === id);
@@ -82,12 +82,12 @@ export const SceneBlock = memo(function SceneBlock({ id, role }: { id: number; r
           <br />
           <span className="tw:text-dim">{text}</span>
         </Button>
-        <Tags level="scene" id={id} role={role} />
+        <Tags level="scene" id={id} />
       </div>
       <div className="tw:flex tw:overflow-x-auto tw:px-2 tw:pt-8 tw:pb-12" data-strip="">
         {ids.map((f) => (
           <Fragment key={f}>
-            <FrameCard id={f} role={role} />
+            <FrameCard id={f} />
             <Gap id={f} onInsert={insertAfter} />
           </Fragment>
         ))}

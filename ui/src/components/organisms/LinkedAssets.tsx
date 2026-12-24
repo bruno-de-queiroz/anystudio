@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { memo, useState, type ReactNode } from 'react';
-import { cx, type DataProps } from '../atoms';
+import type { DataProps } from '../atoms';
 import { holderOf, type AssetType, type Place, type Project, type Resolved } from '../../model';
 import { changedSince, resolvedAt, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
 import { AssetPicker } from './AssetPicker';
@@ -37,9 +37,8 @@ const tile = (r: Pick<Resolved, 'asset' | 'views'>, src: (i: string | undefined)
 });
 
 export const LinkedAssets = memo(function LinkedAssets({ at, before, className, ...rest }: LinkedAssetsProps) {
-  const tiles = at.level !== 'frame';
   return (
-    <div className={cx(tiles && 'tw:grid tw:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] tw:items-start tw:gap-x-20', className)} {...rest}>
+    <div className={className} {...rest}>
       {KINDS.map(([type, title]) =>
         before ? (
           <div key={type}>
@@ -71,19 +70,17 @@ const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetT
   const changed = useFilm((s) => (at.level === 'frame' ? refs.filter((r) => changedSince(s.project, at.id, r)).map((r) => r.asset.id) : []), shallow);
   const [adding, setAdding] = useState(false);
   if (type === 'Other' && !refs.length) return null;
-  const tiles = at.level !== 'frame';
-  const hows = !tiles && NOTED.includes(type);
+  const hows = NOTED.includes(type);
 
   const items: Reference[] = refs.map((r) => ({
     ...tile(r, src),
-    notes: [...(r.from === at.level ? [] : [`From ${NAMES[r.from].toLowerCase()}`]), ...(!tiles && r.views.length > 1 ? [`${r.views.length} views`] : [])],
+    notes: [...(r.from === at.level ? [] : [`From ${NAMES[r.from].toLowerCase()}`]), ...(r.views.length > 1 ? [`${r.views.length} views`] : [])],
     warning: changed.includes(r.asset.id) ? `${r.asset.n} has changed. The picture of this frame still shows the former version. Generate it again to use the new one.` : undefined,
     states: r.asset.states,
     stateId: r.state.id,
     how: own[r.asset.id],
     hint: own[r.asset.id] ? '' : r.how,
-    fixed: r.from !== at.level && (tiles || type === 'Background'),
-    wide: tiles && type === 'Character',
+    fixed: r.from !== at.level && (at.level !== 'frame' || type === 'Background'),
   }));
   return (
     <ReferenceList
@@ -92,7 +89,7 @@ const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetT
       adding={adding}
       onToggleAdd={() => setAdding((a) => !a)}
       picker={<Picker at={at} type={type} done={() => setAdding(false)} />}
-      look={tiles ? 'tiles' : 'list'}
+      place={at.level}
       onOpen={(a) => show(a, refs.find((r) => r.asset.id === a)?.state.id)}
       onRemove={(a) => film.unlink(at, a)}
       onState={(a, s) => film.setState(at, a, s)}

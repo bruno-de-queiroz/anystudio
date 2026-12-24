@@ -60,7 +60,7 @@ afterEach(() => {
 describe('the whole film', () => {
   it('a note is written to the film as one step, and is read back', () => {
     typeNote('story', 'A nurse finds a letter');
-    expect((store.get().project.film.d as { director: { story: string } }).director.story).toBe('A nurse finds a letter');
+    expect((store.get().project.film.director as { story: string }).story).toBe('A nurse finds a letter');
     expect(store.get().undo).toBe('Edit film');
   });
 

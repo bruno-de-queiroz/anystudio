@@ -6,7 +6,6 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "gallery": "vite --config gallery.config.ts",
     "build": "vite build"
   },
   "dependencies": {

@@ -31,6 +31,7 @@ export const SceneGraph = memo(function SceneGraph({ scene, mode, ends = true }:
   const film = useFilmActions();
   const edit = useFlowEdit();
   const box = useRef<HTMLDivElement>(null);
+  const plot = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const focusAfter = useRef<number | null>(null);
   const times = useRef({ added: -1e9, removed: -1e9 });
@@ -39,12 +40,9 @@ export const SceneGraph = memo(function SceneGraph({ scene, mode, ends = true }:
   const [draft, setDraft] = useState<Draft | null>(null);
 
   useLayoutEffect(() => {
-    const el = box.current;
+    const el = plot.current;
     if (!el) return;
-    const measure = () => {
-      const column = el.closest('[data-column]')?.clientHeight || 500;
-      setSize({ w: Math.max(60, el.clientWidth || 600), h: Math.round(Math.min(Math.max(column * 0.18, 84), 170)) });
-    };
+    const measure = () => setSize({ w: Math.max(60, el.clientWidth || 600), h: el.clientHeight || 120 });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -204,14 +202,13 @@ export const SceneGraph = memo(function SceneGraph({ scene, mode, ends = true }:
   };
 
   return (
-    <div ref={box} data-graph={scene}>
+    <div ref={box} className="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-1 tw:flex-col" data-graph={scene}>
+      <div ref={plot} className="tw:relative tw:min-h-140 tw:flex-1">
       <svg
         ref={svg}
-        width="100%"
-        height={size.h}
         role="group"
         aria-label={mode === 'pace' ? 'Pacing curve' : 'Speed curve'}
-        className="tw:block tw:touch-none tw:select-none"
+        className="tw:absolute tw:inset-0 tw:size-full tw:touch-none tw:select-none"
         onPointerDown={down}
         onPointerOver={(e) => !e.buttons && select(e.target)}
         onFocus={(e) => select(e.target)}
@@ -221,6 +218,7 @@ export const SceneGraph = memo(function SceneGraph({ scene, mode, ends = true }:
       >
         <Plot curve={curve} mode={mode} width={size.w} height={size.h} edges={frameStarts(frames).slice(1)} selected={selected} ends={ends} />
       </svg>
+      </div>
       <Strip
         frames={frames.map((f, i) => ({
           ...f,

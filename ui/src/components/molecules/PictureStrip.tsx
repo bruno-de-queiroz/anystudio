@@ -19,6 +19,8 @@ export interface PictureStripProps extends DataProps {
   children?: ReactNode;
 }
 
+export const HOVER_CORNER = 'tw:absolute tw:top-6 tw:right-6 tw:p-4! tw:opacity-0 tw:group-focus-within:opacity-100 tw:group-hover:opacity-100 tw:[@media(hover:none)]:opacity-100';
+
 export function PictureStrip({ title, note, items, current, onPick, pickName, lockCurrent, remove, children, ...rest }: PictureStripProps) {
   return (
     <div className="tw:mb-10" {...rest}>
@@ -46,7 +48,7 @@ export function PictureStrip({ title, note, items, current, onPick, pickName, lo
                   data-n={n}
                   onClick={out.run}
                   look="over"
-                  className="tw:absolute tw:top-6 tw:right-6 tw:p-4! tw:opacity-0 tw:group-focus-within:opacity-100 tw:group-hover:opacity-100 tw:[@media(hover:none)]:opacity-100"
+                  className={HOVER_CORNER}
                 />
               )}
               <small className="tw:mt-5 tw:block tw:truncate tw:text-sm tw:text-dim">{item.label}</small>

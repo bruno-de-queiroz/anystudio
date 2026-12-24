@@ -12,4 +12,4 @@ export * from './TransitionDialog';
 export * from './LinkedAssets';
 export * from './NoteFields';
 export * from './NotesPanel';
-export * from './LevelSheet';
+export * from './Columns';

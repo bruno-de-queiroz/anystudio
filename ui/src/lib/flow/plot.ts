@@ -80,8 +80,6 @@ export const isAddLocked = (msSinceRemoved: number): boolean => msSinceRemoved <
 export const shouldRemoveOnClick = (click: boolean, adding: boolean, inner: boolean, msSinceAdd: number): boolean =>
   click && !adding && inner && msSinceAdd > ADD_GRACE_MS;
 
-export const frameSharePercent = (dur: number, total: number): number => (dur / total) * 100;
-
 export function filmColumnWidth(frames: readonly Frame[]): { flex: number; minWidth: number } {
   return {
     flex: sumSeconds(frames),

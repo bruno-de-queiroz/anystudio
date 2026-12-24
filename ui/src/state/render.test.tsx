@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilmActions } from './film';
 import { fakeBackend } from './fake';
-import { useAsset, useFilmActions, useFrame, useFrameIds, useResolved } from './FilmProvider';
+import { useAsset, useFilmActions, useFilm, useFrame, useResolved } from './FilmProvider';
 import { useFrameJob, useJobActions, useProgress } from './JobsProvider';
 import type { JobActions } from './jobs';
 import { useOverlayActions, useOverlay } from './OverlayProvider';
@@ -36,7 +36,7 @@ const Row = memo(({ id }: { id: number }) => {
 });
 
 const Timeline = () => {
-  const ids = useFrameIds();
+  const ids = useFilm((s) => s.project.frames.map((f) => f.id));
   drew('timeline');
   return <ul>{ids.map((id) => <Row key={id} id={id} />)}</ul>;
 };

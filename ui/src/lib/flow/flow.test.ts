@@ -309,14 +309,12 @@ describe('helpers moved out of the handlers and the drawing', () => {
     expect(flow.frameStarts([{ id: 1, sc: 1, dur: 2 }, { id: 2, sc: 1, dur: 2 }])).toEqual([0, 0.5]);
     expect(flow.curveEndLabels('speed')).toEqual(['Fast', 'Slow']);
     expect(flow.pointValueText(1, 'pace')).toBe('2.00 times as quick');
-    expect(flow.frameSharePercent(1, 4)).toBe(25);
     expect(flow.filmColumnWidth([{ id: 1, sc: 1, dur: 0.5 }])).toEqual({ flex: 0.5, minWidth: 110 });
     expect(flow.filmColumnWidth(film.frames.slice(0, 2).concat(film.frames.slice(0, 2), [film.frames[0]]))).toEqual({
       flex: 10,
       minWidth: 180,
     });
     expect(flow.lengthFieldLimits(3)).toEqual({ min: 1.5, max: 600 });
-    expect(flow.playedChange(film, film.frames[0])).toBeNull();
   });
 
   test('deleting a scene: files, megabytes, joins, plans and renders', () => {

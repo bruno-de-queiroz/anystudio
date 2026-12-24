@@ -7,7 +7,7 @@ export { drawStage, drawCameraOutline, type DrawOptions } from './draw';
 export { drawRoom, toneOf, type Blocked } from './backdrop';
 export { spotsOf, spotAt, gripsIn, drawOne, placed, type Spot } from './spots';
 export { seenFrom, seenAs, headSeen, type Seen, type HeadSeen } from './seen';
-export { castOf, depthOf, hiddenBy, legsHidden, onFloor, inOrder, sceneFacts, type Cast, type PersonFacts } from './facts';
+export { castOf, depthOf, hiddenBy, legsHidden, onFloor, inOrder, type Cast } from './facts';
 export {
   nodePictures,
   poseMap,

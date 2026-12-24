@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { lorasQuery, deleteFiles } from '../../api';
-import { Badge, Button, ConfirmDialog, GeneratePanel, IconButton, JobProgress, Segmented, TransitionDialog, type GenerateValues } from '../../components';
+import { Badge, Button, ConfirmDialog, GeneratePanel, IconButton, JobProgress, PictureStage, Segmented, TransitionDialog, type GenerateValues } from '../../components';
 import { MAX_SECONDS } from '../../lib/prompts/clip';
 import { useMake } from '../../make';
 import { MAX_SEED } from '../../model';
@@ -91,14 +91,11 @@ export function ClipScreen({ frame, continueClip, changeEnd }: ClipScreenProps) 
           segments={[{ id: 'frame', label: 'This frame' }, { id: 'clip', label: range }]}
         />
       )}
-      <span className="tw:relative tw:block tw:aspect-(--ar,1.75) tw:overflow-hidden tw:rounded-md tw:bg-picture">
-        {file ? (
+      <PictureStage note={file || job ? undefined : pv ? 'No preview yet' : 'Not rendered yet'} busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}>
+        {file && (
           <video className="tw:absolute tw:inset-0 tw:size-full tw:object-contain" controls loop autoPlay={pv && pressed} src={src(file)} />
-        ) : (
-          <span className="tw:absolute tw:bottom-8 tw:left-10 tw:text-xs">{job ? '' : pv ? 'No preview yet' : 'Not rendered yet'}</span>
         )}
-        {job && <JobProgress uid={job.uid} says={saysJob(job)} />}
-      </span>
+      </PictureStage>
       <div className="tw:flex tw:items-center tw:gap-8">
         <small className="tw:flex-1 tw:text-xs tw:text-dim">{clipSays(st, pv, file)}</small>
         {st.stale && <Badge tone="old">Out of date</Badge>}

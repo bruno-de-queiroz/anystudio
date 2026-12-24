@@ -13,7 +13,7 @@ One folder each, with an `index.tsx`. The shell imports these names and gives th
 | `library` | `LibraryScreen`, in a full dialog | `onClose` |
 
 The ids are there in the film: the shell checks the address. The sheet under the timeline is a flex column that
-scrolls and has no padding; a screen with columns gives each `tw:overflow-auto tw:px-16 tw:py-14`.
+scrolls and has no padding; film, scene and frame share the organism `Columns`.
 
 ## Reading
 

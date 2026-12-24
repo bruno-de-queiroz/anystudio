@@ -1,6 +1,6 @@
 import { viewUrl } from '../../api';
 import { Field, SectionHeader, Select } from '../../components';
-import { LevelSheet, LinkedAssets, NotesPanel } from '../../components/organisms';
+import { Columns, LinkedAssets, NotesPanel } from '../../components/organisms';
 import { DEFAULT_FORMAT, formatLabel, FORMATS } from '../../model';
 import { lastFilm } from '../../shell/Header';
 import { useFilm, useFilmActions } from '../../state';
@@ -14,7 +14,7 @@ function Format() {
   const { editFilm } = useFilmActions();
   return (
     <div className="tw:mb-20">
-      <Field label="Format" note={<span className="tw:mt-6 tw:block">Every frame, camera view and clip uses this shape.</span>}>
+      <Field label="Format">
         <Select aria-label="Format" options={OPTIONS} value={format} onChange={(v) => editFilm({ format: v })} data-a="fmt" />
       </Field>
     </div>
@@ -25,7 +25,7 @@ function Finished() {
   const last = useFilm(lastFilm);
   if (!last) return null;
   return (
-    <section data-finished="">
+    <section className="tw:mb-14" data-finished="">
       <SectionHeader title="Finished film" />
       <video className="tw:w-full tw:rounded-md" controls src={viewUrl(last)} />
     </section>
@@ -34,16 +34,16 @@ function Finished() {
 
 export function FilmScreen() {
   return (
-    <LevelSheet
-      flow={<FlowPanel />}
-      left={
+    <Columns
+      main={<FlowPanel />}
+      middle={
         <>
           <Format />
-          <LinkedAssets at={AT} />
           <Finished />
+          <LinkedAssets at={AT} />
         </>
       }
-      right={<NotesPanel at={AT} label="Role" />}
+      side={<NotesPanel at={AT} label="Notes" />}
     />
   );
 }

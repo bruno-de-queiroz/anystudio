@@ -1,15 +1,14 @@
 import { memo, type ReactNode } from 'react';
 import { Button, Icon, Thumb, type IconName } from '../../components';
 import { useGo } from '../../routes';
-import type { Place, RoleId } from '../../model';
+import type { Place } from '../../model';
 import { resolvedAt, shallow, useFileSrc, useFilm } from '../../state';
-import { sees } from './text';
 
-function useOwn(at: Place, role: RoleId) {
+function useOwn(at: Place) {
   return useFilm(
     (s) =>
       resolvedAt(s.project, at)
-        .filter((r) => r.from === at.level && sees(role, r.asset.t))
+        .filter((r) => r.from === at.level)
         .map((r) => JSON.stringify([r.asset.id, r.asset.n, r.asset.t, r.views[0]?.i ?? '', r.views[0]?.multi === 'body'])),
     shallow,
   ).map((x) => JSON.parse(x) as [string, string, IconName, string, boolean]);
@@ -17,8 +16,8 @@ function useOwn(at: Place, role: RoleId) {
 
 const CHIP = 'tw:inline-flex tw:items-center tw:gap-6 tw:rounded-md! tw:px-8! tw:py-3! tw:text-xs!';
 
-export const Tags = memo(function Tags({ level, id, role, children }: { level: 'film' | 'scene'; id?: number; role: RoleId; children?: ReactNode }) {
-  const own = useOwn(level === 'film' ? { level } : { level, id: id! }, role);
+export const Tags = memo(function Tags({ level, id, children }: { level: 'film' | 'scene'; id?: number; children?: ReactNode }) {
+  const own = useOwn(level === 'film' ? { level } : { level, id: id! });
   const go = useGo();
   if (!own.length && !children) return null;
   return (
@@ -41,8 +40,8 @@ export const FilmChip = ({ onClick, children }: { onClick: () => void; children:
   </Button>
 );
 
-export const Mini = memo(function Mini({ id, role }: { id: number; role: RoleId }) {
-  const own = useOwn({ level: 'frame', id }, role).slice(0, 4);
+export const Mini = memo(function Mini({ id }: { id: number }) {
+  const own = useOwn({ level: 'frame', id }).slice(0, 4);
   const src = useFileSrc();
   const go = useGo();
   return own.map(([asset, name, type, file, sheet]) => (
