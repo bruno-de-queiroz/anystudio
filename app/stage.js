@@ -296,7 +296,9 @@ const inOrder=P=>[...P].sort((a,b)=>a.x+a.w/2-b.x-b.w/2),spotKey=(f,P)=>String(h
 /* on the floor, seen down to the feet, and with somebody near or an empty side to measure from: then no words of the vision model are needed, and a wrong one ("near the sofa") did harm */
 const onFloor=(f,q,W,H)=>!legsHidden(hiddenBy(f,q,W,H))&&Math.min(...[10,13].map(k=>toPlace(q.p)(jointsOf(q.p)[k])[1]))<.2,plain=(f,P,W,H)=>{const known=!!amongUs(f,inOrder(P),q=>q.a.n,W,H);return q=>known&&onFloor(f,q,W,H)};
 /* One pass of Qwen with its ControlNet paints everybody. The poses go in as drawn skeletons, no word tells one. Measured on 24 December 2026: joints of adults 1 to 4 % of their height off, everybody in their place */
-const guided=L=>L.S.length>0&&L.P.length<=6&&!!PM.find(m=>m.id=='qwen')?.posed;
+const guided=L=>L.S.length>0&&L.P.length<=6&&!!PM.find(m=>m.id=='qwen')?.posed&&!(atOnce(L)&&(posing(L)||!L.P.length));
+/* the models that can follow the figures of this frame. The others are not offered, so the name on the button row is the one that paints */
+const dollPms=f=>PM.find(m=>m.id=='qwen')?.posed&&stageBg(f)&&!noPlace[stageBg(f).i]&&standers(f).some(x=>x.t=='Character'||f.stage?.who?.[x.n])?PM.filter(m=>m.posed).map(m=>m.id):null;
 /* the skeletons, and for the reference also the things, as big as they are in the picture */
 function guideMap(f,L,W,H,things){const v=newLayer(W,H),g=v.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);if(things)for(const q of[...L.big,...L.small].sort((a,b)=>b.z-a.z))g.drawImage(drawOne(q,f,W,H),0,0);netLines(g,skeletonOf(f,L.P,W,H),Math.max(2,Math.round(Math.min(W,H)/184)));return v}
 /* white where something new belongs: a little more than each body, for hair and clothes, without what the place has in front of it */

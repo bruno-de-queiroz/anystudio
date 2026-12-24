@@ -1742,7 +1742,7 @@ def test_everybody_is_painted_apart_in_their_pose(studio, comfy):
     assert "pose comes only from the mannequin" in text and "decide what is in front" in text
     assert not any(w in text + last for w in ("furniture", "window", "chest", "hides")), "the model judges the place by itself"
     assert page.evaluate("!isOld(fi(1)) && !!staged(fi(1))"), "the picture does not change the stage it was made on"
-    page.evaluate("A.gen(); null")
+    page.evaluate("film.seed = 5; A.gen(); null")
     page.wait_for_function("fi(1).vers.length == 3 || fi(1).vers.length == 2 && fi(1).img != 'frames/frame-1.png'")
     assert len(comfy.made("picture")) == 3, "the finished place is used again"
 
@@ -2141,10 +2141,34 @@ def test_h3_follows_the_joints_of_everybody_when_its_controlnet_is_there(studio,
     assert refused[0] >= 400 and "could not be read" in refused[1]
 
 
+def test_the_chosen_model_paints_and_the_same_job_is_not_run_again(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.evaluate("PM.forEach(m => m.posed = m.id != 'klein'); film.pm = 'klein'; draw()")
+    menu = page.locator("#insp .gpin [data-pm]")
+    assert menu.input_value() == "qwen" and menu.locator("option:disabled").evaluate_all("L => L.map(o => o.value)") == ["klein"]
+    done = lambda n: page.wait_for_function(f"!jobs.length && fi(1).vers?.length == {n}")
+
+    page.click("#gg")
+    done(2)
+    assert "ZImageFunControlnet" in [n["class_type"] for n in comfy.jobs[-1].values()]
+    menu.select_option("pimage")
+    page.click("#gg")
+    done(3)
+    assert "ZImageFunControlnet" not in [n["class_type"] for n in comfy.jobs[-1].values()], "one press is enough, and the other model paints"
+
+    n = len(comfy.jobs)
+    page.click("#gg")
+    page.locator("#note", has_text="gives the same picture again").wait_for()
+    assert len(comfy.jobs) == n and page.evaluate("[jobs.length, fi(1).vers.length]") == [0, 3]
+    page.click("[data-a=genNew]")
+    done(4)
+
+
 def test_one_pass_follows_the_skeletons_and_no_word_tells_a_pose(studio, comfy):
     page, _ = studio.open(*placed())
     in_place(page)
-    page.evaluate("""(() => {const f = fi(1), w = f.stage.who; film.pm = 'pimage'; PM.find(m => m.id == 'qwen').posed = true; f.ask = 'Mara is cooking.'; f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1};
+    page.evaluate("""(() => {const f = fi(1), w = f.stage.who; film.pm = 'klein'; PM.find(m => m.id == 'qwen').posed = true; f.ask = 'Mara is cooking.'; f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1};
         Object.assign(w.Mara, {x: 0, y: 0, z: .5, t: 0, h: 1.7, ps: 'sit'}); hiddenBy = () => new Set(); camDone(f)})()""")
     page.evaluate("A.gen(); null")
     page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
