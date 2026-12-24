@@ -10,7 +10,7 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
-from . import film, graphs, look, paste, sheet, skeleton
+from . import faces, film, graphs, look, paste, sheet, skeleton
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -172,6 +172,16 @@ async def models(request):
     return web.json_response(graphs.picture_models(folder_paths.get_filename_list, known))
 
 
+async def sharp(graph, b, project):
+    """The small faces of the picture are painted again when the app asks for it and the models are there."""
+    who = [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:6]
+    have = {f for folder in ("diffusion_models", "loras", "text_encoders", "vae", "detection") for f in folder_paths.get_filename_list(folder)}
+    if not who or not all(graphs.MODELS[m] in have for m in graphs.FACES):
+        return graph
+    pictures = await asyncio.to_thread(references, project, [i for _, _, i in who])
+    return graphs.faces(graph, [(n, what, i) for (n, what, _), i in zip(who, pictures)], faces.question([(n, what) for n, what, _ in who]), int(b["seed"]))
+
+
 @routes.post("/anystudio/picture/{id}")
 @api
 async def picture(request):
@@ -185,7 +195,7 @@ async def picture(request):
     finish = str(b.get("finish") or "") if fine and any(m["id"] == "qwen" for m in graphs.picture_models(folder_paths.get_filename_list, known)) else ""
     graph = graphs.picture(str(b["prompt"]), await asyncio.to_thread(references, project, b["images"]), int(b["width"]), int(b["height"]), int(b["seed"]),
                            f"storyboard/{project}/{stamp()}-picture", model, fine and bool(b.get("fine")), finish)
-    return web.json_response(graph)
+    return web.json_response(await sharp(graph, b, project))
 
 
 @routes.post("/anystudio/room/{id}")
@@ -218,10 +228,10 @@ async def people(request):
             except (ValueError, KeyError, TypeError):
                 raise Refused("A pose could not be read") from None
             layers.pop("figure", None)
-            return web.json_response(graphs.posed(loadable(project, [b["place"]])[0], str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]), pose,
-                                                  width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", **layers))
-        return web.json_response(graphs.together(loadable(project, [b["place"]])[0], str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]),
-                                                 width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", model, **layers))
+            return web.json_response(await sharp(graphs.posed(loadable(project, [b["place"]])[0], str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]), pose,
+                                                  width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", **layers), b, project))
+        return web.json_response(await sharp(graphs.together(loadable(project, [b["place"]])[0], str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]),
+                                                 width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", model, **layers), b, project))
     for p in b["people"]:
         l, t, r, u = (int(v) for v in p["part"])
         if not (0 <= l < r <= width and 0 <= t < u <= height):
@@ -231,8 +241,8 @@ async def people(request):
                        "size": [min(2048, max(256, int(v))) for v in p["size"]], "box": [float(v) for v in p["box"]]})
     if not groups:
         raise Refused("Nobody is in the place")
-    return web.json_response(graphs.people(loadable(project, [b["place"]])[0], groups, width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", model,
-                                           {"prompt": str(b["blend"]["prompt"]), "images": await asyncio.to_thread(references, project, b["blend"].get("images", []))} if b.get("blend") else None))
+    return web.json_response(await sharp(graphs.people(loadable(project, [b["place"]])[0], groups, width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture", model,
+                                           {"prompt": str(b["blend"]["prompt"]), "images": await asyncio.to_thread(references, project, b["blend"].get("images", []))} if b.get("blend") else None), b, project))
 
 
 @routes.post("/anystudio/where/{id}")
@@ -269,7 +279,8 @@ async def clip(request):
     graph = graphs.clip(str(b["prompt"]), [(n, float(k["at"])) for n, k in zip(names, keys)], await asyncio.to_thread(references, project, b["refs"]),
                         loadable(project, b["sounds"]), float(b["seconds"]), int(b["width"]), int(b["height"]), int(b["seed"]),
                         f"storyboard/{project}/{stamp()}-clip", videos=[(n, float(v["seconds"])) for n, v in zip(loadable(project, [v["file"] for v in videos]), videos)],
-                        pins=[(n, float(p["at"])) for n, p in zip(loadable(project, [p["file"] for p in pins]), pins)])
+                        pins=[(n, float(p["at"])) for n, p in zip(loadable(project, [p["file"] for p in pins]), pins)],
+                        fast=bool(b.get("fast")) and graphs.MODELS["h3_refs_fast"] in folder_paths.get_filename_list("loras"))
     return web.json_response(graph)
 
 
@@ -526,6 +537,42 @@ class AnyStudioSettle:
         return (paste.tensor(paste.settle(paste.picture(image), paste.picture(painted), [[float(v) for v in b.split(",")] for b in boxes.split(";")])),)
 
 
+class AnyStudioHead:
+    """The head of one person, big enough to paint the face again."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "cut"
+    RETURN_TYPES = ("IMAGE", "STRING")
+    RETURN_NAMES = ("part", "spot")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "answer": ("STRING", {"forceInput": True}), "pose": ("MHR_POSE_DATA",), "name": ("STRING", {"default": ""})}}
+
+    def cut(self, image, answer, pose, name):
+        whole = paste.picture(image)
+        person = faces.find(name, look.read(answer), pose["frames"][0], *whole.size)
+        spot = person and faces.head(person, *whole.size)
+        return (paste.tensor(whole.crop(spot["part"] if spot else (0, 0, 64, 64)).resize((1024, 1024), paste.Image.LANCZOS)), json.dumps(spot))
+
+
+class AnyStudioFace:
+    """Puts a face that was painted again back into the picture. When there was nothing to paint, painting never runs."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "put"
+    RETURN_TYPES = ("IMAGE",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "spot": ("STRING", {"forceInput": True})}, "optional": {"painted": ("IMAGE", {"lazy": True})}}
+
+    def check_lazy_status(self, image, spot, painted=None):
+        return ["painted"] if painted is None and json.loads(spot) else []
+
+    def put(self, image, spot, painted=None):
+        spot = json.loads(spot)
+        return (paste.tensor(faces.put(paste.picture(image), paste.picture(painted), spot)) if spot and painted is not None else image,)
+
+
 class AnyStudioSkeleton:
     """The poses of everybody as a pose video for a ControlNet."""
     CATEGORY = "video/AnyStudio/parts"
@@ -543,7 +590,9 @@ class AnyStudioSkeleton:
 
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioSaid": AnyStudioSaid,
-                       "AnyStudioPart": AnyStudioPart, "AnyStudioPaste": AnyStudioPaste, "AnyStudioBest": AnyStudioBest, "AnyStudioSettle": AnyStudioSettle, "AnyStudioSkeleton": AnyStudioSkeleton}
+                       "AnyStudioPart": AnyStudioPart, "AnyStudioPaste": AnyStudioPaste, "AnyStudioBest": AnyStudioBest, "AnyStudioSettle": AnyStudioSettle, "AnyStudioSkeleton": AnyStudioSkeleton,
+                       "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace}
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioBoxes": "AnyStudio people boxes", "AnyStudioFound": "AnyStudio found items",
                               "AnyStudioSaid": "AnyStudio answer", "AnyStudioPart": "AnyStudio part of a picture", "AnyStudioPaste": "AnyStudio put back", "AnyStudioBest": "AnyStudio best try", "AnyStudioSettle": "AnyStudio people in the light of the place",
-                              "AnyStudioSkeleton": "AnyStudio poses for a ControlNet"}
+                              "AnyStudioSkeleton": "AnyStudio poses for a ControlNet",
+                              "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back"}

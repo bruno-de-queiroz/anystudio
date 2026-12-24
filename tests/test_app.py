@@ -1277,7 +1277,7 @@ def test_everybody_is_painted_apart_in_their_pose(studio, comfy):
     assert "Mara kneels on the floor" in text and "faces the right edge" in text and "Mara is cooking. The lamp glows." in text and "exactly one person" in text
     assert picture["image3"]["inputs"]["image"].endswith("props/lamp.png"), "a thing that the sentence names"
     last = picture["text_blend"]["inputs"]["prompt"]
-    assert picture["save"]["inputs"]["images"] == ["settle", 0] and "Mara, " in last and "kneels on the floor" in last and "soft shadows" in last
+    assert picture["face_ask"]["inputs"]["images.image1"] == ["settle", 0] and "Mara, " in last and "kneels on the floor" in last and "soft shadows" in last
     assert "pose comes only from the mannequin" in text and "decide what is in front" in text
     assert not any(w in text + last for w in ("furniture", "window", "chest", "hides")), "the model judges the place by itself"
     assert page.evaluate("!isOld(fi(1)) && !!staged(fi(1))"), "the picture does not change the stage it was made on"
@@ -1328,6 +1328,19 @@ def test_grey_figures_are_the_people_of_the_film(studio):
     assert "Mother" not in text and "exactly 2 people" in text and "window" not in text
     tall = "t => tallOf({t: 'Character', look: t})"
     assert [page.evaluate(tall, t) for t in ("mom of a 2 year old, 170cm tall", "mother of a 2 year old", "4 year old toddler", "a small boy", "1.82 m")] == [1.7, 1.7, 1.03, 1.2, 1.82]
+
+
+def test_small_faces_of_a_frame_are_painted_again(studio, comfy):
+    data = three()
+    data["assets"] += [{"t": "Character", "n": "Ada", "i": "characters/ada.png", "look": "4 year old girl", "vs": [{"i": "characters/ada-face.png", "n": "Face close-ups", "multi": "face"}]}]
+    data["frames"][0].update(chars=["Mara", "Ada"], ask="They wait")
+    page, id = studio.open(data, {**FILES, "characters/ada.png": made.png(), "characters/ada-face.png": made.png()})
+    page.evaluate("makePic(fi(1))")
+    page.wait_for_function("!jobs.length")
+    sent = comfy.made("picture")[-1]
+    faces = {n["inputs"]["name"]: sent[k.replace("image1", "image2")]["inputs"]["image"] for k, n in sent.items() if n["class_type"] == "AnyStudioHead"}
+    assert set(faces) == {"Mara", "Ada"} and faces["Ada"] == f"storyboard/{id}/characters/ada-face.png", "the close-ups show the face best"
+    assert "- Ada (small girl)" in sent["face_ask"]["inputs"]["prompt"]
 
 
 def test_zoom_into_the_picture_of_a_frame(studio, comfy):

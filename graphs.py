@@ -339,6 +339,41 @@ def where(question, image, marked=None):
     return g
 
 
+FACES = ("picture", "picture_fast", "picture_clip", "picture_vae", "body")
+
+
+def faces(g, who, question, seed):
+    """Paints the small faces of a finished picture again. g: the workflow that makes the picture. who: [(name, what they are, picture of the face)].
+    Each face is a run of its own on a big square: several in one run mix, and take longer. Who is not found, turned away or big already costs nothing."""
+    last = g["save"]["inputs"]["images"]
+    new = {
+        "face_clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
+        "face_ask": {"class_type": "TextGenerateV2", "inputs": {"clip": ["face_clip", 0], "prompt": question, "max_length": 500, "sampling_mode": "off", "images.image1": last}},
+        "face_boxes": node("AnyStudioBoxes", image=last, answer=["face_ask", 0]),
+        "face_body": node("SAM3DBody_Loader", model_file=MODELS["body"]),
+        "face_pose": node("SAM3DBody_Predict", sam3d_body_model=["face_body", 0], image=last, bboxes=["face_boxes", 0], run_hand_refinement=False, fov=0.0, batch_size=8),
+    }
+    shared = {}
+    for k, (name, what, picture_of) in enumerate(who, 1):
+        ask = (f"Restore the unclear picture <image1> into a sharp one. The {what} in the middle is the person in <image2>: give exactly that face, as old as there, with natural eyes, nose and mouth. "
+               "Keep everything else of <image1> exactly as it is: the art style, the pose, the direction of the head and of the eyes, the expression, the size and place of the head, the hair, the clothes, "
+               "what covers a part of the face, the light and colours, and everything behind. One picture, no sheet, no text.")
+        one = _qwen(ask, 2, 1024, 1024, seed)
+        done = one.pop("result")
+        one["text"]["inputs"]["resolution"] = 512  # as good as 1024 for one head, and three times faster to read
+        same = {"unet", "fast", "cache", "clip", "vae", "size"}
+        shared = shared or {n: one[n] for n in same}
+        at = lambda v: [("face_" + v[0]) if v[0] in same else f"face{k}_{v[0]}", v[1]] if isinstance(v, list) else v
+        for n, x in one.items():
+            new[at([n, 0])[0]] = {**x, "inputs": {i: at(v) for i, v in x["inputs"].items()}}
+        new[f"face{k}_image1"] = node("AnyStudioHead", image=last, answer=["face_ask", 0], pose=["face_pose", 0], name=name)
+        new[f"face{k}_image2"] = node("LoadImage", image=picture_of)
+        new[f"face{k}"] = node("AnyStudioFace", image=[f"face{k - 1}", 0] if k > 1 else last, spot=[f"face{k}_image1", 1], painted=at(done))
+    g.update(new)
+    g["save"]["inputs"]["images"] = [f"face{len(who)}", 0]
+    return g
+
+
 def pose(text, seed):
     """A pose in words becomes joints: a picture of somebody in that pose, and the 3D body model reads it."""
     prompt = (f"Full-body photo of one person alone in an empty light grey studio with a plain floor. The pose: {text} The whole body from head to feet is in the picture with room around it, "
@@ -384,8 +419,9 @@ def extract(question, images):
     return g
 
 
-def clip(prompt, keyframes, refs, sounds, seconds, width, height, seed, prefix, steps=20, videos=(), pins=()):
-    """keyframes: [(image, second)]. videos: [(file, seconds)], earlier clips to follow. pins: [(file, second)], earlier clips laid in from that second. With references the ref2va model is used and frames are pinned as guides."""
+def clip(prompt, keyframes, refs, sounds, seconds, width, height, seed, prefix, steps=20, videos=(), pins=(), fast=False):
+    """fast: a draft, in 4 steps with a lora. A draft has the size of the final: in small clips H3 melts, loses and doubles people.
+    keyframes: [(image, second)]. videos: [(file, seconds)], earlier clips to follow. pins: [(file, second)], earlier clips laid in from that second. With references the ref2va model is used and frames are pinned as guides."""
     length = h3_length(seconds)
     use_refs = bool(refs or sounds or videos)
     g = {
@@ -401,7 +437,7 @@ def clip(prompt, keyframes, refs, sounds, seconds, width, height, seed, prefix, 
     common = dict(clip=["clip", 0], vae=["vae", 0], prompt=prompt, width=width, height=height, length=length)
     rest = list(keyframes)
     if use_refs:
-        g["text"] = node("MiniMaxH3ReferenceToVideo", audio_vae=["avae", 0], ref_image_size="match", **common)
+        g["text"] = node("MiniMaxH3ReferenceToVideo", audio_vae=["avae", 0], ref_image_size="match" if fast else "max", **common)  # max: the faces of a sheet stay big, for some seconds more
         for i, name in enumerate(refs[:9]):
             g[f"ref{i}"] = node("LoadImage", image=name)
             g["text"]["inputs"][f"ref_images.ref_image_{i}"] = [f"ref{i}", 0]
@@ -419,6 +455,11 @@ def clip(prompt, keyframes, refs, sounds, seconds, width, height, seed, prefix, 
         if rest and rest[0][1] == 0:
             g["first"] = node("LoadImage", image=rest.pop(0)[0])
             g["text"]["inputs"]["first_frame"] = ["first", 0]
+    if fast:
+        g["fast"] = node("LoraLoaderModelOnly", model=["unet", 0], lora_name=MODELS["h3_refs_fast"], strength_model=1.0)
+        g["model"]["inputs"]["model"] = ["fast", 0]
+        g["sampler"]["inputs"]["sampler_name"] = "euler"
+        g["sigmas"]["inputs"]["steps"] = 4
     cond = ["text", 0]
     for i, (name, second) in enumerate(rest):
         g[f"key{i}"] = node("LoadImage", image=name)

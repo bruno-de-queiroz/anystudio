@@ -83,6 +83,15 @@ def test_a_clip_from_text_alone(graphs):
     assert g["unet"]["inputs"]["unet_name"] == graphs.MODELS["h3_frames"]
 
 
+def test_a_draft_takes_few_steps_with_the_lora(graphs):
+    for refs in ([], ["mara.png"]):
+        slow, g = make(graphs, refs=refs), make(graphs, refs=refs, fast=True)
+        assert "fast" not in slow and slow["sigmas"]["inputs"]["steps"] == 20
+        assert g["model"]["inputs"]["model"] == ["fast", 0] and g["fast"]["inputs"]["model"] == ["unet", 0]
+        assert g["sigmas"]["inputs"]["steps"] == 4 and g["sampler"]["inputs"]["sampler_name"] == "euler"
+    assert slow["text"]["inputs"]["ref_image_size"] == "max" and g["text"]["inputs"]["ref_image_size"] == "match"
+
+
 def test_a_clip_between_pictures(graphs):
     g = make(graphs, [("a.png", 0), ("b.png", 1.5), ("c.png", 3)])
     assert g["first"]["inputs"]["image"] == "a.png"
@@ -197,3 +206,15 @@ def test_h3_follows_poses_with_its_controlnet(graphs):
     assert g["with_after"]["inputs"]["image"] == ["result", 0] and g["save"]["inputs"]["images"] == ["with_after", 0]
     g = whole(graphs.posed("place.png", "a", [], "[]", 1376, 736, 5, "x/picture"))
     assert g["text"]["inputs"]["ref_images.ref_image_0"] == ["image1", 0] and g["save"]["inputs"]["images"] == ["result", 0]
+
+
+def test_small_faces_are_painted_again_one_by_one(graphs):
+    who = [("Mara", "woman", "m.png"), ("Ben", "small boy", "b.png")]
+    for model in ("qwen", "klein", "pimage"):
+        plain = graphs.picture("x", ["a.png"], 1344, 768, 7, "x", model)
+        last = plain["save"]["inputs"]["images"]
+        g = whole(graphs.faces(plain, who, "Who is there?", 7))
+        assert g["save"]["inputs"]["images"] == ["face2", 0] and g["face2"]["inputs"]["image"] == ["face1", 0] and g["face1"]["inputs"]["image"] == last
+        assert [g[f"face{k}_image1"]["inputs"]["name"] for k in (1, 2)] == ["Mara", "Ben"] and g["face2_image2"]["inputs"]["image"] == "b.png"
+        assert "small boy" in g["face2_text"]["inputs"]["prompt"] and "Ben" not in g["face2_text"]["inputs"]["prompt"], "a name says nothing to the model"
+        assert sum(n["class_type"] == "UNETLoader" and n["inputs"]["unet_name"] == graphs.MODELS["picture"] for k, n in g.items() if k.startswith("face")) == 1, "loaded once"

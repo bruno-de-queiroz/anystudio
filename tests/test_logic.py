@@ -140,12 +140,19 @@ def test_references_pass_down_and_can_be_left_out(app):
 
 def test_the_clip_request(app):
     r = app.evaluate("clipReq(clips()[0])")
-    assert r["seconds"] == 6 and (r["width"], r["height"]) == (672, 384)
+    assert r["seconds"] == 6 and (r["width"], r["height"], r["fast"]) == (1344, 768, True)
     assert r["keyframes"] == [{"image": "frames/a.png", "at": 0}, {"image": "frames/b.png", "at": 3}]
     assert r["refs"] == ["characters/mara/mara.png"]
     assert "From 0.00 to 3.00 seconds" in r["prompt"] and "Mara listens." in r["prompt"] and "Whip pan" in r["prompt"] and "<Picture 1>" in r["prompt"]
     app.evaluate("film.q = 'Final'")
-    assert app.evaluate("clipReq(clips()[0]).width") == 1344
+    assert app.evaluate("[clipReq(clips()[0]).width, 'fast' in clipReq(clips()[0])]") == [1344, False]
+
+
+def test_the_small_drafts_of_before_are_still_good(app):
+    app.evaluate("clips().forEach((c, i) => film.renders[small(() => keyOf(c))] = `clips/${i}.mp4`)")
+    assert app.evaluate("clips().every(rendered) && SMALL === false")
+    app.evaluate("film.takes[baseOf(clips()[0])] = 1")  # asked for again: the new kind
+    assert not app.evaluate("rendered(clips()[0])")
 
 
 def test_several_views_go_out_as_one_numbered_grid(app):

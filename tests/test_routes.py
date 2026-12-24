@@ -73,6 +73,17 @@ def test_a_picture_with_a_grid_of_references(call, new_film):
     assert call(f"/anystudio/picture/{id}", {**ask, "images": ["../../x.png"]})[0] == 400
 
 
+def test_faces_are_only_painted_again_when_the_models_are_there(call, new_film, comfy, pack):
+    id = new_film(files=FRAME)
+    ask = {"prompt": "x", "images": [], "width": 1344, "height": 768, "seed": 1, "faces": [{"name": "Mara", "what": "woman", "image": "frames/a.png"}]}
+    g = call(f"/anystudio/picture/{id}", ask)[1]
+    assert g["save"]["inputs"]["images"] == ["face1", 0] and g["face1_image2"]["inputs"]["image"] == f"storyboard/{id}/frames/a.png"
+    assert "- Mara (woman)" in g["face_ask"]["inputs"]["prompt"]
+    assert "face1" not in call(f"/anystudio/picture/{id}", {**ask, "faces": []})[1]
+    comfy.models = [m for m in pack.graphs.MODELS.values() if m != pack.graphs.MODELS["body"]]
+    assert "face1" not in call(f"/anystudio/picture/{id}", ask)[1]
+
+
 @pytest.mark.parametrize("count, size", [(1, (1413, 864)), (3, (4191, 864)), (4, (2802, 1728))])
 def test_the_grid_has_room_for_every_picture(pack, tmp_path, count, size):
     from PIL import Image
