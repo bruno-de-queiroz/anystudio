@@ -56,6 +56,7 @@ export function fakeCanvas() {
   const context = new Proxy(
     {
       getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       measureText: () => ({ width: 1 }),
     } as Record<string, unknown>,
     { get: (at, key: string) => at[key] ?? (() => {}), set: () => true },

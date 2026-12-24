@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { GenerateValues } from '../components/organisms';
+import type { FloorRoom } from '../lib/rooms';
 import type { Id, View } from '../model';
 
 export interface ViewDraft {
@@ -8,7 +9,8 @@ export interface ViewDraft {
   say?: string;
   multi?: View['multi'];
   forms?: string;
-  pics: { i: string; use: string }[];
+  pics: { i: string; use: string; as?: 'look' | 'plan' | '' }[];
+  room?: FloorRoom;
   knobs: GenerateValues;
   camera?: unknown;
   remake?: boolean;

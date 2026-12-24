@@ -80,6 +80,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       layout: knobs.layout,
       forms: draft.forms,
       camera: draft.camera,
+      ...(pics.some((p) => p.as === 'plan') && { room: draft.room }),
       ...more,
     };
     film.result((p: Project) => putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n, keep));
