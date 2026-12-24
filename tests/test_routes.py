@@ -55,9 +55,18 @@ def test_folders_and_moving(call, new_film):
 
 
 def test_installed_models(call, comfy):
-    assert [m["id"] for m in call("/anystudio/models")[1]] == ["qwen", "klein", "pimage"]
+    offered = call("/anystudio/models")[1]
+    assert [m["id"] for m in offered] == ["qwen", "klein", "pimage"]
+    assert [[m[k] for k in ("poses", "place", "view")] for m in offered] == [[True] * 3, [False] * 3, [True, True, False]]
     comfy.models = []
     assert call("/anystudio/models")[1] == []
+
+
+def test_the_loras_of_this_computer_and_of_each_model(call, comfy, pack):
+    comfy.models = [*pack.graphs.MODELS.values(), "a.safetensors"]
+    status, got = call("/anystudio/loras")
+    assert status == 200 and "a.safetensors" in got["files"] and list(got["models"]) == ["qwen", "klein", "pimage"]
+    assert got["models"]["klein"] == [{"name": pack.graphs.MODELS["klein_fast"], "role": "speed", "strength": 1.0, "there": True}]
 
 
 def test_a_picture_with_a_grid_of_references(call, new_film):
@@ -73,15 +82,54 @@ def test_a_picture_with_a_grid_of_references(call, new_film):
     assert call(f"/anystudio/picture/{id}", {**ask, "images": ["../../x.png"]})[0] == 400
 
 
+def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
+    id = new_film(files=FRAME)
+    a, b = "frames/a.png", "frames/b.png"
+    ask = {"prompt": "x", "images": [a], "width": 1344, "height": 768, "seed": 7}
+    g = call(f"/anystudio/picture/{id}", ask)[1]
+    assert sorted(n["class_type"] for n in g.values()) == ["AnyStudioPicture", "LoadImage", "SaveImage"]
+    knobs = g["picture"]["inputs"]
+    assert knobs["image1"] == ["image1", 0] and (knobs["model"], knobs["seed"], knobs["width"]) == ("qwen", 7, 1344)
+    assert g["save"]["inputs"]["images"] == ["picture", 0] and g["save"]["inputs"]["filename_prefix"].endswith("-picture")
+
+    g = call(f"/anystudio/picture/{id}", {**ask, "poses": b, "place": a, "spots": b, "control": .5, "loras": [{"name": "a.safetensors", "on": False}]})[1]
+    knobs = g["picture"]["inputs"]
+    assert [g[knobs[k][0]]["inputs"]["image"] for k in ("poses", "place", "spots")] == [f"storyboard/{id}/{f}" for f in (b, a, b)]
+    assert knobs["control"] == .5 and '"on": false' in knobs["loras"]
+    assert comfy.inside(g)["picture.control"]["inputs"]["inpaint_image"] == ["picture.place", 0]
+
+    g = call(f"/anystudio/picture/{id}", {**ask, "images": [], "prompt": "", "view": b, "place": a})[1]
+    assert g["save"]["inputs"]["filename_prefix"].endswith("-room") and comfy.inside(g)["picture.text"]["inputs"]["images.image_1"] == ["place", 0]
+
+    joints = [{"to": [[1, 2]] * 18, "from": [[1, 2]] * 18}]
+    g = call(f"/anystudio/picture/{id}", {**ask, "model": "pimage", "poses": joints, "place": a})[1]
+    assert g["picture"]["inputs"]["poses"] == ["skeleton", 0] and g["skeleton"]["inputs"]["width"] == 1344
+    assert comfy.inside(g)["picture.control"]["inputs"]["control_video"] == ["skeleton", 0]
+
+    for bad, message in (({"poses": [{"to": [], "from": []}]}, "could not be read"), ({"loras": "{"}, "not JSON"), ({"layout": "round"}, "not known"),
+                         ({"lifelike": "very"}, "not known"), ({"images": [a] * 17}, "at most 16"), ({"place": "frames/none.png"}, "missing")):
+        status, answer = call(f"/anystudio/picture/{id}", {**ask, **bad})
+        assert status == 400 and message in answer["error"], bad
+
+
+def test_only_the_words_of_a_picture(call, new_film):
+    id = new_film()
+    words = lambda **ask: call(f"/anystudio/picture/{id}", {"words": True, **ask})
+    assert words(prompt="<image1> waits.", model="klein") == (200, {"words": "<ref_image_0> waits."})
+    assert words(view="frames/a.png")[1]["words"].startswith("Change the camera angle")
+    assert words(layout="round")[0] == words(loras="{")[0] == 400
+
+
 def test_faces_are_only_painted_again_when_the_models_are_there(call, new_film, comfy, pack):
     id = new_film(files=FRAME)
     ask = {"prompt": "x", "images": [], "width": 1344, "height": 768, "seed": 1, "faces": [{"name": "Mara", "what": "woman", "image": "frames/a.png"}]}
     g = call(f"/anystudio/picture/{id}", ask)[1]
-    assert g["save"]["inputs"]["images"] == ["face1", 0] and g["face1_image2"]["inputs"]["image"] == f"storyboard/{id}/frames/a.png"
-    assert "- Mara (woman)" in g["face_ask"]["inputs"]["prompt"]
-    assert "face1" not in call(f"/anystudio/picture/{id}", {**ask, "faces": []})[1]
+    assert g["face1"]["inputs"]["image"] == f"storyboard/{id}/frames/a.png"
+    inside = comfy.inside(g)
+    assert inside["picture.face1_text"]["inputs"]["images.image_2"] == ["face1", 0] and "- Mara (woman)" in inside["picture.face_ask"]["inputs"]["prompt"]
+    assert "picture.face1" not in comfy.inside(call(f"/anystudio/picture/{id}", {**ask, "faces": []})[1])
     comfy.models = [m for m in pack.graphs.MODELS.values() if m != pack.graphs.MODELS["body"]]
-    assert "face1" not in call(f"/anystudio/picture/{id}", ask)[1]
+    assert "picture.face1" not in comfy.inside(call(f"/anystudio/picture/{id}", ask)[1])
 
 
 @pytest.mark.parametrize("count, size", [(1, (1413, 864)), (3, (4191, 864)), (4, (2802, 1728))])

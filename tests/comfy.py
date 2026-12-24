@@ -44,11 +44,28 @@ class Comfy:
         """The jobs that made a picture, clip or scene."""
         return [g for g in self.jobs if {"picture": "SaveImage", "clip": "SaveVideo", "scene": "AnyStudioFound"}[kind] in [n["class_type"] for n in g.values()]]
 
+    def inside(self, graph):
+        """The workflow as ComfyUI runs it: with every AnyStudio Picture node replaced by the parts it builds."""
+        out, ends = dict(graph), {}
+        for name, part in graph.items():
+            if part["class_type"] == "AnyStudioPicture":
+                del out[name]
+                built = sys.modules["anystudio"].AnyStudioPicture().make(name, **part["inputs"])
+                out |= built["expand"]
+                ends[name] = built["result"][0]
+        link = lambda v: ends[v[0]] if isinstance(v, list) and len(v) == 2 and v[0] in ends else v
+        return {name: {**part, "inputs": {k: link(v) for k, v in part["inputs"].items()}} for name, part in out.items()}
+
     def run(self, id, graph):
         n = next(self.numbers)
         if self.fail:
             text, self.fail = self.fail, ""
             self.history[id] = {"outputs": {}, "status": {"status_str": "error", "messages": [["execution_error", {"exception_message": text}]]}}
+            return
+        try:
+            assert not broken(self.inside(graph))
+        except ValueError as e:  # the node says what is wrong, as ComfyUI would pass it on
+            self.history[id] = {"outputs": {}, "status": {"status_str": "error", "messages": [["execution_error", {"exception_message": str(e)}]]}}
             return
         outputs = {}
         for name, part in graph.items():

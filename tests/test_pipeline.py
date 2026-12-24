@@ -1,0 +1,429 @@
+"""The workflow inside the AnyStudio Picture node. Nothing runs here: golden.json holds the workflows that the code before the node sent, and they are compared part by part."""
+import asyncio
+import importlib
+import json
+import os
+import sys
+import types
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from comfy import broken
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "golden.json"), encoding="utf8") as f:
+    GOLDEN = json.load(f)
+P = "Paint <image1> like <image2> and <image3>"
+MODELS = ("qwen", "klein", "pimage")
+
+
+@pytest.fixture(scope="module")
+def pl(pack):
+    return pack.pipeline
+
+
+@pytest.fixture(scope="module")
+def have(pack):
+    return set(pack.graphs.MODELS.values())
+
+
+def L(name):
+    """A picture that comes from outside, as the link the node gets."""
+    from anystudio.pipeline import Outside
+    return Outside([f"load:{name}", 0])
+
+
+def files(n):
+    return [L(f"r{i}.png") for i in range(1, n + 1)]
+
+
+def canon(g, end):
+    """The workflow without its ids: parts numbered in the order in which they are reached from the end, and pictures by their file."""
+    order, parts = {}, []
+
+    def walk(link):
+        name, slot = link
+        if name.startswith("load:"):
+            return ["load", name[5:]]
+        part = g[name]
+        if part["class_type"] == "LoadImage":
+            return ["load", part["inputs"]["image"]]
+        if name not in order:
+            order[name] = len(parts)
+            parts.append(None)
+            parts[order[name]] = [part["class_type"], {k: walk(v) if isinstance(v, list) else v for k, v in sorted(part["inputs"].items())}]
+        return [order[name], slot]
+
+    return [walk(end), parts]
+
+
+def same(new, old, have_end=None):
+    """new: (workflow, end) of the node. old: a golden workflow. Every part inside the node is used."""
+    g, end = new
+    assert canon(g, end) == canon(old, have_end or old["save"]["inputs"]["images"])
+    reached = set()
+    todo = [end]
+    while todo:
+        name = todo.pop()[0]
+        if name in g and name not in reached:
+            reached.add(name)
+            todo += [v for v in g[name]["inputs"].values() if isinstance(v, list)]
+    assert reached == set(g), "no part is left over"
+
+
+def old(name):
+    return json.loads(json.dumps(GOLDEN[name]))
+
+
+def eight_steps(g):
+    """A difference the design asks for: Qwen takes the 8 step LoRA whenever it is there. Before, only characters did."""
+    from anystudio.graphs import MODELS as M
+    g["fast"]["inputs"]["lora_name"] = M["picture_fine"]
+    g["sample"]["inputs"]["steps"] = 8
+    return g
+
+
+@pytest.mark.parametrize("fine", [False, True])
+@pytest.mark.parametrize("count", [0, 3])
+@pytest.mark.parametrize("model", MODELS)
+def test_a_picture_is_made_as_before(pl, have, model, count, fine):
+    before = old(f"picture/{model}/{count}{'/fine' if fine else ''}")
+    if model == "qwen" and not fine:
+        eight_steps(before)
+    same(pl.build(model, P, 1344, 768, 7, files(count), have=have), before)
+
+
+@pytest.mark.parametrize("what", ["people", "object", "new", "drawn_people", "drawn_object"])
+@pytest.mark.parametrize("model", MODELS)
+def test_lifelike_is_the_second_pass_as_before(pl, have, model, what):
+    drawn, kind = what.startswith("drawn_"), what.removeprefix("drawn_")
+    prompt = "A lamp, brand new" if kind == "new" else "A thing"
+    same(pl.build(model, prompt, 1344, 768, 7, files(1), lifelike="object" if kind == "new" else kind, drawn=drawn, have=have), old(f"finish/{model}/{what}"))
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_skeleton_as_reference_as_before(pl, have, model):
+    before = old(f"pose/{model}")
+    if model == "qwen":
+        eight_steps(before)
+    g = pl.build(model, P, 1856, 1056, 5, files(2), drawn_pose=True, have=have)
+    same(g, before)
+    if model == "klein":
+        assert g[0]["refs"]["inputs"]["resolution.megapixels"] == 1.869, "it puts things where the reference has them"
+        assert pl.build(model, P, 1856, 1056, 5, files(2), have=have)[0]["refs"]["inputs"]["resolution.megapixels"] == 1.0
+
+
+FACES = json.dumps([{"name": "Mara", "what": "woman", "face": 1}, {"name": "Ben", "what": "small boy", "face": 2}])
+PICTURES = lambda: {1: L("m.png"), 2: L("b.png")}
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_faces_are_painted_again_as_before(pl, have, model):
+    g = pl.build(model, "x", 1344, 768, 7, files(1), faces=FACES, face_images=PICTURES(), have=have)
+    same(g, old(f"faces/{model}"))
+    loaded = [n for k, n in g[0].items() if k.startswith("face") and n["class_type"] == "UNETLoader"]
+    assert len(loaded) == 1, "loaded once"
+    assert "small boy" in g[0]["face2_text"]["inputs"]["prompt"] and "Ben" not in g[0]["face2_text"]["inputs"]["prompt"], "a name says nothing to the model"
+
+
+@pytest.mark.parametrize("turned", [True, False])
+def test_the_empty_place_from_another_camera_as_before(pl, have, pack, turned):
+    there = have if turned else have - {pack.graphs.MODELS["angle"]}
+    g = pl.build("qwen", "", 1376, 736, 5, view=L("view.png"), place=L("place.png"), have=there)
+    same(g, eight_steps(old(f"room/{'turned' if turned else 'plain'}")))
+    assert g[0]["text"]["inputs"]["images.image_1"] == L("place.png" if turned else "view.png"), "AnyAngle wants the good picture first"
+    own = pl.build("qwen", "My words", 1376, 736, 5, view=L("view.png"), place=L("place.png"), have=there)[0]
+    assert own["text"]["inputs"]["prompt"] == "My words"
+
+
+def test_one_pass_with_the_controlnet_as_before(pl, have):
+    g = pl.build("qwen", "<image1> <image2>", 1376, 736, 5, [L("mara.png"), L("map.png")], poses=L("poses.png"), place=L("place.png"), spots=L("spots.png"), have=have)
+    same(g, old("guided"))
+
+
+@pytest.mark.parametrize("count", [0, 2, 9])
+def test_h3_follows_poses_as_before(pl, have, count):
+    before = old(f"posed/{count}")
+    # the poses come in as a picture; before, the part that draws them was inside
+    before["skeleton"] = {"class_type": "LoadImage", "inputs": {"image": "poses"}}
+    same(pl.build("pimage", "<image1> <image2> <image3>", 1376, 736, 5, files(count), poses=L("poses"), place=L("place.png"), have=have), before)
+
+
+def test_reading_a_pose_from_words_is_as_before(pack):
+    assert json.loads(json.dumps(pack.graphs.pose("She waves.", 5))) == old("words-pose")
+
+
+def kinds(g):
+    return [n["class_type"] for n in g.values()]
+
+
+def test_poses_alone_or_with_the_place(pl, have):
+    build = lambda **knobs: pl.build("qwen", "x", 640, 480, 1, poses=L("p"), have=have, **knobs)[0]
+    for knobs in ({}, {"place": L("a")}, {"spots": L("b")}):
+        g = build(**knobs)
+        assert g["control"]["inputs"]["image"] == L("p") and "inpaint_image" not in g["control"]["inputs"] and "place" not in g
+    assert build(control=.55)["control"]["inputs"]["strength"] == .55
+    assert pl.build("pimage", "x", 640, 480, 1, poses=L("p"), control=.5, have=have)[0]["control"]["inputs"]["strength"] == .6, "half of the tried 1.2"
+    g = pl.build("pimage", "x", 640, 480, 1, files(2), poses=L("p"), have=have)[0]
+    assert g["text"]["inputs"]["ref_images.ref_image_0"] == L("r1.png") and "place" not in g, "without a place the references come first"
+    plain = pl.build("klein", "x", 640, 480, 1, have=have)[0]
+    assert pl.build("klein", "x", 640, 480, 1, poses=L("p"), place=L("a"), spots=L("b"), have=have)[0] == plain, "Klein has no ControlNet"
+
+
+def test_each_knob_that_is_off_leaves_its_step_out(pl, have):
+    plain = pl.build("klein", "x", 640, 480, 1, have=have)
+    for knobs in ({"lifelike": "off"}, {"layout": "single"}, {"faces": ""}, {"faces": "[]"}, {"loras": ""}, {"loras": "[]"}, {"drawn": True}):
+        assert pl.build("klein", "x", 640, 480, 1, have=have, **knobs) == plain
+    on = pl.build("klein", "x", 640, 480, 1, lifelike="place", have=have)[0]
+    assert set(plain[0]) < set(on) and "finish_sample" in on and "a real place" in on["finish_text"]["inputs"]["prompt"]
+    for kind in ("people", "object", "place"):
+        photo, drawn = pl.lifelike_words(kind, False, ""), pl.lifelike_words(kind, True, "")
+        assert "unretouched photograph" in photo and "Not a photograph" in drawn
+
+
+def test_layouts_add_their_sentence(pl):
+    assert pl.words("qwen", "A fox.", "single") == "A fox."
+    assert pl.words("qwen", "A fox.", "turntable") == f"A fox. {pl.SIX}" and pl.words("qwen", "", "grid") == pl.ROWS
+    with pytest.raises(ValueError, match="layout"):
+        pl.words("qwen", "x", "round")
+
+
+@pytest.mark.parametrize("model, named", [("qwen", "<image1> <image2>"), ("klein", "<ref_image_0> <ref_image_1>"), ("pimage", "<Picture 1> <Picture 2>")])
+def test_each_model_gets_its_own_names_for_pictures(pl, have, model, named):
+    g = pl.build(model, "<image1> <image2>", 64, 64, 1, files(2), have=have)[0]
+    assert (g["text"]["inputs"].get("prompt") or g["text"]["inputs"]["text"]) == named == pl.words(model, "<image1> <image2>")
+
+
+def test_the_words_of_a_view(pl, pack, have):
+    assert pl.words("qwen", view=True, have=have) == pl.TURN and pl.words("qwen", view=True, have=set()) == pl.REPAIR
+    off = json.dumps([{"name": pack.graphs.MODELS["angle"], "on": False}])
+    assert pl.words("qwen", view=True, loras=off, have=have) == pl.REPAIR
+    assert pl.words("qwen", "mine", view=True, have=have) == "mine"
+
+
+def test_missing_files_leave_their_part_out(pl, pack, have):
+    M = pack.graphs.MODELS
+    without = lambda *names: have - {M[n] for n in names}
+    build = lambda model, there, **knobs: pl.build(model, "x", 640, 480, 1, have=there, **knobs)[0]
+    g = build("qwen", without("picture_control"), poses=L("p"), place=L("a"), spots=L("b"))
+    assert "control" not in g and "new" not in g and g["cache"]["inputs"]["model"] == ["fast", 0]
+    g = build("qwen", without("picture_fine"))
+    assert g["fast"]["inputs"]["lora_name"] == M["picture_fast"] and g["sample"]["inputs"]["steps"] == 5
+    g = build("qwen", without("picture_fine", "picture_fast"))
+    assert "fast" not in g and g["sample"]["inputs"]["steps"] == 25 and g["cache"]["inputs"]["model"] == ["unet", 0]
+    assert "finish_sample" not in build("klein", without("picture_fine"), lifelike="people")
+    faces = {"faces": FACES, "face_images": PICTURES()}
+    for part in pack.graphs.FACES:
+        assert "face1" not in build("klein", without(part), **faces)
+    assert "face1" in build("klein", have, **faces)
+    g = build("klein", without("klein_fast"))
+    assert "fast" not in g and g["sigmas"]["inputs"]["steps"] == 16
+    for part in pl.H3_PARTS:
+        g = build("pimage", without(part), poses=L("p")) if part != "h3_control" else build("pimage", without(part), poses=L("p"), place=L("a"))
+        assert "control" not in g and g["unet"]["inputs"]["unet_name"] == M["h3_frames"], "without its ControlNet P-Image paints as always"
+    assert build("pimage", without("h3_refs_fast"), poses=L("p"))["sigmas"]["inputs"]["steps"] == 20
+
+
+@pytest.mark.parametrize("model, part, folder", [("qwen", "picture", "diffusion_models"), ("qwen", "picture_vae", "vae"), ("klein", "klein_clip", "text_encoders"),
+                                                 ("pimage", "h3_frames", "diffusion_models")])
+def test_a_missing_model_is_named(pl, pack, have, model, part, folder):
+    name = pack.graphs.MODELS[part]
+    with pytest.raises(ValueError, match=f"{name}.*models/{folder}"):
+        pl.build(model, "x", 640, 480, 1, have=have - {name})
+
+
+def loras(*items):
+    return json.dumps([dict(zip(("name", "on", "strength"), i)) for i in items])
+
+
+def chain(g, end):
+    """The LoRAs from the model up to the link `end`: (file, strength)."""
+    out = []
+    while g[end[0]]["class_type"] in ("LoraLoaderModelOnly", "Flux3PDDLoader"):
+        i = g[end[0]]["inputs"]
+        out.append((i.get("lora_name") or i.get("pdd_name"), i.get("strength_model", i.get("lora_strength"))))
+        end = i["model"]
+    assert g[end[0]]["class_type"] == "UNETLoader"
+    return out[::-1]
+
+
+def test_loras_in_their_order_off_and_strength(pl, pack, have):
+    M = pack.graphs.MODELS
+    there = have | {"a.safetensors", "sub/b.safetensors"}
+    fine, fast = M["picture_fine"], M["picture_fast"]
+    qwen = lambda text, **knobs: pl.build("qwen", "x", 640, 480, 1, loras=text, have=there, **knobs)[0]
+    g = qwen(loras(("sub/b.safetensors", True, .5), (fine, True, .8), ("a.safetensors", True, -1)))
+    assert chain(g, g["cache"]["inputs"]["model"]) == [("sub/b.safetensors", .5), (fine, .8), ("a.safetensors", -1)] and g["sample"]["inputs"]["steps"] == 8
+    g = qwen(loras(("a.safetensors",)))  # what the list does not name keeps its usual place
+    assert chain(g, g["cache"]["inputs"]["model"]) == [(fine, 1), ("a.safetensors", 1)]
+    g = qwen(loras((fast,)))
+    assert chain(g, g["cache"]["inputs"]["model"]) == [(fast, 1)] and g["sample"]["inputs"]["steps"] == 5, "one speed LoRA, not both"
+    g = qwen(loras((fine, False), ("gone.safetensors",), ("a.safetensors", False)))
+    assert chain(g, g["cache"]["inputs"]["model"]) == [] and g["sample"]["inputs"]["steps"] == 25
+    g = qwen(loras(("a.safetensors",)), poses=L("p"))
+    assert g["cache"]["inputs"]["model"] == ["control", 0] and len(chain(g, g["control"]["inputs"]["model"])) == 2, "LoRAs, ControlNet, cache"
+    g = qwen(loras(("a.safetensors",)), view=L("v"), place=L("a"))
+    assert [f for f, _ in chain(g, g["cache"]["inputs"]["model"])] == [M["angle"], fine, "a.safetensors"]
+    # lifelike and faces keep their own setup
+    g = qwen(loras((fine, False), ("a.safetensors",)), lifelike="people", faces=FACES, face_images=PICTURES())
+    assert g["finish_sample"]["inputs"]["steps"] == 8 and g["face1_sample"]["inputs"]["steps"] == 5 and g["face_fast"]["inputs"]["lora_name"] == fast
+
+
+def test_klein_without_its_speed_lora(pl, pack, have):
+    M = pack.graphs.MODELS
+    there = have | {"a.safetensors"}
+    g = pl.build("klein", "x", 640, 480, 1, loras=loras(("a.safetensors",)), have=there)[0]
+    assert chain(g, g["shift"]["inputs"]["model"]) == [(M["klein_fast"], 1), ("a.safetensors", 1)] and g["sample"]["inputs"]["sigmas"] == ["fast", 1]
+    g = pl.build("klein", "x", 640, 480, 1, loras=loras(("a.safetensors",), (M["klein_fast"], False)), have=there)[0]
+    assert "shift" not in g and g["sigmas"]["inputs"] == {"model": ["lora1", 0], "scheduler": "simple", "steps": 16, "denoise": 1}
+    assert g["sampler"]["inputs"]["sampler_name"] == "euler" and g["guider"]["inputs"]["model"] == ["lora1", 0] and g["sample"]["inputs"]["sigmas"] == ["sigmas", 0]
+
+
+def test_p_image_has_other_loras_when_it_follows_poses(pl, pack, have):
+    M = pack.graphs.MODELS
+    both = loras((M["pimage"], True, .9), (M["h3_refs_fast"], True, .7))
+    g = pl.build("pimage", "x", 640, 480, 1, loras=both, have=have)[0]
+    assert chain(g, g["shift"]["inputs"]["model"]) == [(M["pimage"], .9)]
+    g = pl.build("pimage", "x", 640, 480, 1, loras=both, poses=L("p"), have=have)[0]
+    assert chain(g, g["shift"]["inputs"]["model"]) == [(M["h3_refs_fast"], .7)] and g["sigmas"]["inputs"]["steps"] == 8
+    g = pl.build("pimage", "x", 640, 480, 1, loras=loras((M["h3_refs_fast"], False)), poses=L("p"), have=have)[0]
+    assert chain(g, g["shift"]["inputs"]["model"]) == [] and g["sigmas"]["inputs"]["steps"] == 20 and g["sampler"]["inputs"]["sampler_name"] == "res_multistep"
+
+
+def test_what_the_app_lists_for_each_model(pl, pack, have):
+    M = pack.graphs.MODELS
+    assert [(x["name"], x["role"], x.get("with")) for x in pl.loras("qwen", have)] == [(M["picture_fine"], "speed", None), (M["angle"], "view", "view")]
+    assert [x["name"] for x in pl.loras("klein", have)] == [M["klein_fast"]]
+    assert [(x["role"], x.get("with")) for x in pl.loras("pimage", have)] == [("model", None), ("speed", "poses")]
+    assert [x["there"] for x in pl.loras("klein", set())] == [False]
+    assert pl.capabilities("klein") == {"poses": False, "place": False, "view": False, "steps": [8, 16]}
+
+
+@pytest.mark.parametrize("knobs, message", [
+    ({"loras": "{"}, "not JSON"), ({"loras": '{"name": "a"}'}, "must be a list"), ({"loras": "[1]"}, "needs a name"), ({"loras": '[{"name": ""}]'}, "needs a name"),
+    ({"loras": '[{"name": "a", "on": 1}]'}, "true or false"), ({"loras": '[{"name": "a", "strength": "1"}]'}, "must be a number"), ({"loras": '[{"name": "a", "strength": NaN}]'}, "must be a number"),
+    ({"faces": "x"}, "not JSON"), ({"faces": "{}"}, "must be a list"), ({"faces": '[{"name": "Mara"}]'}, "what they are"),
+    ({"faces": '[{"name": "Mara", "what": "woman", "face": 7}]'}, "from 1 to 6"), ({"faces": json.dumps([{"name": "a", "what": "b"}] * 7)}, "at most 6"),
+    ({"faces": '[{"name": "Mara", "what": "woman", "face": 3}]'}, "connect a picture to face3"),
+    ({"lifelike": "very"}, "lifelike"), ({"layout": "round"}, "layout"), ({"view": ["v", 0]}, "needs place"), ({"images": [["a", 0]] * 17}, "at most 16"),
+])
+def test_bad_input_says_what_is_wrong(pl, have, knobs, message):
+    with pytest.raises(ValueError, match=message):
+        pl.build("qwen", "x", 640, 480, 1, have=have, **knobs)
+
+
+def test_only_qwen_paints_from_another_camera(pl, have):
+    for model in ("klein", "pimage"):
+        with pytest.raises(ValueError, match="Only Qwen"):
+            pl.build(model, "x", 640, 480, 1, view=L("v"), place=L("a"), have=have)
+    with pytest.raises(ValueError, match="model must be"):
+        pl.build("none", "x", 640, 480, 1, have=have)
+
+
+def node(pack, unique_id="7", **knobs):
+    """What the node gives back for links and knobs."""
+    knobs = {"model": "qwen", "prompt": "x", "width": 640, "height": 480, "seed": 1, **knobs}
+    return pack.AnyStudioPicture().make(unique_id=unique_id, **knobs)
+
+
+EVERYTHING = dict(image1=["1", 0], image2=["2", 0], poses=["3", 0], place=["place", 0], spots=["5", 0], lifelike="people",
+                  faces='[{"name": "Mara", "what": "woman", "face": 2}]', face2=["face1", 0])
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_the_node_expands_into_its_own_parts(pack, comfy, model):
+    out = node(pack, "7", model=model, **EVERYTHING)
+    g, (link,) = out["expand"], out["result"]
+    assert all(k.startswith("7.") for k in g) and link[0] in g
+    outside = {v[0] for n in g.values() for v in n["inputs"].values() if isinstance(v, list) and v[0] not in g}
+    # a picture from outside keeps its id, also when a part inside is called the same
+    assert outside == {"1", "2", "face1"} | (set() if model == "klein" else {"place"}) | ({"3"} if model != "klein" else set()) | ({"5"} if model == "qwen" else set())
+    assert not broken({**g, **{k: {"inputs": {}} for k in outside}})
+    other = node(pack, "7", model=model, **{**EVERYTHING, "seed": 2, "prompt": "something else"})["expand"]
+    assert list(other) == list(g), "the ids stay, so ComfyUI keeps the models"
+    loaders = lambda x: {k: n for k, n in x.items() if "Loader" in n["class_type"]}
+    assert loaders(other) == loaders(g) and loaders(g)
+
+
+def test_the_node_has_the_inputs_of_the_design(pack, comfy):
+    types_ = pack.AnyStudioPicture.INPUT_TYPES()
+    optional = types_["optional"]
+    assert all(optional[n][1]["rawLink"] for n in [*(f"image{i}" for i in range(1, 17)), *(f"face{i}" for i in range(1, 7)), "poses", "place", "spots", "view"])
+    assert types_["required"]["model"][0] == list(MODELS) and types_["hidden"] == {"unique_id": "UNIQUE_ID"}
+    before = pack.AnyStudioPicture.IS_CHANGED()
+    comfy.models = [*pack.graphs.MODELS.values(), "new.safetensors"]
+    assert pack.AnyStudioPicture.IS_CHANGED() != before, "a LoRA that is added is used"
+    shown = [name for name, part in pack.NODE_CLASS_MAPPINGS.items() if not part.DEV_ONLY]
+    assert shown == ["AnyStudio", "AnyStudioPicture"]
+
+
+COMFY = os.environ.get("ANYSTUDIO_COMFYUI", os.path.dirname(os.path.dirname(os.path.dirname(HERE))))
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(COMFY, "comfy_execution", "caching.py")), reason="ComfyUI is not here")
+def test_comfyui_keeps_the_loaded_models_for_another_seed_and_prompt(pack, comfy, monkeypatch):
+    """ComfyUI's own caching classes, with stand-ins for the parts that need torch."""
+    def module(name, **parts):
+        m = types.ModuleType(name)
+        vars(m).update(parts)
+        monkeypatch.setitem(sys.modules, name, m)
+        return m
+
+    class Any:
+        @classmethod
+        def INPUT_TYPES(cls):
+            return {}
+
+    class Classes(dict):
+        def __missing__(self, key):
+            return Any
+
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)  # nothing is written into ComfyUI
+    module("torch")
+    module("nodes", NODE_CLASS_MAPPINGS=Classes())
+    for name in ("comfy", "comfy.comfy_types"):
+        module(name, __path__=[])
+    module("comfy.comfy_types.node_typing", ComfyNodeABC=Any, InputTypeDict=dict, InputTypeOptions=dict)
+    module("comfy.model_patcher", is_model_patcher_output=lambda x: False)
+    module("comfy.system_memory", virtual_memory_available=lambda: 0)
+    module("comfy_api.internal", _ComfyNodeInternal=type("Internal", (), {}))
+    sys.modules["comfy_api"].__dict__.setdefault("internal", sys.modules["comfy_api.internal"])
+    monkeypatch.setattr(sys.modules["comfy_api.latest"], "_io", None, raising=False)
+    for name in list(sys.modules):
+        if name.startswith("comfy_execution"):
+            monkeypatch.delitem(sys.modules, name)
+    module("comfy_execution", __path__=[os.path.join(COMFY, "comfy_execution")])
+    module("comfy_execution.cache_provider", **dict.fromkeys(["_get_cache_providers", "CacheValue", "_contains_self_unequal", "_logger"]), _has_cache_providers=lambda: False)
+    caching = importlib.import_module("comfy_execution.caching")
+    graph = importlib.import_module("comfy_execution.graph")
+
+    class Unchanged:
+        async def get(self, node_id):
+            return False
+
+    def job(seed, prompt):
+        inside = node(pack, "7", seed=seed, prompt=prompt, image1=["1", 0])["expand"]
+        prompt_ = graph.DynamicPrompt({"1": {"class_type": "LoadImage", "inputs": {"image": "a.png"}}, "7": {"class_type": "AnyStudioPicture", "inputs": {"seed": seed}}})
+        for k, n in inside.items():
+            prompt_.add_ephemeral_node(k, n, "7", "7")
+        return prompt_, list(inside)
+
+    async def run(cache, seed, prompt):
+        dynprompt, ids = job(seed, prompt)
+        await cache.set_prompt(dynprompt, ["1", "7"], Unchanged())
+        sub = await cache.ensure_subcache_for("7", ids)
+        sub.clean_unused()
+        kept = {k for k in ids if await cache.get(k) is not None}
+        for k in ids:
+            await cache.set(k, k)
+        return kept
+
+    async def twice(cache):
+        assert await run(cache, 1, "one") == set()
+        return await run(cache, 2, "two")
+
+    for cache in (caching.HierarchicalCache(caching.CacheKeySetInputSignature), caching.LRUCache(caching.CacheKeySetInputSignature, max_size=50)):
+        with ThreadPoolExecutor(1) as alone:  # the browser tests leave an event loop running in this thread
+            kept = alone.submit(asyncio.run, twice(cache)).result()
+        assert {"7.unet", "7.fast", "7.cache", "7.clip", "7.vae", "7.size"} <= kept and not {"7.sample", "7.decode", "7.text"} & kept
