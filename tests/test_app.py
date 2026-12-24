@@ -1319,6 +1319,13 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     assert len(six) == 6 and all(224 * i - 1 <= x <= 224 * (i + 1) + 1 and 0 < y < 768 for i, s in enumerate(six) for x, y in s), "every figure has its own place"
     canvas = page.locator("canvas[data-cam3=place]")
     canvas.scroll_into_view_if_needed()
+    small, big = page.locator("canvas[data-six]").bounding_box(), canvas.bounding_box()
+    assert big["x"] < small["x"] < big["x"] + 20 and 0 < big["y"] + big["height"] - small["y"] - small["height"] < 20 and small["width"] < .3 * big["width"], "a small map in the corner"
+    frame = page.locator(".vb.eye>.cv").bounding_box()
+    page.click("[data-a=eyeTab][data-t='']")
+    picture = page.locator(".edt .zs").bounding_box()
+    page.click("[data-a=eyeTab][data-t=cam]")
+    assert all(abs(frame[k] - picture[k]) < 2 for k in frame), "both tabs have the same frame"
     b = canvas.bounding_box()
     pull(page, (b["x"] + 20, b["y"] + 60), (b["x"] + 80, b["y"] + 60))
     assert page.evaluate("[!!C.eye.look, C.eye.stage.sel]") == [True, "@me"]
