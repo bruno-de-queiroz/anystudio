@@ -1,17 +1,8 @@
-import type { Drawing, Mark } from './data';
+import type { Mark } from '../../model';
 
 export const INK: Record<string, string> = { red: '#ff5b4a', yellow: '#ffd23f', green: '#4fd37a', blue: '#4db5ff', white: '#ffffff' };
 
 type Point = [number, number];
-
-export const points = (m: Mark): Point[] => m.s.flat();
-
-export function box(m: Mark): [number, number, number, number] {
-  const all = points(m);
-  const xs = all.map((p) => p[0]);
-  const ys = all.map((p) => p[1]);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-}
 
 export function path(q: Point[]): string {
   if (q.length < 3) return `M${q.map((p) => p.join(' ')).join('L')}`;
@@ -22,22 +13,6 @@ export function path(q: Point[]): string {
   }
   return `${d}L${q.at(-1)!.join(' ')}`;
 }
-
-export function guess(m: Mark): string {
-  const first = m.s[0]!;
-  const [a, b] = [first[0]!, first.at(-1)!];
-  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-  const [x0, , x1] = box(m);
-  const side = (x0 + x1) / 2 < 0.36 ? 'on the left' : (x0 + x1) / 2 > 0.64 ? 'on the right' : 'in the middle';
-  if (Math.hypot(dx, dy) < 0.1) return `Look at this area ${side}`;
-  return `Movement ${Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'to the left' : 'to the right') : dy < 0 ? 'away from camera' : 'toward camera'}`;
-}
-
-export const says = (drawings: Drawing[]) =>
-  drawings
-    .flatMap((d) => d.marks)
-    .map((m) => (m.note || guess(m)).trim().replace(/[.\s]*$/, '.'))
-    .join(' ');
 
 export function hit(marks: Mark[], p: Point, aspect: number): Mark | null {
   let best: Mark | null = null;

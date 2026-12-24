@@ -42,6 +42,20 @@ export function sameResolved(a: Resolved[], b: Resolved[]): boolean {
   );
 }
 
+const firstFile = (p: Project, file: string) => (p.film.moved as Record<string, string> | undefined)?.[file] || file;
+export const mainPicture = (p: Project, r: Resolved): string | undefined => {
+  const file = r.views[0]?.i;
+  return file && firstFile(p, file);
+};
+
+/** True when the picture of the frame was made with another picture of this asset. */
+export function changedSince(p: Project, frame: number, r: Resolved): boolean {
+  const f = p.frames.find((x) => x.id === frame);
+  const was = (f?.with as Record<string, Record<string, string>> | undefined)?.[f?.img as string]?.[r.asset.id];
+  const now = mainPicture(p, r);
+  return !!was && !!now && firstFile(p, was) !== now;
+}
+
 const ofScene = perProject((p, id) => p.frames.filter((f) => f.sc === Number(id)));
 export const framesOfScene = (p: Project, scene: number): Frame[] => ofScene(p, String(scene));
 

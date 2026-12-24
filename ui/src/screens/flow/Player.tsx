@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Dialog, IconButton } from '../../components';
 import { dot } from '../../lib/prompts/clip';
+import { drawnWords } from '../../model';
 import { useFilm } from '../../state';
 import type { FrameData } from '../frame/data';
 import { filmOf, gapLabel, spansOf } from '../timeline/flow';
@@ -37,6 +38,7 @@ export function Player({ scene, onClose }: { scene?: number; onClose: () => void
   const next = project.frames[now.index + 1];
   const sound = [f.d?.sound?.ambience, f.d?.sound?.fx].filter((x): x is string => typeof x === 'string' && !!x);
   const goes = gapLabel(project, f.id);
+  const says = drawnWords(f);
   const seek = (i: number) => {
     const at = spans[i]!.a;
     if (at < range.begin || at >= range.end) setRange(rangeOf(spans));
@@ -77,7 +79,7 @@ export function Player({ scene, onClose }: { scene?: number; onClose: () => void
       <div className="tw:mt-12 tw:min-h-112">
         <div className="tw:font-mono tw:text-[15px]">{f.script}</div>
         <div>{f.action}</div>
-        {f.says && <div className="tw:text-acc2">{f.says}</div>}
+        {says && <div className="tw:text-acc2">{says}</div>}
         <div className="tw:text-dim">Sound: {sound.map(dot).join(' ')}</div>
         <div className="tw:text-dim">{goes && `Then: ${goes.toLowerCase()}`}</div>
       </div>

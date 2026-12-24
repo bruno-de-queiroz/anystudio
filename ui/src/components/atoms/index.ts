@@ -24,3 +24,4 @@ export * from './TextArea';
 export * from './Thumb';
 export * from './Toaster';
 export * from './Tooltip';
+export * from './Warning';

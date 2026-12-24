@@ -1,5 +1,5 @@
 import type { Frame, Holder, Project } from '../model';
-import { resolvedAt } from './selectors';
+import { mainPicture, resolvedAt } from './selectors';
 
 function fromAssets(p: Project, id: number): string {
   return JSON.stringify(
@@ -29,6 +29,19 @@ function untouched(a: Project, f: Frame, b: Project, g: Frame): boolean {
   return holders(b, g).every((h, i) => h === before[i] || READ.every((k) => h?.[k] === before[i]?.[k]));
 }
 
+type Shown = Record<string, Record<string, string>>;
+
+/** Notes the asset pictures that the frame's picture was made with, for every asset that shows another one now. */
+function remember(a: Project, b: Project, frame: Frame, img: string): Shown {
+  const all = { ...(frame.with as Shown | undefined) };
+  const now = new Map(resolvedAt(b, { level: 'frame', id: frame.id }).map((r) => [r.asset.id, mainPicture(b, r)]));
+  for (const r of resolvedAt(a, { level: 'frame', id: frame.id })) {
+    const [was, is] = [mainPicture(a, r), now.get(r.asset.id)];
+    if (r.asset.t !== 'Sound' && was && is && was !== is && !all[img]?.[r.asset.id]) all[img] = { ...all[img], [r.asset.id]: was };
+  }
+  return all;
+}
+
 export interface Marked {
   project: Project;
   outdated: number[];
@@ -47,7 +60,8 @@ export function markOutdated(before: Project, after: Project): Marked {
     outdated.push(frame.id);
     const made = { ...(frame.made as Record<string, string> | undefined) };
     if (assets) delete made[img];
-    return { ...frame, old: true, ...(frame.made ? { made } : {}) };
+    const shown = remember(before, after, frame, img);
+    return { ...frame, old: true, ...(frame.made ? { made } : {}), ...(Object.keys(shown).length ? { with: shown } : {}) };
   });
   return { project: outdated.length ? { ...after, frames } : after, outdated };
 }

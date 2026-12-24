@@ -1,4 +1,5 @@
 """The new page used like a person would: from an empty film to clips, on the ComfyUI stand-in."""
+import made
 from test_app import placed
 from test_next import film, saved, stored
 
@@ -115,3 +116,17 @@ def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
     page.get_by_role("button", name="Try again").wait_for()
     page.locator("[data-place=editor] [data-a=gen]").click()
     until(page, lambda: comfy.made("picture"), "no sheet")
+
+
+def test_only_drawings_on_the_current_picture_reach_the_clip(studio, pack, comfy):
+    data, files = placed()
+    mark = lambda note: {"id": note, "c": "red", "s": [[[.2, .5], [.7, .4]]], "note": note}
+    data["frames"][0].update(img="frames/new.png", vers=["frames/old.png", "frames/new.png"], v=1, says="Note one. Note two.",
+                             dws=[{"id": "d1", "img": "frames/old.png", "marks": [mark("Note one")]}, {"id": "d2", "img": "frames/new.png", "marks": [mark("Note two")]}])
+    pic = made.png(size=(1376, 736))
+    page, _ = studio.open_next(data, {**files, "frames/old.png": pic, "frames/new.png": pic}, "#/frame/1")
+    assert page.locator("[data-warning]").count() == 1
+    page.locator("summary", has_text="What H3 receives").click()
+    text = page.locator("details[open]", has=page.locator("summary", has_text="What H3 receives"))
+    text.get_by_text("Note two.").first.wait_for()
+    assert "Note one" not in text.inner_text()

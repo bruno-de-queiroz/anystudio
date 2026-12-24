@@ -1,9 +1,9 @@
 import { memo, useState } from 'react';
 import { ConfirmDialog, VersionStrip } from '../../components';
 import { deleteVersion, filesIn, keepVersion, restoreVersion, unusedFiles, type Id, type State } from '../../model';
-import { useAsset, useFilmActions, useFilmStore, useJobs, useOverlayActions } from '../../state';
+import { markOutdated, useAsset, useFilmActions, useFilmStore, useJobs, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
-import { BUSY, forgetFile, outdate } from './changes';
+import { BUSY, forgetFile } from './changes';
 
 function listOf(state: State) {
   const images = (state.vers ?? []).map((v) => v.views[0]?.i ?? '');
@@ -34,7 +34,7 @@ export const Versions = memo(({ asset, state }: { asset: Id; state: Id }) => {
     ask(undefined);
     film.result((p) => {
       const next = deleteVersion(keepVersion(p, asset, state), asset, state, n);
-      return forgetFile(n === current ? outdate(next, asset, state) : next, asset, gone);
+      return forgetFile(markOutdated(p, next).project, asset, gone);
     });
     await film.flush();
     const wrong = await files.remove(unusedFiles(store.get().project, gone));

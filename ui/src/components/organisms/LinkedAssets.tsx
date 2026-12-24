@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { memo, useState, type ReactNode } from 'react';
 import { cx, type DataProps } from '../atoms';
 import { holderOf, type AssetType, type Place, type Project, type Resolved } from '../../model';
-import { resolvedAt, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
+import { changedSince, resolvedAt, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
 import { AssetPicker } from './AssetPicker';
 import { ReferenceList } from './ReferenceList';
 import type { Reference, TileInfo } from '../molecules';
@@ -68,6 +68,7 @@ const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetT
     const h = holderOf(s.project, at);
     return Object.fromEntries(refs.map((r) => [r.asset.id, h?.links.find((l) => l.a === r.asset.id)?.how ?? h?.how?.[r.asset.id] ?? '']));
   }, shallow);
+  const changed = useFilm((s) => (at.level === 'frame' ? refs.filter((r) => changedSince(s.project, at.id, r)).map((r) => r.asset.id) : []), shallow);
   const [adding, setAdding] = useState(false);
   if (type === 'Other' && !refs.length) return null;
   const tiles = at.level !== 'frame';
@@ -76,6 +77,7 @@ const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetT
   const items: Reference[] = refs.map((r) => ({
     ...tile(r, src),
     notes: [...(r.from === at.level ? [] : [`From ${NAMES[r.from].toLowerCase()}`]), ...(!tiles && r.views.length > 1 ? [`${r.views.length} views`] : [])],
+    warning: changed.includes(r.asset.id) ? `${r.asset.n} has changed. The picture of this frame still shows the former version. Generate it again to use the new one.` : undefined,
     states: r.asset.states,
     stateId: r.state.id,
     how: own[r.asset.id],

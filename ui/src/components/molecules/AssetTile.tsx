@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Badge, cx, IconButton, Thumb, type DataProps, type IconName } from '../atoms';
+import { Badge, cx, IconButton, Thumb, WARNED, Warning, type DataProps, type IconName } from '../atoms';
 import { NoteButton, type NoteButtonProps } from './NoteButton';
 
 export interface TileInfo {
@@ -9,6 +9,7 @@ export interface TileInfo {
   sheet?: boolean;
   sound?: boolean;
   notes?: string[];
+  warning?: string;
 }
 
 export interface AssetTileProps extends DataProps {
@@ -38,7 +39,7 @@ export function AssetTile({ asset, on, disabled, title, onPick, corner, note, pr
         {...props}
       >
         {on && <Badge className="tw:absolute tw:top-9 tw:left-9">In</Badge>}
-        <Thumb image={asset.image} sheet={asset.sheet} sound={asset.sound} className={cx(on && 'tw:outline-2 tw:outline-offset-1 tw:outline-acc')} />
+        <Thumb image={asset.image} sheet={asset.sheet} sound={asset.sound} className={cx(on && 'tw:outline-2 tw:outline-offset-1 tw:outline-acc', asset.warning && WARNED)} />
         <small className={cx(line, 'tw:mt-3')}>{asset.name}</small>
         {asset.notes?.map((n) => (
           <small key={n} className={cx(line, 'tw:mt-3 tw:text-dim')}>
@@ -46,6 +47,7 @@ export function AssetTile({ asset, on, disabled, title, onPick, corner, note, pr
           </small>
         ))}
       </button>
+      {asset.warning && <Warning text={asset.warning} />}
       {note && (
         <div className="tw:pointer-events-none tw:absolute tw:inset-x-0 tw:top-0 tw:flex tw:aspect-16/10 tw:items-end tw:justify-end tw:p-3" data-thumb="">
           <span className="tw:pointer-events-auto">

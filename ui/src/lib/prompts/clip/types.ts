@@ -1,4 +1,4 @@
-import type { Asset, Frame, Holder, Id, Project, Scene } from '../../../model';
+import type { Asset, Drawing, Frame, Holder, Id, Project, Scene } from '../../../model';
 
 export type Quality = 'Draft' | 'Final';
 
@@ -38,6 +38,7 @@ export interface ClipFrame extends Frame {
   end?: EndPicture;
   action?: string;
   says?: string;
+  dws?: Drawing[];
   script?: string;
   d?: Partial<Record<Role | 'director', NoteMap>>;
   stage?: { n?: Id; who?: Record<Id, unknown> };

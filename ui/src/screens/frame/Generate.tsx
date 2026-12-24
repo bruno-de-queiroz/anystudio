@@ -5,8 +5,8 @@ import { CheckField, GeneratePanel, type GenerateValues } from '../../components
 import { pictureSettings } from '../../lib/prompts/settings';
 import { useMake } from '../../make';
 import { formatSize, loraPanel } from '../../model';
-import { isOutdated, useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
-import { frameOf, useEditFrame, useF } from './data';
+import { useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
+import { useEditFrame, useF } from './data';
 import { usePainters } from './usePainters';
 
 export const Generate = memo(function Generate({ id }: { id: number }) {
@@ -20,10 +20,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const has = useF(id, (f) => !!(f.ask ?? '').trim());
   const madeIn = useF(id, (f) => (f.img ? f.pf?.[f.img] : undefined));
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');
-  const old = useFilm((s) => {
-    const f = frameOf(s.project, id);
-    return !!f && isOutdated(s.project, f);
-  });
   const only = usePainters(id, models);
   const blocks = useF(id, (f) => !!(f.geo || f.stage?.mine));
   const free = useF(id, (f) => !!f.free);
@@ -45,9 +41,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
     ? 'Describe the picture first'
     : madeIn && madeIn !== format
       ? `This picture was made in ${madeIn}, so it is cropped here`
-      : old
-        ? 'You changed something after this picture was made'
-        : undefined;
+      : undefined;
 
   return (
     <GeneratePanel

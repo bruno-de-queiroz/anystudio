@@ -1,12 +1,12 @@
 import { memo } from 'react';
 import { Button, PictureRow } from '../../components';
-import { formatSize } from '../../model';
+import { formatSize, guess, type Drawing } from '../../model';
 import { shallow, useFileSrc, useFilm, useFilmActions, useFrameJob, useOverlayActions } from '../../state';
 import { FrameThumb } from '../../stage/FrameThumb';
-import { useEditFrame, useF, type Drawing } from './data';
+import { useEditFrame, useF } from './data';
 import { DrawBoard } from './DrawBoard';
 import { Found } from './Found';
-import { guess, INK, says } from './ink';
+import { INK } from './ink';
 import { Marks } from './Marks';
 import { useMore } from './more';
 
@@ -42,10 +42,7 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
     onOpen(d.id);
   };
   const remove = (gone: string) => {
-    const change = edit((f) => {
-      const dws = f.dws!.filter((d) => d.id !== gone);
-      return { dws, says: says(dws) };
-    });
+    const change = edit((f) => ({ dws: f.dws!.filter((d) => d.id !== gone) }));
     toast({ text: 'Drawing removed', undo: () => film.undoStep(change?.step) });
   };
 
@@ -80,6 +77,7 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
               label={`Open drawing ${k + 1}`}
               onOpen={() => onOpen(d.id)}
               open={{ 'data-a': 'drawOpen' }}
+              warning={d.img === img ? undefined : 'Drawn on an earlier picture. It is not sent to the video model.'}
               remove={{ label: `Remove drawing ${k + 1}`, onClick: () => remove(d.id), props: { 'data-a': 'drawDel' } }}
               picture={
                 <>
@@ -95,7 +93,6 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
                 </Button>
               ))}
               {!d.marks.length && <small className="tw:text-xs tw:text-dim">Nothing drawn yet</small>}
-              {d.img !== img && <small className="tw:text-xs tw:text-dim">Drawn on an earlier picture</small>}
             </PictureRow>
           ))}
         </div>

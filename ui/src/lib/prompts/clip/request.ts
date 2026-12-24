@@ -1,4 +1,5 @@
 import { formatAspect, DRAFT_SIZES, cameraWords, dot, noteOf, sharedLines, ownLines } from './common';
+import { drawnWords } from '../../../model/drawings';
 import { formatSize } from '../../../model/formats';
 import { endOf, followsOf, pinsPreviews, transitionOf } from './frames';
 import { firm, facesOf } from './faces';
@@ -31,7 +32,7 @@ function frameBody(c: TextCtx, f: ClipFrame, from: number, to: number, videoNo: 
   const who = videoNo ? `, exactly as in <Video ${videoNo}>` : '';
   const sentences = [
     dot(f.action),
-    dot(f.says),
+    dot(drawnWords(f)),
     dot(f.script),
     tellFrame(c, f),
     ownLines(p, clip, f, 'art'),

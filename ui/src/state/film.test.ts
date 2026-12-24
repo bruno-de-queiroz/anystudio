@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallow } from './equal';
 import { fakeBackend } from './fake';
 import { createFilm } from './film';
-import { framesOfScene, framesUsingState, isOutdated, outdatedFrames, resolvedAt } from './selectors';
+import { framesOfScene, framesUsingState, changedSince, isOutdated, outdatedFrames, resolvedAt } from './selectors';
 import { testFilm } from './test-film';
 
 async function open() {
@@ -22,6 +22,20 @@ describe('changes and undo', () => {
     expect([...outdatedFrames(project())]).toEqual([1, 2]);
     actions.undo();
     expect([...outdatedFrames(project())]).toEqual([]);
+  });
+
+  it('knows which picture of an asset a frame still shows', async () => {
+    const { actions, project } = await open();
+    const at = { level: 'frame', id: 1 } as const;
+    const changed = () => changedSince(project(), 1, resolvedAt(project(), at)[0]!);
+    expect(changed()).toBe(false);
+    actions.setState(at, 'kitchen', 'night');
+    expect(changed()).toBe(true);
+    actions.setState(at, 'kitchen', 'day');
+    expect(changed()).toBe(false);
+    actions.setState(at, 'kitchen', 'night');
+    actions.addPicture(1, { file: 'frames/new.png' });
+    expect(changed()).toBe(false);
   });
 
   it('leaves pictures alone for names and state notes', async () => {

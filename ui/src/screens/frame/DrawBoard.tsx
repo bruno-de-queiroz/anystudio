@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button, IconButton, TextArea } from '../../components';
+import { box, guess, type Drawing, type Mark } from '../../model';
 import { useFileSrc, useFilmActions } from '../../state';
-import { useEditFrame, useF, type Drawing, type Mark } from './data';
-import { box, guess, hit, INK, says } from './ink';
+import { useEditFrame, useF } from './data';
+import { hit, INK } from './ink';
 import { Marks } from './Marks';
 
 type Point = [number, number];
@@ -35,7 +36,7 @@ export function DrawBoard({ id, drawing, number, aspect, onDone }: Props) {
   const save = (next: Mark[], merge?: string) =>
     edit((f) => {
       const dws: Drawing[] = f.dws!.map((x) => (x.id === drawing ? { ...x, marks: next } : x));
-      return { dws, says: says(dws), ...(f.img && { old: true }) };
+      return { dws, ...(f.img && { old: true }) };
     }, merge);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {

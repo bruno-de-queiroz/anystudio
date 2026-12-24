@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { IconButton, type DataProps } from '../atoms';
+import { cx, IconButton, WARNED, Warning, type DataProps } from '../atoms';
 
 export interface PictureRowProps {
   picture: ReactNode;
@@ -7,10 +7,11 @@ export interface PictureRowProps {
   onOpen: () => void;
   open?: DataProps;
   remove?: { label: string; onClick: () => void; props?: DataProps };
+  warning?: string;
   children?: ReactNode;
 }
 
-export function PictureRow({ picture, label, onOpen, open, remove, children }: PictureRowProps) {
+export function PictureRow({ picture, label, onOpen, open, remove, warning, children }: PictureRowProps) {
   return (
     <div className="tw:mt-6 tw:grid tw:grid-cols-[minmax(110px,42%)_minmax(0,1fr)] tw:items-start tw:gap-12">
       <div className="tw:relative">
@@ -23,7 +24,9 @@ export function PictureRow({ picture, label, onOpen, open, remove, children }: P
           {...open}
         >
           {picture}
+          {warning && <span className={cx('tw:absolute tw:inset-0 tw:rounded-md', WARNED)} />}
         </button>
+        {warning && <Warning text={warning} />}
         {remove && <IconButton icon="x" look="over" label={remove.label} tip="Remove" className="tw:absolute tw:top-3 tw:right-3" onClick={remove.onClick} {...remove.props} />}
       </div>
       <div className="tw:grid tw:gap-2 tw:text-sm">{children}</div>

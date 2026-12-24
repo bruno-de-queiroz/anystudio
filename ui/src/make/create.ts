@@ -1,7 +1,7 @@
 import type { clipGraph, joinFilm, pictureGraph } from '../api';
 import type { GenerateValues } from '../components/organisms';
 import { newId, type Id, type Project } from '../model';
-import { createStore, keepFilm, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
+import { createStore, keepFilm, markOutdated, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
 import type { Make, ViewDraft } from '.';
 import type { ClipRequest, Prompts, Stage } from './tools';
 import { keepBefore, putView } from './views';
@@ -83,7 +83,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       ...(pics.some((p) => p.as === 'plan') && { room: draft.room }),
       ...more,
     };
-    film.result((p: Project) => putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n, keep));
+    film.result((p: Project) => markOutdated(p, putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n, keep)).project);
   }
 
   async function clip(request: ClipRequest, id: Id, pv: boolean) {

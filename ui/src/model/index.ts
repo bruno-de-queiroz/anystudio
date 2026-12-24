@@ -17,6 +17,7 @@ export * from './seed';
 export * from './camera';
 export * from './roles';
 export * from './pictures';
+export * from './drawings';
 export * from './frames';
 export * from './notes';
 export * from './scenes';

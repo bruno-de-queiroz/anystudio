@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { Mark } from './data';
+import type { Mark } from '../../model';
 import { INK, path } from './ink';
 
 export const Marks = memo(function Marks({ marks, on, aspect }: { marks: Mark[]; on?: string; aspect: number }) {

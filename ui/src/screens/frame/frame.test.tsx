@@ -9,6 +9,7 @@ import { useFilmActions, useFilmStore, useSelection } from '../../state';
 import { fakeBackend } from '../../state/fake';
 import { Providers } from '../../state/Providers';
 import FrameScreen, { useStageSlot, type StageSlot } from '.';
+import { drawnWords } from '../../model';
 import { frameOf } from './data';
 import { sampleFilm } from './sample';
 
@@ -191,6 +192,11 @@ describe('frame screen', () => {
     await point('pointerup', 60);
     expect(frame().dws![0]!.marks[0]!.s[0]).toEqual([[0.1, 0.5], [0.6, 0.5]]);
     await click('[data-a="drawDone"]');
+    expect(drawnWords(frame())).toBe('Movement to the right.');
+    expect(document.querySelector('[data-warning]')).toBeNull();
+    await act(async () => void film.addPicture(1, { file: 'frames/other.png' }));
+    expect(q('[data-warning]').getAttribute('aria-label')).toMatch('Drawn on an earlier picture');
+    expect(drawnWords(frame())).toBe('');
     await click('[data-a="drawDel"]');
     expect(frame().dws).toHaveLength(0);
   });

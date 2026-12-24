@@ -1,20 +1,7 @@
 import { useCallback } from 'react';
 import type { Camera } from '../../lib/poses';
-import type { Frame, Project, RoleId } from '../../model';
+import type { Drawing, Frame, Project, RoleId } from '../../model';
 import { useFilm, useFilmActions, useFilmStore, type Equal } from '../../state';
-
-export interface Mark {
-  id: string;
-  c: string;
-  s: [number, number][][];
-  note: string;
-}
-
-export interface Drawing {
-  id: string;
-  img: string;
-  marks: Mark[];
-}
 
 export interface Standing {
   x: number;

@@ -1,4 +1,5 @@
 import type { Asset } from '../../../model';
+import { drawnWords } from '../../../model/drawings';
 import { dot, heightOf, kindOf, noteOf } from './common';
 import { linksOf, transitionOf } from './frames';
 import { mainOf, otherViews } from './sources';
@@ -47,7 +48,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function firm(p: ClipProject, clip: Clip, b: ClipSpec): ClipSpec {
   const faces = facesOf(p, clip);
   const said = clip
-    .map((f) => [f.action, f.says, f.script, transitionOf(p, f)?.text].map((x) => x ?? '').join(' '))
+    .map((f) => [f.action, drawnWords(f), f.script, transitionOf(p, f)?.text].map((x) => x ?? '').join(' '))
     .join(' ');
   const names = faces.reduce((t, a) => t.replaceAll(new RegExp(escapeRe(a.name), 'gi'), ''), said);
   const lines = b.prompt.split('\n');
