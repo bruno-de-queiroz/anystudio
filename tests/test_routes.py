@@ -100,13 +100,16 @@ def test_the_grid_has_room_for_every_picture(pack, tmp_path, count, size):
             assert im.getpixel((24 + c * 1389 + 600, r * 864 + 72 + 300)) == (250 - n * 60, 20, n * 60)
 
 
-def test_a_clip(call, new_film):
+def test_a_clip(call, new_film, comfy):
     id = new_film(files={**FRAME, "clips/p.mp4": b"x", "sounds/a.wav": b"x"})
     ask = {"prompt": "x", "keyframes": [{"image": "frames/a.png", "at": 0}], "refs": ["characters/mara/mara.png"], "sounds": ["sounds/a.wav"], "seconds": 3,
            "width": 672, "height": 384, "seed": 1, "videos": [{"file": "clips/p.mp4", "seconds": 2}], "pins": [{"file": "clips/p.mp4", "at": 1}]}
     status, g = call(f"/anystudio/clip/{id}", ask)
     assert status == 200 and {"key0", "ref0", "snd0", "vid0", "lay0"} <= set(g)
     assert call(f"/anystudio/clip/{id}", {**ask, "sounds": ["sounds/none.wav"]})[0] == 400
+    ask["faces"] = [{"name": "Mara", "what": "woman", "image": "characters/mara/mara.png"}]
+    assert "face1" not in call(f"/anystudio/clip/{id}", ask)[1], "the clips laid in have their faces already"
+    assert call(f"/anystudio/clip/{id}", {**ask, "pins": []})[1]["video"]["inputs"]["images"] == ["face1", 0]
 
 
 def test_reading_a_picture(call, new_film):

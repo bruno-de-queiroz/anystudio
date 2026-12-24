@@ -15,6 +15,15 @@ def tensor(im):
     return torch.from_numpy(np.asarray(im.convert("RGB"), dtype=np.float32) / 255)[None]
 
 
+def frames(t):
+    return np.clip(t[..., :3].cpu().numpy() * 255 + .5, 0, 255).astype(np.uint8)
+
+
+def clip(a):
+    import torch
+    return torch.from_numpy(a.astype(np.float32) / 255)
+
+
 def over(im, figure, around):
     """A figure on nothing, laid over the picture. around is what LoadImage makes of the transparent part: 1 where there is nothing."""
     seen = Image.fromarray(np.clip((1 - around[0].cpu().numpy()) * 255, 0, 255).astype(np.uint8)).resize(im.size)

@@ -218,3 +218,13 @@ def test_small_faces_are_painted_again_one_by_one(graphs):
         assert [g[f"face{k}_image1"]["inputs"]["name"] for k in (1, 2)] == ["Mara", "Ben"] and g["face2_image2"]["inputs"]["image"] == "b.png"
         assert "small boy" in g["face2_text"]["inputs"]["prompt"] and "Ben" not in g["face2_text"]["inputs"]["prompt"], "a name says nothing to the model"
         assert sum(n["class_type"] == "UNETLoader" and n["inputs"]["unet_name"] == graphs.MODELS["picture"] for k, n in g.items() if k.startswith("face")) == 1, "loaded once"
+
+
+@pytest.mark.parametrize("seconds, count", [(1, 4), (3, 7), (15, 24)])
+def test_small_faces_of_a_clip(graphs, seconds, count):
+    who = [("Mara", "woman", "m.png"), ("Ben", "small boy", "b.png")]
+    g = whole(graphs.clip_faces(graphs.clip("x", [], ["a.png"], [], seconds, 1376, 736, 7, "x", fast=True), who, "Who is there?", seconds, 7))
+    assert g["video"]["inputs"]["images"] == ["face2", 0] and g["face2"]["inputs"]["images"] == ["face1", 0] and g["face1"]["inputs"]["images"] == ["frames", 0]
+    assert sum(n["class_type"] == "TextGenerateV2" for n in g.values()) == count == g["face_when"]["inputs"]["count"]
+    assert g["face1_text"]["inputs"]["length"] == g["text"]["inputs"]["length"] and "small boy" in g["face2_text"]["inputs"]["prompt"]
+    assert g["video"]["inputs"]["audio"] == ["sound", 0], "the sound stays"

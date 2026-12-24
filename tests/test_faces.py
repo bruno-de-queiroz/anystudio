@@ -92,6 +92,101 @@ def test_a_face_out_of_focus_stays_out_of_focus(faces):
     assert lines(soft) < lines(sharp) * .4
 
 
+def test_an_even_area_says_nothing_about_focus(faces):
+    flat = Image.new("RGB", (200, 200), (90, 90, 90))
+    assert faces.softness(flat, flat, np.ones((200, 200), bool)) == 0
+
+
+# clips
+
+N = 60
+
+
+def tiny(cuts=()):
+    rng = np.random.default_rng(2)
+    a = np.concatenate([np.full((e - s, 20, 30), 60 + 90 * (i % 2), dtype=np.float32) for i, (s, e) in enumerate(zip([0, *cuts], [*cuts, N]))])
+    return a + rng.normal(0, 1, a.shape)
+
+
+def test_the_moments_of_a_clip(pack):
+    t = pack.track
+    assert t.moments(tiny(), 4) == {"at": [0, 20, 39, 59], "shots": [0], "n": N}
+    seen = t.moments(tiny([10, 40]), 4)
+    assert seen["shots"] == [0, 10, 40] and len(seen["at"]) == 4 and all(any(s <= a < e for a in seen["at"]) for s, e in ((0, 10), (10, 40), (40, 60)))
+    assert len(t.moments(tiny(range(5, 60, 5)), 4)["at"]) == 4, "never more than there are questions for"
+    assert t.moments(tiny()[:1], 3) == {"at": [0, 0, 0], "shots": [0], "n": 1}
+
+
+def walk(t, at, seen_in, x=lambda k: 300 + 5 * k, tall=60, away=lambda k: False, cuts=(0,)):
+    """Mara walks to the right. Gives her way as follow makes it."""
+    body = lambda k: person(x(k), 300, tall, away(k))
+    seen = {"at": at, "shots": list(cuts), "n": N}
+    found = t.boxes(seen, [[item("Mara", body(k)["bbox"])] if k in seen_in else [] for k in at], ["Mara"])
+    people = [[{**body(k), "bbox": [f["Mara"][0] * SIZE[0], f["Mara"][1] * SIZE[1], (f["Mara"][0] + f["Mara"][2]) * SIZE[0], (f["Mara"][1] + f["Mara"][3]) * SIZE[1]]}] if f else [] for k, f in zip(range(0, N, t.STEP), found)]
+    return t.follow("Mara", found, people, seen, *SIZE)
+
+
+def test_a_head_is_followed_between_the_moments(pack):
+    way = walk(pack.track, [0, 59], [0, 59])
+    assert len(way) == N and all(abs(w[3] - (300 + 5 * k)) < 12 and w[6] == 1 for k, w in enumerate(way))
+    assert all(w[0] <= w[3] <= w[0] + w[2] and w[1] <= w[4] <= w[1] + w[2] for w in way), "the head is in its square"
+
+
+def test_who_leaves_is_no_longer_followed(pack):
+    way = walk(pack.track, [0, 30, 59], [0, 30])
+    assert way[20][6] == 1 and way[57][6] < .05
+
+
+def test_a_cut_is_not_walked_across(pack):
+    way = walk(pack.track, [5, 25, 35, 55], [5, 25, 35, 55], x=lambda k: 300 if k < 30 else 1000, cuts=(0, 30))
+    assert abs(way[29][3] - 300) < 3 and abs(way[30][3] - 1000) < 3
+
+
+@pytest.mark.parametrize("how", [dict(tall=200), dict(away=lambda k: True), dict(seen_in=[])])
+def test_clips_with_nothing_to_paint(pack, how):
+    assert walk(pack.track, [0, 59], **{"seen_in": [0, 59], **how}) is None
+
+
+def test_the_new_heads_of_a_clip(pack, monkeypatch):
+    t = pack.track
+    way = walk(t, [0, 59], [0, 59])
+    way[40][6] = 0
+    clip = np.stack([np.asarray(scene())] * N)
+    get = lambda k, l, t, s: clip[k, t:t + s, l:l + s]
+    part = t.cut(get, way)
+    assert part.shape == (N, t.SIDE, t.SIDE, 3)
+    new = part.copy()
+    new[:, 200:440, 200:440] = np.where((np.arange(240) // 12 % 2)[:, None, None], 250, 20)
+    done = t.back(get, new, way, SIZE)
+    assert set(done) == set(range(N)) - {40}
+    l, top, s = (int(v) for v in way[10][:3])
+    change = np.abs(done[10].astype(int) - get(10, l, top, s)).max(2)
+    assert change[s // 2 - 20:s // 2 + 20, s // 2 - 20:s // 2 + 20].mean() > 30 and change[:8].max() < 8 and change[-8:].max() < 8
+    assert t.back(get, new, [[*w[:6], 0] for w in way], SIZE) == {}
+
+
+def test_the_parts_of_the_clip_workflow(pack, monkeypatch):
+    class Clip(np.ndarray):
+        def cpu(self): return self
+        def numpy(self): return np.asarray(self)
+        def clone(self): return self.copy()
+    monkeypatch.setattr(pack.paste, "clip", lambda a: (a.astype(np.float32) / 255).view(Clip))
+    images = pack.paste.clip(np.stack([np.asarray(scene().resize((688, 368)))] * 24))
+    frames, seen = pack.AnyStudioMoments().pick(images, 3)
+    assert len(frames) == 3 and json.loads(seen)["shots"] == [0]
+    said = json.dumps([{"type": "person", "name": "Mara", "box": [400, 300, 500, 900]}])
+    some, boxes, found = pack.AnyStudioWay().way(images, seen, '["Mara"]', answer0=said, answer1=said, answer2="nobody")
+    assert len(some) == len(boxes) == 8 and boxes[0] == [{"x": 275, "y": 110, "width": 69, "height": 221}] and boxes[-1] == []
+    pose = {"frames": [[person(310, 140, 40, box=[b["x"], b["y"], b["x"] + b["width"], b["y"] + b["height"]]) for b in f] for f in boxes]}
+    part, way = pack.AnyStudioFollow().follow(images, seen, found, pose, "Mara")
+    node = pack.AnyStudioFaces()
+    assert part.shape == (24, 640, 640, 3) and node.check_lazy_status(images, way) == ["painted"]
+    out = node.put(images, way, pack.paste.clip(np.full((24, 640, 640, 3), 255, np.uint8)))[0]
+    assert (out[0] != images[0]).any() and (out[-1] == images[-1]).all()
+    part, way = pack.AnyStudioFollow().follow(images, seen, found, pose, "Ben")
+    assert way == "null" and len(part) == 1 and node.check_lazy_status(images, way) == [] and node.put(images, way)[0] is images
+
+
 def test_the_parts_of_the_workflow(pack, faces, monkeypatch):
     monkeypatch.setattr(pack.paste, "tensor", lambda im: im)  # the tests run without torch
     monkeypatch.setattr(pack.paste, "picture", lambda im: im)

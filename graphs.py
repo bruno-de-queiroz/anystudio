@@ -1,4 +1,5 @@
 """The ComfyUI workflows the storyboard runs. Plain dictionaries in API format, local models only."""
+import json
 import math
 import re
 
@@ -371,6 +372,57 @@ def faces(g, who, question, seed):
         new[f"face{k}"] = node("AnyStudioFace", image=[f"face{k - 1}", 0] if k > 1 else last, spot=[f"face{k}_image1", 1], painted=at(done))
     g.update(new)
     g["save"]["inputs"]["images"] = [f"face{len(who)}", 0]
+    return g
+
+
+CLIP_FACES = ("picture_clip", "body", "h3_refs", "h3_refs_fast", "h3_clip", "h3_vae", "h3_audio_vae")
+MOMENTS = 24  # the most frames of a clip in which the people are named
+
+
+def clip_faces(g, who, question, seconds, seed):
+    """Paints the small faces of a finished clip again. g: the workflow that makes the clip. who: [(name, what they are, picture of the face)].
+    H3 paints a square that follows the head. It starts from the clip with three quarters of noise: with more it invents another scene, with less the broken face stays."""
+    last, n = g["video"]["inputs"]["images"], h3_length(seconds)
+    count = min(MOMENTS, max(3, math.ceil(seconds * 2)) + 1)
+    new = {
+        "face_when": node("AnyStudioMoments", images=last, count=count),
+        "face_clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
+        "face_way": node("AnyStudioWay", images=last, seen=["face_when", 1], names=json.dumps([name for name, _, _ in who])),
+        "face_body": node("SAM3DBody_Loader", model_file=MODELS["body"]),
+        "face_pose": node("SAM3DBody_Predict", sam3d_body_model=["face_body", 0], image=["face_way", 0], bboxes=["face_way", 1], run_hand_refinement=False, fov=0.0, batch_size=16),
+        "face_unet": node("UNETLoader", unet_name=MODELS["h3_refs"], weight_dtype="default"),
+        "face_fast": node("LoraLoaderModelOnly", model=["face_unet", 0], lora_name=MODELS["h3_refs_fast"], strength_model=1.0),
+        "face_model": node("ModelAttentionBackend", model=["face_fast", 0], attention="comfy kitchen attention"),
+        "face_noise": node("RandomNoise", noise_seed=seed),
+        "face_sampler": node("KSamplerSelect", sampler_name="euler"),
+        "face_sigmas": node("ManualSigmas", sigmas="0.75, 0.5625, 0.375, 0.1875, 0"),
+    }
+    for i in range(count):
+        new[f"face_look{i}"] = node("ImageFromBatch", image=["face_when", 0], batch_index=i, length=1)
+        new[f"face_ask{i}"] = {"class_type": "TextGenerateV2", "inputs": {"clip": ["face_clip", 0], "prompt": question, "max_length": 500, "sampling_mode": "off", "images.image1": [f"face_look{i}", 0]}}
+        new["face_way"]["inputs"][f"answer{i}"] = [f"face_ask{i}", 0]
+    for k, (name, what, picture_of) in enumerate(who, 1):
+        text = (f"subject_definitions:\n<Subject 1> A {what}. <Picture 1> is a reference of the face.\n\n"
+                "summary:\n[reference generation] One continuous close shot follows <Subject 1>.\n\n"
+                "retention_analysis:\n<Subject 1> keeps exactly the face, age, hair and skin of <Picture 1>.\n\n"
+                "detailed_description:\n[Shot 1] The camera follows the head of <Subject 1>, who moves naturally. The face is sharp and natural, with clear eyes, nose and mouth. "
+                "The art style, light, clothes and place stay as they are. Nobody else is there and there is no text.\n\n"
+                "overall_soundscape:\nQuiet room tone.\n\nnon_diegetic_music:\nN/A")
+        new |= {
+            f"face{k}_part": node("AnyStudioFollow", images=last, seen=["face_when", 1], found=["face_way", 2], pose=["face_pose", 0], name=name),
+            f"face{k}_like": node("LoadImage", image=picture_of),
+            f"face{k}_text": node("MiniMaxH3ReferenceToVideo", audio_vae=["avae", 0], ref_image_size="match", clip=["clip", 0], vae=["vae", 0], prompt=text, width=640, height=640, length=n),
+            f"face{k}_start": node("VAEEncode", pixels=[f"face{k}_part", 0], vae=["vae", 0]),
+            f"face{k}_split": node("LTXVSeparateAVLatent", av_latent=[f"face{k}_text", 1]),
+            f"face{k}_join": node("LTXVConcatAVLatent", video_latent=[f"face{k}_start", 0], audio_latent=[f"face{k}_split", 1]),
+            f"face{k}_guider": node("BasicGuider", model=["face_model", 0], conditioning=[f"face{k}_text", 0]),
+            f"face{k}_sample": node("SamplerCustomAdvanced", noise=["face_noise", 0], guider=[f"face{k}_guider", 0], sampler=["face_sampler", 0], sigmas=["face_sigmas", 0], latent_image=[f"face{k}_join", 0]),
+            f"face{k}_frames": node("VAEDecode", samples=[f"face{k}_sample", 0], vae=["vae", 0]),
+            f"face{k}": node("AnyStudioFaces", images=[f"face{k - 1}", 0] if k > 1 else last, way=[f"face{k}_part", 1], painted=[f"face{k}_frames", 0]),
+        }
+        new[f"face{k}_text"]["inputs"]["ref_images.ref_image_0"] = [f"face{k}_like", 0]
+    g.update(new)
+    g["video"]["inputs"]["images"] = [f"face{len(who)}", 0]
     return g
 
 
