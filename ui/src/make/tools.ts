@@ -61,6 +61,8 @@ export interface Prompts {
   preview(film: Film, frame: number): ClipRequest | Promise<ClipRequest>;
   clip(film: Film, frame: number, knobs?: GenerateValues): ClipRequest | Promise<ClipRequest>;
   film(project: Project): FilmRequest;
+  /** The project with a new take where the clip is there already, so that asking again gives another one. */
+  retake?(project: Project, frame: number, kind: 'preview' | 'clip'): Project;
   /** Asked after every change by the header, so it must be quick. */
   plan(project: Project): Plan;
   words(project: Project, what: Parameters<Make['words']>[0]): string;

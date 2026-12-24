@@ -7,7 +7,7 @@ One folder each, with an `index.tsx`. The shell imports these names and gives th
 | `timeline` | `TimelineScreen` | none |
 | `film` | `FilmScreen` | none |
 | `scene` | `SceneScreen` | `scene` |
-| `frame` | `FrameScreen` (its tabs are inside) | `frame` |
+| `frame` | `FrameScreen` (its tabs are inside) | `id` |
 | `clip` | `ClipScreen` (for `frame` to show) | `frame` |
 | `asset` | `AssetScreen`, in a full dialog | `asset`, `state?`, `onClose` |
 | `library` | `LibraryScreen`, in a full dialog | `onClose` |
@@ -31,6 +31,8 @@ A question: `useOverlayActions().open('confirm', { title, action, danger, lines,
 ## Making
 
 Only `useMake()` (in `make/`): no screen builds a prompt, a graph or a job. It shows its own errors.
+What only the frame screen asks for is `FrameMore` (`frame/more.ts`, made in `make/more.ts`). Its "new asset" and
+"library" open `shell/Choose.tsx`, which gives back the asset and the state.
 
 ## No needless drawing
 

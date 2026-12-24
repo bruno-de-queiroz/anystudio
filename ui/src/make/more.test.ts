@@ -1,0 +1,109 @@
+/** Each thing the frame screen asks for, on a server in memory. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFilm } from '../state/film';
+import { fakeBackend } from '../state/fake';
+import { createJobs } from '../state/jobs';
+import { withDefaults } from '../state/server';
+import { testFilm } from '../state/test-film';
+import { clipPrompts } from './clips';
+import { createMore } from './more';
+import { todoStage } from './tools';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+async function setup() {
+  const start = testFilm() as any;
+  Object.assign(start.frames[0], { dur: 3, img: 'frames/1.png', cam: { yaw: 0, pitch: 8, dist: 5.2, lens: 35 }, d: {} });
+  Object.assign(start.frames[1], { dur: 3, cam: start.frames[0].cam, d: {} });
+  const backend = fakeBackend({ one: withDefaults(start) });
+  const film = createFilm(backend);
+  await film.actions.open('one');
+  const jobs = createJobs({ backend, finish: (job) => `${job.kind}-${job.f ?? job.dir}.png`, failed: () => {} });
+  jobs.openFilm('one');
+  const api = {
+    pictureGraph: vi.fn(async () => ({})),
+    extractGraph: vi.fn(async () => ({})),
+    upload: vi.fn(async (_id: string, folder: string, _blob: Blob, name: string) => `${folder}/${name}`),
+    fileUrl: (_id: string, path: string) => path,
+  };
+  const media = { size: async () => [1344, 768] as [number, number], crop: async () => new Blob(), frameAt: vi.fn(async () => new Blob()) };
+  const toast = vi.fn();
+  const open = vi.fn();
+  const go = vi.fn();
+  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: todoStage, toast, open, go });
+  const finish = async (work: Promise<void>) => {
+    let done = false;
+    void work.then(() => (done = true));
+    for (let i = 0; i < 40 && !done; i++) {
+      for (const id of backend.queued) backend.finish(id);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    await work;
+  };
+  const project = () => film.store.get().project as any;
+  const frame = (k = 0) => project().frames[k];
+  return { film, api, media, toast, open, go, more, finish, project, frame };
+}
+
+describe('what the frame screen asks for', () => {
+  it('tells what a clip is made of', async () => {
+    const { more, project } = await setup();
+    const info = more.clipInfo!(project(), 1);
+    expect(info.words).toContain('From 0.00 to 3.00 seconds');
+    expect(info.preview).toBeUndefined();
+    expect(clipPrompts.plan(project())).toMatchObject({ label: 'Run 3 clips', clips: [1, 2, 3], join: false });
+  });
+
+  it('reads a picture and takes over what was ticked in one step', async () => {
+    const { more, finish, film, frame, project, api } = await setup();
+    await finish(more.extract!(1));
+    expect(api.extractGraph).toHaveBeenCalledOnce();
+    const box = [0, 0, 0.5, 0.5];
+    film.actions.editFrame(1, { found: { img: 'frames/1.png', items: [{ t: 'Prop', n: 'Lamp', keep: true, look: 'brass', b: box }, { t: 'Character', n: 'No', b: box }] } });
+    await finish(more.useFound!(1));
+    const lamp = project().assets.find((a: any) => a.n === 'Lamp');
+    expect(lamp.states[0].views[0].i).toBe('props/lamp/Lamp.png');
+    expect(frame().links.map((l: any) => l.a)).toContain(lamp.id);
+    expect(frame().found).toBeUndefined();
+    film.actions.undo();
+    expect(project().assets.some((a: any) => a.n === 'Lamp')).toBe(false);
+  });
+
+  it('refuses a name twice', async () => {
+    const { more, film } = await setup();
+    const x = { t: 'Prop', n: 'Lamp', keep: true, b: [0, 0, 1, 1] };
+    film.actions.editFrame(1, { found: { img: 'frames/1.png', items: [x, x] } });
+    await expect(more.useFound!(1)).rejects.toThrow('Lamp is used twice');
+  });
+
+  it('continues a clip into a new frame, and changes the picture they share', async () => {
+    const { more, finish, film, frame, project, go, api, toast } = await setup();
+    const key = clipPrompts.preview({ id: 'one', project: project() }, 1) as { key: string };
+    film.actions.result((p) => ({ ...p, film: { ...p.film, renders: { [key.key]: 'clips/preview-1.mp4' } } }));
+    await finish(more.continueClip!(1));
+    expect(frame().next).toMatchObject({ fmt: '16:9', L: [] });
+    expect(api.pictureGraph).toHaveBeenCalledOnce();
+    const raw = frame().next.raw;
+    await finish(more.nextTry!(1));
+    expect(api.pictureGraph).toHaveBeenCalledTimes(2);
+    await finish(more.nextUse!(1));
+    expect(project().frames).toHaveLength(4);
+    expect([frame().end.to, frame(1).img, project().trans[1].text]).toEqual([frame(1).id, raw, 'Continues without a cut']);
+    expect(go).toHaveBeenCalledWith(frame(1).id, 1);
+    expect(toast.mock.calls[0]![0].text).toContain('goes on from frame 1 without a cut');
+    await finish(more.changeEnd!(1));
+    expect(frame().next.L).toEqual([{ i: raw }]);
+    film.actions.editFrame(1, { next: { ...frame().next, i: 'other.png' } });
+    await finish(more.nextUse!(1));
+    expect([frame().end.i, frame(1).img, frame().next]).toEqual(['other.png', 'other.png', undefined]);
+  });
+
+  it('asks the dialog for an asset', async () => {
+    const { more, open } = await setup();
+    const done = () => {};
+    more.newAsset!('Prop', done);
+    more.library!('Prop', done);
+    expect(open.mock.calls).toEqual([['choose', { type: 'Prop', fresh: true, done }], ['choose', { type: 'Prop', done }]]);
+  });
+});

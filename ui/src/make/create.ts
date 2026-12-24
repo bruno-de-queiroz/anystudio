@@ -80,6 +80,10 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     if (jobs.list().some((j) => j.key === key)) return;
     await jobs.start({ kind: 'clip', f: frame, key, pv }, () => api.clipGraph(id, body));
   }
+  /** The button on a clip that is there makes another one. */
+  const again = (frame: number, kind: 'preview' | 'clip') => {
+    if (prompts.retake && !jobs.list().some((j) => j.kind === 'clip' && j.f === frame)) film.result((p) => prompts.retake!(p, frame, kind));
+  };
   const preview = async (frame: number) => {
     const film = open();
     await clip(await prompts.preview(film, frame), film.id, true);
@@ -135,8 +139,8 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
           await view(asset, state, draft);
         }
       }),
-    preview: (frame) => told(() => preview(frame)),
-    clip: (frame, knobs) => told(() => render(frame, knobs)),
+    preview: (frame) => told(async () => (again(frame, 'preview'), preview(frame))),
+    clip: (frame, knobs) => told(async () => (again(frame, 'clip'), render(frame, knobs))),
     async run() {
       if (running.get().says !== undefined) return;
       const off = since();

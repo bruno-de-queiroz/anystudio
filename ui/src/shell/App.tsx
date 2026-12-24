@@ -24,7 +24,13 @@ export function App({ router, queries, backend, finish, prompts, stage, storage 
   return (
     <Providers backend={backend} finish={finish} storage={storage}>
       <QueryClientProvider client={queries}>
-        <MakeRoot prompts={prompts} stage={stage}>
+        <MakeRoot
+          prompts={prompts}
+          stage={stage}
+          go={(to, from) => {
+            if (router.state.location.pathname === `/frame/${from}`) void router.navigate({ to: '/frame/$frame', params: { frame: to } });
+          }}
+        >
           <ShellProvider router={router}>
             <RouterProvider router={router} />
           </ShellProvider>
