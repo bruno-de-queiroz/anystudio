@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { ConfirmDialog, IconButton, JobProgress, PictureStage } from '../../components';
 import { removeFrame } from '../../model';
 import { saysJob, useFileSrc, useFilmActions, useFilmStore, useFrameJob, useOverlayActions, useSelectionActions } from '../../state';
+import { FrameThumb } from '../../stage/FrameThumb';
 import { frameOf, useF } from './data';
 import { FoundBoxes } from './Found';
 import { ZoomDialog } from './ZoomDialog';
@@ -31,6 +32,8 @@ export const BigPicture = memo(function BigPicture({ id }: { id: number }) {
       <PictureStage
         image={img ? src(img) : undefined}
         alt="Frame picture"
+        className="tw:w-full tw:min-[901px]:w-[min(100%,max(calc(130px*var(--ar,1.75)),calc((100cqh_-_273px)*var(--ar,1.75))))]"
+        note={img ? undefined : 'No picture yet. This is the camera view.'}
         busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
         corner={
           <>
@@ -39,7 +42,7 @@ export const BigPicture = memo(function BigPicture({ id }: { id: number }) {
           </>
         }
       >
-        {img ? <FoundBoxes id={id} img={img} /> : <span className="tw:absolute tw:inset-0 tw:grid tw:place-items-center tw:text-dim">No picture yet</span>}
+        {img ? <FoundBoxes id={id} img={img} /> : <FrameThumb id={id} />}
       </PictureStage>
       {ask === 'zoom' && <ZoomDialog id={id} onClose={() => setAsk(null)} />}
       <ConfirmDialog open={ask === 'del'} title={`Delete frame ${ask === 'del' ? number() : ''}?`} action="Delete frame" danger onConfirm={remove} onCancel={() => setAsk(null)} />

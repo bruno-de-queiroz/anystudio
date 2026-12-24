@@ -41,12 +41,11 @@ export const PictureColumn = memo(function PictureColumn({ id, tab, onTab, stage
       </Tabs>
       <div className="tw:flex-none tw:pb-10">
         {tab === 'cam' ? (
-          <>
-            <CameraView id={id} stage={stage} />
-            <div className="tw:mt-12">
+          <CameraView id={id} stage={stage}>
+            <div className="tw:min-w-0">
               <PromptForm id={id} />
             </div>
-          </>
+          </CameraView>
         ) : (
           <PictureTab id={id} mode={mode} onMode={setMode} />
         )}

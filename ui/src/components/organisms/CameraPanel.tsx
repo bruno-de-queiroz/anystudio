@@ -7,26 +7,18 @@ export const LENSES = [24, 35, 50, 85];
 export interface CameraPanelProps extends DataProps {
   lens: number;
   onLens: (mm: number) => void;
-  /** Something is being made: what would change the picture waits. */
   busy?: boolean;
-  /** A lens can't change while the camera of a place is read. */
   lensLocked?: boolean;
-  /** Only the shapes of the place, or its pictures too; only where there is a 3D set. */
   texture?: { on: boolean; onChange: (on: boolean) => void };
-  /** The poses as the model gets them; only where figures stand. */
   controlNet?: { on: boolean; onChange: (on: boolean) => void };
-  /** Only a frame with its own place. */
   onRegeneratePlace?: () => void;
-  /** Whether the view was moved away from the camera. */
   looking: boolean;
   onBack: () => void;
   onPut: () => void;
   onReset: () => void;
-  /** The controls of the figures. They bring their own hint. */
   children?: ReactNode;
 }
 
-/** The floating panel of a camera view: lens, what is drawn, and looking around. */
 export function CameraPanel(p: CameraPanelProps) {
   const { lens, onLens, busy, lensLocked, texture, controlNet, onRegeneratePlace, looking, onBack, onPut, onReset, children, ...rest } = p;
   const lenses = [...new Set([...LENSES, lens])].sort((a, b) => a - b);

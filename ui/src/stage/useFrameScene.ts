@@ -1,4 +1,3 @@
-/* What the camera tab reads from the film, each part on its own, so that nothing else draws it again */
 import { useMemo, useSyncExternalStore } from 'react';
 import { atHome, homeCam, type Resources, type StageScene } from '../lib/stage';
 import { shallow, useFilm, useFileSrc, useResolved } from '../state';
@@ -24,7 +23,6 @@ export function useFrameScene(id: number) {
   return { scene, cast, room, who, placed, selected, bare };
 }
 
-/** The place can be painted again: the camera is not the one of its picture. */
 export function useOwnPlace(scene: StageScene, resources: Resources): boolean {
   const atPicture = useSyncExternalStore(
     (listen) => resources.subscribe(listen),

@@ -1,4 +1,3 @@
-/* What is made from the finished picture: drawings on it, the assets and camera in it. */
 import { memo } from 'react';
 import { Button, IconButton } from '../../components';
 import { cameraWords, formatSize } from '../../model';
@@ -14,10 +13,8 @@ const none: Drawing[] = [];
 
 interface Props {
   id: number;
-  /** The drawing that is open. */
   open: string | null;
   onOpen: (drawing: string | null) => void;
-  /** Not there while the camera is already shown. */
   onCamera?: () => void;
 }
 
@@ -54,7 +51,7 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
 
   return (
     <div className="tw:mb-14">
-      <div className="tw:mb-8 tw:flex tw:flex-wrap tw:gap-8">
+      <div className="tw:mb-8 tw:grid tw:gap-8">
         <Button icon="pencil" disabled={!img || busy} onClick={start} data-a="drawOnF">
           Draw on this frame
         </Button>
@@ -69,7 +66,7 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
         <div className="tw:my-8 tw:flex tw:items-center tw:gap-12">
           <span className="tw:text-sm tw:text-dim">Camera</span>
           {onCamera ? (
-            <Button small icon="camera" className="tw:text-left" title="Change the camera" onClick={onCamera} data-a="utab">
+            <Button small icon="camera" className="tw:flex-1 tw:justify-center" title="Change the camera" onClick={onCamera} data-a="utab">
               {camera}
             </Button>
           ) : (

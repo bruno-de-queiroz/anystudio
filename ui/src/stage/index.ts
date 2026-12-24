@@ -1,4 +1,3 @@
-/* The 3D stage as the app uses it: the camera views, the jobs that read and place, and the pictures of a request */
 import { createStageTools } from './tools';
 
 export { StageView, type StageHandle, type StageViewProps } from './StageView';
@@ -7,6 +6,7 @@ export { AssetStage, turnOf, type AssetPose, type AssetStageProps } from './Asse
 export { createStageTools, knownFor, type StageToolsOptions } from './tools';
 export { createFiller, type Drawn, type FillContext } from './fill';
 export { drawThumbnail } from './thumbnail';
+export { FrameThumb } from './FrameThumb';
 export { paintPlate, plateRequest, nameSpots, type PlaceText } from './jobs';
 export { sceneOfFrame } from './scene';
 export { serverApi, stageResources, type StageApi, type StageContext } from './context';
