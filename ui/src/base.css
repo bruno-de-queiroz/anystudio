@@ -1,5 +1,5 @@
 /*
- * The element rules the new page needs, taken over from app.css. In a layer, so that every utility wins over them.
+ * The element rules of the page. In a layer, so that every utility wins over them.
  */
 @layer base {
   :root {

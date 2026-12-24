@@ -33,7 +33,7 @@ export function Tabs({ label, tabs, value, onChange, look = 'column', children, 
       <TabsList
         className={LISTS[look]}
         aria-label={label}
-        // the old scripts move between tabs too; without this they would move a second step
+        // the timeline goes to another frame with these keys
         onKeyDown={(e) => (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.stopPropagation()}
         {...rest}
       >

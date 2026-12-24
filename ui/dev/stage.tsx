@@ -1,6 +1,5 @@
 /* A page for development: the camera tab of a frame in a made-up room. Not built into app/.
    window.harness tells scripts/check-frame-stage.py where to drag and what the film holds. */
-import '../../app/app.css';
 import '../src/styles.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Profiler, useEffect } from 'react';
@@ -65,7 +64,7 @@ const film = {
 } as unknown as Project;
 
 const done = async () => {};
-const make: Make = { picture: done, place: done, view: done, views: done, preview: done, clip: done, run: done, stop: done, words: () => '' };
+const make: Make = { picture: done, place: done, view: done, views: done, preview: done, clip: done, run: done, stop: done, words: () => '', changedBy: () => ({ pictures: [], previews: [], clips: [] }), again: done };
 const backend = fakeBackend({ one: film });
 const queries = createQueryClient();
 queries.setQueryData(['models'], [{ id: 'qwen', name: 'Qwen Image 2.1', posed: true }]);

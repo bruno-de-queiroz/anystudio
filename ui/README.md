@@ -1,6 +1,6 @@
 # The interface in TypeScript and React
 
-`docs/STRUCTURE.md` is the design. This folder builds `app/ui.js` and `app/ui.css`, which `app/index.html` loads. `app/old.html` is the old app, kept as a reference. Both built files are in the repository, so users need no Node.
+`docs/STRUCTURE.md` is the design. This folder builds `app/ui.js` and `app/ui.css`, which `app/index.html` loads. Both built files are in the repository, so users need no Node.
 
 ```
 cd ui
@@ -22,7 +22,7 @@ npm run build     # writes app/ui.js and app/ui.css; commit them with the change
 
 ## Looks
 
-`src/theme.css` is the one place for colours and sizes of the app (`app/app.css` is for the old page alone). Tailwind runs without its reset, every class starts with `tw:` so it can't meet an old class name, and one unit of spacing is one pixel.
+`src/theme.css` is the one place for colours and sizes of the app. Tailwind runs without its reset, every class starts with `tw:`, and one unit of spacing is one pixel.
 
 Two utilities for the same property don't win in the order they are written. A component's look is complete in itself; who changes it from outside marks the class with `!` at its end (`tw:p-6!`).
 
@@ -38,35 +38,6 @@ Reuse one of these before writing markup. A new component needs a reason why non
 
 Each takes and passes on `data-*`: the tests find elements by them.
 
-## Worklist: where the old scripts still build these by hand
+## Recorded results
 
-| Old place | Use |
-|---|---|
-| `ic`, `ib`, `setIc` (app.js) | `Icon`, `IconButton` |
-| `show` (app.js) | `Dialog` |
-| `lib` (app.js) | `Dialog`, `AssetGrid`, `AssetTile`, `Field`, `UploadButton` |
-| `refBox` (app.js) | `ReferenceList` |
-| `tiles`, `picker`, `likeBox` (app.js) | `AssetPicker`, `AssetGrid`, `AssetTile` |
-| `classes`, `viewSel`, `howIn` (app.js) | `ReferenceList`, `StateSelect` |
-| `viewStrip`, `versHtml` (app.js) | `VersionStrip`, `AssetGrid`, `UploadButton` |
-| `view`, `folderSel`, `keptHtml`, `sharedHtml`, `fact`, `area` (app.js) | `Dialog`, `Field`, `Fact`, `Select`, `CheckField`, `PictureStage` |
-| `inFrames` (app.js) | `SectionHeader`, `StateSelect` |
-| `delAsset`, `delVer`, `delVers` (app.js) | `ConfirmDialog` |
-| `delFilm` (engine.js), `delS` (flow.js) | `ConfirmDialog` |
-| `films` (engine.js) | `Dialog`, `TextField`, `Button` |
-| `charPage`, `refPick` (app.js) | `Dialog`, `PictureStage`, `Field`, `Select`, `UploadButton`, `AssetPicker`, `ModelSelect`, `MegapixelSelect`, `SeedField`, `CheckField` |
-| `seedBox`, `seedC` (app.js), `seedIn` (engine.js) | `SeedField` |
-| `pmSel` (engine.js) | `ModelSelect` |
-| `mpSel` (app.js) | `MegapixelSelect` |
-| `genBar` (app.js) | `GeneratePanel` |
-| `genForm`, `drawBox`, `found` (app.js) | `TextAreaField`, `SectionHeader`, `Button`, `AssetTile` |
-| `frameEd`, `pickForm` (app.js) | `Tabs`, `Segmented`, `PictureStage`, `UploadButton` |
-| `insp`, `fmtBox`, `meter` (app.js) | `Tabs`, `Field`, `Select`, `TextAreaField`, `SectionHeader` |
-| `clipTab`, `nextTab` (app.js) | `Segmented`, `PictureStage`, `ProgressBar`, `ModelSelect`, `Button` |
-| `camTab`, `camBar`, `camPic` (app.js), `camKeys`, `eyeTabs`, `eyeView`, `stageBar`, `whoBox` (stage.js) | `CameraPanel`, `PictureStage`, `Segmented`, `Tabs`, `CheckField`, `NumberField` |
-| `zoomF`, `zoomBar` (app.js) | `Dialog`, `IconButton`, `Button` |
-| `roomHtml` (app.js) | `Segmented`, `Select`, `NumberField` |
-| `trn` (app.js), `trnScene`, `flowTab`, `flowFilm` (flow.js) | `Dialog`, `Segmented`, `Field`, `Button` |
-| `planBox`, `plPick` (plan.js) | `SectionHeader`, `Dialog`, `UploadButton` |
-| `barOf`, `progress` (engine.js) | `ProgressBar` |
-| `toast` (app.js) | `Toaster`, `toaster` |
+The `old-*.json` files in `src/lib/` hold what the first version of the app answered. The tests compare with them. That code is gone, so they can't be recorded again.

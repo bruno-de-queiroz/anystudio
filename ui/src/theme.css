@@ -1,6 +1,5 @@
 /*
- * The one place for the colours and sizes of the app. app/app.css points at these variables (they come out as
- * --tw-color-bg and so on), so old and new screens always agree. The app has one theme, a dark one.
+ * The one place for the colours and sizes of the app. It has one theme, a dark one.
  */
 @theme static {
   --color-*: initial;

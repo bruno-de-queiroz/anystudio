@@ -12,18 +12,7 @@ export function sampleMask(seed: number): Uint8Array;
 export function sampleJoints(seed: number): number[][];
 export const SAMPLE_CAMERAS: { x: number; y: number; a: number; mm: number }[];
 export const SAMPLE_BOX_SETS: [number, number, number, number, number][][];
-export const SAMPLE_VIEW_SIZES: number[][];
 export const SAMPLE_RUBS: [number, number, number, number][][];
-export const SAMPLE_PLAN_WIDTHS: (number | undefined)[];
-export const SAMPLE_BOX_FILTERS: number[][];
-export const SAMPLE_PLACEMENTS: {
-  i: string;
-  x: number;
-  y: number;
-  w: number;
-  a: number;
-  r: number;
-}[];
 export const SAMPLE_LOOKUP: { scenes: unknown[]; assets: unknown[] };
 export const SAMPLE_LAYOUTS: {
   name: string;
@@ -39,5 +28,4 @@ export const SAMPLE_GESTURES: {
   start: number[];
   end: number[];
 }[];
-export const SAMPLE_KEYS: string[];
 export const SAMPLE_GESTURE_PLAN: { i: string; x: number; y: number; w: number; a: number; r: number };

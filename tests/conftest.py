@@ -81,19 +81,3 @@ def studio(browser, address, comfy, new_film):
     s = screen.Studio(browser, address, new_film)
     yield s
     s.close()
-
-
-@pytest.fixture
-def next_app(studio):
-    """next_app(data, files, hash) -> the app (index.html) with that film open, and the film's id."""
-    return studio.open_next
-
-
-@pytest.fixture
-def both(studio):
-    return studio.both
-
-
-def pytest_sessionfinish(session):
-    if not screen.report() and not session.exitstatus:
-        session.exitstatus = 1

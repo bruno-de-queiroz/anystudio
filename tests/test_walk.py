@@ -1,7 +1,7 @@
 """The new page used like a person would: from an empty film to clips, on the ComfyUI stand-in."""
 import made
-from test_app import placed
-from test_next import film, saved, stored
+from made import placed
+from test_app import film, saved, stored
 
 
 def until(page, ready, says):
@@ -17,7 +17,7 @@ def frame_of(pack, id, n=0):
 
 
 def test_a_frame_gets_its_picture(studio, pack, comfy):
-    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page, id = studio.open(film(), {}, "#/frame/1")
     page.get_by_label("What the picture shows").fill("A nurse waits at a window")
     page.click("[data-a=gen]")
     until(page, lambda: frame_of(pack, id).get("img"), "no picture")
@@ -25,7 +25,7 @@ def test_a_frame_gets_its_picture(studio, pack, comfy):
 
 
 def test_a_new_character_from_a_frame(studio, pack, comfy):
-    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page, id = studio.open(film(), {}, "#/frame/1")
     page.locator("[data-type=Character] button").first.click()
     page.get_by_role("button", name="New character").click()
     page.get_by_label("Name").fill("Mara")
@@ -41,7 +41,7 @@ def test_a_new_character_from_a_frame(studio, pack, comfy):
 
 
 def test_a_changed_film_note_asks_to_make_the_pictures_again(studio, pack, comfy):
-    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page, id = studio.open(film(), {}, "#/frame/1")
     page.get_by_label("What the picture shows").fill("A nurse waits at a window")
     page.click("[data-a=gen]")
     until(page, lambda: frame_of(pack, id).get("img"), "no picture")
@@ -58,7 +58,7 @@ def test_a_changed_film_note_asks_to_make_the_pictures_again(studio, pack, comfy
 
 
 def test_people_stand_in_a_real_place(studio, pack, comfy):
-    page, id = studio.open_next(*placed(), "#/frame/1")
+    page, id = studio.open(*placed(), "#/frame/1")
     page.click("[data-a=gen]")
     until(page, lambda: (frame_of(pack, id).get("stage") or {}).get("who") and frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
     who = frame_of(pack, id)["stage"]["who"]
@@ -67,7 +67,7 @@ def test_people_stand_in_a_real_place(studio, pack, comfy):
 
 
 def test_a_preview_and_its_deletion(studio, pack, comfy):
-    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page, id = studio.open(film(), {}, "#/frame/1")
     page.click("[data-a=preview]")
     page.locator("video").first.wait_for(state="attached")
     page.click("[data-a=delClip]")
@@ -76,7 +76,7 @@ def test_a_preview_and_its_deletion(studio, pack, comfy):
 
 
 def test_run_makes_the_film(studio, pack, comfy):
-    page, id = studio.open_next(film(), {}, "#/")
+    page, id = studio.open(film(), {}, "#/")
     page.click("[data-a=run]")
     until(page, lambda: stored(pack, id)["film"].get("last"), "no film")
     page.click("[data-a=watch]")
@@ -84,7 +84,7 @@ def test_run_makes_the_film(studio, pack, comfy):
 
 
 def test_frames_and_scenes_come_and_go(studio, pack):
-    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page, id = studio.open(film(), {}, "#/frame/1")
     page.locator("[data-a=add]").first.click()
     until(page, lambda: len(stored(pack, id)["frames"]) == 3, "no new frame")
     page.locator("[data-a=addscene]").click()
@@ -98,7 +98,7 @@ def test_frames_and_scenes_come_and_go(studio, pack):
 
 
 def test_a_frame_shows_another_state(studio, pack):
-    page, id = studio.open_next(*placed(), "#/")
+    page, id = studio.open(*placed(), "#/")
     page.click("[data-a=quality]")
     page.get_by_role("option", name="Final").click()
     saved(page, pack, id)
@@ -114,7 +114,7 @@ def test_a_frame_shows_another_state(studio, pack):
 
 
 def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
-    page, id = studio.open_next(*placed(), "#/")
+    page, id = studio.open(*placed(), "#/")
     page.click("[data-a=quality]")
     page.get_by_role("option", name="Final").click()
     saved(page, pack, id)
@@ -141,7 +141,7 @@ def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
 
 
 def test_picture_and_camera_share_one_place_under_a_floating_toolbar(studio, pack, comfy):
-    page, id = studio.open_next(*placed(), "#/frame/1", width=1600, height=950)
+    page, id = studio.open(*placed(), "#/frame/1", width=1600, height=950)
 
     def box(selector):
         return {k: round(v) for k, v in page.locator(selector).last.bounding_box().items()}
@@ -198,7 +198,7 @@ def test_only_drawings_on_the_current_picture_reach_the_clip(studio, pack, comfy
     data["frames"][0].update(img="frames/new.png", vers=["frames/old.png", "frames/new.png"], v=1, says="Note one. Note two.",
                              dws=[{"id": "d1", "img": "frames/old.png", "marks": [mark("Note one")]}, {"id": "d2", "img": "frames/new.png", "marks": [mark("Note two")]}])
     pic = made.png(size=(1376, 736))
-    page, _ = studio.open_next(data, {**files, "frames/old.png": pic, "frames/new.png": pic}, "#/frame/1")
+    page, _ = studio.open(data, {**files, "frames/old.png": pic, "frames/new.png": pic}, "#/frame/1")
     assert page.locator("[data-warning]").count() == 1
     page.locator("summary", has_text="What H3 receives").click()
     text = page.locator("details[open]", has=page.locator("summary", has_text="What H3 receives"))
@@ -207,7 +207,7 @@ def test_only_drawings_on_the_current_picture_reach_the_clip(studio, pack, comfy
 
 
 def test_film_scene_and_notes_in_three_columns(studio, pack, comfy):
-    page, film_id = studio.open_next(*placed(), "#/", width=1600, height=950)
+    page, film_id = studio.open(*placed(), "#/", width=1600, height=950)
     page.set_default_timeout(3000)
     story = page.locator("[data-panel] [data-n=story]")
     story.fill("A nurse finds a letter")
@@ -248,7 +248,7 @@ def test_film_scene_and_notes_in_three_columns(studio, pack, comfy):
 def test_a_deleted_scene_takes_its_clips_along(studio, pack, comfy):
     data, files = placed()
     data["film"]["renders"] = {"old": "clips/preview-1-5.mp4"}
-    page, id = studio.open_next(data, {**files, "clips/preview-1-5.mp4": b"x", "clips/clip-1.mp4": b"x", "clips/preview-3-1.mp4": b"x"}, "#/scene/1")
+    page, id = studio.open(data, {**files, "clips/preview-1-5.mp4": b"x", "clips/clip-1.mp4": b"x", "clips/preview-3-1.mp4": b"x"}, "#/scene/1")
     page.set_default_timeout(3000)
     page.locator("[data-a=delS]").click()
     page.get_by_text("(2 files").wait_for()
@@ -262,7 +262,7 @@ def test_a_deleted_scene_takes_its_clips_along(studio, pack, comfy):
 
 
 def test_drawing_fills_the_screen(studio, pack, comfy):
-    page, id = studio.open_next(*placed(), "#/frame/1", width=1600, height=950)
+    page, id = studio.open(*placed(), "#/frame/1", width=1600, height=950)
     page.set_default_timeout(3000)
     page.click("[data-a=drawOnF]")
     board = page.locator("[role=dialog] [data-pic]")
@@ -310,7 +310,7 @@ def test_the_button_and_the_app_view_inside_comfyui(studio, new_film):
 
 
 def test_the_columns_of_the_drawer_can_be_resized(studio, pack):
-    page, id = studio.open_next(*placed(), "#/", width=1600, height=950)
+    page, id = studio.open(*placed(), "#/", width=1600, height=950)
     divider = lambda n: page.locator(f"[data-divider='{n}']")
     left = lambda n: round(divider(n).bounding_box()["x"])
     first, second = left(0), left(1)

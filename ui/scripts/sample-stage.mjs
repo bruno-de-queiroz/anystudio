@@ -1,4 +1,4 @@
-/* A made-up room with two people and two props, the same for the recorder, the tests and the comparison page */
+/* A made-up room with two people and two props, for the tests and the development page */
 
 export const ROOM_CAM = { yaw: 0, pitch: 8, dist: 5.2, lens: 35, ty: 0.95 };
 
@@ -138,27 +138,7 @@ export function paintSheet(g, pieces) {
   }
 }
 
-/** The assets as the old app keeps them. */
-export function oldAssets() {
-  return [
-    { n: 'Room', t: 'Background', i: 'room.png', room: { i: 'room.png', cam: ROOM_CAM, geo: sampleGeo(), shape: 'shape.png' } },
-    { n: 'Mara', k: 'Mara', t: 'Character', i: 'mara.png' },
-    { n: 'Ben', k: 'Ben', t: 'Character', i: 'ben.png' },
-    { n: 'Crate', k: 'Crate', t: 'Prop', i: 'crate.png', made: { sheet: true } },
-    {
-      n: 'Lamp',
-      k: 'Lamp',
-      t: 'Prop',
-      i: 'lamp.png',
-      vs: [
-        { n: 'From above', i: 'lamp-top.png' },
-        { n: 'From the side', i: 'lamp-side.png' },
-      ],
-    },
-  ];
-}
-
-/** The same as a scene of the new stage. url: from a file name to something that can be loaded. */
+/** A scene of the stage. url: from a file name to something that can be loaded. */
 export function newScene(camera, url = (name) => name) {
   return {
     place: { id: 'room.png', url: url('room.png'), shapeUrl: url('shape.png'), cam: { ...ROOM_CAM }, geo: sampleGeo() },

@@ -1,6 +1,5 @@
-/* Made-up inputs for the old code and for the new code: floor plan pictures, cameras, boxes, scenes,
-   frames and gestures. The recorder runs the old files on them; the tests run the new files on the same ones.
-   Plain JavaScript, so Node can load it without a build step. */
+/* Made-up floor plan pictures, cameras, boxes, scenes, frames and gestures. The recorded results (old-results.json)
+   were made from the same ones, so a change here needs new results. */
 import { createHash } from 'node:crypto';
 
 const BLACK = [0, 0, 0];
@@ -65,7 +64,7 @@ function noisePicture(width, height, seed) {
   return picture;
 }
 
-/** The floor plans the old code is run on. Each is a picture of width x height RGBA pixels. */
+/** The floor plans that are read. Each is a picture of width x height RGBA pixels. */
 export function samplePlans() {
   const oneRoom = outlineBuilding(blankPicture(120, 90), 10, 10, 110, 80, 8);
 
@@ -123,28 +122,12 @@ export const SAMPLE_BOX_SETS = [
   ],
 ];
 
-/** Picture sizes for the view. */
-export const SAMPLE_VIEW_SIZES = [[32, 24]];
-
 /** Rubbed-out areas to try on a plan. */
 export const SAMPLE_RUBS = [
   [],
   [[30, 30, 40, 50]],
   [[-5, 0, 200, 3]],
   [[10.4, 20.7, 30.2, 25]],
-];
-
-/** Widths given by the user for the plan reader: none, or metres. */
-export const SAMPLE_PLAN_WIDTHS = [undefined, 6];
-
-/** Masks for the box filter: [width, height, grow]. */
-export const SAMPLE_BOX_FILTERS = [
-  [3, 3, 0],
-  [5, 3, 1],
-  [4, 6, 0],
-  [1, 1, 1],
-  [7, 5, 0],
-  [3, 9, 1],
 ];
 
 /** A 0/1 mask, 40 x 30, from a seed. */
@@ -154,13 +137,6 @@ export function sampleMask(seed) {
   for (let i = 0; i < mask.length; i++) mask[i] = random() < 0.5 ? 1 : 0;
   return mask;
 }
-
-/** Floor plan corners for the plan map: picture placements. */
-export const SAMPLE_PLACEMENTS = [
-  { i: 'a.png', x: 1.5, y: -2, w: 8, a: 0.6, r: 0 },
-  { i: 'b.png', x: -3.2, y: 4.1, w: 6.5, a: 1.25, r: -75 },
-  { i: 'c.png', x: 0.25, y: 0.5, w: 12, a: 0.4, r: 359.5 },
-];
 
 /** Joints of a figure: six [x, y, z] points, moved by the seed. */
 export function sampleJoints(seed) {
@@ -276,9 +252,6 @@ export const SAMPLE_GESTURES = [
   { handle: 'size', box: { left: 5, top: 5, width: 300, height: 400 }, start: [102, 117], end: [103, 118] },
   { handle: 'move', box: { left: 0, top: 0, width: 204, height: 236 }, start: [50, 50], end: [50, 50] },
 ];
-
-/** The arrow keys tried on a plan, in order. */
-export const SAMPLE_KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'Enter'];
 
 /** The plan the gestures start from. */
 export const SAMPLE_GESTURE_PLAN = { i: 'g.png', x: 0.5, y: 0.5, w: 6, a: 0.5, r: 10 };

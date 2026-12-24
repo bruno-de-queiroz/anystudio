@@ -8,7 +8,7 @@ For anything larger than a small fix, please open an issue first, so we can agre
 
 ## Set up
 
-Clone your fork into `ComfyUI/custom_nodes/comfyui-anystudio` and restart ComfyUI. `web/` holds only the launcher, the app is in `app/`, and the workflows are built in `graphs.py`. See [How it works](README.md#how-it-works).
+Clone your fork into `ComfyUI/custom_nodes/comfyui-anystudio` and restart ComfyUI. `web/` holds only the launcher, the app is in `app/`, built from `ui/` (see [ui/README.md](ui/README.md)), and the workflows are built in `graphs.py`. See [How it works](README.md#how-it-works).
 
 ## Tests
 

@@ -187,3 +187,16 @@ def floor_plan(path):
     d.line((100, 100, 600, 600), fill=(220, 20, 20), width=12)  # a note in red
     d.rectangle((400, 100, 600, 200), outline=(170, 170, 170), width=2)  # a table
     im.save(path)
+
+
+def placed():
+    """Mara and a lamp in a room that has a picture, as format 1: they belong to the film, not to the frame."""
+    data = film([frame(1, img="frames/a.png", script="Mara listens.", ask="Mara is cooking.", cam={"yaw": 30, "pitch": 12, "dist": 4, "lens": 35}),
+                 frame(2, img="frames/b.png", chars=["Mara"]), frame(3, img="frames/c.png", sc=2)],
+                [scene(1), scene(2, "EXT. STREET - NIGHT")], trans={"1": {"text": "Whip pan", "len": 1}},
+                assets=[{"t": "Character", "n": "Mara", "i": "characters/mara/sheet.png", "look": "Brown hair, 165 cm tall"},
+                        {"t": "Prop", "n": "Lamp", "i": "props/lamp.png"}, {"t": "Background", "n": "Flat", "i": "backgrounds/flat.png"}])
+    data["film"]["refs"] = ["Mara", "Lamp"]
+    data["scenes"][0]["d"]["art"] = {"set": "Flat"}
+    files = {f"frames/{n}.png": png() for n in "abc"}
+    return data, {**files, "characters/mara/sheet.png": sheet(), "props/lamp.png": png(), "backgrounds/flat.png": png(size=(1376, 736))}

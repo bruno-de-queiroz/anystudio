@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 // the list below is of pairs, not of siblings
 /* oxlint-disable react/jsx-key */
-import { readFileSync } from 'node:fs';
 import { act, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
   AddTile, AssetGrid, AssetPicker, PicturePicker, AssetTile, Badge, Button, CameraPanel, CheckField, Checkbox, Collapsible, ConfirmDialog, Dialog, Fact, Field,
-  FileInput, FloatingPanel, GeneratePanel, ICONS, Icon, IconButton, Input, LoraList, MegapixelSelect, ModelSelect, NumberField,
+  FileInput, FloatingPanel, GeneratePanel, Icon, IconButton, Input, LoraList, MegapixelSelect, ModelSelect, NumberField,
   NumberSlider, PictureStage, Popover, ProgressBar, ReferenceItem, ReferenceList, SectionHeader, SeedField, Segmented, Select,
   Slider, StateSelect, StrengthField, Switch, Tabs, TextArea, TextAreaField, TextField, Thumb, Toaster, Tooltip, UploadButton,
   VersionStrip, createToaster, type GenerateValues,
@@ -47,13 +46,6 @@ const none = () => {};
 const two = [{ id: 'qwen', name: 'Q' }, { id: 'pimage', name: 'P' }];
 const states = [{ id: 's1', n: 'At home' }, { id: 's2', n: 'Rain' }];
 const values: GenerateValues = { model: 'qwen', mp: 1, seed: 7, layout: 'single', lifelike: true, faces: true, control: 1, loras: {} };
-
-test('icons are the same paths as in app.js', () => {
-  const app = readFileSync('../app/app.js', 'utf8');
-  const at = app.indexOf('const IC={');
-  const old = new Function(`return ${app.slice(at + 'const IC='.length, app.indexOf('};', at) + 1)}`)();
-  expect(ICONS).toMatchObject(old);
-});
 
 const h = { 'data-hook': 'x' };
 const PARTS: [string, ReactNode][] = [
