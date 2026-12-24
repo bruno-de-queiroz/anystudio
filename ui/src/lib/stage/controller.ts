@@ -25,7 +25,8 @@ export interface StageOptions extends Partial<StageProps>, StageEvents {
   scene: StageScene;
   look?: Camera | null;
   resources?: Resources;
-  onUndo?(): void;
+  /** false: there is nothing to take back here, so the key goes on. */
+  onUndo?(): void | boolean;
   onError?(error: Error): void;
 }
 
@@ -105,13 +106,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   };
   const onKey = (e: KeyboardEvent) => {
     if (!events.onUndo || !isUndoKey(e)) return;
+    if (!props.busy && !state.held && events.onUndo() === false) return;
     e.preventDefault();
-    if (!props.busy && !state.held) events.onUndo();
   };
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('wheel', onWheel, { passive: false });
-  document.addEventListener('keydown', onKey);
+  // before the page's own undo, which leaves a key alone that was taken
+  document.addEventListener('keydown', onKey, true);
   const unsubscribe = res.subscribe(redraw);
   redraw();
 
@@ -164,7 +166,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
       release?.();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('wheel', onWheel);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       unsubscribe();
       if (!options.resources) releaseResources();
     },

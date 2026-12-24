@@ -65,6 +65,8 @@ export interface PropViews {
 /** Somebody or something that can stand in the place. The order of the cast sets the colour of each figure. */
 export interface Stander {
   name: string;
+  /** What the name tag says, when the name is an id. */
+  label?: string;
   kind: 'Character' | 'Prop';
   picture?: string; // url: the cut-outs of a prop are made from it
   sheet?: boolean; // the picture is a prop sheet with several sides

@@ -36,6 +36,10 @@ export class Cache<V> {
     return value;
   }
 
+  delete(key: string): void {
+    this.items.delete(key);
+  }
+
   clear(): void {
     for (const v of this.items.values()) this.drop?.(v);
     this.items.clear();
