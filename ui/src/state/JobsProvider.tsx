@@ -4,7 +4,7 @@ import type { Backend, HistoryEntry } from './backend';
 import type { Equal } from './equal';
 import type { FilmActions } from './film';
 import { useFilmActions, useFilmStore } from './FilmProvider';
-import { jobOf, sameShown, type Job } from './job';
+import { jobOf, sameShown, type Job, type JobPart } from './job';
 import { createJobs, type JobActions, type Storage } from './jobs';
 import type { Toast } from './overlay';
 import { useOverlayActions } from './OverlayProvider';
@@ -80,8 +80,8 @@ export function JobsProvider({ backend, storage, finish, children }: Props) {
 export const useJobs = <T,>(selector: (jobs: Job[]) => T, equal?: Equal<T>): T =>
   useStoreValue(useJobsContext().store, (s) => selector(s.jobs), equal);
 
-export const useFrameJob = (frame: number, clip?: 'pv' | 'film', clipStart?: number): Job | undefined =>
-  useJobs((jobs) => jobOf(jobs, frame, clip, clipStart), sameShown);
+export const useFrameJob = (frame: number, part?: JobPart, clipStart?: number): Job | undefined =>
+  useJobs((jobs) => jobOf(jobs, frame, part, clipStart), sameShown);
 
 export const useJobActions = () => useJobsContext().actions;
 

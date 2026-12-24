@@ -26,7 +26,7 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
   const [net, setNet] = useState(false);
   const [who, setWho] = useState(false);
   const film = useFilmActions();
-  const job = useFrameJob(id);
+  const job = useFrameJob(id, 'picture');
   const busy = !!job;
   const edit = useEditFrame(id);
   const lens = useF(id, (f) => f.cam?.lens ?? 35) ?? 35;

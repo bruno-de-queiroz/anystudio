@@ -10,7 +10,7 @@ import { ZoomDialog } from './ZoomDialog';
 export const BigPicture = memo(function BigPicture({ id }: { id: number }) {
   const src = useFileSrc();
   const img = useF(id, (f) => f.img);
-  const job = useFrameJob(id);
+  const job = useFrameJob(id, 'picture');
   const [zoomed, setZoomed] = useState(false);
   return (
     <>

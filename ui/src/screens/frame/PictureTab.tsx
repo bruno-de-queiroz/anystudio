@@ -12,7 +12,7 @@ export const PictureTab = memo(function PictureTab({ id, mode, onMode }: { id: n
   const film = useFilmActions();
   const store = useFilmStore();
   const { fail } = useOverlayActions();
-  const busy = !!useFrameJob(id);
+  const busy = !!useFrameJob(id, 'picture');
 
   const take = async ([file]: File[]) => {
     const open = store.get().id;

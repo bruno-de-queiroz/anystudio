@@ -16,7 +16,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const { fail } = useOverlayActions();
   const models = useQuery(modelsQuery()).data;
   const loras = useQuery(lorasQuery()).data;
-  const busy = !!useFrameJob(id);
+  const busy = !!useFrameJob(id, 'picture');
   const has = useF(id, (f) => !!(f.ask ?? '').trim());
   const madeIn = useF(id, (f) => (f.img ? f.pf?.[f.img] : undefined));
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');

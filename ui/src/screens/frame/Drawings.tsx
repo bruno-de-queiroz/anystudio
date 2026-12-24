@@ -25,7 +25,7 @@ export const Drawings = memo(function Drawings({ id, onCamera }: Props) {
   const lens = useF(id, (f) => f.cam?.lens);
   const searching = useF(id, (f) => !!f.found?.busy);
   const format = useFilm((s) => (s.project.film as { format?: string }).format);
-  const busy = !!useFrameJob(id);
+  const busy = !!useFrameJob(id, 'picture');
   const edit = useEditFrame(id);
   const film = useFilmActions();
   const { toast, fail } = useOverlayActions();

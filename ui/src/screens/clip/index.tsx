@@ -37,7 +37,7 @@ export function ClipScreen({ frame, continueClip, changeEnd }: ClipScreenProps) 
   const one = !st || st.count === 1;
   const pv = !st || (one ? !(st.q === 'Final' && st.full) : (chosen ?? !st.full));
   const file = pv ? st?.preview : st?.full;
-  const job = useFrameJob(frame, one ? undefined : pv ? 'pv' : 'film', st?.start);
+  const job = useFrameJob(frame, one ? 'clip' : pv ? 'pv' : 'film', st?.start);
   if (!st) return null;
   const draft = st.q === 'Draft';
   const range = `Frames ${st.first} to ${st.first + st.count - 1}`;

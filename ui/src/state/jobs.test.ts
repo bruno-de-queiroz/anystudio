@@ -134,7 +134,7 @@ describe('jobs', () => {
     expect(one.finish).not.toHaveBeenCalled();
   });
 
-  it('picks the job a frame shows, as jobOf did', () => {
+  it('picks the job a frame shows, and keeps pictures and clips apart', () => {
     const list = [
       { uid: 'a', kind: 'clip' as const, f: 1 },
       { uid: 'b', kind: 'pic' as const, f: 2 },
@@ -142,5 +142,8 @@ describe('jobs', () => {
     expect(jobOf(list, 2)?.uid).toBe('b');
     expect(jobOf(list, 2, 'film', 1)?.uid).toBe('a');
     expect(jobOf(list, 2, 'pv', 1)).toBeUndefined();
+    const both = [{ uid: 'p', kind: 'pic' as const, f: 1 }, { uid: 'v', kind: 'clip' as const, pv: true, f: 1 }];
+    expect([jobOf(both, 1, 'picture')?.uid, jobOf(both, 1, 'clip')?.uid]).toEqual(['p', 'v']);
+    expect([jobOf(both.slice(1), 1, 'picture'), jobOf(both.slice(1), 1)?.uid, jobOf(both.slice(0, 1), 1, 'clip')]).toEqual([undefined, 'v', undefined]);
   });
 });

@@ -15,12 +15,17 @@ export interface Job {
   [key: string]: unknown;
 }
 
-export function jobOf(jobs: Job[], frame: number, clip?: 'pv' | 'film', clipStart = frame): Job | undefined {
+/** `clip` is any video of the frame, `pv` and `film` only the one of that kind. */
+export type JobPart = 'picture' | 'clip' | 'pv' | 'film';
+
+export function jobOf(jobs: Job[], frame: number, part?: JobPart, clipStart = frame): Job | undefined {
   const mine = (kinds: JobKind[]) => jobs.find((j) => kinds.includes(j.kind) && j.f === frame);
+  const picture = () => mine(['room', 'place', 'where']) ?? mine(['pic', 'look']);
+  if (part === 'picture') return picture();
   return (
     mine(['last']) ??
-    (clip ? undefined : (mine(['room', 'place', 'where']) ?? mine(['pic', 'look']))) ??
-    jobs.find((j) => (j.pv ? j.f === frame && clip !== 'film' : j.kind === 'clip' && clip !== 'pv' && j.f === clipStart))
+    (part ? undefined : picture()) ??
+    jobs.find((j) => (j.pv ? j.f === frame && part !== 'film' : j.kind === 'clip' && part !== 'pv' && j.f === clipStart))
   );
 }
 
