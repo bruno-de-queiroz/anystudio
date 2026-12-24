@@ -97,6 +97,16 @@ describe('make', () => {
     expect(day().views[0]!.made).toMatchObject({ real: false, faces: false, loras: {}, control: 1, layout: 'single' });
   });
 
+  it('makes only what a note changed, without joining, and not while something else runs', async () => {
+    const { make, finish, api, fail } = await setup();
+    const changed = { pictures: [{ frame: 1, knobs }], previews: [], clips: [3] };
+    const first = make.again(changed);
+    await make.again(changed);
+    expect(fail.mock.calls[0]![0].message).toContain('being made already');
+    await finish(first);
+    expect([api.pictureGraph.mock.calls.length, api.clipGraph.mock.calls.length, api.joinFilm.mock.calls.length]).toEqual([1, 1, 0]);
+  });
+
   it('keeps the camera of the editor with the recipe', async () => {
     const { make, finish, project } = await setup();
     const camera = { cam: { yaw: 90, pitch: 3, dist: 3, lens: 50 } };

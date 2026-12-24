@@ -85,7 +85,6 @@ export type LoraSetting = z.infer<typeof loraSchema>;
 
 const holder = {
   links: z.array(linkSchema),
-  skip: z.array(idSchema).optional(),
   how: z.record(z.string(), z.string()).optional(),
 };
 

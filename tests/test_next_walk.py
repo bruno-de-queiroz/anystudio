@@ -24,17 +24,37 @@ def test_a_frame_gets_its_picture(studio, pack, comfy):
     assert "A nurse waits at a window" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
 
 
-def test_a_new_character_from_the_film(studio, pack, comfy):
-    page, id = studio.open_next(film(), {}, "#/")
+def test_a_new_character_from_a_frame(studio, pack, comfy):
+    page, id = studio.open_next(film(), {}, "#/frame/1")
     page.locator("[data-type=Character] button").first.click()
     page.get_by_role("button", name="New character").click()
     page.get_by_label("Name").fill("Mara")
     page.get_by_label("Description").fill("Woman of 30, short brown hair")
-    page.click("[data-a=gen]")
+    page.locator("[role=dialog] [data-a=gen]").click()
     until(page, lambda: any(a["states"][0]["views"] for a in stored(pack, id).get("assets", []) if "states" in a), "no sheet")
     page.wait_for_timeout(200)
     page.click("[data-a=backC]")
-    until(page, lambda: stored(pack, id)["film"]["links"], "not linked to the film")
+    until(page, lambda: frame_of(pack, id)["links"], "not linked to the frame")
+    page.evaluate("location.hash = '#/'")
+    page.locator("[data-type=Character]").get_by_text("Mara").wait_for()
+    assert not page.get_by_label("Add to Characters").count()
+
+
+def test_a_changed_film_note_asks_to_make_the_pictures_again(studio, pack, comfy):
+    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page.get_by_label("What the picture shows").fill("A nurse waits at a window")
+    page.click("[data-a=gen]")
+    until(page, lambda: frame_of(pack, id).get("img"), "no picture")
+    first = frame_of(pack, id)["img"]
+    page.evaluate("location.hash = '#/'")
+    page.click("[data-role=art]")
+    note = page.get_by_label("Visual style")
+    note.fill("Watercolour")
+    note.blur()
+    page.get_by_text("Out of date now: 1 picture").wait_for()
+    page.click("[data-answer=yes]")
+    until(page, lambda: frame_of(pack, id)["img"] != first, "no new picture")
+    assert "Watercolour" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
 
 
 def test_people_stand_in_a_real_place(studio, pack, comfy):
@@ -196,6 +216,7 @@ def test_film_scene_and_notes_in_three_columns(studio, pack, comfy):
     style = page.locator("[data-panel] [data-n=style]")
     style.fill("Warm and grainy")
     style.blur()
+    page.get_by_role("button", name="Not now").click()
     film = page.locator("[data-timeline] [data-pk=film]")
     assert "A nurse finds a letter" in film.inner_text(), "the main view keeps the director's words"
 

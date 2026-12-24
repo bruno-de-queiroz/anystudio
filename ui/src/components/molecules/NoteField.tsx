@@ -25,7 +25,7 @@ export const NoteField = memo(function NoteField({ name, label, value, limit, in
         action={
           inheritedFrom &&
           value && (
-            <Button variant="link" className="tw:ml-10" data-reset={name} onClick={() => onChange('')}>
+            <Button variant="link" className="tw:ml-10" data-reset={name} onClick={() => (onChange(''), onDone())}>
               {`Use the ${inheritedFrom}'s note`}
             </Button>
           )

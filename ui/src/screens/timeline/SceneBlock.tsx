@@ -2,7 +2,7 @@ import { Fragment, memo, useCallback, type DragEvent } from 'react';
 import { AddTile, Button, cx } from '../../components';
 import { sumSeconds } from '../../lib/flow';
 import { useGo } from '../../routes';
-import type { Frame } from '../../model';
+import type { AssetType, Frame } from '../../model';
 import { shallow, useFilm, useFilmActions, useFilmStore, useSelection } from '../../state';
 import { BLOCK } from './FilmBlock';
 import { endOfScene, framesIn, landing, sceneSeconds } from './flow';
@@ -12,6 +12,7 @@ import { carry, carrying } from './shared';
 import { Tags } from './Tags';
 import { brief, type Noted } from './text';
 
+const KEPT: AssetType[] = ['Character', 'Background', 'Light', 'Style'];
 const NEW_CAM = { yaw: 30, pitch: 12, dist: 5.2, lens: 35 };
 
 export const SceneBlock = memo(function SceneBlock({ id }: { id: number }) {
@@ -29,8 +30,8 @@ export const SceneBlock = memo(function SceneBlock({ id }: { id: number }) {
     (at: number) => {
       const p = store.get().project;
       const before = p.frames[at - 1];
-      const people = before?.sc === id ? before.links.filter((l) => p.assets.some((a) => a.id === l.a && a.t === 'Character')) : [];
-      const from = { id: 0, sc: id, links: people, cam: { ...NEW_CAM }, ask: '', dur: 3 } as unknown as Frame;
+      const links = before?.sc === id ? before.links.filter((l) => p.assets.some((a) => a.id === l.a && KEPT.includes(a.t))) : [];
+      const from = { id: 0, sc: id, links, cam: { ...NEW_CAM }, ask: '', dur: 3 } as unknown as Frame;
       go.frame(film.addFrame(id, at, from));
     },
     [film, store, go, id],

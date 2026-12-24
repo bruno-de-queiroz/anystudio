@@ -79,10 +79,7 @@ export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'pi
     art: lookWords(p, frame),
     photo: lightWords(p, frame),
     assets,
-    ownCharacters: frame.links.flatMap((l) => {
-      const a = assetById(p, l.a);
-      return a?.t === 'Character' ? [a.n] : [];
-    }),
+    characters: assets.filter((a) => a.t === 'Character').map((a) => a.n),
     likes: likesOf(p, frame),
     faces: resolved.filter((r) => r.asset.t === 'Character').map(pictureSource).sort((x, y) => assetOrder(p, x.id) - assetOrder(p, y.id)),
     noFaces: !!film.noFaces,

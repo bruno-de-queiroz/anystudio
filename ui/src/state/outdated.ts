@@ -20,7 +20,7 @@ function fromNotes(p: Project, f: Frame): string {
   return JSON.stringify([f.cam, film?.format, film?.art, film?.photo, ...notes.map((d) => [d?.art, d?.photo])]);
 }
 
-const READ = ['links', 'skip', 'how', 'd', 'art', 'photo', 'format'];
+const READ = ['links', 'how', 'd', 'art', 'photo', 'format'];
 
 /** True when nothing that is read below was touched, so that typing costs no work. */
 function untouched(a: Project, f: Frame, b: Project, g: Frame): boolean {

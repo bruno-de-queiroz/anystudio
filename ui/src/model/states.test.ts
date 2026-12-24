@@ -35,10 +35,10 @@ describe('states', () => {
     let p = base();
     const mara = asset(p, 'Mara');
     const [coat, dress] = mara.states;
-    p = setState(p, { level: 'scene', id: 2 }, mara.id, dress!.id);
+    p = setState(p, { level: 'frame', id: 2 }, mara.id, dress!.id);
     const out = removeState(p, mara.id, dress!.id, coat!.id);
     expect(resolve(out, f1)[0]!.state.id).toBe(coat!.id);
-    expect(out.scenes[1]!.links[0]!.s).toBe(coat!.id);
+    expect(out.frames[1]!.links.find((l) => l.a === mara.id)!.s).toBe(coat!.id);
     expect(removeState(p, mara.id, dress!.id)).toEqual(out);
     expect(() => removeState(out, mara.id, coat!.id)).toThrow();
     expect(() => removeState(p, mara.id, dress!.id, dress!.id)).toThrow();
@@ -105,7 +105,7 @@ describe('states', () => {
     const ink = asset(p, 'Ink').id;
     p = renameAsset(p, ink, 'Wash');
     expect((asset(p, 'Wash') as any).dir).toBe('Wash');
-    expect(p.film.links[0]!.a).toBe(ink);
+    expect(p.frames[1]!.links.map((l) => l.a)).toContain(ink);
     const mara = asset(p, 'Mara').id;
     p = removeAsset(removeAsset(p, mara), asset(p, 'Lamp').id);
     const frame = p.frames[0] as any;

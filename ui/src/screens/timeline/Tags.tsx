@@ -8,7 +8,6 @@ function useOwn(at: Place) {
   return useFilm(
     (s) =>
       resolvedAt(s.project, at)
-        .filter((r) => r.from === at.level)
         .map((r) => JSON.stringify([r.asset.id, r.asset.n, r.asset.t, r.views[0]?.i ?? '', r.views[0]?.multi === 'body'])),
     shallow,
   ).map((x) => JSON.parse(x) as [string, string, IconName, string, boolean]);

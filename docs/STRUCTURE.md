@@ -3,16 +3,16 @@
 ## Assets, states and views
 
     Asset 1 --- n State 1 --- n View
-    Frame n --- n State        (a link; scenes and the film have links too)
+    Frame n --- n State        (a link; a scene and the film show what their frames use)
 
 - **Asset**: who or what it is. Name, type, usual look, height, weight, width, and a note for every use.
 - **State**: how it is at one time. Name, wardrobe (characters) or light and weather (places), a note, and its views. It can have its own look and size; what is empty comes from the asset. Every asset has at least one state, and the first one is the default. All types have states: a character "At home" and "1990s", a kitchen "Day" and "Night", a watch "New" and "Broken".
 - **View**: one picture of a state: the sheet, the face close-ups, the back. The first view is the main one.
-- **Link**: a film, a scene or a frame uses a state. Nothing links to a view. The app chooses the views that fit the camera and the model.
+- **Link**: a frame uses a state. Only frames have links; the drawers of a scene and the film list what their frames use, once each. Nothing links to a view. The app chooses the views that fit the camera and the model.
 
 Rules:
 
-1. One asset is in a frame in one state. A link of the frame wins over one of its scene, and that one over one of the film. A frame can leave out what it inherits (`skip`).
+1. One asset is in a frame in one state. Assets are added and taken out in a frame, never in a scene or the film. A new frame starts with the characters, background, light and style of the frame before it in its scene. A film that still has assets on the film or a scene gets them moved into its frames when it is opened.
 2. A frame has one background.
 3. What the models get about an asset comes from its state: views, look, size, and the wardrobe as text that names the picture it belongs to.
 4. Changing a state makes the pictures of the frames that link to it out of date, and no others.

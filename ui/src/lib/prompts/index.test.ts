@@ -165,6 +165,21 @@ describe('clips, the film and Run', () => {
     expect(prompts.plan(after)).toMatchObject({ label: 'Run', says: 'Everything is rendered', join: false });
   });
 
+  it('knows which pictures and clips a note was used for', () => {
+    const base = pictured(film());
+    const p = rendered(base, base.frames.map((f) => prompts.clip(open(base), f.id) as { key: string }).map((c) => c.key));
+    const noted = (role: string, key: string) => ({ ...p, film: { ...p.film, [role]: { [key]: 'Very different' } } });
+    const of = (after: Project) => {
+      const got = prompts.changedBy(p, after);
+      return [got.pictures.map((x) => x.frame), got.clips];
+    };
+    const drawn = { ...noted('art', 'style'), frames: p.frames.map((f) => ({ ...f, old: true })) };
+    expect(of(drawn)).toEqual([[1, 2], [1, 2]]);
+    expect(of(noted('sound', 'music'))).toEqual([[], [1, 2]]);
+    expect(of(noted('director', 'unknown'))).toEqual([[], []]);
+    expect(prompts.changedBy(base, { ...base, film: noted('sound', 'music').film, }).clips).toEqual([]);
+  });
+
   it('does not run a clip that is too long', () => {
     const p = film();
     const long = { ...p, frames: p.frames.map((f) => ({ ...f, dur: 20 })) };

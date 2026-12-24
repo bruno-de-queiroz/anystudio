@@ -176,16 +176,13 @@ test('a state select names the asset and gives the state', () => {
 });
 
 test('a reference has its state, its note and its way out', () => {
-  const view = (fixed: boolean) => (
-    <ReferenceList key={String(fixed)} title="Characters" adding={false} onToggleAdd={none} onOpen={none} onRemove={none} onState={none} onHow={none}
-      items={[{ id: 'a1', name: 'Mara', states, stateId: 's2', fixed }]} />
-  );
-  mount(view(false));
+  const items = [{ id: 'a1', name: 'Mara', states, stateId: 's2' }];
+  mount(<ReferenceList title="Characters" adding={false} onToggleAdd={none} onOpen={none} onRemove={none} onState={none} onHow={none} items={items} />);
   expect($('[aria-label="Take Mara out of this frame"]')).not.toBeNull();
   expect($('[aria-label="State of Mara"]').textContent).toBe('Rain');
   expect($('[data-how=a1]')).not.toBeNull();
-  act(() => root!.render(view(true)));
-  expect($('[aria-label="Take Mara out of this frame"]')).toBeNull();
+  act(() => root!.render(<ReferenceList title="Characters" onOpen={none} items={items} />));
+  for (const x of ['[aria-label="Take Mara out of this frame"]', '[aria-label="State of Mara"]', '[data-how=a1]', '[aria-label="Add to Characters"]']) expect($(x)).toBeNull();
 });
 
 test('a seed is taken when the field is left, and only a real one', () => {

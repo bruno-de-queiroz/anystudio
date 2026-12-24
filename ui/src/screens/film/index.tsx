@@ -2,6 +2,7 @@ import { viewUrl } from '../../api';
 import { Field, SectionHeader, Select } from '../../components';
 import { Columns, LinkedAssets, NotesPanel } from '../../components/organisms';
 import { DEFAULT_FORMAT, formatLabel, FORMATS } from '../../model';
+import { useAskAgain } from '../../make/useAskAgain';
 import { lastFilm } from '../../shell/Header';
 import { useFilm, useFilmActions } from '../../state';
 import { FlowPanel } from '../flow';
@@ -33,6 +34,7 @@ function Finished() {
 }
 
 export function FilmScreen() {
+  const askAgain = useAskAgain();
   return (
     <Columns
       main={<FlowPanel />}
@@ -43,7 +45,7 @@ export function FilmScreen() {
           <LinkedAssets at={AT} />
         </>
       }
-      side={<NotesPanel at={AT} label="Notes" />}
+      side={<NotesPanel at={AT} label="Notes" onChanged={askAgain} />}
     />
   );
 }

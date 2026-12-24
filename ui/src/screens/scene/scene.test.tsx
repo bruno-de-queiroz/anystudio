@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MakeProvider, type Make } from '../../make';
 import { fakeBackend } from '../../state/fake';
 import { Providers, useFilmActions, useFilmStore, type FilmActions } from '../../state';
 import { DEMO_FILM } from '../film/sample';
@@ -32,8 +33,10 @@ beforeEach(async () => {
   act(() =>
     root.render(
       <Providers backend={fakeBackend({ [FILM]: DEMO_FILM() })} finish={() => undefined}>
-        <Hands />
-        <SceneScreen scene={1} />
+        <MakeProvider value={{} as Make}>
+          <Hands />
+          <SceneScreen scene={1} />
+        </MakeProvider>
       </Providers>,
     ),
   );
@@ -48,11 +51,11 @@ afterEach(() => {
 const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === name || b.getAttribute('aria-label') === name)!;
 
 describe('one scene', () => {
-  it('what comes from the film is marked and stays; what is the scene\'s own can be removed', () => {
-    expect(document.body.textContent).toContain('From film');
-    expect(button('Take Warm grain out of this scene')).toBeUndefined();
-    act(() => button('Take Lamp out of this scene').click());
-    expect(scene(1).links.map((l) => l.a)).toEqual(['flat', 'mara']);
+  it('shows only what its own frames use', () => {
+    expect(document.body.textContent).toContain('Lamp');
+    expect(document.body.textContent).not.toContain('Yard');
+    act(() => [1, 2].forEach((id) => void film.unlink({ level: 'frame', id }, 'lamp')));
+    expect(document.querySelector('[data-type="Prop"]')).toBeNull();
   });
 
   it('arrow keys move the plan, and one run of keys is one step', () => {

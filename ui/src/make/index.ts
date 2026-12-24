@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react';
 import type { GenerateValues } from '../components/organisms';
 import type { FloorRoom } from '../lib/rooms';
-import type { Id, View } from '../model';
+import type { Id, Project, View } from '../model';
+import type { Changed } from './tools';
 
 export interface ViewDraft {
   id?: Id;
@@ -24,6 +25,8 @@ export interface Make {
   preview(frame: number, knobs?: GenerateValues): Promise<void>;
   clip(frame: number, knobs?: GenerateValues): Promise<void>;
   run(): Promise<void>;
+  changedBy(before: Project): Changed;
+  again(changed: Changed): Promise<void>;
   stop(uid?: string): Promise<void>;
   words(what: { frame: number } | { asset: Id; state: Id; draft: ViewDraft }): string;
 }

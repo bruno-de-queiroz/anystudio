@@ -122,7 +122,6 @@ export function createNext(deps: MoreDeps) {
       id: newId,
       sc: f.sc,
       links: structuredClone(f.links ?? []),
-      ...(f.skip ? { skip: structuredClone(f.skip) } : {}),
       cam: structuredClone(f.cam),
       d: structuredClone({ ...d, photo, sound }),
       img: null,

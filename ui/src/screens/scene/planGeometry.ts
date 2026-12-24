@@ -60,7 +60,7 @@ export function planTransform(pose: PlanPose, view: PlanView, grow = 1): string 
 
 function planScenes(p: Project) {
   return p.scenes.map((s) => {
-    const set = backgroundOf(p, s);
+    const set = backgroundOf(p, s.id);
     return {
       id: s.id,
       plan: s.plan as PlacedPlan | undefined,

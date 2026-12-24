@@ -87,7 +87,7 @@ export function createFound(deps: MoreDeps) {
         const ids = (type: AssetType) => kept.filter((x) => x.t === type).map((x) => out.assets.find((a) => a.n === x.n)!.id);
         const who = ids('Character');
         for (const r of resolve(out, at))
-          if (r.from === 'frame' && r.asset.t === 'Character' && !who.includes(r.asset.id)) out = unlink(out, at, r.asset.id);
+          if (r.asset.t === 'Character' && !who.includes(r.asset.id)) out = unlink(out, at, r.asset.id);
         for (const asset of [...who, ...ids('Prop'), ...ids('Background').slice(0, 1)])
           if (!resolve(out, at).some((r) => r.asset.id === asset)) out = link(out, at, asset);
         const people = { ...F, items: kept.filter((x) => x.t === 'Character') };

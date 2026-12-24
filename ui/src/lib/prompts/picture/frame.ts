@@ -189,7 +189,7 @@ export function frameText(f: FrameInput, mode: FrameMode, sets: boolean): FrameT
   w.out.push(
     ...wordsOf(f),
     mode === 'main' ? '' : aboveAll(pics),
-    `One single full-frame picture${f.ownCharacters.length === 1 ? ', one person' : ''}.`,
+    `One single full-frame picture${f.characters.length === 1 ? ', one person' : ''}.`,
   );
   return { text: w.out.filter(Boolean).join(' '), images: w.images };
 }

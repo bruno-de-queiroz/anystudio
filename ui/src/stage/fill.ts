@@ -4,7 +4,7 @@ import {
 } from '../lib/stage';
 import { Cache } from '../lib/stage/cache';
 import { context2d, newCanvas } from '../lib/stage/canvas';
-import { resolve, type Id, type Project } from '../model';
+import { type Id, type Project } from '../model';
 import { png, srcIn, type StageContext } from './context';
 import { sceneOfFrame, stageFrame, stageResolved, wallsOf, START_CAMERA } from './scene';
 
@@ -69,7 +69,7 @@ export function createFiller() {
   async function one(ctx: FillContext, frame: number | undefined, asset: Id, side: number, left: boolean): Promise<string> {
     const p = ctx.project();
     const here = frame === undefined ? [] : stageResolved(p, frame);
-    const r = here.find((x) => x.asset.id === asset) ?? resolve(p, { level: 'film' }).find((x) => x.asset.id === asset);
+    const r = here.find((x) => x.asset.id === asset);
     const view = r?.views[0] ?? p.assets.find((a) => a.id === asset)?.states[0]?.views[0];
     if (!view?.i) throw new Error('A person of this frame has no picture yet.');
     if (p.assets.find((a) => a.id === asset)?.t !== 'Character' || view.multi === '') return view.i;

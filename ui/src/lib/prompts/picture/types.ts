@@ -106,7 +106,7 @@ export interface FrameInput {
   art: LookWords;
   photo: LightWords;
   assets: PictureSource[];
-  ownCharacters: string[];
+  characters: string[];
   likes: LikeSource[];
   turns: Record<string, number>;
   blocked?: BlockedFacts;

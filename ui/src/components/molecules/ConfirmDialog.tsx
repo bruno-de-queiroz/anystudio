@@ -6,6 +6,7 @@ export interface ConfirmDialogProps extends DataProps {
   open: boolean;
   title: string;
   action: string;
+  cancel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   danger?: boolean;
@@ -13,7 +14,7 @@ export interface ConfirmDialogProps extends DataProps {
   children?: ReactNode;
 }
 
-export function ConfirmDialog({ open, title, action, onConfirm, onCancel, danger, error, children, ...rest }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, action, cancel = 'Cancel', onConfirm, onCancel, danger, error, children, ...rest }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <AlertDialogContent className={cx(dialogClass, 'tw:w-[min(560px,94vw)]')} {...rest}>
@@ -24,7 +25,7 @@ export function ConfirmDialog({ open, title, action, onConfirm, onCancel, danger
         </p>
         <div className="tw:mt-16 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-8">
           <AlertDialogClose className={buttonClass()} data-answer="no">
-            Cancel
+            {cancel}
           </AlertDialogClose>
           <Button variant={danger ? 'danger' : 'go'} onClick={onConfirm} data-answer="yes">
             {action}

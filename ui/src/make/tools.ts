@@ -33,12 +33,15 @@ export interface FilmRequest {
   key: string;
 }
 
-export interface Plan {
-  label: string;
-  says: string;
+export interface Changed {
   pictures: { frame: number; knobs: GenerateValues }[];
   previews: number[];
   clips: number[];
+}
+
+export interface Plan extends Changed {
+  label: string;
+  says: string;
   join: boolean;
 }
 
@@ -52,6 +55,7 @@ export interface Prompts {
   retake?(project: Project, frame: number, kind: 'preview' | 'clip'): Project;
   /** Asked after every change by the header, so it must be quick. */
   plan(project: Project): Plan;
+  changedBy(before: Project, after: Project): Changed;
   words(project: Project, what: Parameters<Make['words']>[0]): string;
 }
 
@@ -78,6 +82,7 @@ export const todoPrompts: Prompts = {
     clips: [],
     join: false,
   }),
+  changedBy: () => ({ pictures: [], previews: [], clips: [] }),
   words: () => '',
 };
 

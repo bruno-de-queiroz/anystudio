@@ -35,7 +35,7 @@ export function sameResolved(a: Resolved[], b: Resolved[]): boolean {
         const y = b[i]!;
         return (
           x.asset.id === y.asset.id && x.asset.n === y.asset.n && x.asset.t === y.asset.t && x.state === y.state &&
-          x.look === y.look && x.how === y.how && x.from === y.from &&
+          x.look === y.look && x.how === y.how &&
           x.tall === y.tall && x.wide === y.wide && x.kg === y.kg
         );
       }))

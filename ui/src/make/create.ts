@@ -3,7 +3,7 @@ import type { GenerateValues } from '../components/organisms';
 import { newId, type Id, type Project } from '../model';
 import { createStore, keepFilm, markOutdated, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
 import type { Make, ViewDraft } from '.';
-import type { ClipRequest, Prompts, Stage } from './tools';
+import type { Changed, ClipRequest, Prompts, Stage } from './tools';
 import { keepBefore, putView } from './views';
 
 export interface MakeDeps {
@@ -103,8 +103,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     await clip(await prompts.clip(film, frame, knobs), film.id, false);
   };
 
-  async function all(off: () => boolean, says: (text: string) => void) {
-    const plan = () => prompts.plan(store.get().project);
+  async function parts(off: () => boolean, says: (text: string) => void, plan: () => Changed) {
     const each = async (what: string, frames: number[], make: (frame: number) => Promise<void>) => {
       let done = 0;
       const tell = () => says(`${what} ${Math.min(done + 1, frames.length)} of ${frames.length}`);
@@ -122,6 +121,11 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     await each('Making preview', plan().previews, preview);
     if (off()) return;
     await each('Rendering clip', plan().clips, render);
+  }
+
+  async function all(off: () => boolean, says: (text: string) => void) {
+    const plan = () => prompts.plan(store.get().project);
+    await parts(off, says, plan);
     if (off() || !plan().join) return;
     says('Joining the film');
     const { id, project } = open();
@@ -134,6 +138,14 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   }
 
   const told = (work: () => Promise<void>) => work().catch(fail);
+
+  async function alone(work: (off: () => boolean, says: (text: string) => void) => Promise<void>) {
+    if (running.get().says !== undefined) return;
+    const off = since();
+    running.set({ says: '' });
+    await told(() => work(off, (says) => void (off() || running.set({ says }))));
+    if (!off()) running.set({ says: undefined });
+  }
 
   const make: Make = {
     picture: (frame, knobs) => told(() => picture(frame, knobs)),
@@ -151,13 +163,12 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       }),
     preview: (frame, knobs) => told(async () => (again(frame, 'preview'), preview(frame, knobs))),
     clip: (frame, knobs) => told(async () => (again(frame, 'clip'), render(frame, knobs))),
-    async run() {
-      if (running.get().says !== undefined) return;
-      const off = since();
-      running.set({ says: '' });
-      await told(() => all(off, (says) => void (off() || running.set({ says }))));
-      if (!off()) running.set({ says: undefined });
-    },
+    run: () => alone(all),
+    changedBy: (before) => prompts.changedBy(before, store.get().project),
+    again: (changed) =>
+      running.get().says === undefined
+        ? alone((off, says) => parts(off, says, () => changed))
+        : told(async () => { throw new Error('Something is being made already. Press Run when it is ready.'); }),
     async stop(uid) {
       if (uid !== undefined) return told(() => jobs.stop(uid));
       stops++;

@@ -223,7 +223,6 @@ type Loose = Record<string, any>;
 function forget(h: Holder, id: Id): Holder {
   const out: Loose = structuredClone(h);
   out.links = out.links.filter((l: { a: Id }) => l.a !== id);
-  if (out.skip) out.skip = out.skip.filter((x: Id) => x !== id);
   for (const map of [out.how, out.stage?.who, out.stage?.out, out.stage?.spots?.w, ...Object.values(out.with ?? {})])
     if (map) delete (map as Loose)[id];
   if (out.figs) out.figs = out.figs.filter((g: { n: string }) => g.n !== id);

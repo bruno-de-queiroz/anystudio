@@ -26,5 +26,4 @@ export interface Resolved extends Size {
   wear: string;
   how: string;
   views: View[];
-  from: Level;
 }

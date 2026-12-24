@@ -1,38 +1,34 @@
-import { assetById, chain, changeHolder, type Frame, type Holder, type Place, type Project } from './project';
+import { assetById, chain, changeHolder, type Frame, type FramePlace, type Holder, type Place, type Project } from './project';
 import type { Id, Link, Resolved } from './types';
 
+function resolved(p: Project, holder: Holder, link: Link): Resolved | undefined {
+  const asset = assetById(p, link.a);
+  if (!asset) return undefined;
+  const state = asset.states.find((s) => s.id === link.s) ?? asset.states[0]!;
+  return {
+    asset,
+    state,
+    look: state.look || asset.look || '',
+    wear: state.wear ?? '',
+    how: holder.how?.[asset.id] || link.how || asset.how || '',
+    views: state.views,
+    tall: state.tall ?? asset.tall,
+    wide: state.wide ?? asset.wide,
+    kg: state.kg ?? asset.kg,
+  };
+}
+
+/** What a frame shows. A scene or the film shows what its frames do, every asset once. */
 export function resolve(p: Project, at: Place): Resolved[] {
-  const levels = chain(p, at);
-  const here = levels[0]![1];
-  const seen = new Set<Id>();
-  const out: Resolved[] = [];
-  let background = false;
-  for (const [from, holder] of levels) {
-    for (const link of holder.links) {
-      const asset = assetById(p, link.a);
-      if (!asset || seen.has(link.a)) continue;
-      seen.add(link.a);
-      if (asset.t === 'Background') {
-        if (background) continue;
-        background = true;
-      }
-      const state = asset.states.find((s) => s.id === link.s) ?? asset.states[0]!;
-      out.push({
-        asset,
-        state,
-        look: state.look || asset.look || '',
-        wear: state.wear ?? '',
-        how: here.how?.[asset.id] || link.how || asset.how || '',
-        views: state.views,
-        tall: state.tall ?? asset.tall,
-        wide: state.wide ?? asset.wide,
-        kg: state.kg ?? asset.kg,
-        from,
-      });
+  const here = chain(p, at)[0]![1];
+  const frames = at.level === 'frame' ? [here] : p.frames.filter((f) => at.level === 'film' || f.sc === at.id);
+  const out = new Map<Id, Resolved>();
+  for (const frame of frames)
+    for (const link of frame.links) {
+      const r = out.has(link.a) ? undefined : resolved(p, frame, link);
+      if (r) out.set(link.a, r);
     }
-    for (const id of holder.skip ?? []) seen.add(id);
-  }
-  return out;
+  return [...out.values()];
 }
 
 function need(p: Project, assetId: Id, stateId?: Id) {
@@ -52,7 +48,7 @@ function withHow(h: Holder, assetId: Id, how: string | undefined): Holder {
   return out;
 }
 
-export function withLink(p: Project, at: Place, assetId: Id, stateId?: Id): Project {
+export function withLink(p: Project, at: FramePlace, assetId: Id, stateId?: Id): Project {
   const { asset, state } = need(p, assetId, stateId);
   return changeHolder(p, at, (h) => {
     const old = h.links.find((l) => l.a === assetId);
@@ -61,33 +57,29 @@ export function withLink(p: Project, at: Place, assetId: Id, stateId?: Id): Proj
     let links = old ? h.links.map((l) => (l === old ? link : l)) : [...h.links, link];
     if (asset.t === 'Background')
       links = links.filter((l) => l === link || assetById(p, l.a)?.t !== 'Background');
-    const out = withHow({ ...h, links }, assetId, undefined);
-    if (out.skip) out.skip = out.skip.filter((id) => id !== assetId);
-    return out;
+    return withHow({ ...h, links }, assetId, undefined);
   });
 }
 
-export function link(p: Project, at: Place, assetId: Id, stateId?: Id): Project {
+export function link(p: Project, at: FramePlace, assetId: Id, stateId?: Id): Project {
   const now = resolve(p, at).find((r) => r.asset.id === assetId);
   return withLink(p, at, assetId, stateId ?? now?.state.id);
 }
 
-export function unlink(p: Project, at: Place, assetId: Id): Project {
+export function unlink(p: Project, at: FramePlace, assetId: Id): Project {
   const own = chain(p, at)[0]![1].links.find((l) => l.a === assetId);
-  if (own)
-    return changeHolder(p, at, (h) => {
-      const out = { ...h, links: h.links.filter((l) => l.a !== assetId) };
-      return own.how ? withHow(out, assetId, own.how) : out;
-    });
-  if (!resolve(p, at).some((r) => r.asset.id === assetId)) return p;
-  return changeHolder(p, at, (h) => ({ ...h, skip: [...(h.skip ?? []), assetId] }));
+  if (!own) return p;
+  return changeHolder(p, at, (h) => {
+    const out = { ...h, links: h.links.filter((l) => l.a !== assetId) };
+    return own.how ? withHow(out, assetId, own.how) : out;
+  });
 }
 
-export function setState(p: Project, at: Place, assetId: Id, stateId: Id): Project {
+export function setState(p: Project, at: FramePlace, assetId: Id, stateId: Id): Project {
   return withLink(p, at, assetId, stateId);
 }
 
-export function setHow(p: Project, at: Place, assetId: Id, how: string): Project {
+export function setHow(p: Project, at: FramePlace, assetId: Id, how: string): Project {
   return changeHolder(p, at, (h) => {
     const own = h.links.find((l) => l.a === assetId);
     if (!own) return withHow(h, assetId, how);

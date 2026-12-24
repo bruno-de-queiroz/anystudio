@@ -8,13 +8,13 @@ const project = (): Project => ({
   v: 2,
   film: { links: [] },
   scenes: [
-    { id: 1, links: [{ a: 'flat', s: 'day' }], plan },
-    { id: 2, links: [{ a: 'flat', s: 'day' }] },
+    { id: 1, links: [], plan },
+    { id: 2, links: [] },
     { id: 3, links: [] },
   ],
   frames: [
-    { id: 10, sc: 1, links: [] },
-    { id: 11, sc: 2, links: [] },
+    { id: 10, sc: 1, links: [{ a: 'flat', s: 'day' }] },
+    { id: 11, sc: 2, links: [{ a: 'flat', s: 'day' }] },
   ],
   assets: [{ id: 'flat', t: 'Background', n: 'Flat', states: [{ id: 'day', n: 'Day', views: [] }] }],
   nextId: 20,

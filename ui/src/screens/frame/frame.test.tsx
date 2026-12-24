@@ -109,10 +109,10 @@ describe('frame screen', () => {
     expect(frame().ask).toBe('Mara sits by the window and looks at the lamp.');
   });
 
-  it('shows the references with where they come from', () => {
+  it('shows everything it uses, also what an earlier film had on the scene or the film', () => {
     expect(section('Character').textContent).toContain('Mara');
-    expect(section('Background').textContent).toContain('From scene');
-    expect(section('Style').textContent).toContain('From film');
+    expect(section('Background').textContent).toContain('Flat');
+    expect(section('Style').textContent).toContain('Ink');
   });
 
   it('adds an asset in a chosen state', async () => {
@@ -123,9 +123,9 @@ describe('frame screen', () => {
     expect(frame().links).toContainEqual({ a: 'mara', s: 'old' });
   });
 
-  it('leaves out what is inherited and keeps the note of the frame', async () => {
+  it('takes an asset out and keeps the note of another', async () => {
     await click('[aria-label="Take Ink out of this frame"]');
-    expect(frame().skip).toEqual(['ink']);
+    expect(frame().links.map((l) => l.a)).not.toContain('ink');
     await click('[data-how="mara"]');
     await type(q('textarea[aria-label^="How to use Mara"]'), 'only the face');
     expect(q('[data-how="mara"]').dataset.noted).toBe('');

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, Profiler } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LinkedAssets, NotesPanel } from '../../components/organisms';
+import { MakeProvider, type Make } from '../../make';
 import { fakeBackend } from '../../state/fake';
-import { Providers, useFilmActions, useFilmStore, type FilmActions } from '../../state';
+import { Providers, useFilmActions, useFilmStore, useOverlay, type Dialog, type FilmActions } from '../../state';
+import type { Confirm } from '../../shell/Dialogs';
 import { FilmScreen } from './index';
 import { DEMO_FILM } from './sample';
 
@@ -12,11 +14,17 @@ const FILM = 'one';
 let root: Root;
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
+let dialogs: Dialog[] = [];
+const none = { pictures: [], previews: [], clips: [] };
+const changedBy = vi.fn<Make['changedBy']>(() => none);
+const again = vi.fn(async () => {});
+const make = { changedBy, again } as unknown as Make;
 
 /* oxlint-disable react/globals */
 function Hands() {
   film = useFilmActions();
   store = useFilmStore();
+  dialogs = useOverlay((s) => s.dialogs);
   return null;
 }
 /* oxlint-enable react/globals */
@@ -44,8 +52,10 @@ beforeEach(async () => {
   act(() =>
     root.render(
       <Providers backend={fakeBackend({ [FILM]: DEMO_FILM() })} finish={() => undefined}>
-        <Hands />
-        <FilmScreen />
+        <MakeProvider value={make}>
+          <Hands />
+          <FilmScreen />
+        </MakeProvider>
       </Providers>,
     ),
   );
@@ -57,7 +67,35 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+const leave = (key: string) => act(() => void document.querySelector(`textarea[data-n="${key}"]`)!.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+
 describe('the whole film', () => {
+  it('asks once when a changed note is left, and only when something was made with it', () => {
+    changedBy.mockReturnValue({ pictures: [{ frame: 1, knobs: {} as never }], previews: [], clips: [1, 3] });
+    typeNote('story', 'A nurse');
+    typeNote('story', 'A nurse finds a letter');
+    expect(dialogs).toEqual([]);
+    leave('story');
+    const question = dialogs[0]!.props as Confirm;
+    expect(question.lines).toEqual(['Out of date now: 1 picture, 2 clips.']);
+    expect((changedBy.mock.lastCall![0].film.director as { story: string }).story).toBe('A nurse finds a letter in the lamp.');
+    question.run();
+    expect(again).toHaveBeenCalledWith(changedBy.mock.results.at(-1)!.value);
+    leave('story');
+    expect(dialogs).toHaveLength(1);
+    changedBy.mockReturnValue(none);
+    typeNote('tone', 'Loud');
+    leave('tone');
+    expect(dialogs).toHaveLength(1);
+  });
+
+  it('shows what the frames use, and nothing can be added, taken out or noted here', () => {
+    const list = document.querySelector('[data-type="Character"]')!;
+    expect(list.textContent).toContain('Mara');
+    expect(list.querySelector('[aria-label^="Add to"], [aria-label^="Take"], [data-how], [role=combobox]')).toBeNull();
+    expect(document.querySelector('[data-type="Sound"]')).toBeNull();
+  });
+
   it('a note is written to the film as one step, and is read back', () => {
     typeNote('story', 'A nurse finds a letter');
     expect((store.get().project.film.director as { story: string }).story).toBe('A nurse finds a letter');

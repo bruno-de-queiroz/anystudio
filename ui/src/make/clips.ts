@@ -27,7 +27,7 @@ import type { Project } from '../model';
 import { formatSize } from '../model/formats';
 import { isOutdated } from '../state/selectors';
 import type { ClipInfo } from '../screens/frame/more';
-import type { Plan, Prompts } from './tools';
+import type { Changed, Plan, Prompts } from './tools';
 
 export const asClips = (p: Project): ClipProject => {
   const film = p.film as Partial<ClipProject['film']>;
@@ -94,6 +94,23 @@ function planNow(project: Project): Plan {
   };
 }
 
+/** What a change made out of date: pictures that are there, and clips and previews that were rendered before it. */
+function changedBy(before: Project, after: Project): Changed {
+  const [was, now] = [asClips(before), asClips(after)];
+  const pictures = planNow(after).pictures.filter(({ frame }) => {
+    const f = after.frames.find((x) => x.id === frame)!;
+    return f.img && signatureOf(before, f) !== signatureOf(after, f);
+  });
+  const painted = new Set(pictures.map((x) => x.frame));
+  const earlier = clipsOf(was);
+  const clips = clipsOf(now).filter((c, i) => rendered(was, earlier[i]!) && (!rendered(now, c) || c.some((f) => painted.has(f.id))));
+  const inClips = new Set(clips.filter((c) => c.length === 1).map((c) => c[0]!.id));
+  const previews = now.frames.filter(
+    (f, i) => !inClips.has(f.id) && previewFileOf(was, was.frames[i]!) && (!previewFileOf(now, f) || painted.has(f.id)),
+  );
+  return { pictures, previews: previews.map((f) => f.id), clips: clips.map((c) => c[0]!.id) };
+}
+
 const planned = new WeakMap<Project, Plan>();
 
 function plan(project: Project): Plan {
@@ -115,7 +132,7 @@ const chosen = <T extends object>(body: T, knobs?: GenerateValues) => {
   return { ...body, ...(knobs && !knobs.faces && { faces: [] }), ...(loras && { loras }) };
 };
 
-export const clipPrompts: Pick<Prompts, 'preview' | 'clip' | 'film' | 'plan' | 'retake'> = {
+export const clipPrompts: Pick<Prompts, 'preview' | 'clip' | 'film' | 'plan' | 'changedBy' | 'retake'> = {
   preview({ project }, frame, knobs) {
     const p = asClips(project);
     const { f } = frameAndClip(p, frame);
@@ -128,5 +145,6 @@ export const clipPrompts: Pick<Prompts, 'preview' | 'clip' | 'film' | 'plan' | '
   },
   film: filmRequest,
   plan,
+  changedBy,
   retake,
 };

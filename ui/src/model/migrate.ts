@@ -1,6 +1,6 @@
 import type { OldAsset, OldView, OldWords } from './old';
-import { assetById, type Frame, type Holder, type Project, type Scene } from './project';
-import { resolve, withLink } from './links';
+import { assetById, chain, type Frame, type Holder, type Project, type Scene } from './project';
+import { withLink } from './links';
 import type { Asset, Id, Link, State, Version, View } from './types';
 import { wearOf, words } from './words';
 
@@ -12,7 +12,9 @@ const PICKS_VIEW = ['Character', 'Prop'];
 const defined = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-export function migrate(input: unknown): Project {
+export const migrate = (input: unknown): Project => assetsOnFrames(toFormat2(input));
+
+function toFormat2(input: unknown): Project {
   const data = input as Loose;
   if (data.v === 2) return data as Project;
   const d = structuredClone(data);
@@ -189,6 +191,43 @@ function toHolder(h: Loose, byName: Map<string, Asset>, setFirst = false): Holde
   return { ...h, links: linked };
 }
 
+/** Earlier films linked assets to a scene or the whole film too, and a frame could skip them. */
+function shownIn(p: Project, frame: number): Link[] {
+  const levels = chain(p, { level: 'frame', id: frame });
+  const how = levels[0]![1].how;
+  const seen = new Set<Id>();
+  const out: Link[] = [];
+  let background = false;
+  for (const [, holder] of levels) {
+    for (const link of holder.links) {
+      const asset = assetById(p, link.a);
+      if (!asset || seen.has(link.a)) continue;
+      seen.add(link.a);
+      if (asset.t === 'Background') {
+        if (background) continue;
+        background = true;
+      }
+      const note = how?.[link.a] || link.how;
+      out.push({ ...link, ...(note && { how: note }) });
+    }
+    for (const id of (holder.skip as Id[] | undefined) ?? []) seen.add(id);
+  }
+  return out;
+}
+
+const emptied = <T extends Holder>(h: T): T => (h.links.length ? { ...h, links: [] } : h);
+
+function assetsOnFrames(p: Project): Project {
+  if (![p.film, ...p.scenes].some((h) => h.links.length) && !p.frames.some((f) => f.skip)) return p;
+  const frames = p.frames.map((f) => {
+    const { skip: _skip, how, ...rest } = f;
+    const links = shownIn(p, f.id);
+    const notes = Object.entries(how ?? {}).filter(([id]) => !links.some((l) => l.a === id));
+    return { ...rest, links, ...(notes.length && { how: Object.fromEntries(notes) }) } as Frame;
+  });
+  return { ...p, film: emptied(p.film), scenes: p.scenes.map(emptied), frames };
+}
+
 function pickStates(p: Project, frameId: number, byName: Map<string, Asset>): Project {
   const frame = p.frames.find((f) => f.id === frameId)!;
   const vw = frame.vw as Record<string, string> | undefined;
@@ -200,7 +239,7 @@ function pickStates(p: Project, frameId: number, byName: Map<string, Asset>): Pr
     const state = asset.states.slice(1).find((s) => s.views.some((v) => v.i === file));
     const at = { level: 'frame', id: frameId } as const;
     // only for what the frame shows: a leftover choice must not put somebody into it
-    if (state && resolve(out, at).some((r) => r.asset.id === assetById(out, asset.id)!.id))
+    if (state && shownIn(out, frameId).some((l) => l.a === asset.id))
       out = withLink(out, at, asset.id, state.id);
   }
   return out;

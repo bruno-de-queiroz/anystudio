@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { memo, useState, type ReactNode } from 'react';
 import type { DataProps } from '../atoms';
-import { holderOf, type AssetType, type Place, type Project, type Resolved } from '../../model';
+import { holderOf, type AssetType, type FramePlace, type Place, type Resolved } from '../../model';
 import { changedSince, resolvedAt, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
 import { AssetPicker } from './AssetPicker';
 import { ReferenceList } from './ReferenceList';
@@ -13,19 +13,11 @@ const KINDS: [AssetType, string][] = [
 ];
 const NOTED: AssetType[] = ['Character', 'Background', 'Prop', 'Light', 'Style'];
 const NEW: AssetType[] = ['Character', 'Background', 'Prop'];
-const NAMES: Record<Place['level'], string> = { film: 'Film', scene: 'Scene', frame: 'Frame' };
 
 export interface LinkedAssetsProps extends DataProps {
   at: Place;
   before?: (type: AssetType) => ReactNode;
   className?: string;
-}
-
-function parentOf(p: Project, at: Place): Place | undefined {
-  if (at.level === 'film') return undefined;
-  if (at.level === 'scene') return { level: 'film' };
-  const sc = p.frames.find((f) => f.id === at.id)?.sc;
-  return sc === undefined ? undefined : { level: 'scene', id: sc };
 }
 
 const tile = (r: Pick<Resolved, 'asset' | 'views'>, src: (i: string | undefined) => string): TileInfo => ({
@@ -63,54 +55,50 @@ const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetT
     void router.navigate(state ? { to: '/asset/$asset/$state', params: { asset, state } } : { to: '/asset/$asset', params: { asset } });
   };
   const refs = useResolved(at).filter((r) => r.asset.t === type);
+  const frame = at.level === 'frame' ? at : undefined;
   const own = useFilm((s) => {
     const h = holderOf(s.project, at);
     return Object.fromEntries(refs.map((r) => [r.asset.id, h?.links.find((l) => l.a === r.asset.id)?.how ?? h?.how?.[r.asset.id] ?? '']));
   }, shallow);
-  const changed = useFilm((s) => (at.level === 'frame' ? refs.filter((r) => changedSince(s.project, at.id, r)).map((r) => r.asset.id) : []), shallow);
+  const changed = useFilm((s) => (frame ? refs.filter((r) => changedSince(s.project, frame.id, r)).map((r) => r.asset.id) : []), shallow);
   const [adding, setAdding] = useState(false);
-  if (type === 'Other' && !refs.length) return null;
+  if ((!frame || type === 'Other') && !refs.length) return null;
   const hows = NOTED.includes(type);
 
   const items: Reference[] = refs.map((r) => ({
     ...tile(r, src),
-    notes: [...(r.from === at.level ? [] : [`From ${NAMES[r.from].toLowerCase()}`]), ...(r.views.length > 1 ? [`${r.views.length} views`] : [])],
+    notes: r.views.length > 1 ? [`${r.views.length} views`] : [],
     warning: changed.includes(r.asset.id) ? `${r.asset.n} has changed. The picture of this frame still shows the former version. Generate it again to use the new one.` : undefined,
     states: r.asset.states,
     stateId: r.state.id,
     how: own[r.asset.id],
     hint: own[r.asset.id] ? '' : r.how,
-    fixed: r.from !== at.level && (at.level !== 'frame' || type === 'Background'),
   }));
   return (
     <ReferenceList
       title={title}
       items={items}
-      adding={adding}
-      onToggleAdd={() => setAdding((a) => !a)}
-      picker={<Picker at={at} type={type} done={() => setAdding(false)} />}
-      place={at.level}
       onOpen={(a) => show(a, refs.find((r) => r.asset.id === a)?.state.id)}
-      onRemove={(a) => film.unlink(at, a)}
-      onState={(a, s) => film.setState(at, a, s)}
-      onHow={hows ? (a, how) => film.setHow(at, a, how, { merge: `how:${at.level}:${a}` }) : undefined}
+      {...(frame && {
+        adding,
+        onToggleAdd: () => setAdding((a) => !a),
+        picker: <Picker at={frame} type={type} done={() => setAdding(false)} />,
+        onRemove: (a: string) => film.unlink(frame, a),
+        onState: (a: string, s: string) => film.setState(frame, a, s),
+        onHow: hows ? (a: string, how: string) => film.setHow(frame, a, how, { merge: `how:frame:${a}` }) : undefined,
+      })}
       data-type={type}
     />
   );
 });
 
-function Picker({ at, type, done }: { at: Place; type: AssetType; done: () => void }) {
+function Picker({ at, type, done }: { at: FramePlace; type: AssetType; done: () => void }) {
   const more = useAssetMore();
   const src = useFileSrc();
   const film = useFilmActions();
   const assets = useFilm((s) => {
     const used = new Set(resolvedAt(s.project, at).map((r) => r.asset.id));
     return s.project.assets.filter((a) => a.t === type && !used.has(a.id));
-  }, shallow);
-  const above = useFilm((s) => {
-    const parent = parentOf(s.project, at);
-    if (!parent) return {};
-    return Object.fromEntries(resolvedAt(s.project, parent).map((r) => [r.asset.id, NAMES[r.from].toLowerCase()]));
   }, shallow);
   const [picked, setPicked] = useState<string | null>(null);
   const asset = assets.find((a) => a.id === picked);
@@ -132,7 +120,7 @@ function Picker({ at, type, done }: { at: Place; type: AssetType; done: () => vo
     );
   return (
     <AssetPicker
-      assets={assets.map((a) => ({ ...tile({ asset: a, views: a.states[0]!.views }, src), ...(above[a.id] && { notes: [`From ${above[a.id]}`] }) }))}
+      assets={assets.map((a) => tile({ asset: a, views: a.states[0]!.views }, src))}
       onPick={(a) => (assets.find((x) => x.id === a)!.states.length > 1 ? setPicked(a) : add(a))}
       actions={extra}
     />

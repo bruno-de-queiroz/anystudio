@@ -2,12 +2,12 @@ import type { FrameInput } from './types';
 
 const sentences = (text: string): string[] => text.split(/(?<=[.!?\n])\s+/);
 
-export function sideOf(f: Pick<FrameInput, 'ask' | 'ownCharacters' | 'free' | 'cam'>, name: string, turn?: number): 'front' | 'side' | 'back' {
+export function sideOf(f: Pick<FrameInput, 'ask' | 'characters' | 'free' | 'cam'>, name: string, turn?: number): 'front' | 'side' | 'back' {
   const has = (x: string, n: string) => x.toLowerCase().includes(n.toLowerCase());
   const said = sentences(f.ask || '');
-  const mine = (f.ownCharacters.length < 2
+  const mine = (f.characters.length < 2
     ? said
-    : said.filter((x) => has(x, name) && !f.ownCharacters.some((n) => n !== name && has(x, n)))
+    : said.filter((x) => has(x, name) && !f.characters.some((n) => n !== name && has(x, n)))
   ).join(' ');
   if (turn === undefined || f.free) {
     if (/\b(from behind|from the back|back view|facing away|backs? (is |are )?(turned )?(to|toward|towards) (the camera|us|the viewer))\b/i.test(mine)) return 'back';

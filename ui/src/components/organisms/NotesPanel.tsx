@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Tabs, type DataProps, type Tab } from '../atoms';
 import { ROLES, type Place, type RoleId } from '../../model';
 import { useSelection, useSelectionActions } from '../../state';
-import { NoteFields } from './NoteFields';
+import { NoteFields, type NoteChanged } from './NoteFields';
 
 export interface NotesPanelProps extends DataProps {
   at: Place;
@@ -13,10 +13,11 @@ export interface NotesPanelProps extends DataProps {
   footer?: ReactNode;
   tab?: string;
   onTab?: (tab: string) => void;
+  onChanged?: NoteChanged;
   className?: string;
 }
 
-export function NotesPanel({ at, label, extra, director, preview, footer, tab, onTab, className, ...rest }: NotesPanelProps) {
+export function NotesPanel({ at, label, extra, director, preview, footer, tab, onTab, onChanged, className, ...rest }: NotesPanelProps) {
   const isRole = (id: string): id is RoleId => id in ROLES;
   const last = useSelection((s) => s.role ?? 'director');
   const { setRole } = useSelectionActions();
@@ -41,7 +42,7 @@ export function NotesPanel({ at, label, extra, director, preview, footer, tab, o
         ]}
       />
       {preview?.(open)}
-      {role === 'director' && director ? director : role ? <NoteFields at={at} role={role} /> : extra?.content[open]}
+      {role === 'director' && director ? director : role ? <NoteFields at={at} role={role} onChanged={onChanged} /> : extra?.content[open]}
       {footer}
     </section>
   );

@@ -1,5 +1,5 @@
 import * as model from '../model';
-import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
+import type { AssetFields, Frame, FramePlace, Id, Project, StateFields, View } from '../model';
 import type { Curve } from '../lib/flow';
 import type { Backend } from './backend';
 import * as edits from './edits';
@@ -103,10 +103,10 @@ export function createFilm(backend: Backend) {
     editView: (asset: Id, state: Id, view: Id, fields: Partial<Omit<View, 'id'>>, o?: ChangeOptions) =>
       change('Edit view', (p) => edits.editView(p, asset, state, view, fields), o),
 
-    link: (at: Place, asset: Id, state?: Id) => change('Add reference', (p) => model.link(p, at, asset, state)),
-    unlink: (at: Place, asset: Id) => change('Remove reference', (p) => model.unlink(p, at, asset)),
-    setState: (at: Place, asset: Id, state: Id) => change('Change state', (p) => model.setState(p, at, asset, state)),
-    setHow: (at: Place, asset: Id, how: string, o?: ChangeOptions) =>
+    link: (at: FramePlace, asset: Id, state?: Id) => change('Add reference', (p) => model.link(p, at, asset, state)),
+    unlink: (at: FramePlace, asset: Id) => change('Remove reference', (p) => model.unlink(p, at, asset)),
+    setState: (at: FramePlace, asset: Id, state: Id) => change('Change state', (p) => model.setState(p, at, asset, state)),
+    setHow: (at: FramePlace, asset: Id, how: string, o?: ChangeOptions) =>
       change('Edit note', (p) => model.setHow(p, at, asset, how), o),
 
     moveFrame: (id: number, to: number, scene?: number) =>

@@ -12,6 +12,7 @@ import { lastFilm } from './Header';
 export interface Confirm {
   title: string;
   action: string;
+  cancel?: string;
   danger?: boolean;
   lines?: string[];
   run: () => unknown;
@@ -32,7 +33,7 @@ function Question({ question, onClose }: { question: Confirm; onClose: () => voi
     }
   }
   return (
-    <ConfirmDialog open title={question.title} action={question.action} danger={question.danger} onConfirm={yes} onCancel={onClose} error={error} data-dialog="confirm">
+    <ConfirmDialog open title={question.title} action={question.action} cancel={question.cancel} danger={question.danger} onConfirm={yes} onCancel={onClose} error={error} data-dialog="confirm">
       {question.lines?.map((line) => <p key={line}>{line}</p>)}
     </ConfirmDialog>
   );

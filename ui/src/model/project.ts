@@ -8,7 +8,8 @@ export type Scene = z.infer<typeof sceneSchema>;
 export type Frame = z.infer<typeof frameSchema>;
 export type Project = z.infer<typeof projectSchema>;
 
-export type Place = { level: 'film' } | { level: 'scene' | 'frame'; id: number };
+export type FramePlace = { level: 'frame'; id: number };
+export type Place = { level: 'film' } | { level: 'scene'; id: number } | FramePlace;
 
 export const assetById = (p: Project, id: Id): Asset | undefined => p.assets.find((a) => a.id === id);
 

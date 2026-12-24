@@ -51,13 +51,14 @@ describe('migrate', () => {
     const p = run();
     const id = (n: string) => p.assets.find((a) => a.n === n)!.id;
     const [one, two] = p.frames as any[];
-    expect(p.film.links.map((l) => l.a)).toEqual([id('Ink')]);
+    expect([p.film, ...p.scenes].flatMap((h) => h.links)).toEqual([]);
     expect(p.film.refs).toBeUndefined();
-    expect(p.scenes[0]!.links.map((l) => l.a)).toEqual([id('Flat'), id('Lamp')]);
+    expect(p.frames.map((f) => f.links.map((l) => l.a))).toEqual([[id('Mara'), id('Flat'), id('Lamp')], [id('Mara'), id('Yard'), id('Ink')]]);
     expect(p.scenes[0]!.refs).toEqual(['map:1']);
     expect((p.scenes[0] as any).d.art.set).toBeUndefined();
-    expect(one.skip).toEqual([id('Ink')]);
-    expect(one.how).toEqual({ [id('Lamp')]: 'switched on', 'frame:2': 'same light' });
+    expect(one.skip).toBeUndefined();
+    expect(one.links[2].how).toBe('switched on');
+    expect(one.how).toEqual({ 'frame:2': 'same light' });
     expect(one.links[0]).toMatchObject({ a: id('Mara'), how: 'only the face' });
     expect(one.with['frames/1.png']).toEqual({ [id('Mara')]: 'mara/old.png' });
     expect(one.figs.map((g: any) => g.n)).toEqual([id('Mara'), 'Stranger']);
@@ -71,10 +72,10 @@ describe('migrate', () => {
     const p = run();
     expect((p.frames[0] as any).vw).toBeUndefined();
     const shown = resolve(p, { level: 'frame', id: 1 });
-    expect(shown.map((r) => [r.asset.n, r.state.n, r.from])).toEqual([
-      ['Mara', 'Red dress', 'frame'],
-      ['Flat', 'Default', 'scene'],
-      ['Lamp', 'Default', 'scene'],
+    expect(shown.map((r) => [r.asset.n, r.state.n])).toEqual([
+      ['Mara', 'Red dress'],
+      ['Flat', 'Default'],
+      ['Lamp', 'Default'],
     ]);
   });
 
@@ -83,6 +84,22 @@ describe('migrate', () => {
     (old.frames[1] as any).vw = { Lamp: 'lamp/side.png', Mara: 'mara/red.png' };
     old.frames[1]!.refs = [];
     expect(resolve(migrate(old), { level: 'frame', id: 2 }).map((r) => r.asset.n)).toEqual(['Yard', 'Ink']);
+  });
+
+  test('a film of format 2 with assets on the film and a scene moves them into its frames', () => {
+    const p = run();
+    const id = (n: string) => p.assets.find((a) => a.n === n)!.id;
+    const at = (n: string) => ({ a: id(n), s: p.assets.find((a) => a.n === n)!.states[0]!.id });
+    const old = {
+      ...p,
+      film: { ...p.film, links: [{ ...at('Mara'), how: 'as she is' }, at('Ink')] },
+      scenes: [{ ...p.scenes[0]!, links: [at('Flat')] }, p.scenes[1]!],
+      frames: [{ ...p.frames[0]!, links: [], skip: [id('Ink')] }, { ...p.frames[1]!, links: [at('Yard')] }],
+    };
+    const out = migrate(old);
+    expect(out.frames.map((f) => f.links)).toEqual([[at('Flat'), { ...at('Mara'), how: 'as she is' }], [at('Yard'), { ...at('Mara'), how: 'as she is' }, at('Ink')]]);
+    expect([out.film, ...out.scenes].flatMap((h) => h.links)).toEqual([]);
+    expect(migrate(out)).toBe(out);
   });
 
   test('an empty film works', () => {

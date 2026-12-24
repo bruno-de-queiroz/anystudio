@@ -88,7 +88,9 @@ function FakeMake({ children, wait }: { children: ReactNode; wait?: () => Promis
       place: no,
       preview: no,
       clip: no,
-      run: no,
+      changedBy: () => ({ pictures: [], previews: [], clips: [] }),
+  again: async () => {},
+  run: no,
       stop: no,
       words: () => '',
       views: async (asset, state) => {
