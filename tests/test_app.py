@@ -735,6 +735,7 @@ def test_clothes_belong_to_one_view(studio, comfy):
     assert row.locator("option:checked").inner_text() == "Character sheet"
     row.locator("select").select_option(label="At night")
     night = page.evaluate("ast('Mara').vs[0].i")
+    assert page.evaluate("[ast('Mara').vs[0].multi, !!refs('frame', 1).find(a => a.k == 'Mara').one]") == ["body", False], "a turntable is a sheet for the frame as well"
     assert page.evaluate("[frames[0].vw.Mara, refs('frame', 1).find(a => a.k == 'Mara').i, refs('frame', 1).find(a => a.k == 'Mara').wear, refs('frame', 2).find(a => a.k == 'Mara').wear]") == [night, night, "Blue pyjamas", "Grey coat"]
     assert night in str(page.evaluate("clipReq([frames[0]]).refs")) and "characters/mara/sheet.png" not in str(page.evaluate("clipReq([frames[0]]).refs"))
     both = page.evaluate("clipReq([frames[0], frames[1]]).prompt")
@@ -994,8 +995,48 @@ def test_the_seed_of_an_asset_can_be_seen_and_changed(studio, comfy):
     assert page.input_value("[data-cseed]") != "77"
 
 
+def test_a_new_character_is_a_turntable_or_one_picture(studio, comfy):
+    page = posing_page(studio)
+    page.evaluate("newThing('Character', () => dlg.close())")
+    turn = page.locator("[data-cturn]")
+    assert turn.input_value() == "body" and turn.locator("option").all_inner_texts() == ["Single", "Turntable"]
+    assert not page.locator("[data-ck=how]").count(), "nothing to say yet about how frames use somebody new"
+    for name, kind in (("Ivo", "Turntable"), ("Eva", "Single")):
+        page.evaluate("newThing('Character', n => view(n))")
+        page.fill("[data-ck=n]", name)
+        page.fill("[data-ck=look]", "Old and grey")
+        if kind == "Single":
+            page.evaluate("C.pics = [{i: 'props/lamp.png', use: ''}]; charPage()")
+        turn.select_option(label=kind)
+        page.click("[data-a=sheetC]")
+        page.wait_for_function("C?.sheet && !C.busy")
+        text = comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
+        assert ("Six full-body views in one row" in text) == (kind == "Turntable") and ("seen one time, from the front" in text) == (kind == "Single"), text
+        page.click("[data-a=saveC]")
+        page.wait_for_function("n => assets.some(a => a.n == n)", arg=name)
+        assert page.evaluate("n => !!ast(n).one", name) == (kind == "Single")
+        # opened again it is still the same kind
+        page.click("[data-a=editA]")
+        assert turn.input_value() == ("body" if kind == "Turntable" else "")
+        page.click("#dlg [data-a=backC], #dlg [title=Back]")
+    # one picture can become a sheet, and Undo brings it back
+    page.click("[data-a=editA]")
+    turn.select_option(label="Turntable")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("!C.busy && !jobs.length")
+    page.click("[data-a=saveC]")
+    page.wait_for_function("!ast('Eva').one")
+    page.click("[data-a=undoS]")
+    assert page.evaluate("ast('Eva').one")
+
+
 def test_the_columns_scroll_and_the_windows_do_not(studio):
     page = posing_page(studio)
+    page.evaluate("newView('Mara')")
+    edge = lambda q: (lambda b: (b["x"], b["x"] + b["width"]))(page.locator(q).first.bounding_box())
+    see, field, last = (edge(q) for q in (".edt .vb", ".cols3 [data-ck=vn]", ".mkr [data-pm]"))
+    assert abs(see[0] - field[0]) < 1 and abs(see[1] - last[1]) < 1, "in line with the picture"
+    assert all(page.evaluate("n => {const e = document.querySelector(`.cols3>div:nth-child(${n})`), s = getComputedStyle(e), clip = document.querySelector('.asv.edt').getBoundingClientRect(), b = e.getBoundingClientRect(); return parseFloat(s.paddingLeft) >= 4 && parseFloat(s.paddingRight) >= 14 && b.left >= clip.left && b.right <= clip.right}", n) for n in (1, 2, 3)), "room for the outline and the scrollbar"
     page.set_viewport_size({"width": 1300, "height": 620})
     rolls = "q => {const e = document.querySelector(q); e.scrollTop = 40; return e.scrollTop}"
     page.evaluate("view('Mara')")
@@ -1025,8 +1066,8 @@ def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
         page.click("[data-a=saveC]")
         page.wait_for_function("n => ast('Mara').vs?.some(v => v.n == n)", arg=name)
     assert page.evaluate("ast('Mara').vs.map(v => v.multi)") == ["face", "body"]
-    # a frame shows one person, so a sheet is never the view of a frame, and it stays a sheet when it is edited
-    assert page.locator("select[data-fv]").count() == 0
+    # a frame can use the turntable, which is a sheet like the first one, but not the portraits. A sheet stays one when it is edited
+    assert page.locator("select[data-fv]").first.locator("option").all_inner_texts()[1:] == ["All angles"]
     assert page.evaluate("fitView(fi(1), ast('Mara')).i") == "characters/mara/sheet.png"
     page.evaluate("newView('Mara', 1)")
     page.fill("[data-ck=wear]", "Yellow raincoat")
@@ -1374,7 +1415,7 @@ def test_a_turntable_is_a_place_of_the_camera(studio, comfy):
     page = posing_page(studio)
     page.evaluate("newView('Mara')")
     turn, tab = page.locator("[data-cturn]"), page.locator("[data-a=eyeTab][data-t=cam]")
-    assert turn.input_value() == "" and page.locator(".mkr [data-cturn] + label:has([data-creal])").count(), "above Lifelike"
+    assert turn.input_value() == "body" and page.input_value("[data-ck=vn]") == "All angles" and page.locator(".mkr [data-cturn] + label:has([data-creal])").count(), "above Lifelike"
     assert turn.locator("option").all_inner_texts() == ["Single", "Turntable", "Grid"]
     tab.click()
     page.evaluate("C.eye.stage.who['@me'].ps = 'run'")

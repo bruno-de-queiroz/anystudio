@@ -312,7 +312,7 @@ async function stagePic(f,hold){await ready(f);const a=staged(f),{width:W,height
  const other=pmOf()!='qwen',say=blendText(f,C,other),looks=[];if(say&&other)for(const q of blendWho(C))looks.push(await file(oneOf(f,q)));
  return send2({people,blend:say?{prompt:say,images:looks}:null})}
 /* The camera of a character that is being made or edited: a plain studio with one person in it, who is posed like in a frame. A sheet shows the pose from six sides */
-const isSix=c=>!!c.multi||!c.view,ME='@me',tallMe=c=>c.cm>0?c.cm/100:tallOf(c.view?ast(c.view):c),
+const isSix=c=>!!turnOf(c),ME='@me',tallMe=c=>c.cm>0?c.cm/100:tallOf(c.view?ast(c.view):c),
  sameTall=f=>{const p=f.stage.who[ME];p.h=f.tall();return f.me},meKey=o=>JSON.stringify([o.cam,{...o.who,h:0}]),meNow=c=>({cam:{...c.eye.cam},who:structuredClone(c.eye.stage.who[ME])}),
  START={'The back':{t:180},'The side':{t:-90},Sitting:{ps:'sit'}};
 function studio(c){const h=tallMe(c),old=c.made?.eye?.who&&c.made.eye,many=c.multi=='face',near=c.view&&(c.vn=='The face'||many),home={...cam(0,near?0:3),lens:near?85:35,dist:+(h*(many?1.55:near?1.2:2.12)).toFixed(2),ty:+(h*(many?.89:near?.92:.5)).toFixed(2),tx:0,tz:0};
@@ -321,11 +321,12 @@ function studio(c){const h=tallMe(c),old=c.made?.eye?.who&&c.made.eye,many=c.mul
 const meBase=c=>{const p={x:0,z:0,y:0,t:0,h:0,ps:'stand',...c.view&&START[c.vn]};return meKey({cam:c.eye.home,who:p})},meMoved=c=>!!c.eye?.me&&meKey(meNow(c))!=(c.made?.eye?.who?meKey(c.made.eye):meBase(c)),meOn=c=>!!c.eye?.me&&(c.tab=='cam'||!!c.eye.on||meKey(meNow(c))!=meBase(c));
 /* One picture, a turntable or a grid. Turntable: the person turns, six views of the whole body. Grid: eight portraits, the last two with the chin up and down */
 const SIDES={body:[0,40,90,180,-90,-40],face:[0,40,90,180,-40,-90,0,0]};
-const turnOf=c=>c.view?c.multi||'':'body',KINDS=[['','Single'],['body','Turntable'],['face','Grid']],kindSel=c=>`<select data-cturn aria-label="Single, turntable or grid" title="Turntable: six views of the whole body. Grid: eight portraits">${KINDS.map(([v,n])=>`<option value="${v}" ${v==(c.multi||'')?'selected':''}>${n}</option>`).join('')}</select>`;
-function setTurn(c,m){const old=c.multi,a=ast(c.view),one={face:['The face',VIEWS.Character[0][1]],body:['The whole body','The whole body seen from the front']},name=k=>VIEWS.Character.find(v=>v[2]==k);
- if(JSON.stringify(c.pics)==JSON.stringify(startPics(a,old)))c.pics=startPics(a,m);const to=m?name(m):one[old],known=[...VIEWS.Character,...Object.values(one)];if(!c.vn.trim()||known.some(v=>v[0]==c.vn))c.vn=to[0];if(!c.say.trim()||known.some(v=>v[1]==c.say))c.say=to[1];c.multi=m;
+const turnOf=c=>c.multi??(c.view?'':'body'),KINDS=[['','Single'],['body','Turntable'],['face','Grid']],kindSel=c=>`<select data-cturn aria-label="Single, turntable or grid" title="Turntable: six views of the whole body. Grid: eight portraits">${KINDS.filter(([v])=>c.view||v!='face').map(([v,n])=>`<option value="${v}" ${v==turnOf(c)?'selected':''}>${n}</option>`).join('')}</select>`;
+function setTurn(c,m){if(c.view)nameTurn(c,m);c.multi=m;
  /* the camera goes where the sheet needs it, the pose stays. A single picture keeps the camera */
  if(m&&(c.eye?.me||c.made?.eye?.who)){if(!c.eye?.me)studio(c);const p=c.eye.stage.who[ME];c.eye=null;studio(c);Object.assign(c.eye,{cam:{...c.eye.home},on:0});c.eye.stage.who[ME]=p}}
+function nameTurn(c,m){const old=c.multi,a=ast(c.view),one={face:['The face',VIEWS.Character[0][1]],body:['The whole body','The whole body seen from the front']},name=k=>VIEWS.Character.find(v=>v[2]==k);
+ if(JSON.stringify(c.pics)==JSON.stringify(startPics(a,old)))c.pics=startPics(a,m);const to=m?name(m):one[old],known=[...VIEWS.Character,...Object.values(one)];if(!c.vn.trim()||known.some(v=>v[0]==c.vn))c.vn=to[0];if(!c.say.trim()||known.some(v=>v[1]==c.say))c.say=to[1]}
 /* the figures as the picture model gets them: each in its own part of the picture, as large as fits, or as the camera cuts it */
 function dollsOf(c,W,H){const f=c.eye,t=turnOf(c);sameTall(f);const p=f.stage.who[ME];if(!t){const b=spots(f,W,H)[0];return b?.w?Object.assign([{own:f,b,k:1,dx:0,dy:0,box:[0,0,W,H]}],{rows:1}):null}
  const F={...f,cam:{...f.cam,tx:p.x,tz:p.z}},L=lensOf(F.cam,W,H),to=Math.atan2(L.e[0]-p.x,L.e[2]-p.z)*180/Math.PI,V=SIDES[t].map((d,i)=>{const q={...p,t:to-d};if(i>5){const J=jointsOf(p),h=headOf(J);q.j=turnHead(J,h.az,h.el+(i==6?16:-16))}const own={...F,stage:{...f.stage,who:{[ME]:q}}};return{own,b:spots(own,W,H)[0]}});if(V.some(v=>!v.b?.w))return null;
@@ -348,7 +349,7 @@ function dollAsk(c,L,rows){const f=c.eye,p=f.stage.who[ME],t=turnOf(c),a=c.view?
 /* Qwen copies the pose of its first picture, so for a single person that is the skeleton */
 const poseFirst=(c,pm)=>!turnOf(c)&&pm=='qwen';
 async function dollPic(c,W,H){const L=dollsOf(c,W,H);if(!L)throw Error('Nobody is seen from this camera. Reset the camera.');const v=document.createElement('canvas'),g=v.getContext('2d');v.width=W;v.height=H;g.fillStyle='#000';g.fillRect(0,0,W,H);drawDolls(g,L,W,H);return{rows:L.rows,i:await upload('camera',await png(v),`pose-${hash(v.toDataURL())}.png`,'1')}}
-document.addEventListener('change',e=>{if(!('cturn' in(e.target.dataset||{})))return;setTurn(C,e.target.value||undefined);charPage()});
+document.addEventListener('change',e=>{if(!('cturn' in(e.target.dataset||{})))return;setTurn(C,e.target.value);charPage()});
 /* The camera of a background that is being made or edited: the camera of a frame, without people. c.eye is a frame of its own, with the picture as its place */
 const eyeSrc=c=>c.t=='Character'?'studio':c.t!='Background'?'':c.made?.eye?.i||c.sheet||!planPic(c)&&(c.pics[0]?.i||c.pics[0]?.file&&'file')||'',eyeMoved=c=>!!c.eye&&!!staged(c.eye)&&!homeCam(c.eye,c.eye.place);
 async function eyeOpen(c){if(c.busy)return;c.tab='cam';if(c.t=='Character'){if(!c.eye)studio(c);charPage();return}try{if(eyeSrc(c)=='file'){if(!nameC()){c.tab='';return}await fileC(c)}const i=eyeSrc(c);if(c.eye?.place.i!=i){const own=assets.find(a=>a.i==i&&whole(a));c.eye={id:'place',place:{n:'@place',t:'Background',i,...own&&{room:own.room}},cam:cam(0,8),stage:{n:'@place',who:{},sel:''}}}
