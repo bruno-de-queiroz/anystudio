@@ -35,7 +35,7 @@ export const LibraryScreen = memo(({ onClose, camera }: LibraryScreenProps) => {
         }}
       />
     );
-  if (open) return <AssetScreen asset={open} onClose={back} />;
+  if (open) return <AssetScreen asset={open} onClose={back} onLeave={onClose} />;
 
   return (
     <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col" data-place="library">

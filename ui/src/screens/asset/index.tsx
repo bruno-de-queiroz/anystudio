@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import { IconButton, type CameraPanelProps } from '../../components';
 import type { Id } from '../../model';
-import { useAsset, useFilm, useSelectionActions } from '../../state';
+import { useAsset, useFilm, useSelection, useSelectionActions } from '../../state';
 import { kindOf } from '../library/tile';
 import { AssetFields } from './AssetFields';
 import { DeleteAsset } from './DeleteAsset';
@@ -18,35 +18,41 @@ export interface AssetScreenProps {
   asset: Id;
   state?: Id;
   onClose: () => void;
+  /** Where the page is inside something else: closes that before a frame is opened. */
+  onLeave?: () => void;
   /** The 3D view of the editor, and what its camera panel does. */
   stage?: ReactNode;
   camera?: CameraPanelProps;
 }
 
-/** The address follows what is chosen, where there is a router. */
-function useOpen() {
+/**
+ * Over the page, the address follows what is chosen. Inside the library it must not: the address would open
+ * the asset a second time, on top.
+ */
+function useOpen(asset: Id, onLeave?: () => void) {
   const router = useRouter({ warn: false });
+  const over = useSelection((s) => s.asset === asset);
   const selection = useSelectionActions();
   return {
     state: useCallback(
-      (asset: Id, state: Id) => {
-        if (router) void router.navigate({ to: '/asset/$asset/$state', params: { asset, state } });
-        else selection.openAsset(asset, state);
+      async (state: Id) => {
+        if (router && over) await router.navigate({ to: '/asset/$asset/$state', params: { asset, state } });
       },
-      [router, selection],
+      [router, over, asset],
     ),
     frame: useCallback(
       (frame: number) => {
+        onLeave?.();
         if (router) void router.navigate({ to: '/frame/$frame', params: { frame } });
         else selection.openFrame(frame);
       },
-      [router, selection],
+      [router, selection, onLeave],
     ),
   };
 }
 
-const Page = memo(({ asset, state, onClose, stage, camera }: AssetScreenProps) => {
-  const { state: openState, frame: openFrame } = useOpen();
+const Page = memo(({ asset, state, onClose, onLeave, stage, camera }: AssetScreenProps) => {
+  const { state: openState, frame: openFrame } = useOpen(asset, onLeave);
   const n = useAsset(asset)!.n;
   const kind = useFilm((s) => kindOf(s.project.assets.find((a) => a.id === asset)!));
   const first = useFilm((s) => s.project.assets.find((a) => a.id === asset)!.states[0]!.id);
@@ -65,9 +71,9 @@ const Page = memo(({ asset, state, onClose, stage, camera }: AssetScreenProps) =
   const choose = useCallback(
     (id: Id) => {
       pick(id);
-      openState(asset, id);
+      return openState(id);
     },
-    [asset, openState],
+    [openState],
   );
   const work = useCallback(async (says: string, run: () => Promise<void>) => {
     setWorking(says);
