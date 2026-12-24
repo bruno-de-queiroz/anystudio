@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { memo, useState } from 'react';
-import { Switch, TextAreaField, TextField } from '../../components';
+import { Collapsible, TextAreaField, TextField } from '../../components';
 import { DIMENSIONS, MADE, madeType, updateState, type Asset, type Id, type State } from '../../model';
 import { useAsset, useFilm, useFilmActions } from '../../state';
 import { message, remember } from './changes';
@@ -9,18 +9,20 @@ import { sizeForm, SizeFields, sizeOf } from './sizes';
 import { keepAll, useRegenerate, type Work } from './useRegenerate';
 
 const ROW = 'tw:grid tw:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] tw:gap-x-18 tw:gap-y-10';
-const ownOf = (s: State) => !!(s.look || s.tall || s.wide || s.kg);
-const formOf = (s: State) => ({ n: s.n, wear: s.wear ?? '', note: (s.note as string | undefined) ?? '', own: ownOf(s), look: s.look ?? '', size: sizeForm(s) });
+const formOf = (s: State) => ({ n: s.n, wear: s.wear ?? '', note: (s.note as string | undefined) ?? '', look: s.look ?? '', size: sizeForm(s) });
 
 function fieldsOf(t: Asset['t'], v: ReturnType<typeof formOf>) {
   return {
     n: v.n.trim(),
     wear: v.wear.trim() || undefined,
     note: v.note.trim() || undefined,
-    look: (v.own && v.look.trim()) || undefined,
-    ...sizeOf(t, v.own ? v.size : { cm: '', w: '', kg: '' }),
+    look: v.look.trim() || undefined,
+    ...sizeOf(t, v.size),
   };
 }
+
+const overrides = ({ size, look }: ReturnType<typeof formOf>) =>
+  [size.cm && `${size.cm} cm`, size.w && `${size.w} cm wide`, size.kg && `${size.kg} kg`, look.trim()].filter(Boolean).join(', ');
 
 const shows = (asset: Asset, state: State, v: ReturnType<typeof formOf>) => {
   if (!madeType(asset.t) || !state.views.length) return false;
@@ -75,26 +77,20 @@ function Form({ asset, state, busy, work }: { asset: Asset; state: State; busy: 
         <form.Field name="note">{(f) => <TextAreaField label="Note" maxLength={200} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="note" />}</form.Field>
       </div>
       {(made || DIMENSIONS[asset.t]) && (
-        <form.Field name="own">
-          {(own) => (
-            <>
-              <div className="tw:flex tw:items-center tw:gap-8">
-                <Switch aria-label="Own look and size" checked={own.state.value} onChange={own.handleChange} disabled={busy} data-own="" />
-                <span>Own look and size</span>
+        <form.Subscribe selector={(s) => overrides(s.values)}>
+          {(note) => (
+            <Collapsible label="Own look and size" note={note} data-own="">
+              <div className={ROW}>
+                <form.Field name="size">{(f) => <SizeFields type={asset.t} value={f.state.value} hints={sizeForm(asset)} onChange={f.handleChange} disabled={busy} />}</form.Field>
+                {made && (
+                  <form.Field name="look">
+                    {(f) => <TextAreaField label="Look in this state" maxLength={200} placeholder={asset.look || MADE[made].description} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="look" />}
+                  </form.Field>
+                )}
               </div>
-              {own.state.value && (
-                <div className={ROW}>
-                  <form.Field name="size">{(f) => <SizeFields type={asset.t} value={f.state.value} hints={sizeForm(asset)} onChange={f.handleChange} disabled={busy} />}</form.Field>
-                  {made && (
-                    <form.Field name="look">
-                      {(f) => <TextAreaField label="Look in this state" maxLength={200} placeholder={asset.look || MADE[made].description} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="look" />}
-                    </form.Field>
-                  )}
-                </div>
-              )}
-            </>
+            </Collapsible>
           )}
-        </form.Field>
+        </form.Subscribe>
       )}
       <form.Subscribe selector={(s) => s.values}>
         {(v) => (

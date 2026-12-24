@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
-  AddTile, AssetGrid, AssetPicker, PicturePicker, AssetTile, Badge, Button, CameraPanel, CheckField, Checkbox, ConfirmDialog, Dialog, Fact, Field,
+  AddTile, AssetGrid, AssetPicker, PicturePicker, AssetTile, Badge, Button, CameraPanel, CheckField, Checkbox, Collapsible, ConfirmDialog, Dialog, Fact, Field,
   FileInput, FloatingPanel, GeneratePanel, ICONS, Icon, IconButton, Input, LoraList, MegapixelSelect, ModelSelect, NumberField,
   NumberSlider, PictureStage, Popover, ProgressBar, ReferenceItem, ReferenceList, SectionHeader, SeedField, Segmented, Select,
   Slider, StateSelect, StrengthField, Switch, Tabs, TextArea, TextAreaField, TextField, Thumb, Toaster, Tooltip, UploadButton,
@@ -81,6 +81,7 @@ const PARTS: [string, ReactNode][] = [
   ['TextAreaField', <TextAreaField label="l" value="" onChange={none} {...h} />],
   ['NumberField', <NumberField label="l" unit="cm" value={1} onChange={none} {...h} />],
   ['CheckField', <CheckField label="l" checked onChange={none} {...h} />],
+  ['Collapsible', <Collapsible label="l" {...h}>c</Collapsible>],
   ['ConfirmDialog', <ConfirmDialog open title="t" action="a" onConfirm={none} onCancel={none} {...h} />],
   ['SeedField', <SeedField value={1} tip="" onChange={none} onRoll={none} {...h} />],
   ['ModelSelect', <ModelSelect models={two} value="qwen" onChange={none} {...h} />],

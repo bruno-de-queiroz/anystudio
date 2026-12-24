@@ -1,5 +1,5 @@
-import { memo, useMemo, useState } from 'react';
-import { Button, TextAreaField } from '../../components';
+import { memo, useMemo } from 'react';
+import { Button, Collapsible, TextAreaField } from '../../components';
 import { useMake } from '../../make';
 import { useFilm, useFilmActions } from '../../state';
 import { useEditFrame, useF } from './data';
@@ -19,7 +19,6 @@ export const PromptForm = memo(function PromptForm({ id }: { id: number }) {
   const written = useF(id, (f) => !!(f.script || f.action));
   const edit = useEditFrame(id);
   const film = useFilmActions();
-  const [open, setOpen] = useState(false);
   return (
     <div className="tw:grid tw:gap-14">
       <div>
@@ -44,10 +43,9 @@ export const PromptForm = memo(function PromptForm({ id }: { id: number }) {
           data-gp=""
         />
       </div>
-      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="tw:cursor-pointer">What the image model receives</summary>
-        {open && <Received id={id} />}
-      </details>
+      <Collapsible label="What the image model receives">
+        <Received id={id} />
+      </Collapsible>
     </div>
   );
 });

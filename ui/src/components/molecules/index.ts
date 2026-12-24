@@ -1,6 +1,7 @@
 export * from './AddTile';
 export * from './AssetTile';
 export * from './CheckField';
+export * from './Collapsible';
 export * from './ConfirmDialog';
 export * from './Fact';
 export * from './Field';

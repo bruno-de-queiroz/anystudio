@@ -74,7 +74,8 @@ describe('asset page', () => {
     expect($('[data-used-state=home]').querySelectorAll('[data-used]')).toHaveLength(2);
     expect($('[data-used-state=rain]').querySelectorAll('[data-used]')).toHaveLength(1);
     expect(document.querySelector('[data-fields=state] [data-as=cm]')).toBeNull();
-    await click('[data-own]');
+    await click('[data-own] summary');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
     expect($<HTMLInputElement>('[data-fields=state] [data-as=cm]').placeholder).toBe('170');
   });
 

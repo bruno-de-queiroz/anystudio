@@ -1,4 +1,5 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
+import { Collapsible } from '../../components';
 import { useFilm } from '../../state';
 import { useMore } from './more';
 
@@ -16,7 +17,6 @@ function Received({ id }: { id: number }) {
   const clipInfo = useMore().clipInfo!;
   const project = useFilm((s) => s.project);
   const info = useMemo(() => clipInfo(project, id), [clipInfo, project, id]);
-  const [open, setOpen] = useState(false);
   const n = info.words?.length ?? 0;
   const over = n > CAP;
   const many = (info.images ?? 0) > IMAGES || (info.sounds ?? 0) > SOUNDS;
@@ -38,10 +38,9 @@ function Received({ id }: { id: number }) {
           {info.images ?? 0} of {IMAGES} images, {info.sounds ?? 0} of {SOUNDS} sounds
         </span>
       </div>
-      <details className="tw:mt-12" onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="tw:cursor-pointer tw:text-ink">What H3 receives</summary>
-        {open && <div className="tw:mt-8 tw:whitespace-pre-wrap">{info.words}</div>}
-      </details>
+      <Collapsible label="What H3 receives" className="tw:mt-12">
+        <div className="tw:whitespace-pre-wrap">{info.words}</div>
+      </Collapsible>
     </div>
   );
 }

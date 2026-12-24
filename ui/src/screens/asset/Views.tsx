@@ -55,7 +55,7 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
   return (
     <div className="tw:flex tw:flex-[1_0_auto]! tw:flex-col tw:gap-12" data-views={state}>
       {view && made && (
-        <section className="tw:flex tw:items-start tw:gap-18 tw:rounded-lg tw:bg-bg tw:px-14 tw:pt-12 tw:pb-14">
+        <section className="tw:flex tw:items-start tw:gap-18 tw:border-t tw:border-line tw:pt-12">
           <div className="tw:grid tw:min-w-0 tw:flex-1 tw:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] tw:gap-13">
             <Fact label="Label" value={name} />
             <Fact label="What the view shows" value={words} />
