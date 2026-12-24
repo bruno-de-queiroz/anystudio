@@ -183,14 +183,13 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 .refs .vsa{width:176px;height:96px}
 .rpk{flex:none;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:8px}.rpk label.it{position:relative;cursor:pointer}.rpk input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}.rpk label.it:focus-within{outline:2px solid var(--acc)}
 .rpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:12px;max-height:250px;overflow:auto}.rpg button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:none}.rpg button:hover{border-color:var(--edge)}.rpg .on{border-color:var(--acc)}.rpg img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
-.vown{flex:none;margin:0 0 14px;display:flex;gap:18px;align-items:start}.vown .fields{flex:1;margin:0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.vown .it{flex:none}.vsi>small{display:block;margin-top:5px;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#svr:empty{display:none}
+.vown{flex:none;margin:0 0 20px;display:flex;gap:18px;align-items:start}.vown .fields{flex:1;margin:0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.vown .it{flex:none}.vsi>small{display:block;margin-top:5px;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#svr:empty{display:none}
 .edt .chips{margin-top:6px}
 /* the frames: below a line, down to the end of the window, with their own scrolling */
 .asv .usd{flex:1 0 170px;min-height:0;display:flex;flex-direction:column;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.usd ul{flex:1;min-height:0;overflow:auto}
 .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dims input{width:100%}
 /* choosing a view is a band of its own, and the facts of that view stand below its line */
-.vst.pickv{background:color-mix(in srgb,var(--panel),#000 22%);border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;padding:12px 14px 14px}
-.vown+.vst{margin-top:22px}
+.vst.pickv,.vown{background:color-mix(in srgb,var(--panel),#000 22%);border-radius:8px;padding:12px 14px 14px}
 .lkb{position:absolute;right:8px;top:8px;z-index:1;display:flex;gap:6px}.lkb .ib{padding:7px!important;background:#17181bd9;color:#fff}.lkb .ib:hover{background:var(--edge)}
 /* the lenses and the ticks stay on one line */
 .cv1.dt{flex-wrap:nowrap}.cv1 .txs{padding:0 5px}.cv1>*{flex:none}.cv1>.sp{flex:1}
