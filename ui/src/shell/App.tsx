@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { Toaster } from '../components';
+import { MakeRoot } from '../make/MakeRoot';
+import type { Prompts, Stage } from '../make/tools';
 import type { AppRouter } from '../routes';
 import { Providers, type Backend, type Finish, type Storage } from '../state';
-import { RunnerContext, type Runner } from './runner';
 import { ShellProvider } from './ShellProvider';
 
 export const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
@@ -13,20 +14,21 @@ interface Props {
   queries: QueryClient;
   backend: Backend;
   finish: Finish;
-  runner: Runner;
+  prompts: Prompts;
+  stage: Stage;
   storage?: Storage;
 }
 
 /** What every screen stands on: the shared state, the server's data, the route and the messages. */
-export function App({ router, queries, backend, finish, runner, storage }: Props) {
+export function App({ router, queries, backend, finish, prompts, stage, storage }: Props) {
   return (
     <Providers backend={backend} finish={finish} storage={storage}>
       <QueryClientProvider client={queries}>
-        <RunnerContext value={runner}>
+        <MakeRoot prompts={prompts} stage={stage}>
           <ShellProvider router={router}>
             <RouterProvider router={router} />
           </ShellProvider>
-        </RunnerContext>
+        </MakeRoot>
         <Toaster />
       </QueryClientProvider>
     </Providers>

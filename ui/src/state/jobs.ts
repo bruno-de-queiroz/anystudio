@@ -104,6 +104,8 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   const storedOf = (id: Id): Job[] => JSON.parse(storage?.getItem(keyOf(id)) || '[]');
 
   const actions = {
+    /** The jobs as they are now; screens read them with useJobs. */
+    list: () => store.get().jobs as readonly Job[],
     /** `graph` builds what is queued; the job shows as waiting meanwhile. */
     async start(spec: Partial<Job> & Pick<Job, 'kind'>, graph: () => unknown): Promise<unknown> {
       const uid = newUid();

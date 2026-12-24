@@ -4,6 +4,7 @@ import { Button, buttonClass, IconButton, Select } from '../components';
 import { DEFAULT_FORMAT, FORMATS, QUALITIES } from '../model';
 import { saysJob, useFilm, useFilmActions, useJobs, useOverlayActions, type FilmState } from '../state';
 import { RunButton } from './RunButton';
+import { tellHost, useHost } from './useHost';
 
 /** The joined film, as Watch film and the download show it. */
 export const lastFilm = (s: FilmState) => s.project.film.last as (MadeFilm & { q?: string }) | undefined;
@@ -112,6 +113,16 @@ const Finished = memo(() => {
   );
 });
 
+const HostButton = memo(() => {
+  const host = useHost();
+  if (!host) return null;
+  return host === 'large' ? (
+    <IconButton icon="max" label="Open large" onClick={() => tellHost({ storyboard: 'large' })} data-a="goBig" />
+  ) : (
+    <IconButton icon="x" label="Close storyboard" onClick={() => tellHost({ storyboard: 'close' })} data-a="unbig" />
+  );
+});
+
 export const Header = memo(() => {
   const { open } = useOverlayActions();
   return (
@@ -127,6 +138,7 @@ export const Header = memo(() => {
       <Settings />
       <Finished />
       <RunButton />
+      <HostButton />
     </header>
   );
 });
