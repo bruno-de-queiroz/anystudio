@@ -46,4 +46,5 @@ const old = [
 const script = document.createElement('script');
 script.textContent = old;
 document.body.append(script);
+// oxlint-disable-next-line no-eval -- the old scripts only run as page code
 export const run = (code: string): Any => (0, eval)(code);

@@ -22,12 +22,10 @@ export const StageView = memo(function StageView(props: StageViewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const small = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage>(null);
-  const latest = useRef(props);
-  latest.current = props;
 
   useEffect(() => {
     /* the handlers of the first drawing are replaced right below, on every commit */
-    const made = createStage(canvas.current!, { ...latest.current, turntable: null });
+    const made = createStage(canvas.current!, { ...props, turntable: null });
     stage.current = made;
     return () => {
       made.destroy();
