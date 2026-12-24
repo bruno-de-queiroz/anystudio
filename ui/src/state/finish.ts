@@ -6,6 +6,7 @@ import type { Job } from './job';
 import type { Finish, FinishContext } from './JobsProvider';
 import { patch } from './edits';
 import { resolvedAt } from './selectors';
+import { takeView, type NewView } from './views';
 
 export type PictureJob = {
   kind: 'pic';
@@ -17,7 +18,7 @@ export type PictureJob = {
   gk?: string;
   keep?: boolean;
 };
-export type SheetJob = { kind: 'sheet'; dir: string; file?: string };
+export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewView };
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
@@ -149,6 +150,9 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         ...p,
         film: { ...p.film, renders: { ...(p.film.renders as object | undefined), [job.key!]: file } },
       }));
+    } else if (job.kind === 'sheet') {
+      const { put } = job as Job & SheetJob;
+      if (put) film.result((p) => takeView(p, put, file));
     } else if (job.kind === 'last') {
       const next = (p: Project) => frameById(p, id)?.next as { raw: string; L?: object[] } | undefined;
       if (next(project())?.raw !== job.raw) return;

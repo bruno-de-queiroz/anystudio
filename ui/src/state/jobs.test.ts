@@ -104,7 +104,22 @@ describe('jobs', () => {
     expect(finish).not.toHaveBeenCalled();
   });
 
-  it('takes up the stored jobs of a film, but no sheets', async () => {
+  it('shows a job again after a refresh, as far as it was', async () => {
+    const storage = memory();
+    const one = setup(storage);
+    void one.jobs.actions.start({ kind: 'sheet', put: { asset: 'mara' } }, () => ({}));
+    await tick(0);
+    one.backend.emit({ type: 'progress', id: 'p1', value: 6, max: 10, node: 'sample' });
+    one.jobs.close();
+    const two = setup(storage);
+    expect([saysJob(two.first()), two.jobs.progress.get(two.first().uid)]).toEqual(['Making the character sheet', 0.6]);
+    two.backend.finish('p1');
+    await tick();
+    expect(two.finish).toHaveBeenCalledOnce();
+    expect(setup(storage).jobs.store.get().jobs).toEqual([]);
+  });
+
+  it('takes up the stored jobs of a film, but not those that only a page knew what to do with', async () => {
     const storage = memory();
     const one = setup(storage);
     void one.jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));

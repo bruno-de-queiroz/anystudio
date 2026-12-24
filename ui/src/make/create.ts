@@ -1,10 +1,9 @@
 import type { clipGraph, joinFilm, pictureGraph } from '../api';
 import type { GenerateValues } from '../components/organisms';
-import { newId, type Id, type Project } from '../model';
-import { createStore, keepFilm, markOutdated, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
+import type { Id } from '../model';
+import { createStore, keepBefore, keepFilm, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
 import type { Make, ViewDraft } from '.';
 import type { Changed, ClipRequest, Prompts, Stage } from './tools';
-import { keepBefore, putView } from './views';
 
 export interface MakeDeps {
   film: FilmActions;
@@ -61,10 +60,6 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     const off = since();
     const { body, dir, name, made: more } = await prompts.view(at, asset, state, draft);
     if (off()) return;
-    const file = await jobs.start({ kind: 'sheet', dir, file: name, asset, state }, () => api.pictureGraph(at.id, body));
-    if (typeof file !== 'string' || store.get().id !== at.id) return;
-    const n = store.get().project.nextId;
-    const [id] = draft.id ? [draft.id] : newId(store.get().project, 'v');
     const { knobs, pics } = draft;
     const prompt = (body as { prompt?: string }).prompt;
     const made = {
@@ -82,7 +77,8 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       camera: draft.camera,
       ...more,
     };
-    film.result((p: Project) => markOutdated(p, putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n, keep)).project);
+    const put = { asset, state, view: { id: draft.id, n: draft.n, say: draft.say, multi: draft.multi, made }, keep };
+    await jobs.start({ kind: 'sheet', dir, file: name, put }, () => api.pictureGraph(at.id, body));
   }
 
   async function clip(request: ClipRequest, id: Id, pv: boolean) {

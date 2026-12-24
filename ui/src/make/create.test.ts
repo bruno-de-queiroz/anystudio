@@ -4,6 +4,7 @@ import { createFilm } from '../state/film';
 import { fakeBackend } from '../state/fake';
 import { createJobs } from '../state/jobs';
 import { testFilm } from '../state/test-film';
+import { takeView, type NewView } from '../state/views';
 import { createMake } from './create';
 import { todoPrompts, todoStage, type Prompts } from './tools';
 
@@ -14,7 +15,15 @@ async function setup(over: Partial<Prompts> = {}) {
   const backend = fakeBackend({ one: testFilm() });
   const film = createFilm(backend);
   await film.actions.open('one');
-  const jobs = createJobs({ backend, finish: (job) => `${job.kind}-${job.f ?? job.dir}.png`, failed: () => {} });
+  const jobs = createJobs({
+    backend,
+    finish: (job) => {
+      const file = `${job.kind}-${job.f ?? job.dir}.png`;
+      if (job.put) film.actions.result((p) => takeView(p, job.put as NewView, file));
+      return file;
+    },
+    failed: () => {},
+  });
   jobs.openFilm('one');
   const api = {
     pictureGraph: vi.fn(async () => ({})),

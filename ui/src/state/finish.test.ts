@@ -48,6 +48,9 @@ describe('what a finished job does', () => {
     expect(await run({ kind: 'sheet', dir: 'props/lamp' })).toBe('props/lamp/sheet.png');
     expect(project()).toBe(before);
     expect(collect).toHaveBeenLastCalledWith('one', { prompt: 'p1', folder: 'props/lamp', name: 'sheet' });
+    const { id: asset, states } = before.assets[0]!;
+    await run({ kind: 'sheet', dir: 'props/lamp', put: { asset, state: states[0]!.id, view: { n: 'Back' }, keep: true } });
+    expect(project().assets[0]!.states[0]!.views.at(-1)).toMatchObject({ n: 'Back', i: 'props/lamp/sheet.png' });
   });
 
   it('adds the painted end picture and says so', async () => {

@@ -1,4 +1,18 @@
-import { isKept, keepVersion, type Id, type Project, type State, type View } from '../model';
+import { isKept, keepVersion, newId, type Id, type Project, type State, type View } from '../model';
+import { markOutdated } from './outdated';
+
+/** Where a picture of an asset goes when it is made. It is kept with the job, so that a page that was refreshed knows it too. */
+export interface NewView {
+  asset: Id;
+  state: Id;
+  view: Omit<View, 'id' | 'i'> & { id?: Id };
+  keep: boolean;
+}
+
+export function takeView(p: Project, { asset, state, view, keep }: NewView, i: string): Project {
+  const id = view.id ?? newId(p, 'v')[0];
+  return markOutdated(p, putView(p, asset, state, { ...view, id, i }, p.nextId, keep)).project;
+}
 
 /**
  * The view added to its state, or put in place of the one with its id. What was there before stays as a version,

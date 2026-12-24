@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { MakeProvider, type Make } from '../src/make';
-import { putView } from '../src/make/views';
+import { putView } from '../src/state/views';
 import type { Project } from '../src/model';
 import { FilesProvider, type Files } from '../src/screens/library/files';
 import { Providers, useFilmActions } from '../src/state';

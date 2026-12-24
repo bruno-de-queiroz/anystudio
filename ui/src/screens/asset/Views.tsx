@@ -73,7 +73,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
       {asset.t === 'Sound' ? (
         <audio controls className="tw:w-full" src={files.src(view?.i)} />
       ) : (
-        <ZoomImage className="tw:flex-1" src={files.src(view?.i)} alt={view ? `${asset.n}, ${name}` : asset.n} empty="No picture in this state yet." busy={busy && <Making says={busy} />} />
+        <ZoomImage className="tw:flex-1" src={files.src(view?.i)} alt={view ? `${asset.n}, ${name}` : asset.n} empty="No picture in this state yet." busy={busy && <Making says={busy} asset={id} />} />
       )}
       {asset.t !== 'Sound' && (
         <PictureStrip

@@ -144,7 +144,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
                 src={files.src(view?.i ?? pics[0]?.i)}
                 alt={view ? `${asset!.n}, ${name}` : 'The main reference'}
                 empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
-                busy={busy && <Making says={says} />}
+                busy={busy && <Making says={says} asset={target.asset} />}
                 ratio={made === 'Background' ? undefined : STUDIO_RATIO}
                 onCamera={(open) => (inStudio.current = open && made === 'Character')}
                 camera={

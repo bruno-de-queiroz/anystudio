@@ -16,7 +16,8 @@ export interface JobsOptions {
 }
 
 const keyOf = (film: Id) => `storyboard.jobs.${film}`;
-const passing = (j: Job) => j.kind === 'sheet' || j.f === 'place';
+/** Only the page that started it knows what comes after it. */
+const passing = (j: Job) => (j.kind === 'sheet' && !j.put) || j.f === 'place';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
@@ -31,7 +32,7 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   const newUid = () => `j${Date.now().toString(36)}-${++count}`;
 
   const keep = () => {
-    if (film !== null) storage?.setItem(keyOf(film), JSON.stringify(list().filter((j) => j.id && !passing(j))));
+    if (film !== null) storage?.setItem(keyOf(film), JSON.stringify(list().filter((j) => j.id && !passing(j)).map((j) => ({ ...j, at: progress.get(j.uid) }))));
   };
   const change = (uid: string, fields: Partial<Job>) =>
     store.set({ jobs: list().map((j) => (j.uid === uid ? { ...j, ...fields } : j)) });
@@ -80,7 +81,10 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   function progressed(e: ProgressEvent) {
     const job = list().find((j) => j.id === e.id);
     if (!job) return;
-    if (!job.on) change(job.uid, { on: true });
+    if (!job.on) {
+      change(job.uid, { on: true });
+      keep();
+    }
     const { value = 0, max = 0, node = '' } = e;
     if (e.type !== 'progress' || max <= 1 || (job.kind !== 'look' && !/(^|\.)sample/.test(node))) return;
     const n = job.kind === 'look' ? 1 : job.n || 1;
@@ -88,6 +92,7 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     progress.set(job.uid, (part + value / max) / n);
     if (!job.going) change(job.uid, { going: true });
     if (progress.get(job.uid) >= 1 && !job.finishing) change(job.uid, { finishing: true });
+    keep();
   }
 
   const cancel = async (jobs: Job[]) => {
@@ -146,7 +151,10 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       era++;
       const stored = id === null ? [] : storedOf(id);
       store.set({ jobs: stored.filter((j) => j.id).map((j) => ({ ...j, uid: j.uid ?? newUid() })) });
-      for (const j of list()) follow(j.uid, j.id!).catch(failed);
+      for (const j of list()) {
+        progress.set(j.uid, Number(j.at ?? 0));
+        follow(j.uid, j.id!).catch(failed);
+      }
     },
     listen: () => backend.onProgress(progressed),
     close() {

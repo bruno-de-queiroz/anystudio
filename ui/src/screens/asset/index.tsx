@@ -2,12 +2,13 @@ import { useRouter } from '@tanstack/react-router';
 import { memo, useCallback, useState } from 'react';
 import { IconButton } from '../../components';
 import type { Id } from '../../model';
-import { useAsset, useFilm, useSelection, useSelectionActions } from '../../state';
+import { useAsset, useFilm, useJobs, useSelection, useSelectionActions } from '../../state';
 import { kindOf } from '../library/tile';
 import { AssetFields } from './AssetFields';
 import { DeleteAsset } from './DeleteAsset';
 import { AssetEditor } from './editor/AssetEditor';
 import { KeptIn } from './KeptIn';
+import { makes } from './Making';
 import { StateFields } from './StateFields';
 import { StateTabs } from './StateTabs';
 import { UsedIn } from './UsedIn';
@@ -56,7 +57,9 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
   const chosen = useFilm((s) => (s.project.assets.find((a) => a.id === asset)!.states.some((x) => x.id === picked) ? picked! : first));
   const [editing, edit] = useState<{ view?: Id }>();
   const [shown, show] = useState({ state: chosen, at: 0 });
-  const [working, setWorking] = useState<string>();
+  const [started, setWorking] = useState<string>();
+  const making = useJobs((jobs) => jobs.some((j) => makes(j, asset, chosen)));
+  const working = started ?? (making ? 'Making the view' : undefined);
   const [deleting, setDeleting] = useState(false);
 
   const choose = useCallback(
