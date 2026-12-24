@@ -1,8 +1,8 @@
 /* The text and the references of a frame's picture: the people, places, props, styles and light the
    frame uses, numbered in the order the prompt names them. Same wording and order as the app had. */
-import { dot, kindOf, list, sizeSay, tallOf, upFirst, wearing, withNote } from '../shared';
+import { cameraWords, dot, kindOf, list, sizeSay, tallOf, upFirst, wearing, withNote } from '../shared';
 import { blockedText } from './blocked';
-import { cameraWords, sideOf } from './camera';
+import { sideOf } from './camera';
 import type { FaceRef, FrameInput, ImageRef, LikeSource, Model, PictureSource, SourceView } from './types';
 
 /** How the references are shown: one picture of each person, apart, in grids, or the main ones only (for the signature). */

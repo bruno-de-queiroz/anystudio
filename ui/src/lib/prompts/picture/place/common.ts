@@ -30,8 +30,9 @@ export function placeInRow(i: number, n: number): string {
   return i === n - 1 ? ' on the far right' : `, number ${i + 1} from the left,`;
 }
 
-/** One person seen once: cut from the sheet for the side the camera sees. */
-export function onePersonImage(p: PersonFacts): string {
+/** One person seen once: cut from the sheet for the side the camera sees. A single photo stays as it is. */
+export function onePersonImage(p: Cast['people'][number]): string {
+  if (p.a.one) return p.a.i;
   const cut = p.turnDeg < 55 ? 0 : p.turnDeg < 115 ? 1 : 2;
   return `@one${cut}${p.looks === 'left' ? 'l' : 'r'}:${p.id}`;
 }

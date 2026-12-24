@@ -3,11 +3,13 @@
 // Run from ui/: node scripts/record-picture-texts.mjs   (writes src/lib/prompts/picture/old-results.json)
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { patched, record } from './picture-cases.mjs';
 
 const APP = new URL('../../app/', import.meta.url);
 const OUT = new URL('../src/lib/prompts/picture/old-results.json', import.meta.url);
-// The order of the scripts in app/index.html.
-const SOURCES = ['ui.js', 'engine.js', 'flow.js', 'plan.js', 'rooms.js', 'poses.js', 'stage.js', 'app.js'].map((name) => [name, readFileSync(new URL(name, APP), 'utf8')]);
+const PLACE_OUT = new URL('../src/lib/prompts/picture/old-requests.json', import.meta.url);
+// The order of the scripts in app/old.html.
+const SOURCES = ['engine.js', 'flow.js', 'plan.js', 'rooms.js', 'poses.js', 'stage.js', 'app.js'].map((name) => [name, readFileSync(new URL(name, APP), 'utf8')]);
 
 // ---- made-up films, in format 1 ----------------------------------------------
 
@@ -152,7 +154,7 @@ function stub() {
   return p;
 }
 
-function makeContext() {
+function makeContext(stubbable = false) {
   // Browser globals the scripts touch while they load. Any other name the load asks for is stubbed too.
   const base = {
     console,
@@ -181,7 +183,7 @@ function makeContext() {
     sandbox.globalThis = sandbox;
     const ctx = vm.createContext(sandbox);
     try {
-      for (const [name, src] of SOURCES) vm.runInContext(src, ctx, { filename: name });
+      for (const [name, src] of stubbable ? STUBBABLE : SOURCES) vm.runInContext(src, ctx, { filename: name });
       vm.runInContext("dlg.open = false; C = null; PM = [{ id: 'qwen' }, { id: 'klein' }, { id: 'pimage' }]; SIZES = true;", ctx);
       return ctx;
     } catch (e) {
@@ -192,6 +194,7 @@ function makeContext() {
   }
   throw new Error('the old scripts did not load');
 }
+const STUBBABLE = patched(SOURCES);
 
 /** Puts one old film into the old globals. */
 function load(ctx, film) {
@@ -237,5 +240,15 @@ for (const [fi, film] of films.entries()) {
   }
 }
 
-writeFileSync(OUT, JSON.stringify({ note: 'Written by ui/scripts/record-picture-texts.mjs from app/*.js (the scripts of app/index.html). Do not edit by hand.', films, frames: frameCases, assets: assetCases }, null, 1) + '\n');
+/* one case per line: small enough to keep, and a change still shows as a few lines */
+const write = (url, data) => {
+  const note = 'Written by ui/scripts/record-picture-texts.mjs from app/*.js (the scripts of app/old.html). Do not edit by hand.';
+  const lines = (v) => (Array.isArray(v) ? `[\n${v.map((x) => JSON.stringify(x)).join(',\n')}\n]` : JSON.stringify(v));
+  const part = (o) => Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}:${v && !Array.isArray(v) && v.cases ? `{${part(v)}}` : lines(v)}`).join(',\n');
+  writeFileSync(url, `{${part({ note, ...data })}}\n`);
+};
+write(OUT, { films, frames: frameCases, assets: assetCases });
+const more = await record({ makeContext, load, callIn, rnd, pick, chance, round, randomFilm, randomForm, randomAsset, NAMES })();
+write(PLACE_OUT, more);
 console.log(`films ${films.length}, frames ${frameCases.length}, assets ${assetCases.length}`);
+console.log(`in a place ${more.place.cases.length}, empty places ${more.plates.length}, blocked ${more.blocked.cases.length}, asset requests ${more.assets.cases.length}, made again ${more.remakes.cases.length}`);

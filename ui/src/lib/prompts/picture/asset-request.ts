@@ -2,10 +2,12 @@
 import { dot, tallOf } from '../shared';
 import { makeAsk, viewAsk } from './asset';
 import { isDrawn, lively } from './lifelike';
-import type { ModelInfo } from './models';
+import { MODELS, type ModelInfo } from './models';
 import { planAsk, type FurnitureFacts } from './plan-ask';
 import { emptyPlaceRequest, pictureRequest, type FilmFacts } from './request';
-import { FORMATS, megapixelChoices, sizeAt } from './size';
+import { sizeAt } from './size';
+import { megapixels } from '../../../model/sizes';
+import { formatSize } from '../../../model/formats';
 import { studioAsk, turnOf, type StudioFacts } from './studio';
 import type { MakeInput, MakePicture, Model, PictureRequest } from './types';
 
@@ -44,8 +46,6 @@ export interface AssetRequests {
   request: PictureRequest;
 }
 
-const MODELS: Model[] = ['qwen', 'klein', 'pimage'];
-
 /** The model an asset is made with: its own choice, else the kind's default, else the film's (as the app did). */
 export function assetModel(c: MakeInput, film: Pick<AssetFilm, 'model' | 'models'>): Model {
   const have = film.models?.length ? film.models.map((m) => m.id) : MODELS;
@@ -60,12 +60,12 @@ export function assetMegapixels(c: MakeInput, model: Model, film: AssetFilm): nu
     (model === 'pimage' && c.t === 'Prop') || !!c.multi || (c.t === 'Character' && !c.view)
       ? 2
       : (c.t === 'Background' && Number(film.placeMegapixels)) || 1;
-  return Math.min(Number(c.mp) || byKind, megapixelChoices(model).at(-1)!);
+  return Math.min(Number(c.mp) || byKind, megapixels(model).at(-1)!);
 }
 
 /** The size of an asset's picture: a fixed sheet, or the film's format for a place. */
 export function assetSize(c: MakeInput, model: Model, film: AssetFilm): [number, number] {
-  const base: [number, number] = c.t === 'Background' ? FORMATS[film.format]! : [1344, 768];
+  const base: [number, number] = c.t === 'Background' ? formatSize(film.format) : [1344, 768];
   return sizeAt(base, assetMegapixels(c, model, film));
 }
 
@@ -116,7 +116,7 @@ function bodyOf(c: MakeInput, pictures: MakePicture[], shot: Shot, model: Model,
   }
   if (studio) return posedBody(c, pictures, studio, model);
   /* a view from a moved camera is the picture of that camera, edited as a new background would be */
-  const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk(c.view ? { ...c, view: undefined, t: 'Background' } : c);
+  const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
   return { ask, images: pictures.map((p) => (c.t === 'Background' ? lookAt(p) : p.i)) };
 }
 

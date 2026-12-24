@@ -1,5 +1,6 @@
 /* The one function that writes a clip's request: the same for a preview, a draft and a final clip. */
-import { formatAspect, FORMATS, DRAFT_SIZES, cameraWords, dot, noteOf, sharedLines, ownLines } from './common';
+import { formatAspect, DRAFT_SIZES, cameraWords, dot, noteOf, sharedLines, ownLines } from './common';
+import { formatSize } from '../../../model/formats';
 import { endOf, followsOf, pinsPreviews, transitionOf } from './frames';
 import { firm, facesOf } from './faces';
 import { entryState, mainOf, pictureEntries, sentOf, type Entry } from './sources';
@@ -79,7 +80,7 @@ export function clipSpec(p: ClipProject, clip: Clip, opts: { quality: Quality; f
   const text = hasRefs
     ? referenceText(tc, { img: sent.img, snd, videos: V, at, keyCount: kf.length + put.length }, { kf, put, bodies, clip })
     : noReferenceText(tc, kf, bodies, clip);
-  const [w, h] = quality === 'Final' || !ctx.small ? FORMATS[p.film.format]! : DRAFT_SIZES[p.film.format]!;
+  const [w, h] = quality === 'Final' || !ctx.small ? formatSize(p.film.format) : DRAFT_SIZES[p.film.format]!;
   const refs: Ref[] = sent.img.map((pic) => (pic.f.length > 1 ? { grid: pic.f } : pic.f[0]!));
   const videos: VideoRef[] = V.map((f) => ({ file: previewFileOf(p, f, ctx)!, seconds: f.dur }));
   return {

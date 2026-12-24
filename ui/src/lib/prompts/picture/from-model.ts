@@ -3,10 +3,10 @@
 import { assetById, chain, type Frame, type Project } from '../../../model/project';
 import { resolve } from '../../../model/links';
 import type { Resolved } from '../../../model/types';
+import { figureFacts } from './figures';
+import { MODELS } from './models';
 import { aspectOf } from './size';
 import type { FrameInput, LightWords, LikeSource, LookWords, Model, PictureSource, ViewOf, Wardrobe } from './types';
-
-const MODELS: Model[] = ['qwen', 'klein', 'pimage'];
 
 /** An asset as the picture texts see it: its main picture, its other views, and the words of its state. */
 export function pictureSource(r: Resolved): PictureSource {
@@ -67,7 +67,7 @@ function likesOf(p: Project, frame: Frame): LikeSource[] {
   return out;
 }
 
-/** The frame's picture input. Geometry (the turn of each person) is not known here: it comes from the 3D set. */
+/** The frame's picture input. The turns and the block room come from the figures kept on the frame. */
 export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'picture'): FrameInput {
   const frame = p.frames.find((f) => f.id === frameId);
   if (!frame) throw new Error(`No frame ${frameId}`);
@@ -93,7 +93,7 @@ export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'pi
     faces: resolved.filter((r) => r.asset.t === 'Character').map(pictureSource).sort((x, y) => assetOrder(p, x.id) - assetOrder(p, y.id)),
     noFaces: !!film.noFaces,
     model: MODELS.includes(pm as Model) ? (pm as Model) : DEFAULT_MODEL,
-    turns: {},
+    ...figureFacts(p, frame, assets),
     wardrobe,
   };
 }

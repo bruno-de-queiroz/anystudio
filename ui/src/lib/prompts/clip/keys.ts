@@ -1,23 +1,10 @@
 /* The keys of a clip and of a preview: what tells whether a finished clip is still good, and the seed of a take.
    The old code kept three switches in globals; here they are the ctx argument. */
+import { hash } from '../../stage/hash';
 import { isSolo } from './frames';
 import { sentOf } from './sources';
 import { clipSpec } from './request';
 import { DEFAULT_CTX, type Clip, type ClipFrame, type ClipProject, type ClipSpec, type Ctx } from './types';
-
-/** The same string hash as the old app, so that the keys are the same. */
-export function hash(s: string): number {
-  let a = 0xdeadbeef;
-  let b = 0x41c6ce57;
-  for (const ch of s) {
-    const k = ch.codePointAt(0)!;
-    a = Math.imul(a ^ k, 2654435761);
-    b = Math.imul(b ^ k, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return 4294967296 * (2097151 & b) + (a >>> 0);
-}
 
 /** The hash of a request as it is sent, with moved files under their new names. */
 export function sigOf(p: ClipProject, r: ClipSpec): number {

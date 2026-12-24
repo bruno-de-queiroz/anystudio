@@ -6,7 +6,8 @@ import { guidedText } from './place/guided';
 import { posedText } from './place/h3';
 import type { SceneFacts } from './place/facts';
 import { pictureRequest, type FilmFacts } from './request';
-import { FORMATS, frameMegapixels, seedOf, sizeAt } from './size';
+import { frameMegapixels, seedOf, sizeAt } from './size';
+import { formatSize } from '../../../model/formats';
 import type { FrameInput, PictureRequest } from './types';
 
 /** A frame in a real place: what the 3D stage measured and the models this computer has. */
@@ -61,7 +62,7 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
   const base = {
     model: f.model,
     prompt: text.text,
-    size: sizeAt(FORMATS[film.format]!, frameMegapixels(f.model, film.megapixels)),
+    size: sizeAt(formatSize(film.format), frameMegapixels(f.model, film.megapixels)),
     seed: seedOf(film.seed),
   };
   if (way === 'plain') return pictureRequest({ ...base, images: text.images.map((x) => x.i), faces: faceRefs(f) });

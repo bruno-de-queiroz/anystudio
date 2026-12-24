@@ -133,10 +133,7 @@ export interface FrameInput {
   /** Names of the characters that the frame lists itself. */
   ownCharacters: string[];
   likes: LikeSource[];
-  /**
-   * Which way each person of the 3D set faces, in degrees, by asset id. Only the 3D code knows it;
-   * a frame without a 3D set leaves it out.
-   */
+  /** Which way each figure of the frame faces, in degrees, by asset id. Without one the camera decides. */
   turns: Record<string, number>;
   /** Set when the frame is painted over a blocked room. */
   blocked?: BlockedFacts;

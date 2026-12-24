@@ -1,41 +1,5 @@
-/* What the camera of a frame says in words, and which side of a person the picture shows. */
-import type { Camera, FrameInput } from './types';
-
-const DIRECTIONS = [
-  'front view',
-  'front-right quarter view',
-  'right side view',
-  'back-right quarter view',
-  'back view',
-  'back-left quarter view',
-  'left side view',
-  'front-left quarter view',
-];
-
-/** The size of the shot from the height the camera sees, when the camera has a height. */
-function shotOf(seen: number): string {
-  if (seen > 2.6) return 'wide shot';
-  if (seen > 1.4) return 'full shot';
-  if (seen > 0.7) return 'medium shot';
-  return 'close-up';
-}
-
-/** The camera in plain words: its direction, its height and its shot. Lenses without a distance use the field of view. */
-export function cameraWords(c: Camera, aspect: number): string {
-  const zoom = ((c.lens / (c.dist ?? NaN)) / 5.35 - 1) / 0.0875;
-  const pitch = c.pitch;
-  const height = pitch < -15 ? 'low-angle shot' : pitch < 15 ? 'eye-level shot' : pitch < 45 ? 'elevated shot' : 'high-angle shot';
-  const shot =
-    c.ty != null
-      ? shotOf((Math.min(20.25, 36 / aspect) * (c.dist ?? NaN)) / c.lens)
-      : zoom < 2
-        ? 'wide shot'
-        : zoom < 6
-          ? 'medium shot'
-          : 'close-up';
-  const direction = DIRECTIONS[Math.floor(((c.yaw % 360) + 22.5) / 45) % 8];
-  return `${direction}, ${height}, ${shot}`;
-}
+/* Which side of a person the picture shows. The camera in words is in ../shared. */
+import type { FrameInput } from './types';
 
 /** The sentences of the frame's text, split where a sentence ends. */
 const sentences = (text: string): string[] => text.split(/(?<=[.!?\n])\s+/);

@@ -1,5 +1,6 @@
 /* Words that more than one picture or clip prompt needs: how a sentence ends, how a list reads,
-   how a person is described. Every prompt uses these, so a change of wording happens here once. */
+   how a person and a camera are described. Every prompt uses these, so a change of wording happens here once. */
+import { tallOf } from '../poses/figure';
 
 /** The size of a person or a thing, as the prompts say it. Null means: take it from the asset's tall, wide or kg. */
 export interface SizeFacts {
@@ -8,6 +9,16 @@ export interface SizeFacts {
   kg?: number | null;
   tall?: number;
   wide?: number;
+}
+
+/** The height in metres: the size if it is set, else what the look and the clothes say. */
+export { tallOf };
+
+/** What a person or thing is, in its look and clothes. */
+export interface Described extends SizeFacts {
+  t: string;
+  look?: string;
+  wear?: string;
 }
 
 /** A sentence that ends with one full stop, as the prompts always wrote them. */
@@ -24,23 +35,6 @@ export const wearing = (wear: string): string => `wearing ${dot(wear).replace(/\
 /** A note on use, kept in front of the sentence it changes. Empty notes change nothing. */
 export const withNote = (t: string, note: string): string =>
   note ? `${t.replace(/\.$/, '')}, except where this note says otherwise: ${dot(note)}` : t;
-
-/** How a person is described by height, from the words when no height was given (in metres). */
-export function tallOf(a: { t: string; look?: string; wear?: string; tall?: number }): number {
-  if (a.tall) return a.tall;
-  if (a.t === 'Prop') return 0.3;
-  const t = `${a.look || ''} ${a.wear || ''}`.toLowerCase();
-  const cm = t.match(/\b([6-9]\d|1\d\d|2[01]\d)\s?cm\b/);
-  const m = t.match(/\b([12][.,]\d\d?)\s?m\b/);
-  if (cm) return Number(cm[1]) / 100;
-  if (m) return Number(m[1]!.replace(',', '.'));
-  const y = t.match(/\b(\d{1,2})[ -]?(?:years?|yrs?)\b/);
-  const grown = /\b(woman|man|mother|mom|mum|father|dad|adult|grand(ma|pa|mother|father))\b/.exec(t);
-  if (y && Number(y[1]) < 17 && !(grown && grown.index < y.index!)) return Number((0.77 + 0.065 * Number(y[1])).toFixed(2));
-  if (!grown && /\b(toddler|baby)\b/.test(t)) return 0.9;
-  if (!grown && /\b(child|kid|girl|boy)\b/.test(t)) return 1.2;
-  return 1.7;
-}
 
 /** "a small girl", "an adult", "a man": the kind of person, from the words and the height. */
 export function kindOf(a: { look?: string; wear?: string }, height: number): string {
@@ -84,3 +78,32 @@ export function takes(pictures: UsedPicture[], noun: string): string {
 
 /** True when the first picture is the whole thing, with nothing to take only one part from. */
 export const isMain = (pictures: UsedPicture[]): boolean => pictures.length > 0 && !pictures[0]!.use.trim();
+
+/* ---------- the camera in words ---------- */
+
+const DIRECTIONS = [
+  'front view',
+  'front-right quarter view',
+  'right side view',
+  'back-right quarter view',
+  'back view',
+  'back-left quarter view',
+  'left side view',
+  'front-left quarter view',
+];
+
+/** Where the camera looks from, how high it is, and how far: "front view, eye-level shot, medium shot". */
+export function cameraWords(c: { yaw: number; pitch: number; dist?: number; lens: number; ty?: number }, aspect: number): string {
+  const direction = DIRECTIONS[Math.floor(((((c.yaw % 360) + 360) % 360) + 22.5) / 45) % 8];
+  const v = c.pitch;
+  const angle = v < -15 ? 'low-angle shot' : v < 15 ? 'eye-level shot' : v < 45 ? 'elevated shot' : 'high-angle shot';
+  let distance: string;
+  if (c.ty != null) {
+    const h = (Math.min(20.25, 36 / aspect) * (c.dist ?? NaN)) / c.lens;
+    distance = h > 2.6 ? 'wide shot' : h > 1.4 ? 'full shot' : h > 0.7 ? 'medium shot' : 'close-up';
+  } else {
+    const z = ((c.lens / (c.dist ?? NaN) / 5.35 - 1) / 0.0875);
+    distance = z < 2 ? 'wide shot' : z < 6 ? 'medium shot' : 'close-up';
+  }
+  return `${direction}, ${angle}, ${distance}`;
+}
