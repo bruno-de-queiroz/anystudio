@@ -7,6 +7,7 @@ import { useMake } from '../../make';
 import { formatSize, loraPanel } from '../../model';
 import { isOutdated, useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
 import { frameOf, useEditFrame, useF } from './data';
+import { usePainters } from './usePainters';
 
 export const Generate = memo(function Generate({ id }: { id: number }) {
   const make = useMake();
@@ -23,7 +24,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
     const f = frameOf(s.project, id);
     return !!f && isOutdated(s.project, f);
   });
-  const posed = useF(id, (f) => Object.keys(f.stage?.who ?? {}).length > 0);
+  const only = usePainters(id, models);
   const blocks = useF(id, (f) => !!(f.geo || f.stage?.mine));
   const free = useF(id, (f) => !!f.free);
   const edit = useEditFrame(id);
@@ -59,7 +60,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       onGenerate={(v) => make.picture(id, v).catch(fail)}
       disabled={!has || busy}
       hint={hint}
-      figures={posed}
+      only={only}
       loraInfo={lora.info}
       loraChoices={lora.choices}
       seedTip="The same number paints the same picture again. Change it for another version of this film's frames."

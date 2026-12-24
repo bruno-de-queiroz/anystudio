@@ -1,4 +1,4 @@
-import { IconButton, Popover, TextArea, type DataProps } from '../atoms';
+import { cx, IconButton, Popover, TextArea, type DataProps } from '../atoms';
 
 export interface NoteButtonProps {
   label: string;
@@ -18,7 +18,7 @@ export function NoteButton({ label, value, onChange, inherited, placeholder = 'H
       side="bottom"
       align="end"
       className="tw:w-[min(280px,92vw)]"
-      trigger={<IconButton icon="note" look="over" label={label} tip={note || 'How to use it'} disabled={disabled} className={note ? 'tw:bg-acc! tw:text-on!' : undefined} data-noted={note ? '' : undefined} {...props} />}
+      trigger={<IconButton icon="note" look="over" label={label} tip={note || 'How to use it'} disabled={disabled} className={cx('tw:focus-visible:outline-ink!', note && 'tw:bg-acc! tw:text-on!')} data-noted={note ? '' : undefined} {...props} />}
     >
       <TextArea
         autoFocus

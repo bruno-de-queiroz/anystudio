@@ -33,7 +33,7 @@ export interface GeneratePanelProps extends DataProps {
   disabled?: boolean;
   hint?: string;
   busy?: { says: string; progress: number };
-  figures?: boolean;
+  only?: string[];
   loraInfo?: Record<string, Pick<LoraLine, 'label' | 'role' | 'own' | 'gone'>>;
   loraChoices?: string[];
   seedTip?: string;
@@ -47,10 +47,10 @@ export interface GeneratePanelProps extends DataProps {
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
 export function GeneratePanel(p: GeneratePanelProps) {
-  const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
+  const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, only, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
     defaultValues: values,
-    onSubmit: ({ value }) => onGenerate(value),
+    onSubmit: ({ value }) => onGenerate({ ...value, model: painter(value) }),
   });
   // the form's own listener only hears fields, and these are set without one
   const set = <K extends keyof GenerateValues & string>(key: K, value: GenerateValues[K]) => {
@@ -58,6 +58,11 @@ export function GeneratePanel(p: GeneratePanelProps) {
     onChange?.(form.state.values);
   };
   const posed = models.filter((m) => m.poses).map((m) => m.id);
+  const offered = (layout: Layout) => only ?? (type !== 'Frame' && layout === 'turntable' && knobsFor(type, layout).figures && posed.length ? posed : undefined);
+  const painter = ({ model, layout }: GenerateValues) => {
+    const can = offered(layout);
+    return !can || can.includes(model) ? model : can[0]!;
+  };
 
   return (
     <form
@@ -73,11 +78,11 @@ export function GeneratePanel(p: GeneratePanelProps) {
       {...rest}
     >
       <form.Subscribe selector={(s) => s.values}>
-        {(v) => {
+        {(form) => {
+          const v = { ...form, model: painter(form) };
           const knobs = knobsFor(type, v.layout);
           const model = models.find((m) => m.id === v.model);
           const noPoses = model?.poses ? undefined : NO_FIGURES;
-          const needs = knobs.figures && (figures || v.layout === 'turntable');
           const loras = v.loras[v.model] ?? [];
           const setLoras = (next: LoraSetting[]) => set('loras', { ...v.loras, [v.model]: next });
           return (
@@ -85,7 +90,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
               <ModelSelect
                 models={models}
                 value={v.model}
-                only={needs ? posed : undefined}
+                only={offered(v.layout)}
                 onChange={(id) => set('model', id)}
                 className="tw:w-auto! tw:flex-[1_1_auto]"
               />
@@ -123,7 +128,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   value={v.layout}
                   onChange={(l) => set('layout', l as Layout)}
                   options={LAYOUTS.map((l) => {
-                    const off = l === 'turntable' && knobsFor(type, l).figures && !model?.poses;
+                    const off = l === 'turntable' && knobsFor(type, l).figures && !!posed.length && !model?.poses;
                     return { value: l, label: LAYOUT_NAMES[l], disabled: off, title: off ? NO_FIGURES : undefined };
                   })}
                 />
