@@ -10,7 +10,7 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
-from . import faces, film, graphs, look, paste, pipeline, sheet, skeleton, track
+from . import clips, faces, film, graphs, look, parts, paste, pipeline, sheet, skeleton, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
