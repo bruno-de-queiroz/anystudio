@@ -2,7 +2,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { MakeProvider, type Make } from '../src/make';
-import { addView, updateView, type Project } from '../src/model';
+import { putView } from '../src/make/views';
+import type { Project } from '../src/model';
 import { FilesProvider, type Files } from '../src/screens/library/files';
 import { Providers, useFilmActions } from '../src/state';
 import { fakeBackend } from '../src/state/fake';
@@ -99,10 +100,8 @@ function FakeMake({ children, wait }: { children: ReactNode; wait?: () => Promis
         await wait?.();
         const i = `made/${++count}.png`;
         const fields = { n: draft.n, i, multi: draft.multi, say: draft.say, made: { seed: draft.knobs.seed, pics: draft.pics } };
-        film.result((p) => {
-          const has = p.assets.find((a) => a.id === asset)!.states.find((s) => s.id === state)!.views.some((v) => v.id === draft.id);
-          return has ? updateView(p, asset, state, draft.id!, fields) : addView(p, asset, state, fields).project;
-        });
+        // as the app does it, so that versions behave the same
+        film.result((p) => putView(p, asset, state, { id: draft.id ?? `v${p.nextId}`, ...fields }, p.nextId));
       },
     };
     return made;

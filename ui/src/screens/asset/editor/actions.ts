@@ -46,7 +46,7 @@ function create({ film, type, folder, fields }: Input, views: Parameters<typeof 
 
 /** Has the picture made. Gives where it is, or what stops it. */
 export function prepare(input: Input, knobs: GenerateValues): string | { target: Target; draft: ViewDraft } {
-  const { type, fields, pics, project, film } = input;
+  const { type, fields, pics, project } = input;
   let { target } = input;
   const { main } = find(project(), target);
   if (!target.asset) {
@@ -56,12 +56,7 @@ export function prepare(input: Input, knobs: GenerateValues): string | { target:
   if (!main && !fields.say.trim()) return 'Describe what the view shows.';
   if (!pics.length && !fields.look.trim() && !target.asset) return `Choose a picture, or describe the ${MADE[type as MadeType].noun}.`;
   if (!target.asset) target = { ...target, ...create(input) };
-  else {
-    const { state } = find(project(), target);
-    target = { ...target, state: state!.id };
-    // the picture of before stays as a version
-    if (target.view) film.change('Keep version', (p) => keepVersion(p, target.asset!, target.state!));
-  }
+  else target = { ...target, state: find(project(), target).state!.id };
   const draft: ViewDraft = {
     ...(target.view && { id: target.view }),
     n: labelOf(fields, main),
