@@ -1,4 +1,3 @@
-/* Nobody stands in the view: the place is only finished, with what the frame says. */
 import { dot } from '../../shared';
 import { likeImage, likeSay, type FrameText } from '../frame';
 import type { FrameInput } from '../types';

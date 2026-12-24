@@ -1,6 +1,3 @@
-// Records what the old app/*.js scripts write for pictures, so that the
-// TypeScript port in src/lib/prompts/picture can be checked against it.
-// Run from ui/: node scripts/record-picture-texts.mjs   (writes src/lib/prompts/picture/old-results.json)
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { patched, record } from './picture-cases.mjs';
@@ -8,12 +5,8 @@ import { patched, record } from './picture-cases.mjs';
 const APP = new URL('../../app/', import.meta.url);
 const OUT = new URL('../src/lib/prompts/picture/old-results.json', import.meta.url);
 const PLACE_OUT = new URL('../src/lib/prompts/picture/old-requests.json', import.meta.url);
-// The order of the scripts in app/old.html.
 const SOURCES = ['engine.js', 'flow.js', 'plan.js', 'rooms.js', 'poses.js', 'stage.js', 'app.js'].map((name) => [name, readFileSync(new URL(name, APP), 'utf8')]);
 
-// ---- made-up films, in format 1 ----------------------------------------------
-
-// A seeded random generator, so the file is the same on every run.
 let seed = 20261224;
 const rnd = () => {
   seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -117,7 +110,6 @@ function randomFilm(k) {
   return { film, scenes, frames, assets };
 }
 
-/** Form values for a new asset or one of its views, as the old form keeps them. */
 function randomForm(asset, withPics) {
   const pics = [];
   if (withPics) {
@@ -140,9 +132,6 @@ function randomForm(asset, withPics) {
   };
 }
 
-// ---- old app in a vm with stub globals ----------------------------------------
-
-/** Any browser object: every property is another stub, every call does nothing. */
 function stub() {
   const fn = function () {};
   const p = new Proxy(fn, {
@@ -155,7 +144,6 @@ function stub() {
 }
 
 function makeContext(stubbable = false) {
-  // Browser globals the scripts touch while they load. Any other name the load asks for is stubbed too.
   const base = {
     console,
     crypto: globalThis.crypto,
@@ -196,7 +184,6 @@ function makeContext(stubbable = false) {
 }
 const STUBBABLE = patched(SOURCES);
 
-/** Puts one old film into the old globals. */
 function load(ctx, film) {
   Object.assign(ctx, { __film: film.film, __scenes: film.scenes, __frames: film.frames, __assets: film.assets });
   vm.runInContext('film = __film; scenes = __scenes; frames = __frames; assets = __assets;', ctx);
@@ -206,8 +193,6 @@ const callIn = (ctx, expr, args = {}) => {
   Object.assign(ctx, { __args: args });
   return vm.runInContext(expr, ctx);
 };
-
-// ---- recording ----------------------------------------------------------------
 
 const MODES = ['one', 'apart', 'grid', 'main'];
 const FILMS = 36;
@@ -228,7 +213,6 @@ for (const [fi, film] of films.entries()) {
     const texts = Object.fromEntries(modes.map((m) => [m, callIn(ctx, 'picReq(fi(__args.id), __args.m)', { id: f.id, m })]));
     frameCases.push({ film: fi, frame: f.id, text: q.text, names: q.im.map((x) => x.n), body, sig, modes: Object.fromEntries(Object.entries(texts).map(([m, t]) => [m, { text: t.text, names: t.im.map((x) => x.n), images: t.im.map((x) => x.i) }])) });
   });
-  // assets: the form of a new asset, and of each view of an existing one
   for (const a of film.assets.filter((x) => ['Character', 'Prop', 'Background'].includes(x.t))) {
     const c = randomForm(a, chance(0.6));
     assetCases.push({ film: fi, kind: 'make', c, ask: callIn(ctx, 'MAKE[__args.c.t].ask(__args.c, __args.c.pics)', { c }) });
@@ -240,7 +224,6 @@ for (const [fi, film] of films.entries()) {
   }
 }
 
-/* one case per line: small enough to keep, and a change still shows as a few lines */
 const write = (url, data) => {
   const note = 'Written by ui/scripts/record-picture-texts.mjs from app/*.js (the scripts of app/old.html). Do not edit by hand.';
   const lines = (v) => (Array.isArray(v) ? `[\n${v.map((x) => JSON.stringify(x)).join(',\n')}\n]` : JSON.stringify(v));

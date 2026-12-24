@@ -12,6 +12,15 @@ export function clientId(storage: Pick<Storage, 'getItem' | 'setItem'> = session
   return id;
 }
 
+/** An old or new film may lack what the app and the clip texts count on; the same as apply() in engine.js. */
+export function withDefaults(p: Project): Project {
+  const film = { format: '16:9', q: 'Draft', takes: {}, renders: {}, moved: {}, ...p.film };
+  const scenes = p.scenes.length ? p.scenes : [{ id: 1, links: [], d: {} }];
+  const cam = { yaw: 0, pitch: 8, dist: 5.2, lens: 35 };
+  const frames = p.frames.map((f) => (f.cam && f.dur ? f : { ...f, dur: f.dur ?? 3, cam: f.cam ?? cam }));
+  return { ...p, film, scenes, frames };
+}
+
 export function serverBackend(client: string = clientId()): Backend {
   const listeners = new Set<(e: ProgressEvent) => void>();
   let close: (() => void) | undefined;
@@ -23,7 +32,7 @@ export function serverBackend(client: string = clientId()): Backend {
   return {
     async load(film: Id) {
       const { project, rev } = await api.loadFilm(film);
-      return { ...project, rev };
+      return { ...withDefaults(project), rev };
     },
     async save(film: Id, data: object) {
       const { rev, ...project } = data as Project & { rev: number };

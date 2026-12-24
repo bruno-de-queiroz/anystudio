@@ -1,8 +1,5 @@
-/* Words that more than one picture or clip prompt needs: how a sentence ends, how a list reads,
-   how a person and a camera are described. Every prompt uses these, so a change of wording happens here once. */
 import { tallOf } from '../poses/figure';
 
-/** The size of a person or a thing, as the prompts say it. Null means: take it from the asset's tall, wide or kg. */
 export interface SizeFacts {
   cm?: number | null;
   w?: number | null;
@@ -11,32 +8,25 @@ export interface SizeFacts {
   wide?: number;
 }
 
-/** The height in metres: the size if it is set, else what the look and the clothes say. */
 export { tallOf };
 
-/** What a person or thing is, in its look and clothes. */
 export interface Described extends SizeFacts {
   t: string;
   look?: string;
   wear?: string;
 }
 
-/** A sentence that ends with one full stop, as the prompts always wrote them. */
 export const dot = (t: string | undefined): string => (t ? String(t).trim().replace(/[.\s]*$/, '.') : '');
 
-/** "a, b and c". */
 export const list = (items: string[]): string => items.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 export const upFirst = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** The clothes of a person as a part of a sentence: "wearing a grey coat". */
 export const wearing = (wear: string): string => `wearing ${dot(wear).replace(/\.$/, '')}`;
 
-/** A note on use, kept in front of the sentence it changes. Empty notes change nothing. */
 export const withNote = (t: string, note: string): string =>
   note ? `${t.replace(/\.$/, '')}, except where this note says otherwise: ${dot(note)}` : t;
 
-/** "a small girl", "an adult", "a man": the kind of person, from the words and the height. */
 export function kindOf(a: { look?: string; wear?: string }, height: number): string {
   const t = `${a.look || ''} ${a.wear || ''}`.toLowerCase();
   const at = (r: RegExp) => {
@@ -51,7 +41,6 @@ export function kindOf(a: { look?: string; wear?: string }, height: number): str
   return small ? 'a small boy' : 'a man';
 }
 
-/** The real size in words: "is 170 cm tall, is 40 cm wide and weighs 62 kg". */
 export function sizeSay(a: SizeFacts): string {
   const cm = a.cm != null ? Number(a.cm) : Math.round((a.tall || 0) * 100);
   const w = a.w != null ? Number(a.w) : Math.round((a.wide || 0) * 1000) / 10;
@@ -63,12 +52,10 @@ export function sizeSay(a: SizeFacts): string {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
 }
 
-/** A reference picture in a prompt: how to use it, when the user wrote that. */
 export interface UsedPicture {
   use: string;
 }
 
-/** "Take only this from <image1>: ..." for each picture, and "<imageN> shows more of the same ..." when it says nothing. */
 export function takes(pictures: UsedPicture[], noun: string): string {
   return pictures
     .map((p, k) => (p.use.trim() ? `Take only this from <image${k + 1}>: ${dot(p.use)}` : k ? `<image${k + 1}> shows more of the same ${noun}.` : ''))
@@ -76,10 +63,7 @@ export function takes(pictures: UsedPicture[], noun: string): string {
     .join(' ');
 }
 
-/** True when the first picture is the whole thing, with nothing to take only one part from. */
 export const isMain = (pictures: UsedPicture[]): boolean => pictures.length > 0 && !pictures[0]!.use.trim();
-
-/* ---------- the camera in words ---------- */
 
 const DIRECTIONS = [
   'front view',
@@ -92,7 +76,6 @@ const DIRECTIONS = [
   'front-left quarter view',
 ];
 
-/** Where the camera looks from, how high it is, and how far: "front view, eye-level shot, medium shot". */
 export function cameraWords(c: { yaw: number; pitch: number; dist?: number; lens: number; ty?: number }, aspect: number): string {
   const direction = DIRECTIONS[Math.floor(((((c.yaw % 360) + 360) % 360) + 22.5) / 45) % 8];
   const v = c.pitch;

@@ -1,16 +1,17 @@
 /**
  * What Make needs from the parts that are written apart: the prompts (lib/prompts) and the 3D stage (lib/stage).
- * Until they are wired in, the TODO versions below stand for them: main.tsx hands them over.
+ * main.tsx hands them over.
  */
 import type { GenerateValues } from '../components/organisms';
-import type { Id, Project } from '../model';
-import { todoStageTools, type StageTools } from '../state';
+import type { Id, Project, Recipe } from '../model';
+import { todoStageTools, type FilmActions, type JobActions, type StageTools } from '../state';
 import type { Make, ViewDraft } from '.';
 
 /** The open film, for reading it and for uploading what a request names. */
 export interface Film {
   id: Id;
   project: Project;
+  work?: { project: () => Project; film: FilmActions; jobs: JobActions };
 }
 
 /** `body` goes to /anystudio/picture; the rest is noted on the job, see PictureJob in state/finish.ts. */
@@ -27,6 +28,8 @@ export interface ViewRequest {
   body: object;
   dir: string;
   name: string;
+  /** What only the prompt knows about how it is made, such as the camera. */
+  made?: Recipe;
 }
 /** `body` goes to /anystudio/clip. `frame` is the first of the clip, `key` names what it was made from. */
 export interface ClipRequest {
@@ -61,6 +64,8 @@ export interface Prompts {
   preview(film: Film, frame: number): ClipRequest | Promise<ClipRequest>;
   clip(film: Film, frame: number, knobs?: GenerateValues): ClipRequest | Promise<ClipRequest>;
   film(project: Project): FilmRequest;
+  /** The project with a new take where the clip is there already, so that asking again gives another one. */
+  retake?(project: Project, frame: number, kind: 'preview' | 'clip'): Project;
   /** Asked after every change by the header, so it must be quick. */
   plan(project: Project): Plan;
   words(project: Project, what: Parameters<Make['words']>[0]): string;

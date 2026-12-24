@@ -1,18 +1,12 @@
-/* The texts that paint a new character, prop or place, and one new view of one. The wording is the
-   one the app has always sent: the spaces inside each text are kept, so the recorded texts match. */
 import { dot, isMain, sizeSay, takes, tallOf, wearing } from '../shared';
 import type { MakeInput } from './types';
 
-/* ---------- the views an asset can have ---------- */
-
-/** Views of a prop, by the side it turns to. Their names also tell the camera which side to show. */
 export const PROP_VIEWS: [string, string][] = [
   ['From the side', 'Seen exactly from its side, turned by 90 degrees'],
   ['From the back', 'Seen from behind, turned by 180 degrees, so that the side that was hidden is seen'],
   ['From above', 'Seen straight from above, looking down on it'],
 ];
 
-/** The views each kind of asset can get: name, description, and the kind of sheet when it is one. */
 export const VIEWS: Record<'Character' | 'Prop' | 'Background', [string, string, ('face' | 'body')?][]> = {
   Prop: PROP_VIEWS,
   Character: [
@@ -30,28 +24,19 @@ export const VIEWS: Record<'Character' | 'Prop' | 'Background', [string, string,
   ],
 };
 
-/** The description of a sheet kind, as the views list says it. */
 export const sheetSay = (kind: 'face' | 'body'): string | undefined => VIEWS.Character.find((v) => v[2] === kind)?.[1];
-
-/* ---------- sentences shared by the sheets ---------- */
 
 export const SAME = (what: string): string =>
   `Every ${what} shows the very same person, with exactly the same face, age, skin, hair and hairstyle, at the same size and in the same even light.`;
 
 export const PLAIN = 'Plain light grey background, soft even studio light without strong shadows. No lines, no borders, no labels, no text.';
 
-/** Six full-body views in one row: the turnaround of a person. */
 export const SIX = `Six full-body views in one row, all at the same height, feet on the same line, with the same wide space between them and to the edges. From left to right: 1. front view, looking at the camera; 2. three-quarter front view, the body and the nose point to the left and both eyes are seen; 3. exact side view, the nose points to the left; 4. straight from behind; 5. exact side view, the nose points to the right; 6. three-quarter front view, the body and the nose point to the right and both eyes are seen. ${SAME('view')} Relaxed standing pose, arms hanging a little away from the body, the whole person seen from head to shoes in every view. ${PLAIN}`;
 
-/** The words of the nose-and-eyes sheet of faces, which every face sheet shares. */
 const FACE_ROWS = `First row: 1. front view, looking straight at the camera; 2. three-quarter view, the nose points to the left and both eyes are seen; 3. exact profile, the nose points to the left and one eye is seen; 4. from behind, only the back of the head. Second row: 5. three-quarter view, the nose points to the right and both eyes are seen; 6. exact profile, the nose points to the right and one eye is seen; 7. front view with the chin a little raised; 8. front view with the chin a little lowered, the eyes still look at the camera and the whole face is seen.`;
 
-/** A clothes sentence of the one picture, in its own words or in the picture's sentence. */
 const wardrobeOf = (wear: string): string => (wear ? `Wardrobe: ${dot(wear)}` : '');
 
-/* ---------- a new asset ---------- */
-
-/** The text that makes a new sheet, prop sheet or place from its reference pictures. */
 export function makeAsk(c: MakeInput): string {
   switch (c.t) {
     case 'Character':
@@ -63,7 +48,6 @@ export function makeAsk(c: MakeInput): string {
   }
 }
 
-/** A turnaround of one person. With wardrobe 'words' and a picture, the clothes are said with the picture number. */
 function characterSheet(c: MakeInput): string {
   const main = isMain(c.pics);
   const clothes = c.wear || c.pics.some((p) => p.use.trim()) ? '' : ', clothes, shoes';
@@ -75,7 +59,6 @@ function characterSheet(c: MakeInput): string {
   return `${sentence} ${takes(c.pics, 'person')} ${dot(c.look)} ${size ? `Body proportions of somebody who ${size}.` : ''} ${words ? '' : wardrobeOf(c.wear)} ${SIX}`;
 }
 
-/** A prop sheet: one object from four sides, and in its other forms. */
 function propSheet(c: MakeInput): string {
   const main = isMain(c.pics);
   const size = sizeSay(c);
@@ -86,10 +69,8 @@ function propSheet(c: MakeInput): string {
   return `Prop sheet of one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)} ${size ? `In reality it ${size}.` : ''} First row, four views of the very same object side by side, at the same size and well apart from each other: seen from the front, from its side, from the back, and straight from above. Second row, the same object in ${forms} Every view shows the whole object. Plain light grey background, even light. No people, no hands, no other objects, no labels, no text.`;
 }
 
-/** Removes every person from the place picture. */
 export const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
 
-/** A place: one picture is cleaned of people, more are edited or mixed, and none gives a wide empty view. */
 function placeAsk(c: MakeInput): string {
   const pics = c.pics;
   if (pics.length === 1 && isMain(pics)) return `${NOBODY} ${c.look || c.wear ? `Change only this: ${dot(c.look)} ${dot(c.wear)}` : ''}`;
@@ -100,9 +81,6 @@ function placeAsk(c: MakeInput): string {
   return `${body} Nobody is in the picture.`;
 }
 
-/* ---------- one view of an asset ---------- */
-
-/** The text of one more view: a single picture, or one of the sheets of a character. */
 export function viewAsk(c: MakeInput): string {
   const view = c.view!;
   const base = view.t === 'Prop' ? '' : view.wear.trim();
@@ -121,7 +99,6 @@ export function viewAsk(c: MakeInput): string {
   return `One new picture of the person in <image1>, not a sheet: ${said} ${takes(c.pics, 'person')} It is the very same person: same face, hair and body${others} ${dot(c.look)} The person ${size}. ${how} The person is seen one time. Plain light grey background, even light, no text.`;
 }
 
-/** A face or turnaround sheet of one person, made from its picture (<image1>). The sheet's own description is left out when it was the one asked for. */
 function sheetView(c: MakeInput, base: string, said: string, size: string): string {
   const wear = c.wear.trim();
   const otherWear = wear && wear !== base ? `In other clothes. Wardrobe: ${dot(wear)} The clothes of <image1> are not used.` : '';

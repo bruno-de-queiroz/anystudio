@@ -1,14 +1,25 @@
 /** Inside Providers: makes the Make of the page and hands it to the screens, and what Run is doing to the header. */
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { clipGraph, joinFilm, pictureGraph } from '../api';
+import { clipGraph, extractGraph, fileUrl, joinFilm, pictureGraph, upload } from '../api';
+import { FrameMoreProvider } from '../screens/frame/more';
 import { useFilm, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue } from '../state';
 import { MakeProvider } from '.';
 import { createMake } from './create';
+import { browserMedia } from './media';
+import { createMore } from './more';
 import type { Prompts, Stage } from './tools';
 
 const Context = createContext<(ReturnType<typeof createMake> & { prompts: Prompts }) | null>(null);
 
-export function MakeRoot({ prompts, stage, children }: { prompts: Prompts; stage: Stage; children: ReactNode }) {
+interface Props {
+  prompts: Prompts;
+  stage: Stage;
+  /** Shows the frame `to`, when the frame `from` is on screen. */
+  go: (to: number, from: number) => void;
+  children: ReactNode;
+}
+
+export function MakeRoot({ prompts, stage, go, children }: Props) {
   const film = useFilmActions();
   const store = useFilmStore();
   const jobs = useJobActions();
@@ -27,9 +38,24 @@ export function MakeRoot({ prompts, stage, children }: { prompts: Prompts; stage
     }),
     prompts,
   }));
+  const [more] = useState(() =>
+    createMore({
+      film,
+      store,
+      jobs,
+      api: { pictureGraph, extractGraph, upload, fileUrl },
+      media: browserMedia,
+      stage,
+      toast,
+      open,
+      go,
+    }),
+  );
   return (
     <Context value={made}>
-      <MakeProvider value={made.make}>{children}</MakeProvider>
+      <MakeProvider value={made.make}>
+        <FrameMoreProvider value={more}>{children}</FrameMoreProvider>
+      </MakeProvider>
     </Context>
   );
 }

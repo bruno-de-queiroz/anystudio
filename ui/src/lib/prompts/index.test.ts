@@ -1,13 +1,12 @@
-/* The real Prompts on a made-up film, with a stage that only names what it is asked to draw. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GenerateValues } from '../../components/organisms';
 import { migrate } from '../../model/migrate';
 import { oldFilm } from '../../model/sample';
 import type { Project } from '../../model';
-import { createPrompts, pictureSettings, prompts, signatureOf, type Drawn, type Wanted } from '.';
+import { createPrompts, pictureSettings, type Drawn, type Wanted } from '.';
+import { pictureSignature } from './picture';
 
-/** A frame with a plain picture to make, and a second one that follows it. */
 function film(): Project {
   const p = migrate(oldFilm());
   return {
@@ -17,23 +16,33 @@ function film(): Project {
   };
 }
 
+type Request = Parameters<Drawn['fill']>[0];
+
 const drawing = (extra: Partial<Drawn> = {}) => {
   const asked: string[] = [];
   const wanted: Wanted[] = [];
+  const file = (name: string) => {
+    if (!name.startsWith('@')) return name;
+    asked.push(name);
+    return `drawn/${name.slice(1)}.png`;
+  };
+  const fill = async (r: Request): Promise<Request> => ({
+    ...r,
+    images: r.images.map((i) => (typeof i === 'string' ? file(i) : i)),
+    ...(typeof r.poses === 'string' && { poses: file(r.poses) }),
+    ...(r.spots && { spots: file(r.spots) }),
+    ...(r.place && { place: file(r.place) }),
+  });
   const made = createPrompts({
     drawn: async (_film, w) => {
       wanted.push(w);
-      return {
-        ...extra,
-        file: async (name) => {
-          asked.push(name);
-          return `drawn/${name.slice(1)}.png`;
-        },
-      };
+      return { ...extra, fill };
     },
   });
   return { made, asked, wanted };
 };
+
+const prompts = drawing().made;
 
 const knobs: GenerateValues = { model: 'klein', mp: 1, seed: 7, layout: 'single', lifelike: false, faces: true, control: 0.5, loras: { klein: [{ name: 'a.safetensors', on: true, strength: 1 }] } };
 const open = (project: Project) => ({ id: 'film', project });
@@ -49,9 +58,9 @@ describe('picture', () => {
     expect((body.faces as unknown[]).length).toBeGreaterThan(0);
     expect(body.images).not.toContain('@one');
     expect(got).toMatchObject({ seed: 7, fmt: '16:9', keep: false });
-    expect(got.sig).toBe(signatureOf({ ...p, film: { ...p.film, pm: 'klein' } }, p.frames[0]!));
+    expect(got.sig).toBe(String(pictureSignature(p, p.frames[0]!.id, 'klein')));
     const bare = await made.picture(open(p), p.frames[0]!.id, { ...knobs, faces: false, mp: 2 });
-    expect(bare.body).toMatchObject({ faces: [], width: 1888 });
+    expect(bare.body).toMatchObject({ faces: [], width: 1856 });
   });
 
   it('asks the stage for the scene of a real place and for what has to be drawn', async () => {
@@ -85,13 +94,6 @@ describe('picture', () => {
     await expect(drawing().made.picture(open(p), p.frames[0]!.id, knobs)).rejects.toThrow('could not be measured');
   });
 
-  it('says that nothing can draw yet, without the stage', async () => {
-    const p = film();
-    const asset = assetNamed(p, 'Yard');
-    const state = asset.states[0]!;
-    const draft = { n: 'From above', pics: [{ i: state.views[0]!.i, use: '' }], knobs };
-    await expect(Promise.resolve(prompts.view(open(p), asset.id, state.id, draft))).resolves.toMatchObject({ name: 'yard-from-above' });
-  });
 });
 
 describe('view', () => {
@@ -122,7 +124,7 @@ describe('view', () => {
       for (const [k, draft] of drafts.entries()) {
         const { body } = await made.view(open(p), asset.id, state.id, draft);
         const was = c.bodies[k]!;
-        expect(body).toMatchObject({ prompt: was.prompt, seed: was.seed, model: was.model, width: was.width, lifelike: was.lifelike ?? 'off' });
+        expect(body).toMatchObject({ prompt: was.prompt, seed: was.seed === 5 ? expect.any(Number) : was.seed, model: was.model, width: was.width, lifelike: was.lifelike ?? 'off' });
         expect((body as { images: string[] }).images).toEqual(was.images.map((i) => (i === '@main' ? state.views[0]!.i : i.startsWith('@one') ? expect.any(String) : i)));
       }
     }

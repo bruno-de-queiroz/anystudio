@@ -1,15 +1,10 @@
-/* A background made from a floor plan: the model paints over a plain block model of it ('@plan'). */
 import { dot } from '../shared';
 import type { MakeInput, MakePicture } from './types';
 
-/** A piece of furniture as the camera of the plan sees it. */
 export interface FurnitureFacts {
   name: string;
-  /** Where it is in the picture, from 0 at the left to 1. */
   x: number;
-  /** The part of the picture it covers. */
   share: number;
-  /** How far from the camera, in any unit: only the order counts. */
   distance: number;
 }
 
@@ -20,7 +15,6 @@ function furnitureSays(pieces: FurnitureFacts[]): string {
   return `Each dark grey box is one piece of furniture, in its real place and size. From near to far: ${list.join(', ')}. Replace every box completely by the real thing, with its own shape, colour and material: no plain box stays. Add no other large furniture.`;
 }
 
-/** `pictures` are the references besides the plan itself. */
 export function planAsk(c: MakeInput, pictures: MakePicture[], furniture: FurnitureFacts[]): string {
   const uses = pictures.map((p, k) =>
     p.as === 'look'

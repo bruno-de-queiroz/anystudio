@@ -1,5 +1,3 @@
-/* Reads a project of format 2 into the values the picture texts take. Everything the texts know about
-   a frame or an asset comes through here; the texts themselves never read the project. */
 import { assetById, chain, type Frame, type Project } from '../../../model/project';
 import { resolve } from '../../../model/links';
 import type { Resolved } from '../../../model/types';
@@ -8,7 +6,6 @@ import { MODELS } from './models';
 import { aspectOf } from './size';
 import type { FrameInput, LightWords, LikeSource, LookWords, Model, PictureSource, ViewOf, Wardrobe } from './types';
 
-/** An asset as the picture texts see it: its main picture, its other views, and the words of its state. */
 export function pictureSource(r: Resolved): PictureSource {
   const [main, ...others] = r.views;
   const sheet = (main?.made as Record<string, unknown> | undefined)?.sheet;
@@ -30,7 +27,6 @@ export function pictureSource(r: Resolved): PictureSource {
   };
 }
 
-/** The first non-empty value of a key, from the frame, then its scene, then the film. */
 function inherited(p: Project, frame: Frame, group: 'art' | 'photo', key: string): string {
   for (const [level, holder] of chain(p, { level: 'frame', id: frame.id })) {
     const bag = level === 'film' ? (holder[group] as Record<string, string> | undefined) : ((holder.d as Record<string, Record<string, string>> | undefined)?.[group]);
@@ -54,7 +50,6 @@ const lightWords = (p: Project, frame: Frame): LightWords => ({
   temp: inherited(p, frame, 'photo', 'temp'),
 });
 
-/** The likes of a frame: the other frames it should match, with a picture, in the film's order. */
 function likesOf(p: Project, frame: Frame): LikeSource[] {
   const list = (frame.like as number[] | undefined) ?? [];
   const out: LikeSource[] = [];
@@ -67,7 +62,6 @@ function likesOf(p: Project, frame: Frame): LikeSource[] {
   return out;
 }
 
-/** The frame's picture input. The turns and the block room come from the figures kept on the frame. */
 export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'picture'): FrameInput {
   const frame = p.frames.find((f) => f.id === frameId);
   if (!frame) throw new Error(`No frame ${frameId}`);
@@ -98,13 +92,10 @@ export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'pi
   };
 }
 
-/** The model of a film that does not name a valid one. */
 const DEFAULT_MODEL: Model = 'qwen';
 
-/** Where an asset stands in the film's list: faces are sent in that order. */
 const assetOrder = (p: Project, id: string): number => p.assets.findIndex((a) => a.id === id);
 
-/** The view of an asset that a new view is made from: its clothes, height and kind, as its state keeps them. */
 export function viewOf(p: Project, assetId: string, stateId?: string): ViewOf {
   const asset = assetById(p, assetId);
   if (!asset) throw new Error(`No asset ${assetId}`);

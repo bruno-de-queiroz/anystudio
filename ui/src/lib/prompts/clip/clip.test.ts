@@ -1,13 +1,9 @@
-/* The new clip code must give what the old app gave, for the same films. old-results.json is written by
-   scripts/record-clip-texts.mjs from the old files in app/. The films there are in the old format, so migrate()
-   turns them into format 2 first. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { migrate } from '../../../model';
 import * as clip from './index';
 import type { ClipProject } from './types';
 
-/** What can not be the same, because format 2 keeps less or sorts differently. The recorder keeps the films away from these. */
 export const LEFT_OUT: { rule: string; reason: string }[] = [
   {
     rule: 'a frame that skips the 3D set of its scene',
@@ -61,10 +57,8 @@ const recorded = JSON.parse(readFileSync(new URL('./old-results.json', import.me
   cases: Case[];
 };
 
-/** The JSON the old code gives: undefined is left out, as it is in the recording. */
 const canon = (x: unknown): unknown => JSON.parse(JSON.stringify(x ?? null));
 
-/** The same as the old recording, for one film in format 2. */
 function newResult(project: ClipProject) {
   const clips = clip.clipsOf(project);
   const rendered = (c: ClipProject['frames']) => clip.rendered(project, c) ?? null;
@@ -111,7 +105,6 @@ describe('clip texts, requests and keys: the old results', () => {
     const project = migrate(c.input) as ClipProject;
     const got = canon(newResult(project));
     const want = canon(c.expected);
-    // the parts one by one, so that a difference is easy to find
     expect(got).toEqual(want);
   });
 

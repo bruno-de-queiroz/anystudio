@@ -1,4 +1,3 @@
-/* The one function that writes a clip's request: the same for a preview, a draft and a final clip. */
 import { formatAspect, DRAFT_SIZES, cameraWords, dot, noteOf, sharedLines, ownLines } from './common';
 import { formatSize } from '../../../model/formats';
 import { endOf, followsOf, pinsPreviews, transitionOf } from './frames';
@@ -21,16 +20,12 @@ import {
 } from './types';
 import { previewFileOf, pvKey, pvCount, baseOf, seedOf, keyOf } from './keys';
 
-/** The text between two frames when H3 goes on without a cut. Not written out. */
 export const GO = 'Continues without a cut';
 
-/** Two decimals, as the seconds are written. */
 const seconds = (x: number): string => x.toFixed(2);
 
-/** The file of a picture or sound that the clip sends: its main view. */
 const fileOfEntry = (e: Entry): string | undefined => mainOf(entryState(e))?.i;
 
-/** The text of one frame in the clip: its time, its lens and its camera, then what happens. */
 function frameBody(c: TextCtx, f: ClipFrame, from: number, to: number, videoNo: number, tail: { text: string; len: number } | undefined): string {
   const { p, clip } = c;
   const who = videoNo ? `, exactly as in <Video ${videoNo}>` : '';
@@ -46,7 +41,6 @@ function frameBody(c: TextCtx, f: ClipFrame, from: number, to: number, videoNo: 
   return `From ${seconds(from)} to ${seconds(to)} seconds${who}: ${f.cam.lens} mm lens, ${cameraWords(f.cam, formatAspect(p.film.format))}. ${sentences.join(' ')}${last}`;
 }
 
-/** The request of a clip, as the old code made it: the text, the pictures, the sounds and the size. */
 export function clipSpec(p: ClipProject, clip: Clip, opts: { quality: Quality; flat?: boolean; ctx?: Ctx }): ClipSpec {
   const { quality, flat = false, ctx = DEFAULT_CTX } = opts;
   const N = followsOf(p, clip, quality, ctx, previewFileOf);
@@ -97,7 +91,6 @@ export function clipSpec(p: ClipProject, clip: Clip, opts: { quality: Quality; f
   };
 }
 
-/* the look and the shot of the whole clip, shared by both texts */
 function lookShotSound(p: ClipProject, clip: Clip, bodies: string[]): { look: string; shot: string; sound: string } {
   const look = [sharedLines(p, clip, 'art'), sharedLines(p, clip, 'photo')].filter(Boolean).join(' ');
   const shot = `[Shot 1] One continuous shot with no cut. ${bodies.join(' ')}`;
@@ -107,7 +100,6 @@ function lookShotSound(p: ClipProject, clip: Clip, bodies: string[]): { look: st
   return { look, shot, sound };
 }
 
-/** The text of a clip with references: each picture, sound and preview is defined, then kept. */
 function referenceText(
   c: TextCtx,
   parts: RefParts,
@@ -121,7 +113,6 @@ function referenceText(
   return `subject_definitions:\n${def.join('\n')}\n\nsummary:\n[${keyed ? 'keyframe completion, ' : ''}reference generation] One continuous shot${keyed ? ' that passes through the pinned frames' : ''}${repeats}.\n\nretention_analysis:\n${ret.join('\n')}\n\ndetailed_description:\n${look}\n${shot}\n\n${sound}`;
 }
 
-/** The text of a clip without references: the pictures are only keyframes. */
 function noReferenceText(c: TextCtx, kf: Keyframe[], bodies: string[], clip: Clip): string {
   const { look, shot, sound } = lookShotSound(c.p, clip, bodies);
   const aligned = kf.length
@@ -132,10 +123,6 @@ function noReferenceText(c: TextCtx, kf: Keyframe[], bodies: string[], clip: Cli
   return `${aligned}integrated_multimodal_description: ${look} ${shot}\n\n${sound}`;
 }
 
-/**
- * The body of POST /anystudio/clip/{id} for one job. A preview is one frame at the Draft quality, with its own
- * key and seed; a clip uses the film's quality and its key. Faces go with both.
- */
 export function clipRequest(p: ClipProject, clip: Clip, kind: 'preview' | 'clip'): ClipRequest {
   const quality: Quality = kind === 'preview' ? 'Draft' : p.film.q;
   const key = kind === 'preview' ? pvKey(p, clip[0]!) : keyOf(p, clip);

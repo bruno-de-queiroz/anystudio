@@ -1,6 +1,3 @@
-/* Whole requests against what the old app sent (old-requests.json, recorded by
-   ui/scripts/record-picture-texts.mjs): frames in a real place and over a blocked room, new assets
-   and views, and "make all views again". */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { migrate } from '../../../model/migrate';
@@ -55,16 +52,13 @@ interface Recorded {
 
 const old = JSON.parse(readFileSync(new URL('./old-requests.json', import.meta.url), 'utf8')) as Recorded;
 
-/* what the route takes for a field that is not sent */
 const sent = (body: Body) => ({ model: 'qwen', prompt: '', images: [], faces: [], layout: 'single', lifelike: 'off', control: 1, loras: [], drawn: false, drawn_pose: false, ...body });
 
 const idOf = (p: Project, name: string): string => p.assets.find((a) => a.n === name)?.id ?? name;
 
-/** The old placeholders name an asset by its name, format 2 by its id. */
 const withIds = (p: Project, body: Body): Body =>
   body.images ? { ...body, images: body.images.map((i) => (typeof i === 'string' ? i.replace(/^(@one(?:\d[lr])?:)(.*)$/, (_m, k: string, n: string) => k + idOf(p, n)) : i)) } : body;
 
-/** The facts were recorded with names; the project has ids. */
 function factsOf(p: Project, s: SceneFacts): SceneFacts {
   return {
     ...s,

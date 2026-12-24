@@ -1,4 +1,3 @@
-/* Texts and requests for pictures. See docs/PICTURE.md. */
 export * from './types';
 export * from './size';
 export * from './camera';

@@ -1,7 +1,3 @@
-/*
- * MiniMax H3 with its pose ControlNet gets no figures in the picture, which it traced, but everybody's
- * joints as thin lines, and a text in the form it was trained on: subjects, retention and one shot.
- */
 import { dot, kindOf, list, wearing, withNote } from '../../shared';
 import { sizeWords } from '../../../poses/figure';
 import { noteOf, thing, type FrameText } from '../frame';
@@ -13,12 +9,10 @@ import type { PersonFacts, SceneFacts } from './facts';
 type Person = Cast['people'][number];
 type Thing = Cast['things'][number];
 
-/** H3 takes eight pictures besides the place. */
 const MAX_IMAGES = 9;
 
 const percent = (v: number) => Math.round(100 * Math.max(0, Math.min(1, v)));
 
-/** The numbered subjects, each with what it is and what of it is kept. */
 class Subjects {
   readonly images: FrameText['images'] = [{ i: '@stage', n: 'The place' }];
   readonly def = ['<Subject 1> is the place in <image1>: its walls, floor, furniture and objects, its light and the exact camera view.'];
@@ -26,7 +20,6 @@ class Subjects {
     '<Subject 1> (appears in [Shot 1]): fully_preserved - the camera, the light, the furniture and every object stay exactly as in <image1>; nothing is added, moved or made bigger.',
   ];
 
-  /** The new subject's number, or 0 when no picture is left. */
   add(i: ImageRef, n: string, what: (x: number) => string, kept: (x: number) => string): number {
     if (this.images.length >= MAX_IMAGES) return 0;
     this.images.push({ i, n });
@@ -37,7 +30,6 @@ class Subjects {
   }
 }
 
-/** Who the person is, in the sentence with the picture number. In 'words' the clothes and the place in the row are there too. */
 function identity(f: FrameInput, p: Person, row: string, x: number): string {
   const a = p.a;
   const child = p.heightM < 1.35;
@@ -49,7 +41,6 @@ function identity(f: FrameInput, p: Person, row: string, x: number): string {
   return `${a.n}, ${kindOf(a, p.heightM)}, ${Math.round(p.heightM * 100)} cm tall${sizeWords(a)}${child ? ', with the proportions of a child of that height' : ''}, the person in <image${x}>${worn}.${look}${clothes}${note ? ` ${dot(note)}` : ''} Face, hair, clothes, shoes and proportions stay identical to <image${x}>.`;
 }
 
-/** Where the head looks, when it is not where the body faces. */
 function headSays(p: PersonFacts, name: string): string {
   const { neckDeg, awayDeg, elevationDeg } = p.head;
   let turned = '';
@@ -69,7 +60,6 @@ function headSays(p: PersonFacts, name: string): string {
   return (turned ? ` The head is turned: ${name} ${turned}.` : '') + (chin ? ' ' + chin : '');
 }
 
-/** How people stand to each other, and where nobody is: measured, so it is always true, and H3 keeps to it. */
 function amongUs(people: Person[], name: (p: Person) => string): string {
   const out: string[] = [];
   people.forEach((q, i) => {
@@ -96,14 +86,12 @@ function amongUs(people: Person[], name: (p: Person) => string): string {
 const where = (mid: number): string =>
   mid < 0.25 ? 'at the far left' : mid < 0.45 ? 'left of the centre' : mid < 0.55 ? 'in the centre' : mid < 0.75 ? 'right of the centre' : 'at the far right';
 
-/** Where the furniture hides part of somebody, it has to stay whole and in front. */
 function hiddenSays(p: PersonFacts, x: number): string {
   if (p.hidden === 'none') return '';
   const part = p.hidden === 'hips' ? 'upper body' : 'body from the hips up';
   return ` <Subject ${x}> is partly hidden: only the ${part} rises above the furniture. The whole furniture there is in front of <Subject ${x}>, unbroken and exactly as in <image1>: its top, its front and what stands before it are all fully seen, and no part of <Subject ${x}> overlaps them.`;
 }
 
-/** What the shot says of one person: where, how big, how turned. `onFloor` replaces the words around them. */
 function shotOf(p: Person, x: number, other: Person | undefined, onFloor: boolean, around: string | undefined): string {
   const { middleX: mid, topY, bottomY } = p.seen;
   const legs = p.hidden !== 'none';
@@ -122,7 +110,6 @@ function shotOf(p: Person, x: number, other: Person | undefined, onFloor: boolea
 
 const spot = (q: Thing) => `about ${percent(q.centreX)}% from the left and ${percent(q.centreY)}% below the top edge`;
 
-/** Big things stand somewhere; H3 is told whose hand a small thing is in, or where it lies. */
 function addThings(s: Subjects, cast: Cast, shot: string[]): void {
   for (const q of cast.things) {
     const what = (x: number) => `${q.a.n}, ${thing(q.a, `<image${x}>`)}`;
@@ -138,7 +125,6 @@ function addThings(s: Subjects, cast: Cast, shot: string[]): void {
   }
 }
 
-/** Held props, styles, lights and frames to match. */
 function addOthers(s: Subjects, f: FrameInput, cast: Cast, does: (n: string) => string): void {
   const noted = carried(f, cast, does);
   const add: Record<string, (a: PictureSource) => void> = {
@@ -165,7 +151,6 @@ export function posedText(f: FrameInput, facts: SceneFacts): FrameText {
   const shot: string[] = [];
   const who: string[] = [];
   const half: string[] = [];
-  /* where the floor alone says enough, the vision model's words are left out: a wrong one did harm */
   const measured = !!amongUs(cast.people, (q) => q.a.n);
   cast.people.forEach((p, i) => {
     const x = s.add(onePersonImage(p), p.a.n, (k) => identity(f, p, placeInRow(i, n), k), (k) => `fully_preserved - face, hair, clothes and shoes are retained; the pose, the look into the camera, the light and the plain background of <image${k}> are not used.`);

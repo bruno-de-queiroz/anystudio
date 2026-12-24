@@ -1,8 +1,3 @@
-// The cases that need the 3D scene or a whole request: frames in a real place, frames over a
-// blocked room, new assets and views, and "make all views again". The old functions run unchanged;
-// only what needs drawing is replaced by made-up facts, and the same facts go into the new code.
-
-/* Old top-level `const`s that must be replaceable are declared as `var` instead. */
 const PATCHES = [
   ['const possible=new WeakMap,jointsOf=', 'const possible=new WeakMap;var jointsOf='],
   ['const lifted=', 'var lifted='],
@@ -38,7 +33,6 @@ export function patched(sources) {
   return out;
 }
 
-/* The stubs, run inside the old app. `__sent` collects the bodies of the picture requests. */
 const STUBS = `
   var __sent = [];
   draw = () => {}; toast = () => {}; charPage = () => {}; show = () => {}; zoomIn = () => {};
@@ -78,8 +72,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
     [{ id: 'qwen' }, { id: 'klein' }, { id: 'pimage', posed: true }],
     [{ id: 'qwen' }, { id: 'klein' }, { id: 'pimage' }],
   ];
-
-  /* ---------- frames in a real place ---------- */
 
   const ASKS = [
     (a, b) => `${a} hugs ${b} at the door. They laugh.`,
@@ -138,7 +130,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
     return { film, scenes, frames, assets };
   }
 
-  /* One made-up reading of the scene: what the old geometry gave, and the same as SceneFacts. */
   function scene(film, f, moved) {
     const [W, H] = { '16:9': [1344, 768], '2.39:1': [1568, 672], '1:1': [768, 768], '9:16': [768, 1344] }[film.film.format];
     const who = f.chars.filter(() => chance(0.9));
@@ -155,7 +146,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       const hidden = pick(['none', 'none', 'none', 'legs', 'hips']);
       const floor = chance(0.6);
       const mid = round(rnd() * 0.9 + 0.05, 2);
-      /* 14 joints on the screen; a few are behind the camera */
       const screen = Array.from({ length: 14 }, (_, i) => [
         Math.round((mid + round(rnd() * 0.12 - 0.06, 2)) * W),
         Math.round((0.1 + (i / 14) * 0.8 + round(rnd() * 0.05, 2)) * H),
@@ -205,7 +195,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       q.push(spot);
       thingFacts.push({ id: name, heightM, centreX: (spot.x + spot.w / 2) / W, centreY: (spot.y + spot.h / 2) / H, tiny, ...(holder && { heldBy: holder.name }) });
     }
-    /* far to near, as the old cast and the new facts list them */
     q.sort((a, b) => b.z - a.z);
     people.sort((a, b) => b.depthM - a.depthM);
     const depthOf = (name) => q.find((s) => s.name === name).z;
@@ -216,7 +205,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
     return { W, H, q, stand, hands, around, facts: { place, people, things: thingFacts, ...(around && { around }), joints } };
   }
 
-  /* Puts that reading into the old app, in place of everything that draws or measures. */
   const SCENE = `(() => {
     const s = __args.scene, f = fi(__args.id), S = s.facts, HIDDEN = __args.HIDDEN, moved = __args.moved;
     const mine = refs('frame', f.id);
@@ -262,8 +250,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
     }
   }
 
-  /* ---------- the empty place from a moved camera ---------- */
-
   const plates = [];
   for (const format of ['16:9', '1:1', '9:16']) {
     const film = placeFilm(1);
@@ -272,8 +258,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
     const run = callIn(ctx, `paintPlate(fi(2), { fmt: film.format, mp: 1.5, seed: 33 })`);
     plates.push({ format, place: film.assets.find((a) => a.t === 'Background').i, run, ctx });
   }
-
-  /* ---------- frames painted over a blocked room ---------- */
 
   const blocked = { films: [], cases: [] };
   for (let k = 0; k < 30; k++) {
@@ -297,8 +281,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       blocked.cases.push({ film: k, frame: f.id, ...got });
     }
   }
-
-  /* ---------- new assets, views and face sheets ---------- */
 
   const ASSET_STUBS = `
     fileC = async (c) => c.pics.map((p) => p.i);
@@ -324,14 +306,12 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       c.seed = 5;
       if (chance(0.3)) c.pm = pick(['qwen', 'klein', 'pimage']);
       if (chance(0.3)) c.mp = pick([1, 1.5]);
-      /* the old app had no Lifelike for places */
       if (chance(0.3) && a.t !== 'Background') c.real = chance(0.5);
       if (chance(0.15)) c.remake = true;
       if (view) Object.assign(c, { view: a.n, at: 0, multi: pick(['', '', 'face', 'body']), vn: pick(['', 'Sitting', 'The back']), say: pick(['', 'Sitting on a plain stool, the whole body is seen', 'Looking over the shoulder', 'The whole body seen from behind']) });
       else if (a.t === 'Character') c.multi = pick([undefined, '', '']);
       if (c.multi === undefined) delete c.multi;
       const extra = {};
-      /* a studio the user posed; a single new person gets one without asking */
       const posed = a.t === 'Character' && chance(0.45);
       if (posed) {
         extra.studio = { turnDeg: pick([0, 40, 90, 140, 175]), looks: pick(['left', 'right']), heightM: pick([1.1, 1.7]), sits: chance(0.3), rows: pick([1, 2]) };
@@ -357,8 +337,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       assets.cases.push({ film: k, asset: a.n, c, extra, run, ctx });
     }
   }
-
-  /* ---------- make all views again ---------- */
 
   const remakes = { films: [], cases: [] };
   for (let k = 0; k < 8; k++) {
@@ -390,7 +368,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
     remakes.cases.push({ film: k, asset: a.n, run, ctx });
   }
 
-  /* everything above that is asynchronous ends here */
   return async () => {
     const all = [...place.cases, ...plates, ...assets.cases, ...remakes.cases];
     for (const [n, c] of all.entries()) {
@@ -402,7 +379,6 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       const sent = callIn(c.ctx, 'JSON.parse(JSON.stringify(__sent))');
       delete c.run;
       delete c.ctx;
-      /* stagePic returns the body it got from the stub, which is pushed once more */
       if (c.facts) c.body = sent[0];
       else if (c.format) c.body = sent[0];
       else c.bodies = sent;

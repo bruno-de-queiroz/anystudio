@@ -25,8 +25,8 @@ export interface FrameMore {
   changeEnd?(frame: number): Promise<void>;
   nextTry?(frame: number): Promise<void>;
   nextUse?(frame: number): Promise<void>;
-  newAsset?(type: AssetType, added: (asset: Id) => void): void;
-  library?(type: AssetType, added: (asset: Id) => void): void;
+  newAsset?(type: AssetType, added: (asset: Id, state?: Id) => void): void;
+  library?(type: AssetType, added: (asset: Id, state?: Id) => void): void;
 }
 
 const Context = createContext<FrameMore>({});

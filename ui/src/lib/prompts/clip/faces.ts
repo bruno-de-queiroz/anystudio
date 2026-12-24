@@ -1,31 +1,25 @@
-/* The people whose small faces are painted again, and the pass that makes the clip keep its people. */
 import type { Asset } from '../../../model';
 import { dot, heightOf, kindOf, noteOf } from './common';
 import { linksOf, transitionOf } from './frames';
 import { mainOf, otherViews } from './sources';
 import type { Clip, ClipFrame, ClipProject, ClipSpec, FaceRef } from './types';
 
-/** Only six faces go to the model. */
 export const FACE_MAX = 6;
 
-/* The words of the look: a still camera, other people in the clip, and someone who leaves or arrives. */
 const STILL = /^\W*(no (camera )?(move|movement|motion)|static|still|locked|fixed|tripod)/i;
 const OTHERS =
   /\b(crowds?|people|persons?|some(one|body)|every(one|body)|others?|strangers?|guests?|passers?-?by|neighbou?rs?|friends?|visitors?|audience|customers?|wait(er|ress)|police|soldiers?|m[ae]n|wom[ae]n|boys?|girls?|kids?|child(ren)?|bab(y|ies))\b/i;
 const GOES =
   /\b(leav(e|es|ing)|left|enters?|entering|exits?|exiting|arriv(e|es|ing)|appears?|disappears?|vanish(es)?|(com|go|walk|run|step)(e|es|s|ing)? (in|out|away|into|off))\b/i;
 
-/** The first picture of an asset, the one the model is given. */
 const fileOf = (asset: Asset): string | undefined => mainOf(asset.states[0]!)?.i;
 
-/** The asset is the 3D stage of a frame when its main picture has been read as the stage's room. */
 export function stagedAsset(p: ClipProject, f: ClipFrame): Asset | undefined {
   const asset = f.stage?.n ? p.assets.find((a) => a.id === f.stage!.n) : undefined;
   const main = asset && fileOf(asset);
   return asset && main && asset.states[0]!.room?.i === main ? asset : undefined;
 }
 
-/** The characters of a clip that get a face: those in the frames, or on the stage. Asset order, six at most. */
 export function facesOf(p: ClipProject, clip: Clip): FaceRef[] {
   const wanted = (a: Asset) =>
     clip.some(
@@ -48,14 +42,8 @@ export function facesOf(p: ClipProject, clip: Clip): FaceRef[] {
     });
 }
 
-/** Escapes a name so that it can be a plain pattern. */
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/**
- * Adds to a clip's text what keeps its people and its camera still, when every frame has the same people.
- * "No camera movement" in the look alone does not stop the camera, and once it stands still strangers walk in,
- * so the still camera and the people are only said together.
- */
 export function firm(p: ClipProject, clip: Clip, b: ClipSpec): ClipSpec {
   const faces = facesOf(p, clip);
   const said = clip
@@ -99,7 +87,6 @@ export function firm(p: ClipProject, clip: Clip, b: ClipSpec): ClipSpec {
   };
 }
 
-/** The sentence that names the people who stay in the clip, once each, and nobody else. */
 function peopleSentence(w: string[], leaves: boolean): string {
   const n = w.length;
   const is = n === 1 ? 'is exactly one person' : `are exactly ${n} people`;

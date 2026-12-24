@@ -5,7 +5,7 @@ export { viewSize, aspectOf, homeCam, atHome, plateKey, orbit, slide, zoom, aimA
 export { facing, floorNear, freeSpot, putOn, putAll, turnFigure, takeOut, flatFigures } from './placing';
 export { Resources, retainResources, releaseResources } from './resources';
 export { drawStage, drawCameraOutline, type DrawOptions } from './draw';
-export { drawRoom, toneOf } from './backdrop';
+export { drawRoom, toneOf, type Blocked } from './backdrop';
 export { spotsOf, spotAt, gripsIn, drawOne, placed, type Spot } from './spots';
 export { seenFrom, seenAs, headSeen, type Seen, type HeadSeen } from './seen';
 export { castOf, depthOf, hiddenBy, legsHidden, onFloor, inOrder, sceneFacts, type Cast, type PersonFacts } from './facts';

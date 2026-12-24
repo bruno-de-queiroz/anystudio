@@ -1,7 +1,3 @@
-/*
- * Whether a frame's picture is out of date: its signature changes when anything it is made from
- * changes. It is the number the app wrote, so that the pictures of an older film stay up to date.
- */
 import { assetById, type Frame, type Project } from '../../../model/project';
 import { plateKey } from '../../stage/camera';
 import { hash } from '../../stage/hash';
@@ -15,13 +11,11 @@ interface Stage {
   plate?: { k?: number; r?: number };
 }
 
-/** The joints of the figures of a blocked room, or whether one plain figure stands in it. */
 function figuresOf(p: Project, frame: Frame, people: ReturnType<typeof frameInput>['assets']): unknown {
   const figures = paired(p, frame, people);
   return figures.length ? figures.map((x) => x.j) : people.length > 0;
 }
 
-/** What the 3D stage adds: who stands where, and the number of the finished place. The old app named assets by name. */
 function stageParts(p: Project, frame: Frame, format: string): unknown[] {
   const place = realPlace(p, frame);
   if (!place) return [];
@@ -34,7 +28,6 @@ function stageParts(p: Project, frame: Frame, format: string): unknown[] {
   return parts;
 }
 
-/** `model` is the one the film paints with, when it is about to be changed. */
 export function pictureSignature(p: Project, frameId: number, model?: Model): number {
   const frame = p.frames.find((f) => f.id === frameId)!;
   const film = p.film as { format?: string; moved?: Record<string, string> };

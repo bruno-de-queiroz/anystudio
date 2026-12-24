@@ -1,0 +1,174 @@
+import { useForm } from '@tanstack/react-form';
+import { useRef, useState } from 'react';
+import { Button, GeneratePanel, IconButton, type GenerateValues } from '../../../components';
+import { CATEGORY, diskFolder, formatOf, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type MadeType, type View } from '../../../model';
+import { useFilm, useFilmActions, useFilmStore } from '../../../state';
+import { useFiles } from '../../library/files';
+import { message } from '../changes';
+import { Making } from '../Making';
+import { useLoras, useModels } from '../useModels';
+import { Versions } from '../Versions';
+import { type Input, save } from './actions';
+import { AssetEditor, type AssetEditorProps } from './AssetEditor';
+import { find, layoutOf, startFields, startKnobs, startPics, type Pic, type Target } from './draft';
+import { EditorStage } from './EditorStage';
+import { RefPicker } from './RefPicker';
+import { References } from './References';
+import { ViewFields } from './ViewFields';
+
+interface Props extends Omit<AssetEditorProps, 'type'> {
+  type: AssetType;
+  target: Target;
+  busy: boolean;
+  error: string;
+  onError: (error: string) => void;
+  onGenerate: (input: Input, knobs: GenerateValues) => void;
+}
+
+export function EditorForm({ type, target, busy, error, onError, onGenerate, folder, onBack, stage, camera }: Props) {
+  const film = useFilmActions();
+  const store = useFilmStore();
+  const files = useFiles();
+  const models = useModels();
+  const lora = useLoras();
+  const made = type as MadeType;
+  const texts = MADE[made];
+  const asset = useFilm((s) => s.project.assets.find((a) => a.id === target.asset));
+  const format = useFilm((s) => (s.project.film as { format?: string }).format);
+  const [start] = useState(() => {
+    const p = store.get().project;
+    return { fields: startFields(p, target), pics: startPics(p, target), knobs: startKnobs(p, target, type, models), isNew: !target.asset };
+  });
+  const { state, view, index, main } = find(store.get().project, target);
+  const [pics, setPics] = useState<Pic[]>(start.pics);
+  const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState<MadeType>();
+  const [knobs, setKnobs] = useState({ values: start.knobs, key: 0 });
+  const current = useRef(start.knobs);
+  const form = useForm({ defaultValues: start.fields });
+
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics });
+  const add = (files: string[]) => {
+    setPics((now) => [...now, ...files.filter((i) => !now.some((p) => p.i === i)).map((i) => ({ i, use: '' }))].slice(0, MAX_REFERENCES));
+    if (pics.length + files.length > MAX_REFERENCES) onError(`Up to ${MAX_REFERENCES} pictures. Take one out first.`);
+  };
+  const upload = async (list: File[]) => {
+    const into = asset ? diskFolder(asset) : `${slug(CATEGORY[type])}/${slug(form.state.values.n)}`;
+    try {
+      const done: string[] = [];
+      for (const file of list.slice(0, MAX_REFERENCES)) done.push(await files.upload(into, file));
+      add(done);
+    } catch (e) {
+      onError(message(e));
+    }
+  };
+  const chip = (name: string, words: string, multi: View['multi']) => {
+    form.setFieldValue('label', name);
+    form.setFieldValue('say', words);
+    const values = { ...current.current, layout: layoutOf(multi) };
+    current.current = values;
+    setKnobs((k) => ({ values, key: k.key + 1 }));
+  };
+
+  const name = view ? viewName({ t: type }, state!, index) : '';
+  const title = start.isNew ? `New ${texts.noun}` : view ? `Edit ${main ? name : 'view'} of ${asset!.n}` : main ? `${asset!.n}: ${state!.n}` : `New view of ${asset!.n}`;
+  const single = !start.isNew && !main;
+  const go = single ? (view ? 'Make it again' : 'Make view') : view ? texts.again : texts.go;
+  const says = single ? 'Making the view' : texts.busy;
+
+  // a new asset made as a reference comes back here, so this page stays as it is underneath
+  const sub = adding && (
+    <AssetEditor
+      type={adding}
+      onBack={(id) => {
+        setAdding(undefined);
+        const i = store.get().project.assets.find((a) => a.id === id)?.states[0]!.views[0]?.i;
+        if (i) add([i]);
+      }}
+    />
+  );
+
+  return (
+    <>
+      {sub}
+      <div className={sub ? 'tw:hidden' : 'tw:flex tw:min-h-0 tw:flex-1 tw:flex-col'} data-place="editor">
+        <div className="tw:flex tw:min-h-36 tw:items-center tw:gap-10 tw:px-20 tw:pt-16">
+          <IconButton icon="back" label="Back" onClick={() => onBack(target.asset)} data-a="backC" />
+          <h2 className="tw:m-0 tw:text-lg">{title}</h2>
+          <p className="tw:m-0 tw:flex-1 tw:text-bad" role="alert">
+            {error}
+          </p>
+          <form.Subscribe selector={(s) => s.values}>
+            {(v) =>
+              JSON.stringify([v, pics]) === JSON.stringify([start.fields, start.pics]) ? null : (
+                <Button
+                  variant="go"
+                  disabled={busy}
+                  onClick={() => {
+                    const done = save(input());
+                    if (typeof done === 'string') onError(done);
+                    else onBack(done.asset);
+                  }}
+                  data-a="saveC"
+                >
+                  Save {single ? 'view' : texts.noun}
+                </Button>
+              )
+            }
+          </form.Subscribe>
+        </div>
+        <div className="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:px-20 tw:py-12">
+          <EditorStage
+            src={files.src(view?.i ?? pics[0]?.i)}
+            alt={view ? `${asset!.n}, ${name}` : 'The main reference'}
+            empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
+            busy={busy && <Making says={says} />}
+            stage={stage}
+            camera={camera}
+          />
+          <div className="tw:mt-16 tw:grid tw:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] tw:gap-28">
+            <form.Subscribe selector={(s) => s.values}>
+              {(v) => <ViewFields type={made} value={v} onChange={(k, x) => form.setFieldValue(k, x as never)} isNew={start.isNew} main={main} onChip={chip} disabled={busy} />}
+            </form.Subscribe>
+            <div>
+              <References pics={pics} onChange={setPics} onAdd={() => setPicking((p) => !p)} adding={picking} placeholder={texts.use} disabled={busy} />
+              {picking && (
+                <RefPicker
+                  chosen={pics.map((p) => p.i)}
+                  onToggle={(i) => (pics.some((p) => p.i === i) ? setPics(pics.filter((p) => p.i !== i)) : add([i]))}
+                  onFiles={(list) => void upload(list)}
+                  onNew={(t) => {
+                    setPicking(false);
+                    setAdding(t);
+                  }}
+                  onClose={() => setPicking(false)}
+                />
+              )}
+            </div>
+            {view && (
+              <div>
+                <Versions asset={target.asset!} state={state!.id} />
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="tw:px-16 tw:pb-14">
+          <GeneratePanel
+            key={`${knobs.key}:${models.length}:${!!lora.choices}`}
+            type={made}
+            models={models}
+            size={made === 'Background' ? formatOf(format).size : [1344, 768]}
+            values={{ ...knobs.values, loras: { ...lora.usual, ...knobs.values.loras } }}
+            loraInfo={lora.info}
+            loraChoices={lora.choices}
+            onChange={(values) => (current.current = values)}
+            onGenerate={(values) => onGenerate(input(), values)}
+            label={go}
+            disabled={busy}
+            hint={single ? undefined : texts.hint}
+          />
+        </div>
+      </div>
+    </>
+  );
+}

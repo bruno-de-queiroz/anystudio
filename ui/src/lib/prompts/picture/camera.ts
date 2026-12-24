@@ -1,14 +1,7 @@
-/* Which side of a person the picture shows. The camera in words is in ../shared. */
 import type { FrameInput } from './types';
 
-/** The sentences of the frame's text, split where a sentence ends. */
 const sentences = (text: string): string[] => text.split(/(?<=[.!?\n])\s+/);
 
-/**
- * Which side of a person the picture shows: front, side or back. The text of the frame comes first,
- * and only the sentences about this person count when two or more are in the frame. Without the 3D
- * turn of the person, the camera decides; with the turn, the turn decides when the text is silent.
- */
 export function sideOf(f: Pick<FrameInput, 'ask' | 'ownCharacters' | 'free' | 'cam'>, name: string, turn?: number): 'front' | 'side' | 'back' {
   const has = (x: string, n: string) => x.toLowerCase().includes(n.toLowerCase());
   const said = sentences(f.ask || '');

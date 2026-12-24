@@ -1,11 +1,8 @@
-/* The text and the references of a frame's picture: the people, places, props, styles and light the
-   frame uses, numbered in the order the prompt names them. Same wording and order as the app had. */
 import { cameraWords, dot, kindOf, list, sizeSay, tallOf, upFirst, wearing, withNote } from '../shared';
 import { blockedText } from './blocked';
 import { sideOf } from './camera';
 import type { FaceRef, FrameInput, ImageRef, LikeSource, Model, PictureSource, SourceView } from './types';
 
-/** How the references are shown: one picture of each person, apart, in grids, or the main ones only (for the signature). */
 export type FrameMode = 'one' | 'apart' | 'grid' | 'main';
 
 export interface FrameText {
@@ -13,15 +10,12 @@ export interface FrameText {
   images: { i: ImageRef; n: string }[];
 }
 
-/** Which mode each model takes, as tested: see docs/PICTURE.md. */
 export const MODE_OF_MODEL: Record<Model, FrameMode> = { qwen: 'one', klein: 'apart', pimage: 'grid' };
 
 const VIEW_KINDS = ['Character', 'Background', 'Prop'];
 const PICTURE_KINDS = ['Character', 'Background', 'Prop', 'Light', 'Style'];
 const KEEP = 'same face, hair and clothes';
-/** Most views of one asset that a prompt names. */
 const MAX_VIEWS = 4;
-/** A grid holds this many pictures; more than that, the prompt falls back to the list. */
 const MAX_GRID = 9;
 const MAX_FACES = 6;
 
@@ -32,17 +26,14 @@ const LOOKS: Record<'back' | 'side' | 'front' | 'face', RegExp> = {
   face: /\b(face|head|portrait|close-?up)\b/i,
 };
 
-/** The views of an asset that a frame can name: its main one first. A plain place or prop has none. */
 export function viewsOf(a: PictureSource): SourceView[] {
   const sheet = a.vs.length ? (a.sheet ? 'the prop sheet' : a.t === 'Character' && !a.one ? 'the character sheet' : '') : '';
   const main: SourceView = { i: a.i, n: a.vn || sheet };
   return [main, ...(VIEW_KINDS.includes(a.t) ? a.vs : [])].slice(0, MAX_VIEWS);
 }
 
-/** The views to name, only when the asset has more than its main one. */
 const manyViews = (a: PictureSource): SourceView[] => (a.vs.length ? viewsOf(a) : []);
 
-/** The view that fits this frame's camera, by its label. Without a match, the main picture. */
 function fitView(f: FrameInput, a: PictureSource): SourceView & { side: string } {
   const views = viewsOf(a).filter((v) => !v.multi);
   const side = sideOf(f, a.n, f.turns[a.id]);
@@ -55,25 +46,20 @@ function fitView(f: FrameInput, a: PictureSource): SourceView & { side: string }
   return { ...views[0]!, side: '' };
 }
 
-/** What a frame's own note says about an asset, without the spaces around it. */
 export const noteOf = (a: PictureSource): string => (a.how || '').trim();
 
-/** The real size of a person or a thing, after its name, for the frames that show it. */
 const sizeNote = (a: PictureSource): string => {
   const size = (a.t === 'Character' || a.t === 'Prop') && sizeSay(a);
   return size ? ` ${a.n} ${size}.` : '';
 };
 
-/** A prop as one thing: a prop sheet shows it from several sides, so the model has to pick one. */
 export const thing = (a: PictureSource, shown: string): string =>
   a.sheet
     ? `the one object that the prop sheet ${shown} shows from several sides and in its other forms (take the side and form that fit here, and show it one time)`
     : `the thing in ${shown}`;
 
-/** MiniMax H3 copies a whole frame that it gets, so it gets one cut up, for the light and the colours. */
 export const likeImage = (model: Model, g: LikeSource): string => (model === 'pimage' ? '@paint:' + g.img : g.img);
 
-/** The sentence about another frame that this one should match, with what the user wrote about it. */
 export function likeSay(model: Model, g: LikeSource, shown: string): string {
   const text =
     model === 'pimage'
@@ -82,12 +68,10 @@ export function likeSay(model: Model, g: LikeSource, shown: string): string {
   return withNote(text, g.how ?? '');
 }
 
-/** Writes the sentences of one frame, and numbers its pictures as it goes. */
 class FrameWords {
   readonly images: { i: ImageRef; n: string }[] = [];
   readonly out: string[] = [];
   grid = false;
-  /** Painted over a blocked room. */
   readonly over: boolean;
 
   constructor(
@@ -98,25 +82,21 @@ class FrameWords {
     this.over = !!f.blocked && (mode === 'main' || !f.free);
   }
 
-  /** Adds one reference picture and gives the tag that names it in the text. */
   pic(i: ImageRef, n: string): string {
     this.images.push({ i, n });
     return `<image${this.images.length}>`;
   }
 
-  /** One sentence about an asset, with its note and its size. */
   put(a: PictureSource, text: string): void {
     const note = noteOf(a);
     this.out.push(withNote(text, note) + (this.mode === 'main' ? '' : sizeNote(a)));
   }
 
-  /** Names the views of an asset, in order, as "<image1> (the main view) and <image2> (...)". */
   each(a: PictureSource, views: SourceView[]): string {
     const tags = views.map((v) => this.pic(v.i, a.n + (v.n ? ', ' + v.n : '')));
     return list(views.map((v, i) => `${tags[i]} (${v.n || (i ? 'another view' : 'the main view')})`));
   }
 
-  /** The people: one picture each, or the views of each in the mode the model takes. */
   person(a: PictureSource): void {
     const views = this.mode === 'main' ? [] : manyViews(a);
     const fit = this.mode === 'one' && views.length ? fitView(this.f, a) : null;
@@ -176,26 +156,22 @@ class FrameWords {
     this.put(a, `Light the scene like ${this.pic(a.i, a.n)}.`);
   }
 
-  /** The frames this one should match. Their picture is sent. */
   like(g: LikeSource): void {
     this.out.push(likeSay(this.f.model, g, this.pic(likeImage(this.f.model, g), `Frame ${g.number}`)));
   }
 }
 
-/** The film's words for the look and the light, when the frame has them. */
 function wordsOf(f: FrameInput): string[] {
   const a = f.art;
   const p = f.photo;
   return [dot(a.feature), dot(a.dressing), dot(a.wardrobe), dot(p.light), dot(p.temp), dot(a.style), dot(a.palette)];
 }
 
-/** The closing sentences: the notes the user wrote, which come before everything else. */
 function aboveAll(pics: PictureSource[]): string {
   const notes = pics.filter((a) => noteOf(a)).map((a) => `${a.n}: ${dot(noteOf(a))}`);
   return notes.length ? `Above all, and before anything else in this text: ${notes.join(' ')}` : '';
 }
 
-/** The picture text of a frame, in one mode. Same wording and order as the app had. */
 export function frameText(f: FrameInput, mode: FrameMode, sets: boolean): FrameText {
   const w = new FrameWords(f, mode, sets);
   const camera = f.free && mode !== 'main' ? '' : `Camera: ${f.cam.lens} mm, ${cameraWords(f.cam, f.aspect)}.`;
@@ -218,7 +194,6 @@ export function frameText(f: FrameInput, mode: FrameMode, sets: boolean): FrameT
   return { text: w.out.filter(Boolean).join(' '), images: w.images };
 }
 
-/** The faces that are painted again from their own picture: at most six characters, in the film's order. */
 export function faceRefs(f: FrameInput): FaceRef[] {
   if (f.noFaces) return [];
   return f.faces.slice(0, MAX_FACES).map((a) => ({
@@ -228,10 +203,8 @@ export function faceRefs(f: FrameInput): FaceRef[] {
   }));
 }
 
-/** Over a blocked room one fitting view was as good for every model, and faster. */
 const modeOf = (f: FrameInput): FrameMode => (f.blocked && !f.free ? 'one' : MODE_OF_MODEL[f.model]);
 
-/** The picture of a frame as the model gets it: the mode of the model, and a grid only when it fits. */
 export function framePicture(f: FrameInput, mode: FrameMode = modeOf(f)): FrameText {
   const first = frameText(f, mode, mode !== 'main' && mode !== 'one');
   if (mode === 'grid' && first.images.length > MAX_GRID) return frameText(f, mode, false);

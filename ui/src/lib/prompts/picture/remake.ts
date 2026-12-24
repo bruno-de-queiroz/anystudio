@@ -1,7 +1,3 @@
-/*
- * A new description or height changes how an asset looks, so its main picture and then every view
- * are made again from the forms of this file. And the pictures a face sheet starts from.
- */
 import { assetById, type Project } from '../../../model/project';
 import type { Asset, State, View } from '../../../model/types';
 import { VIEWS } from './asset';
@@ -17,7 +13,6 @@ function find(p: Project, assetId: string, stateId?: string): { asset: Asset; st
   return { asset, state };
 }
 
-/** A character from before Lifelike was made with the model of the film, and gets the best one for people now. */
 function madeWith(t: AssetKind, view: View, mp: number): Pick<MakeInput, 'pm' | 'mp'> {
   const made = view.made;
   if (t === 'Character' && !(made && 'real' in made)) return { mp };
@@ -26,7 +21,6 @@ function madeWith(t: AssetKind, view: View, mp: number): Pick<MakeInput, 'pm' | 
 
 const canRemake = (t: AssetKind, v: View): boolean => !!(v.made || v.say || VIEWS[t].some(([n]) => n === v.n));
 
-/** The forms that make a state again. In the views '@main' stands for the new main picture. */
 export function remakeForms(p: Project, assetId: string, stateId?: string): { main: MakeInput; views: { id: string; form: MakeInput }[] } {
   const { asset, state } = find(p, assetId, stateId);
   const t = asset.t as AssetKind;
@@ -74,10 +68,6 @@ export function remakeForms(p: Project, assetId: string, stateId?: string): { ma
   return { main, views };
 }
 
-/**
- * The photograph a character was made from, also through later versions. Its face is far bigger than
- * in a sheet, so face close-ups start from it.
- */
 function photoOf(state: State): string {
   const versions = (state.vers ?? []).map((v) => v.views[0]);
   let made = state.views[0]?.made;
@@ -91,7 +81,6 @@ function photoOf(state: State): string {
   return '';
 }
 
-/** The references a new view starts from: the main picture, or for face close-ups the photograph and its clothes. */
 export function startPictures(p: Project, assetId: string, multi: MakeInput['multi'], stateId?: string): MakePicture[] {
   const { asset, state } = find(p, assetId, stateId);
   const main = state.views[0]?.i ?? '';

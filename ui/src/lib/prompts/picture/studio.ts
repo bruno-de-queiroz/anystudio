@@ -1,29 +1,19 @@
-/*
- * A character posed in the plain studio: single, turntable or grid. The pose goes into the model as a
- * picture of the skeleton ('@pose'), never in words.
- */
 import { dot, isMain, kindOf, sizeSay, takes, wearing } from '../shared';
 import { byAngle } from './angles';
 import { PLAIN, SAME, VIEWS } from './asset';
 import { COVERED } from './clothes';
 import type { MakeInput, MakePicture } from './types';
 
-/** What the 3D studio measured. Without it a person stands and faces the camera. */
 export interface StudioFacts {
-  /** How far the person is turned from the camera, and to which side of the picture. */
   turnDeg: number;
   looks: 'left' | 'right';
   heightM: number;
-  /** The figure sits, in the ready pose "sit". */
   sits: boolean;
-  /** Rows of the drawn sheet: 1 or 2. */
   rows: number;
 }
 
-/** Turntable: six views of the body. Grid: eight portraits. Empty: one picture. */
 export const turnOf = (c: MakeInput): 'body' | 'face' | '' => c.multi ?? (c.view ? '' : 'body');
 
-/** The asset as it is stored (for a view) or as the form describes it (a new one). */
 function described(c: MakeInput) {
   const v = c.view;
   if (!v) return { look: c.look, wear: c.wear, how: c.how, size: sizeSay(c) };
@@ -47,7 +37,6 @@ function shotSays(t: 'body' | 'face' | '', who: string, pose: string, s: StudioF
   return `One picture of ${who}, seen one time, ${from}. The person ${lines}`;
 }
 
-/** The words of the user for a view, unless they are only the name of the usual views, which the skeleton shows. */
 function saidOf(c: MakeInput, sits: boolean): string {
   const say = c.say ?? '';
   if (!c.view || !say.trim()) return '';
@@ -55,7 +44,6 @@ function saidOf(c: MakeInput, sits: boolean): string {
   return !usual || (c.vn === 'Sitting' && sits) ? dot(say.trim()) : '';
 }
 
-/** `pictures` are the references without the pose, which comes last (`<image n+1>`). */
 export function studioAsk(c: MakeInput, pictures: MakePicture[], s: StudioFacts): string {
   const t = turnOf(c);
   const a = described(c);

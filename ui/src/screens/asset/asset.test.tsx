@@ -1,0 +1,215 @@
+// @vitest-environment jsdom
+/** The asset page, its editor and the library, with a made-up film and a fake Make. */
+import { act, Profiler, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { calls, MadeUp, madeUp } from '../../../dev/made-up';
+import type { Project } from '../../model';
+import { useFilm, useFilmActions, useFilmStore, type FilmActions } from '../../state';
+import { fakeBackend } from '../../state/fake';
+import { LibraryScreen } from '../library';
+import { typeOfFile } from '../library/Side';
+import { AssetScreen } from '.';
+
+let root: Root;
+let film: FilmActions;
+let project: () => Project;
+let draws = 0;
+
+// the test takes hold of the film here
+/* oxlint-disable react/globals */
+function Hands({ children }: { children: ReactNode }) {
+  film = useFilmActions();
+  const store = useFilmStore();
+  project = () => store.get().project;
+  const open = useFilm((s) => s.id !== null);
+  return open ? <Profiler id="screen" onRender={() => draws++}>{children}</Profiler> : null;
+}
+/* oxlint-enable react/globals */
+
+async function mount(node: ReactNode) {
+  const box = document.body.appendChild(document.createElement('div'));
+  root = createRoot(box);
+  await act(async () =>
+    root.render(
+      <MadeUp server={fakeBackend({ one: madeUp() })}>
+        <Hands>{node}</Hands>
+      </MadeUp>,
+    ),
+  );
+  await act(() => film.open('one'));
+}
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+});
+beforeEach(() => void (calls.length = 0));
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.innerHTML = '';
+});
+
+const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!;
+const click = async (q: string) => {
+  expect($(q), q).toBeTruthy();
+  await act(async () => $(q).click());
+};
+const button = async (text: string) => {
+  const found = [...document.querySelectorAll('button')].find((b) => b.textContent === text)!;
+  expect(found, text).toBeTruthy();
+  await act(async () => found.click());
+};
+async function type(q: string, value: string) {
+  const el = $<HTMLInputElement>(q);
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
+  await act(async () => void el.dispatchEvent(new Event('input', { bubbles: true })));
+}
+const asset = (id: string) => project().assets.find((a) => a.id === id)!;
+const page = () => mount(<AssetScreen asset="mara" onClose={() => calls.push('close')} />);
+
+describe('asset page', () => {
+  it('shows states, the fields of asset and state apart, and the frames under their state', async () => {
+    await page();
+    expect([...document.querySelectorAll('[data-state-tab]')].map((e) => e.textContent)).toEqual(['At home (default)', 'Rain']);
+    expect($<HTMLInputElement>('[data-fields=asset] [data-as=n]').value).toBe('Mara');
+    expect($<HTMLTextAreaElement>('[data-fields=state] [data-ss=wear]').value).toBe('Grey sweater, jeans');
+    expect($('[data-used-state=home]').querySelectorAll('[data-used]')).toHaveLength(2);
+    expect($('[data-used-state=rain]').querySelectorAll('[data-used]')).toHaveLength(1);
+    // own look and size is off until switched on, then shows the asset's values
+    expect(document.querySelector('[data-fields=state] [data-as=cm]')).toBeNull();
+    await click('[data-own]');
+    expect($<HTMLInputElement>('[data-fields=state] [data-as=cm]').placeholder).toBe('170');
+  });
+
+  it('typing draws nothing but the form', async () => {
+    await page();
+    draws = 0;
+    let commits = 0;
+    const list = $('[data-usedin]').innerHTML;
+    await type('[data-fields=asset] [data-as=look]', 'Long hair');
+    commits = draws;
+    await type('[data-fields=asset] [data-as=look]', 'Long hair, tall');
+    // one commit per letter, and the film is not touched
+    expect(draws - commits).toBeLessThanOrEqual(1);
+    expect(asset('mara').look).toBe('Short dark hair, round face');
+    expect($('[data-usedin]').innerHTML).toBe(list);
+  });
+
+  it('saves the look, makes the inheriting states again, and undoes it', async () => {
+    await page();
+    await type('[data-fields=asset] [data-as=look]', 'Long hair');
+    await button('Save and regenerate views');
+    expect(asset('mara').look).toBe('Long hair');
+    expect(calls).toEqual(['views mara home', 'views mara rain']);
+    expect(project().frames[0]!.old).toBe(true);
+    await button('Undo the last change');
+    expect(asset('mara').look).toBe('Short dark hair, round face');
+  });
+
+  it('a new name alone regenerates nothing, and a taken one is refused', async () => {
+    await page();
+    await type('[data-fields=asset] [data-as=n]', 'Flat');
+    await click('[data-fields=asset] [data-a=keepS]');
+    expect($('[data-fields=asset] [role=alert]').textContent).toBe('That name is already used. Choose another.');
+    await type('[data-fields=asset] [data-as=n]', 'Mia');
+    await click('[data-fields=asset] [data-a=keepS]');
+    expect(asset('mara').n).toBe('Mia');
+    expect(calls).toEqual([]);
+  });
+
+  it('adds a copy of a state, moves it to be the default and deletes with a replacement', async () => {
+    await page();
+    await click('[data-a=addState]');
+    await click('[data-a=addCopy]');
+    expect(asset('mara').states.map((s) => s.n)).toEqual(['At home', 'At home 2', 'Rain']);
+    await click('[data-a=stateLeft]');
+    expect(asset('mara').states[0]!.n).toBe('At home 2');
+    await click('[data-state-tab=rain]');
+    await click('[data-a=delState]');
+    expect($('[data-dialog=delete-state]').textContent).toContain('1 frame uses it.');
+    await click('[data-dialog=delete-state] [data-answer=yes]');
+    expect(asset('mara').states.map((s) => s.n)).toEqual(['At home 2', 'At home']);
+    expect(project().frames[2]!.links[0]!.s).toBe(asset('mara').states[0]!.id);
+  });
+
+  it('uses a version and deletes one for good', async () => {
+    await page();
+    await click('[data-versions] [aria-label="Use version 1"]');
+    expect(asset('mara').states[0]!.views[0]!.i).toBe('mara/old.png');
+    await click('[data-versions] [aria-label="Delete version 2"]');
+    await click('[data-dialog=delete-version] [data-answer=yes]');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(calls.join()).toContain('remove mara/sheet.png');
+  });
+
+  it('asks before it deletes the asset, then takes it out of the frames and its files away', async () => {
+    await page();
+    await click('[data-a=delA]');
+    expect($('[data-dialog=delete-asset]').textContent).toContain('frames 1, 2 and 3');
+    await click('[data-dialog=delete-asset] [data-answer=yes]');
+    expect(asset('mara')).toBeUndefined();
+    expect(project().frames.flatMap((f) => f.links.filter((l) => l.a === 'mara'))).toEqual([]);
+    expect(calls).toContain('close');
+    expect(calls.find((c) => c.startsWith('remove'))).toContain('mara/rain.png');
+  });
+});
+
+describe('editor', () => {
+  it('fills in the earlier recipe and makes the view again, keeping a version', async () => {
+    await page();
+    await click('[data-a=editA]');
+    expect($<HTMLInputElement>('[data-seed] input, input[data-seed], [aria-label=Seed]').value).toBe('421337');
+    await button('Make the sheet again');
+    expect(calls).toEqual(['view mara home v1 body qwen']);
+    expect(asset('mara').states[0]!.views[0]!.i).toBe('made/1.png');
+    expect(asset('mara').states[0]!.vers!.map((v) => v.views[0]!.i)).toContain('mara/sheet.png');
+  });
+
+  it('a new view needs words; a chip gives them and the layout', async () => {
+    await page();
+    await click('[data-a=vNew]');
+    await button('Make view');
+    expect($('[data-place=editor] [role=alert]').textContent).toBe('Describe what the view shows.');
+    await button('All angles');
+    await button('Make view');
+    expect(calls).toEqual(['view mara home new body qwen']);
+    expect(asset('mara').states[0]!.views.map((v) => v.n)).toEqual(['', 'Face close-ups', 'All angles']);
+  });
+});
+
+describe('library', () => {
+  const library = () => mount(<LibraryScreen onClose={() => calls.push('close')} />);
+
+  it('browses types and folders, and makes a folder', async () => {
+    await library();
+    expect($('[data-folder=Mara]')).toBeTruthy();
+    await click('[data-c=Prop]');
+    await type('[data-fnm]', 'Kitchen things');
+    await click('[data-a=newdir]');
+    expect(calls).toEqual(['folder props/kitchen-things']);
+    expect($('[data-folderview]').textContent).toContain('This folder is empty.');
+    await click('[data-a=deldir]');
+    await click('[data-answer=yes]');
+    expect(document.querySelector('[data-folder="Kitchen things"]')).toBeNull();
+  });
+
+  it('makes a new character with its sheet', async () => {
+    await library();
+    await click('[data-a=newR]');
+    await button('Make character sheet');
+    expect($('[data-place=editor] [role=alert]').textContent).toBe('Give the character a name.');
+    await type('[data-ck=n]', 'Tom');
+    await type('[data-ck=look]', 'Old man');
+    await button('Make character sheet');
+    const tom = project().assets.find((a) => a.n === 'Tom')!;
+    expect(tom.states[0]!.views).toHaveLength(1);
+    expect(calls[0]).toContain('body qwen');
+  });
+
+  it('knows what a folder takes', () => {
+    expect(typeOfFile('Prop', true)).toContain('Put sounds');
+    expect(typeOfFile('Sound', false)).toContain('sound files');
+    expect(typeOfFile('Character', false)).toBe('Other');
+  });
+});

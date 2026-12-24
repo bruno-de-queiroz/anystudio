@@ -1,4 +1,5 @@
 /* What the frame uses, by type. Each entry is a state of an asset; the frame's own link wins over the scene's and the film's. */
+import { useRouter } from '@tanstack/react-router';
 import { memo, useState } from 'react';
 import { AssetPicker, ReferenceList, type Reference, type TileInfo } from '../../components';
 import type { AssetType, Level, Resolved } from '../../model';
@@ -40,6 +41,12 @@ const Group = memo(function Group({ id, type, title }: { id: number; type: Asset
   const src = useFileSrc();
   const film = useFilmActions();
   const { openAsset } = useSelectionActions();
+  // through the address where there is one, so that Back and Close agree with what is on screen
+  const router = useRouter({ warn: false });
+  const show = (asset: string, state?: string) => {
+    if (!router) return openAsset(asset, state);
+    void router.navigate(state ? { to: '/asset/$asset/$state', params: { asset, state } } : { to: '/asset/$asset', params: { asset } });
+  };
   const refs = useResolved({ level: 'frame', id }).filter((r) => r.asset.t === type);
   // the note as the field shows it: the frame's own. What comes from above stands behind it, dim
   const own = useFilm((s) => {
@@ -67,7 +74,7 @@ const Group = memo(function Group({ id, type, title }: { id: number; type: Asset
       adding={adding}
       onToggleAdd={() => setAdding((a) => !a)}
       picker={<Picker id={id} type={type} done={() => setAdding(false)} />}
-      onOpen={(a) => openAsset(a, refs.find((r) => r.asset.id === a)?.state.id)}
+      onOpen={(a) => show(a, refs.find((r) => r.asset.id === a)?.state.id)}
       onRemove={(a) => film.unlink(at, a)}
       onState={(a, s) => film.setState(at, a, s)}
       onHow={NOTED.includes(type) ? (a, how) => film.setHow(at, a, how, { merge: `how:${id}:${a}` }) : undefined}

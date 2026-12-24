@@ -4,6 +4,8 @@ import { viewUrl } from '../api';
 import { buttonClass, ConfirmDialog, Dialog } from '../components';
 import { LibraryScreen } from '../screens/library';
 import { useFilm, useOverlay, useOverlayActions, type Dialog as Open } from '../state';
+import type { Choose as ChooseProps } from '../make/more';
+import { Choose } from './Choose';
 import { Films } from './Films';
 import { lastFilm } from './Header';
 
@@ -70,6 +72,8 @@ const Shown = memo(({ dialog }: { dialog: Open }) => {
       return <Question question={dialog.props as Confirm} onClose={onClose} />;
     case 'watch':
       return <Watch onClose={onClose} />;
+    case 'choose':
+      return <Choose {...(dialog.props as ChooseProps)} onClose={onClose} />;
     case 'library':
       return (
         <Dialog open onClose={onClose} label="Assets" size="full" data-dialog="library">

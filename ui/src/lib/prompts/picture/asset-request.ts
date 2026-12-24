@@ -1,4 +1,3 @@
-/* The request of a new character, prop, place or view: which text, which pictures, which size. */
 import { dot, tallOf } from '../shared';
 import { makeAsk, viewAsk } from './asset';
 import { isDrawn, lively } from './lifelike';
@@ -11,25 +10,18 @@ import { formatSize } from '../../../model/formats';
 import { studioAsk, turnOf, type StudioFacts } from './studio';
 import type { MakeInput, MakePicture, Model, PictureRequest } from './types';
 
-/** The film's settings an asset's picture reads. */
 export interface AssetFilm extends Pick<FilmFacts, 'format'> {
   model?: string;
-  /** The film's megapixels for places. */
   placeMegapixels?: number;
   world?: string;
   style?: string;
   hasStyleAsset?: boolean;
-  /** The models of this computer. Without the list all three are taken to be there. */
   models?: ModelInfo[];
 }
 
-/** The camera of a place was moved: the place is painted from there first. */
 export interface MovedCamera {
-  /** The picture of the place that is looked at. */
   place: string;
-  /** The words ask for more than another camera (see asksMore). */
   more: boolean;
-  /** A picture was already made from the form. */
   made: boolean;
 }
 
@@ -40,13 +32,11 @@ export interface Shot {
   furniture?: FurnitureFacts[];
 }
 
-/** `first` is made before `request`, and takes the place of '@plate' in it. */
 export interface AssetRequests {
   first?: PictureRequest;
   request: PictureRequest;
 }
 
-/** The model an asset is made with: its own choice, else the kind's default, else the film's (as the app did). */
 export function assetModel(c: MakeInput, film: Pick<AssetFilm, 'model' | 'models'>): Model {
   const have = film.models?.length ? film.models.map((m) => m.id) : MODELS;
   const kind: Partial<Record<MakeInput['t'], string>> = { Character: 'qwen', Prop: 'pimage' };
@@ -54,7 +44,6 @@ export function assetModel(c: MakeInput, film: Pick<AssetFilm, 'model' | 'models
   return (picked as Model | undefined) ?? have[0]!;
 }
 
-/** The megapixels of an asset's picture, as the form chose them, else the default of its kind. */
 export function assetMegapixels(c: MakeInput, model: Model, film: AssetFilm): number {
   const byKind =
     (model === 'pimage' && c.t === 'Prop') || !!c.multi || (c.t === 'Character' && !c.view)
@@ -63,25 +52,21 @@ export function assetMegapixels(c: MakeInput, model: Model, film: AssetFilm): nu
   return Math.min(Number(c.mp) || byKind, megapixels(model).at(-1)!);
 }
 
-/** The size of an asset's picture: a fixed sheet, or the film's format for a place. */
 export function assetSize(c: MakeInput, model: Model, film: AssetFilm): [number, number] {
   const base: [number, number] = c.t === 'Background' ? formatSize(film.format) : [1344, 768];
   return sizeAt(base, assetMegapixels(c, model, film));
 }
 
-/** Whether a picture from a moved camera also needs the words. `stored` is what an edited asset or view has now. */
 export function asksMore(c: MakeInput, pictureMade: boolean, stored?: { look: string; wear: string; say?: string }): boolean {
   const t = (x: string | undefined) => (x || '').trim();
   if (stored) return t(c.look) !== t(stored.look) || t(c.wear) !== t(stored.wear) || (!c.view && t(c.say) !== t(stored.say));
   return !!(t(c.look) || t(c.wear) || (!pictureMade && c.pics.length > 1));
 }
 
-/** The person stands and faces the camera: what a single new character gets without a studio. */
 function standing(c: MakeInput): StudioFacts {
   return { turnDeg: 0, looks: 'right', heightM: Number(c.cm) > 0 ? Number(c.cm) / 100 : tallOf({ t: c.t, look: c.look, wear: c.wear }), sits: false, rows: 1 };
 }
 
-/** The studio that poses the figure: always for a single new character. */
 function studioFor(c: MakeInput, studio: StudioFacts | undefined): StudioFacts | undefined {
   if (c.t !== 'Character') return undefined;
   return studio ?? (!c.view && !turnOf(c) ? standing(c) : undefined);
@@ -90,17 +75,14 @@ function studioFor(c: MakeInput, studio: StudioFacts | undefined): StudioFacts |
 interface Body {
   ask: string;
   images: string[];
-  /** The order of the pictures changed: the pose stands first. */
   poseFirst?: boolean;
   posed?: boolean;
 }
 
 const lookAt = (p: MakePicture) => (p.as === 'look' ? '@paint:' + p.i : p.i);
 
-/** Qwen copies the pose of its first picture, so for a single person that is the skeleton. */
 function posedBody(c: MakeInput, pictures: MakePicture[], studio: StudioFacts, model: Model): Body {
   const v = c.view;
-  /* one person, seen once: a sheet with several views would be painted several times */
   const single = !!v && !turnOf(c) && v.t === 'Character' && !v.one;
   const images = pictures.map((p) => (single && p.i === v.main ? `@one0r:${v.id}` : p.i));
   const poseFirst = !turnOf(c) && model === 'qwen';
@@ -115,18 +97,15 @@ function bodyOf(c: MakeInput, pictures: MakePicture[], shot: Shot, model: Model,
     return { ask: planAsk(c, others, shot.furniture ?? []) + words, images: ['@plan', ...others.map(lookAt)] };
   }
   if (studio) return posedBody(c, pictures, studio, model);
-  /* a view from a moved camera is the picture of that camera, edited as a new background would be */
   const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
   return { ask, images: pictures.map((p) => (c.t === 'Background' ? lookAt(p) : p.i)) };
 }
 
-/** The film's art style, for a picture that has no reference to take it from. */
 function artOf(c: MakeInput, pictures: number, film: AssetFilm): string {
   if (pictures) return c.t === 'Background' ? '' : 'Keep the art style of <image1>.';
   return [c.t === 'Character' ? '' : dot(film.world), dot(film.style)].filter(Boolean).join(' ');
 }
 
-/** The whole prompt: the ask, what the form adds, the art style and Lifelike. */
 function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, words: string): string {
   const prompt = [
     body.ask,
@@ -138,11 +117,9 @@ function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, w
     .join(' ')
     .replace(/ {2,}/g, ' ');
   if (!body.poseFirst) return prompt.trim();
-  /* the pose moved to the front: the numbers of the others go up by one */
   return prompt.replace(/<image(\d+)>/g, (_m, n: string) => `<image${Number(n) >= body.images.length ? 1 : Number(n) + 1}>`).trim();
 }
 
-/** The request of a new sheet, prop, place or view. '@...' references are drawn by the caller first. */
 export function assetRequest(c: MakeInput, film: AssetFilm, shot: Shot): AssetRequests {
   const model = assetModel(c, film);
   const size = assetSize(c, model, film);

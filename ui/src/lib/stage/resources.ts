@@ -71,6 +71,13 @@ export class Resources {
     return this.later(this.cuts, `${row ? 'row ' : ''}${url}`, async () => cutOuts(await loadImage(url), row)) || null;
   }
 
+  /** The same, once they are cut. Empty when the picture could not be read. */
+  async cutOutsLoaded(url: string, row = false): Promise<HTMLCanvasElement[]> {
+    this.cutOuts(url, row);
+    while (this.pending.size) await Promise.all(this.pending);
+    return this.cutOuts(url, row) ?? [];
+  }
+
   private mesh(place: ScenePlace, bare: boolean): Mesh | null {
     const key = JSON.stringify([bare, place.url, place.shapeUrl, place.cam]);
     const known = this.meshes.get(key);

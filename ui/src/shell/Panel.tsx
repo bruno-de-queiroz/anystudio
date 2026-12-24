@@ -5,6 +5,7 @@ import { useGo } from '../routes';
 import { FilmScreen } from '../screens/film';
 import { FrameScreen } from '../screens/frame';
 import { SceneScreen } from '../screens/scene';
+import { FrameStage } from '../stage/FrameStage';
 import { useFilm, useSelection } from '../state';
 import { Place } from './Place';
 
@@ -66,7 +67,7 @@ export const Panel = memo(({ full, onFull }: { full: boolean; onFull: () => void
       {/* a screen with columns gives each of them its own tw:overflow-auto */}
       <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-auto" data-column="sheet">
         <Place of={frame !== undefined ? `frame ${frame}` : (scene ?? 'film')}>
-          {frame !== undefined ? <FrameScreen id={frame} /> : scene !== undefined ? <SceneScreen scene={scene} /> : <FilmScreen />}
+          {frame !== undefined ? <FrameScreen id={frame} stage={<FrameStage />} /> : scene !== undefined ? <SceneScreen scene={scene} /> : <FilmScreen />}
         </Place>
       </div>
     </section>

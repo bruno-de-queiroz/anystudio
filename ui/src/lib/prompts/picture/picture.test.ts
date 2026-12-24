@@ -1,5 +1,3 @@
-/* The new picture texts and requests against what the old app wrote (old-results.json, recorded by
-   ui/scripts/record-picture-texts.mjs). Each old film is migrated to format 2 first. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { migrate } from '../../../model/migrate';
@@ -42,7 +40,6 @@ interface Recorded {
 const recorded = JSON.parse(readFileSync(new URL('./old-results.json', import.meta.url), 'utf8')) as Recorded;
 const migrated = recorded.films.map((film) => migrate(film));
 
-/** The old placeholder names an asset by its name; format 2 by its id. */
 function sameAsOld(images: ImageRef[], p: Project): ImageRef[] {
   return images.map((i) => {
     if (typeof i !== 'string' || !i.startsWith('@one:')) return i;
@@ -53,7 +50,6 @@ function sameAsOld(images: ImageRef[], p: Project): ImageRef[] {
 
 const frameIdOf = (p: Project, frameId: number) => p.frames.find((f) => f.id === frameId)!.id;
 
-/** The film's settings a picture reads, from the old film as it was recorded. */
 function filmFacts(k: number): { format: string; seed?: number; megapixels?: number } {
   const film = (recorded.films[k] as { film: { format: string; seed?: number; fmp?: number } }).film;
   return { format: film.format, seed: film.seed, megapixels: film.fmp };
@@ -128,9 +124,6 @@ describe('asset pictures', () => {
   });
 });
 
-/* Differences that format 2 makes on purpose. The recorded films do not contain them (the generator
-   keeps to one background a frame and views without other clothes), so the texts match there. Each
-   one says why it cannot be the same. */
 export const DIFFERENCES: { what: string; why: string }[] = [
   {
     what: 'two backgrounds in one frame',

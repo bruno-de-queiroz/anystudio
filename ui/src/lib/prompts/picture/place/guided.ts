@@ -1,5 +1,3 @@
-/* One pass paints everybody into the place, after a map with their drawn poses: no word tells a pose.
-   Qwen with its ControlNet, or (asRef) any model that gets the place and the map as references. */
 import { dot, kindOf, wearing } from '../../shared';
 import { sizeWords } from '../../../poses/figure';
 import { likeImage, likeSay, noteOf, thing, type FrameText } from '../frame';
@@ -10,7 +8,6 @@ import type { SceneFacts } from './facts';
 
 type Pic = (i: ImageRef, n: string) => string;
 
-/** One sentence for each person: the picture, the place in the row and, in 'words', the clothes. */
 function personLine(f: FrameInput, p: Cast['people'][number], row: string, shown: string): string {
   const a = p.a;
   const cm = Math.round(p.heightM * 100);
@@ -22,7 +19,6 @@ function personLine(f: FrameInput, p: Cast['people'][number], row: string, shown
   return `The person${row} is ${a.n}, the person from ${shown}, ${clothes}${kindOf(a, p.heightM)}, ${cm} cm tall${sizeWords(a)}${child ? ', with the real proportions of a child of that height' : ''}: ${kept}${note ? ` ${dot(note)}` : ''}${child && p.liftsClothes ? ` ${COVERED}` : ''}`;
 }
 
-/** The things that stand in the view, and the props that are only held or noted. */
 function thingLines(f: FrameInput, cast: Cast, does: (n: string) => string, pic: Pic): string[] {
   const placed = cast.things.map(
     (q) => `There is ${q.a.n}, ${thing(q.a, pic(q.a.i, q.a.n))}, ${Math.max(1, Math.round(q.heightM * 100))} cm tall${sizeWords(q.a)}, one time, exactly where the map shows it.`,
@@ -34,7 +30,6 @@ function thingLines(f: FrameInput, cast: Cast, does: (n: string) => string, pic:
   return [...placed, ...held];
 }
 
-/** The pictures that give the look: styles, lights and the frames to match. */
 function lookLines(f: FrameInput, pic: Pic): string[] {
   const styles = f.assets.flatMap((a) => {
     if (!a.i) return [];

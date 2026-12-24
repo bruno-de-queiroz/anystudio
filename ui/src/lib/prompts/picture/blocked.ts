@@ -1,24 +1,19 @@
-/* Explains the plain block picture of a blocked room: which grey figure is who, and what the greys stand for. */
 import { list } from '../shared';
 import type { FrameInput } from './types';
 
-/** The greys of the figures, in the order they are drawn. */
 const FIGURE_COLOURS = ['plain grey', 'brownish grey', 'bluish grey', 'greenish grey', 'reddish grey', 'purplish grey'];
 
-/** What the writer of a frame's text offers: the frame, the numbering of pictures and the mode. */
 export interface BlockedWriter {
   f: FrameInput;
   mode: string;
   pic(i: string, n: string): string;
 }
 
-/** The names of the figures. A room without read figures shows one, which is the first person. */
 function figureNames(f: FrameInput, people: string[]): string[] {
   const read = f.blocked!.figures;
   return read.length ? read : people.slice(0, 1);
 }
 
-/** 'main' only tells whether a picture is out of date, so it keeps its own, older words. */
 export function blockedText(w: BlockedWriter): string {
   if (w.mode === 'main') {
     return `Paint over the blocked 3D view ${w.pic('@view', 'Blocked camera view')}: the camera, the walls, the windows, the floor and the place where each person is stay exactly where they are in it. Its blocks and grey figures are only stand-ins: replace them with finished detail.`;
