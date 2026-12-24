@@ -2009,25 +2009,6 @@ def test_every_page_of_the_drawer_opens(studio, lv, id, width):
 
 # ---------- inside ComfyUI
 
-def test_the_button_and_the_app_view_inside_comfyui(studio, new_film):
-    id = new_film(three(), FILES)
-    page = studio.page("/")
-    page.wait_for_function("comfy.extension")
-    page.evaluate("""id => { const n = {comfyClass: 'AnyStudio', widgets: [{name: 'project', value: id}], addDOMWidget(a, b, e) { document.body.append(e) }}; comfy.extension.nodeCreated(n); comfy.graph.nodes.push(n) }""", id)
-    app = page.frame_locator("iframe[title=AnyStudio]")
-    app.locator("#fname", has_text="Test film").wait_for()
-    box = page.locator("dialog").bounding_box()
-    assert (box["x"], round(box["y"]), box["width"]) == (0, 40, 1400), "it fills the App view"
-    app.locator("[data-a=goBig]").click()
-    page.locator("dialog:modal").wait_for()
-    app.locator("[data-a=unbig]").click()
-    page.locator("dialog:not(:modal)[open]").wait_for()
-    other = new_film(three(), FILES, "Second")
-    app.locator("#fname").click()
-    app.locator(f'[data-a=openFilm][data-id="{other}"]').click()
-    page.wait_for_function("id => comfy.graph.nodes[0].widgets[0].value == id", arg=other)
-
-
 def test_without_a_controlnet_the_model_gets_the_place_and_the_drawn_poses(studio, comfy):
     page, _ = studio.open(*placed())
     in_place(page)

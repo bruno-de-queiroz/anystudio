@@ -265,3 +265,22 @@ def test_drawing_fills_the_screen(studio, pack, comfy):
     row.click()
     board.wait_for()
     page.click("[data-a=drawDone]")
+
+
+def test_the_button_and_the_app_view_inside_comfyui(studio, new_film):
+    id = new_film(*placed())
+    page = studio.page("/")
+    page.wait_for_function("comfy.extension")
+    page.evaluate("""id => { const n = {comfyClass: 'AnyStudio', widgets: [{name: 'project', value: id}], addDOMWidget(a, b, e) { document.body.append(e) }}; comfy.extension.nodeCreated(n); comfy.graph.nodes.push(n) }""", id)
+    app = page.frame_locator("iframe[title=AnyStudio]")
+    app.locator("[data-a=films]", has_text="Test film").wait_for()
+    box = page.locator("dialog").bounding_box()
+    assert (box["x"], round(box["y"]), box["width"]) == (0, 40, 1400), "it fills the App view"
+    app.locator("[data-a=goBig]").click()
+    page.locator("dialog:modal").wait_for()
+    app.locator("[data-a=unbig]").click()
+    page.locator("dialog:not(:modal)[open]").wait_for()
+    other = new_film({**placed()[0], "name": "Second"}, placed()[1])
+    app.locator("[data-a=films]").click()
+    app.locator(f'[data-a=openFilm][data-id="{other}"]').click()
+    page.wait_for_function("id => comfy.graph.nodes[0].widgets[0].value == id", arg=other)
