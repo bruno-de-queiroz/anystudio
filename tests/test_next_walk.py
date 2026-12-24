@@ -220,3 +220,48 @@ def test_film_scene_and_notes_in_three_columns(studio, pack, comfy):
     page.reload()
     page.locator("[data-role=art]").click()
     assert style.input_value() == "Warm and grainy", "a note of the film is still there after a reload"
+
+
+def test_a_deleted_scene_takes_its_clips_along(studio, pack, comfy):
+    data, files = placed()
+    data["film"]["renders"] = {"old": "clips/preview-1-5.mp4"}
+    page, id = studio.open_next(data, {**files, "clips/preview-1-5.mp4": b"x", "clips/clip-1.mp4": b"x", "clips/preview-3-1.mp4": b"x"}, "#/scene/1")
+    page.set_default_timeout(3000)
+    page.locator("[data-a=delS]").click()
+    page.get_by_text("(2 files").wait_for()
+    page.click("[data-answer=yes]")
+    clips = lambda: page.evaluate(f"fetch('/anystudio/clips/{id}').then((r) => r.json())")
+    until(page, lambda: [c["file"] for c in clips()] == ["clips/preview-3-1.mp4"], "its clips are still there")
+    assert len(stored(pack, id)["scenes"]) == 1
+    page.locator("body").press("Control+z")
+    until(page, lambda: len(stored(pack, id)["scenes"]) == 2, "undo did not bring the scene back")
+    assert not stored(pack, id)["film"]["renders"], "a deleted clip is still named"
+
+
+def test_drawing_fills_the_screen(studio, pack, comfy):
+    page, id = studio.open_next(*placed(), "#/frame/1", width=1600, height=950)
+    page.set_default_timeout(3000)
+    page.click("[data-a=drawOnF]")
+    board = page.locator("[role=dialog] [data-pic]")
+    board.wait_for()
+    page.wait_for_timeout(300)
+    box = board.bounding_box()
+    assert box["width"] > 1000, box
+    page.mouse.move(box["x"] + 200, box["y"] + 200)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 600, box["y"] + 300, steps=4)
+    page.mouse.up()
+    note = page.get_by_label("Note for this drawing")
+    note.fill("She turns to the window")
+    bottom = note.bounding_box()
+    assert bottom["y"] + bottom["height"] < 950
+    page.keyboard.press("Escape")
+    until(page, lambda: not note.count(), "the note is still open")
+    assert board.count(), "Escape closes the note first"
+    page.keyboard.press("Escape")
+    until(page, lambda: not board.count(), "the drawing is still open")
+    row = page.get_by_text("She turns to the window")
+    row.hover()
+    row.click()
+    board.wait_for()
+    page.click("[data-a=drawDone]")

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Button, IconButton, TextArea } from '../../components';
+import { Button, Dialog, fitView, IconButton, TextArea } from '../../components';
 import { box, guess, type Drawing, type Mark } from '../../model';
 import { useFileSrc, useFilmActions } from '../../state';
 import { useEditFrame, useF } from './data';
@@ -112,36 +112,38 @@ export function DrawBoard({ id, drawing, number, aspect, onDone }: Props) {
       <button key={name} type="button" className="tw:size-18 tw:flex-none tw:cursor-pointer tw:p-0 tw:rounded-full tw:border-2 tw:border-transparent tw:aria-pressed:border-ink" style={{ background: colour }} aria-label={`${name} pencil`} title={name} aria-pressed={current === name} onClick={() => choose(name)} />
     ));
 
+  const tools = (
+    <>
+      {colours(ink, setInk)}
+      {d.marks.length > 0 && (
+        <>
+          <IconButton icon="undo" label="Undo last stroke" onClick={undo} data-a="undo" />
+          <IconButton icon={hidden ? 'eyeoff' : 'eye'} label={hidden ? 'Show drawings' : 'Hide drawings'} onClick={() => (setHidden(!hidden), setPicked(''))} data-a="hideInk" />
+        </>
+      )}
+      <Button small icon="ok" onClick={done} data-a="drawDone">
+        Done
+      </Button>
+    </>
+  );
+
   return (
-    <div
+    <Dialog
+      open
+      onClose={() => (picked ? setPicked('') : done())}
+      title={`Drawing ${number}`}
+      size="view"
+      tools={tools}
       data-board=""
       onKeyDown={(e) => {
         const typing = /INPUT|TEXTAREA/.test((e.target as Element).tagName);
         const use = (run: () => void) => (e.preventDefault(), e.stopPropagation(), run());
-        if (e.key === 'Escape') use(() => (picked ? setPicked('') : done()));
-        else if (typing && e.key === 'Enter' && !e.shiftKey) use(() => setPicked(''));
+        if (typing && e.key === 'Enter' && !e.shiftKey) use(() => setPicked(''));
         else if (!typing && picked && (e.key === 'Delete' || e.key === 'Backspace')) use(remove);
         else if (!typing && (e.ctrlKey || e.metaKey) && e.key === 'z') use(undo);
       }}
     >
-      <div className="tw:mb-6 tw:flex tw:items-baseline tw:justify-between tw:text-sm tw:text-dim">
-        <span>Drawing {number}</span>
-        <small className="tw:text-xs">H3 gets the notes, not the lines</small>
-      </div>
-      <div className="tw:mb-8 tw:flex tw:flex-wrap tw:items-center tw:gap-8">
-        {colours(ink, setInk)}
-        <span className="tw:flex-1" />
-        {d.marks.length > 0 && (
-          <>
-            <IconButton icon="undo" label="Undo last stroke" onClick={undo} data-a="undo" />
-            <IconButton icon={hidden ? 'eyeoff' : 'eye'} label={hidden ? 'Show drawings' : 'Hide drawings'} onClick={() => (setHidden(!hidden), setPicked(''))} data-a="hideInk" />
-          </>
-        )}
-        <Button small icon="ok" onClick={done} data-a="drawDone">
-          Done
-        </Button>
-      </div>
-      <div className="tw:relative tw:aspect-(--ar,1.75) tw:cursor-crosshair tw:touch-none tw:overflow-hidden tw:rounded-md tw:bg-picture" style={{ aspectRatio: aspect }} tabIndex={0} onPointerDown={down} data-pic="">
+      <div className="tw:relative tw:mx-auto tw:w-full tw:cursor-crosshair tw:touch-none tw:overflow-hidden tw:rounded-md tw:bg-picture" style={{ aspectRatio: aspect, ...fitView(aspect) }} tabIndex={0} onPointerDown={down} data-pic="">
         <img className="tw:absolute tw:inset-0 tw:size-full tw:object-cover" src={src(d.img)} alt="Copy of the frame picture" draggable={false} />
         {!hidden && <Marks marks={marks} on={picked} aspect={aspect} />}
         {!hidden &&
@@ -156,7 +158,7 @@ export function DrawBoard({ id, drawing, number, aspect, onDone }: Props) {
           })}
       </div>
       {sel && !hidden && (
-        <div className="tw:mt-8 tw:grid tw:gap-8" data-note="">
+        <div className="tw:mx-auto tw:mt-8 tw:grid tw:w-full tw:max-w-560 tw:gap-8" data-note="">
           <TextArea autoFocus maxLength={120} aria-label="Note for this drawing" placeholder={`${guess(sel)}? Say what it means`} value={sel.note} onChange={(e) => set({ note: e.target.value }, `note:${sel.id}`)} onBlur={film.endStep} />
           <div className="tw:flex tw:items-center tw:gap-8">
             {colours(sel.c, (c) => (setInk(c), set({ c })))}
@@ -166,6 +168,6 @@ export function DrawBoard({ id, drawing, number, aspect, onDone }: Props) {
           </div>
         </div>
       )}
-    </div>
+    </Dialog>
   );
 }

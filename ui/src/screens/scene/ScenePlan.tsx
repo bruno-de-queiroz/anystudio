@@ -1,7 +1,6 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Dialog, IconButton, type DataProps } from '../../components/atoms';
-import { ConfirmDialog, SectionHeader } from '../../components/molecules';
-import { PictureStage } from '../../components/organisms';
+import { useMemo, useState } from 'react';
+import { Dialog, fitView, IconButton, type DataProps } from '../../components/atoms';
+import { ConfirmDialog, PictureRow, SectionHeader } from '../../components/molecules';
 import { fileSrc } from '../../api';
 import type { Asset } from '../../model';
 import type { PlacedPlan, PlanPose } from '../../lib/plan';
@@ -32,16 +31,16 @@ const still = { editing: false, onCommit: () => undefined, onNudge: () => undefi
 export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps) {
   const src = useFileSrc();
   const { plan, map } = usePlan(sceneId);
-  const { openFrame } = useSelectionActions();
   const [open, setOpen] = useState(false);
+  const cameras = map.frames.length;
   return (
-    <section className="tw:mb-18" {...rest}>
+    <section className="tw:mb-14" {...rest}>
       <SectionHeader title="Floor plan" />
-      <div className="tw:max-w-280" style={{ '--ar': MAP_SIZE.width / MAP_SIZE.height } as CSSProperties}>
-        <PictureStage corner={<IconButton icon="max" look="over" label="Open the floor plan" onClick={() => setOpen(true)} data-a="planBig" />}>
-          <PlanMap {...map} {...still} plan={plan} planSrc={plan && src(plan.i)} onOpenFrame={openFrame} />
-        </PictureStage>
-      </div>
+      <PictureRow label="Open the floor plan" onOpen={() => setOpen(true)} open={{ 'data-a': 'planBig' }} picture={<PlanMap {...map} {...still} plan={plan} planSrc={plan && src(plan.i)} className="tw:absolute tw:inset-0" />}>
+        <span className="tw:font-mono tw:text-xs">
+          {cameras} {cameras === 1 ? 'camera' : 'cameras'}
+        </span>
+      </PictureRow>
       {open && <PlanDialog sceneId={sceneId} onClose={() => setOpen(false)} />}
     </section>
   );
@@ -84,13 +83,8 @@ function PlanDialog({ sceneId, onClose }: { sceneId: number; onClose: () => void
   };
 
   return (
-    <Dialog open onClose={onClose} label="Floor plan" size="view">
-      <div className="tw:mb-10 tw:flex tw:items-center tw:gap-8">
-        <h2 className="tw:m-0 tw:text-lg tw:font-bold">{active ? 'Place the floor plan' : 'Floor plan'}</h2>
-        <span className="tw:flex-1" />
-        <IconButton icon="x" label="Close" onClick={onClose} data-a="planShut" />
-      </div>
-      <div className="tw:mx-auto tw:w-full" style={{ maxWidth: `calc((94vh - 230px) * ${MAP_SIZE.width / MAP_SIZE.height})` }}>
+    <Dialog open onClose={onClose} title={active ? 'Place the floor plan' : 'Floor plan'} tools={<IconButton icon="x" label="Close" onClick={onClose} data-a="planShut" />} size="view">
+      <div className="tw:mx-auto tw:w-full" style={fitView(MAP_SIZE.width / MAP_SIZE.height)}>
       <PlanMap
         {...map}
         plan={current}

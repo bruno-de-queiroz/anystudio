@@ -16,12 +16,13 @@ import { beginPlanDrag } from './planDrag';
 import { MAP_SIZE, planTransform, type MapFrame } from './planGeometry';
 
 export interface PlanMapProps extends DataProps {
+  className?: string;
   layout: PlanLayout;
   frames: MapFrame[];
   plan?: PlacedPlan;
   planSrc?: string;
   editing: boolean;
-  onOpenFrame: (frame: number) => void;
+  onOpenFrame?: (frame: number) => void;
   onCommit: (pose: PlanPose) => void;
   onNudge: (dx: number, dy: number) => void;
   onNudgeEnd: () => void;
@@ -91,7 +92,7 @@ function DefaultRoom({ view }: { view: PlanView }) {
   return <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill={'#2b2c30'} />;
 }
 
-export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, onCommit, onNudge, onNudgeEnd, ...rest }: PlanMapProps) {
+export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, onCommit, onNudge, onNudgeEnd, className = 'tw:relative tw:mx-auto tw:w-full', ...rest }: PlanMapProps) {
   const svg = useRef<SVGSVGElement>(null);
   const { view } = layout;
   const people = useMemo(() => groupPeople(layout.frames), [layout.frames]);
@@ -103,8 +104,8 @@ export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, o
   };
 
   return (
-    <div className="tw:relative tw:mx-auto tw:w-full" {...rest}>
-      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="tw:block tw:h-auto tw:w-full tw:rounded-md" role={editing ? 'group' : 'img'} aria-label="Floor plan with camera positions" onPointerDown={press}>
+    <div className={className} {...rest}>
+      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="tw:block tw:size-full tw:rounded-md" role={editing ? 'group' : 'img'} aria-label="Floor plan with camera positions" onPointerDown={press}>
         <rect width={W} height={H} fill="#1c1d1f" />
         {plan ? <PlanGroup plan={plan} view={view} src={planSrc} editing={editing} onNudge={onNudge} onNudgeEnd={onNudgeEnd} /> : <DefaultRoom view={view} />}
         <g pointerEvents={editing ? 'none' : undefined}>
@@ -114,6 +115,11 @@ export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, o
             const wedge = cameraWedge(apex, aim, frames[i]?.lens ?? 35, WEDGE_LENGTH_BIG);
             return <polygon key={frames[i]?.id ?? i} points={wedge.map((p) => p.join(',')).join(' ')} fill={HANDLE} opacity={0.5} />;
           })}
+          {!onOpenFrame &&
+            layout.frames.map((f, i) => {
+              const [x, y] = view.toMap(...f.camera);
+              return <circle key={frames[i]?.id ?? i} cx={x} cy={y} r={12} fill={HANDLE} stroke="#fff" strokeWidth={2} />;
+            })}
           {people.map((g, i) => {
             const [x, y] = view.toMap(...g.at);
             const left = isLabelOnLeft(people, i);
@@ -130,7 +136,7 @@ export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, o
           })}
         </g>
       </svg>
-      {layout.frames.map((f, i) => {
+      {onOpenFrame && layout.frames.map((f, i) => {
         const [a, b] = view.toMap(...f.camera);
         const id = frames[i]?.id;
         if (id === undefined) return null;

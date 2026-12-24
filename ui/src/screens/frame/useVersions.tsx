@@ -3,9 +3,8 @@ import { deleteFiles } from '../../api/files';
 import { ConfirmDialog } from '../../components';
 import { removeFrameVersions, unusedFiles, versionsOf } from '../../model';
 import { useFileSrc, useFilmActions, useFilmStore, useJobs, useOverlayActions } from '../../state';
+import { BUSY } from '../asset/changes';
 import { frameOf, useEditFrame } from './data';
-
-const BUSY = 'Something is still being made. Wait or stop it, then delete.';
 
 export function useVersions(id: number) {
   const film = useFilmActions();

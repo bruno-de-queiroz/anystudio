@@ -17,16 +17,14 @@ export interface FrameScreenProps {
 
 const Screen = memo(function Screen({ id, tab: start, stage }: FrameScreenProps) {
   const [tab, setTab] = useState<FrameTab>(start === 'cam' ? 'cam' : 'pic');
-  const [drawing, setDrawing] = useState<string | null>(null);
   const toCamera = useCallback(() => setTab('cam'), []);
   return (
     <Columns
       data-frame={id}
-      wideMiddle={!!drawing}
       main={<PictureColumn id={id} tab={tab} onTab={setTab} stage={stage} />}
       middle={
         <>
-          <Drawings id={id} open={drawing} onOpen={setDrawing} onCamera={tab === 'cam' ? undefined : toCamera} />
+          <Drawings id={id} onCamera={tab === 'cam' ? undefined : toCamera} />
           <References id={id} />
         </>
       }

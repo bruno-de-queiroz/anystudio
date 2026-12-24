@@ -13,7 +13,10 @@ export interface PictureRowProps {
 
 export function PictureRow({ picture, label, onOpen, open, remove, warning, children }: PictureRowProps) {
   return (
-    <div className="tw:mt-6 tw:grid tw:grid-cols-[minmax(110px,42%)_minmax(0,1fr)] tw:items-start tw:gap-12">
+    <div
+      className="tw:-mx-8 tw:grid tw:cursor-pointer tw:grid-cols-[minmax(110px,42%)_minmax(0,1fr)] tw:items-start tw:gap-12 tw:rounded-md tw:px-8 tw:py-6 tw:hover:bg-field"
+      onClick={(e) => !(e.target as Element).closest('button') && onOpen()}
+    >
       <div className="tw:relative">
         <button
           type="button"

@@ -112,7 +112,6 @@ export function createFilm(backend: Backend) {
     moveFrame: (id: number, to: number, scene?: number) =>
       change('Move frame', (p) => edits.reorder(p, 'frames', id, to, scene)),
     moveScene: (id: number, to: number) => change('Move scene', (p) => edits.reorder(p, 'scenes', id, to)),
-    deleteScene: (id: number) => change('Delete scene', (p) => model.removeScene(p, id)),
 
     addFrame(scene: number, at: number, from?: Frame): number {
       let id = 0;
@@ -146,6 +145,10 @@ export function createFilm(backend: Backend) {
       if (id !== null) await load(id);
     },
     flush: saver.flush,
+    async saved(): Promise<boolean> {
+      await saver.settle();
+      return store.get().status === 'saved';
+    },
     /** Stops saving, so that a film can be deleted. `release` takes it back when that fails. */
     hold: saver.hold,
     release: saver.release,

@@ -1,4 +1,4 @@
-import { transitionLabel } from '../../lib/flow';
+import { sceneClipFiles, transitionLabel, type StoredFile } from '../../lib/flow';
 import {
   baseOf, clipOf, DEFAULT_CTX, DRAFT_SIZES, endOf, followsOf, keyOf, previewFileOf, pvCount, rendered, secondsOf,
   seedOf, stalePreviews, type Clip, type ClipFrame, type ClipProject,
@@ -98,4 +98,10 @@ export function clipSays(s: ClipState, preview: boolean, file: string | undefine
     ? `It follows the preview of ${s.follows.includes(' ') ? 'frames' : 'frame'} ${s.follows}.`
     : 'Preview the frames first to have it follow them.';
   return `Frames ${s.first} to ${s.first + s.count - 1} are one clip, ${s.seconds} s in the film. ${s.q} quality. ${follow}`;
+}
+
+export function sceneFiles(p: Project, scene: number, stored: StoredFile[]): StoredFile[] {
+  const v = clipView(p);
+  const film = { ...flowData(p), rendered: (c: unknown) => rendered(v, c as Clip) };
+  return sceneClipFiles(film, film.frames.filter((f) => f.sc === scene), stored, (f) => previewFileOf(v, f as unknown as ClipFrame));
 }
