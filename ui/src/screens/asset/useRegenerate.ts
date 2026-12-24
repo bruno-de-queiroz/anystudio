@@ -13,7 +13,7 @@ export function useRegenerate(work: Work) {
   const { fail } = useOverlayActions();
   return useCallback(
     (asset: Id, states: Id[]) =>
-      work('Regenerating views', async () => {
+      work('Regenerating assets', async () => {
         try {
           for (const state of states) await make.views(asset, state);
         } catch (e) {

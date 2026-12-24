@@ -114,6 +114,14 @@ describe('asset page', () => {
     expect(calls).toEqual([]);
   });
 
+  it('every save of a state makes its views again, and only its own', async () => {
+    await page();
+    await type('[data-fields=state] [data-ss=note]', 'Sunday morning');
+    expect($('[data-a=keepS]').textContent).toBe('Save and regenerate assets');
+    await click('[data-a=keepS]');
+    expect(calls).toEqual(['views mara home']);
+  });
+
   it('adds a copy of a state, moves it to be the default and deletes with a replacement', async () => {
     await page();
     await click('[data-a=addState]');

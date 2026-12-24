@@ -24,12 +24,6 @@ function fieldsOf(t: Asset['t'], v: ReturnType<typeof formOf>) {
 const overrides = ({ size, look }: ReturnType<typeof formOf>) =>
   [size.cm && `${size.cm} cm`, size.w && `${size.w} cm wide`, size.kg && `${size.kg} kg`, look.trim()].filter(Boolean).join(', ');
 
-const shows = (asset: Asset, state: State, v: ReturnType<typeof formOf>) => {
-  if (!madeType(asset.t) || !state.views.length) return false;
-  const next = fieldsOf(asset.t, v);
-  return (['wear', 'look', 'tall', 'wide', 'kg'] as const).some((k) => (next[k] ?? '') !== (state[k] ?? ''));
-};
-
 interface Props {
   id: Id;
   state: Id;
@@ -43,6 +37,7 @@ function Form({ asset, state, busy, work, children }: Omit<Props, 'id' | 'state'
   const regenerate = useRegenerate(work);
   const [error, setError] = useState('');
   const made = madeType(asset.t);
+  const again = !!made && state.views.length > 0;
   const wearLabel = made && MADE[made].wear;
   const form = useForm({
     defaultValues: formOf(state),
@@ -50,7 +45,6 @@ function Form({ asset, state, busy, work, children }: Omit<Props, 'id' | 'state'
       const fields = fieldsOf(asset.t, value);
       if (!fields.n) return setError('A state needs a name.');
       if (asset.states.some((s) => s.id !== state.id && s.n === fields.n)) return setError('That name is already used. Choose another.');
-      const again = shows(asset, state, value);
       try {
         film.change('Edit state', (p) => updateState(remember(again ? keepAll(p, asset.id, [state.id]) : p, asset.id), asset.id, state.id, fields));
       } catch (e) {
@@ -100,7 +94,7 @@ function Form({ asset, state, busy, work, children }: Omit<Props, 'id' | 'state'
         {(v) => (
           <SaveRow
             changed={JSON.stringify(fieldsOf(asset.t, v)) !== JSON.stringify(fieldsOf(asset.t, formOf(state)))}
-            again={shows(asset, state, v)}
+            again={again}
             busy={busy}
             error={error}
             onSave={() => void form.handleSubmit()}
