@@ -100,6 +100,8 @@ def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
     saved(page, pack, id)
     mara = next(a["id"] for a in stored(pack, id)["assets"] if a["n"] == "Mara")
     page.evaluate(f"location.hash = '#/asset/{mara}'")
+    hand = page.locator("[role=dialog] [role=group][aria-label*='Scroll to zoom'] img").first
+    assert hand.evaluate("e => getComputedStyle(e).cursor") == "grab"
     page.locator("[role=dialog] [data-a=editA]").first.click()
     page.get_by_role("tab", name="Camera").last.click()
     pose = page.get_by_label("Pose", exact=True)

@@ -76,7 +76,7 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
     <div className={cx('tw:relative tw:min-h-180', className ?? 'tw:flex-1')} {...rest}>
       <div
         ref={box}
-        className="tw:absolute tw:inset-0 tw:grid tw:touch-none tw:place-items-center tw:overflow-hidden tw:rounded-md tw:bg-picture"
+        className={cx('tw:absolute tw:inset-0 tw:grid tw:touch-none tw:place-items-center tw:overflow-hidden tw:rounded-md tw:bg-picture', src && 'tw:cursor-grab tw:active:cursor-grabbing')}
         tabIndex={0}
         role="group"
         aria-label={`${alt}. Scroll to zoom, drag to move.`}

@@ -192,7 +192,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
             </div>
             {view && (
               <div>
-                <Versions asset={target.asset!} state={state!.id} />
+                <Versions asset={target.asset!} state={state!.id} view={index} />
               </div>
             )}
           </div>

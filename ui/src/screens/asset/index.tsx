@@ -55,6 +55,7 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
   }
   const chosen = useFilm((s) => (s.project.assets.find((a) => a.id === asset)!.states.some((x) => x.id === picked) ? picked! : first));
   const [editing, edit] = useState<{ view?: Id }>();
+  const [shown, show] = useState({ state: chosen, at: 0 });
   const [working, setWorking] = useState<string>();
   const [deleting, setDeleting] = useState(false);
 
@@ -73,6 +74,7 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
       setWorking(undefined);
     }
   }, []);
+  const onView = useCallback((at: number) => show({ state: chosen, at }), [chosen]);
   const onEdit = useCallback((view?: Id) => edit({ view }), []);
 
   if (editing) return <AssetEditor asset={asset} state={chosen} view={editing.view} onBack={() => edit(undefined)} />;
@@ -98,7 +100,7 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
         <div className="tw:flex tw:min-h-0 tw:flex-col tw:gap-12 tw:overflow-auto tw:rounded-lg tw:bg-bg tw:px-16 tw:pt-6 tw:pb-16 tw:*:flex-none">
           <StateTabs asset={asset} state={chosen} onChoose={choose} />
           <StateFields id={asset} state={chosen} busy={!!working} work={work}>
-            <Views key={chosen} id={asset} state={chosen} busy={working} onEdit={onEdit} />
+            <Views id={asset} state={chosen} busy={working} at={shown.state === chosen ? shown.at : 0} onView={onView} onEdit={onEdit} />
           </StateFields>
         </div>
       </div>

@@ -2,23 +2,24 @@ import type { DataProps } from '../atoms';
 import { PictureStrip } from './PictureStrip';
 
 export interface VersionStripProps extends DataProps {
-  images: string[];
+  images: (string | undefined)[];
   current: number;
   onUse: (index: number) => void;
   onDelete: (index: number) => void;
 }
 
 export function VersionStrip({ images, current, onUse, onDelete, ...rest }: VersionStripProps) {
-  if (images.length < 2) return null;
+  const there = images.flatMap((src, n) => (src ? [{ src, n }] : []));
+  if (there.length < 2) return null;
   return (
     <PictureStrip
       title="Versions"
-      items={images.map((src, n) => ({ src, label: `Version ${n + 1}` }))}
-      current={current}
+      items={there.map(({ src, n }) => ({ src, label: `Version ${n + 1}` }))}
+      current={there.findIndex((x) => x.n === current)}
       lockCurrent
-      onPick={onUse}
-      pickName={(n) => `Use version ${n + 1}`}
-      remove={(n) => ({ icon: 'trash', label: `Delete version ${n + 1}`, run: () => onDelete(n) })}
+      onPick={(k) => onUse(there[k]!.n)}
+      pickName={(k) => `Use version ${there[k]!.n + 1}`}
+      remove={(k) => ({ icon: 'trash', label: `Delete version ${there[k]!.n + 1}`, run: () => onDelete(there[k]!.n) })}
       {...rest}
     />
   );

@@ -3,7 +3,7 @@ import { act, Profiler, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { calls, MadeUp, madeUp } from '../../../dev/made-up';
-import type { Project } from '../../model';
+import { keepVersion, updateView, type Project } from '../../model';
 import { useFilm, useFilmActions, useFilmStore, type FilmActions } from '../../state';
 import { fakeBackend } from '../../state/fake';
 import { LibraryScreen } from '../library';
@@ -135,6 +135,21 @@ describe('asset page', () => {
     await click('[data-dialog=delete-state] [data-answer=yes]');
     expect(asset('mara').states.map((s) => s.n)).toEqual(['At home 2', 'At home']);
     expect(project().frames[2]!.links[0]!.s).toBe(asset('mara').states[0]!.id);
+  });
+
+  it('shows the versions of the view that is picked', async () => {
+    await page();
+    await act(async () => void film.change('Remake', (p) => {
+      const kept = keepVersion(p, 'mara', 'home');
+      return updateView(kept, 'mara', 'home', 'v2', { i: 'mara/face-2.png' });
+    }));
+    const shown = () => [...document.querySelectorAll<HTMLImageElement>('[data-versions] img')].map((i) => i.src.replace(/.*mara/, 'mara').replace('%2F', '/'));
+    expect(shown()).toHaveLength(3);
+    await click('[data-strip] [aria-label="Show view 2"]');
+    expect(shown().map((x) => x.match(/face(-2)?/)?.[0])).toEqual(['face', 'face-2']);
+    await click('[data-versions] [aria-label="Use version 2"]');
+    expect(asset('mara').states[0]!.views[1]!.i).toBe('mara/face.png');
+    expect($('[data-strip] [aria-label="Show view 2"]').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('uses a version and deletes one for good', async () => {

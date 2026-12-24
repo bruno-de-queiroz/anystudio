@@ -113,11 +113,29 @@ function versionOf(asset: Asset, s: State): Version {
   return tidy({ look: s.look ?? asset.look, wear: s.wear, views: structuredClone(s.views) });
 }
 
-const sameAs = (s: State) => (v: Version) => v.views[0]?.i === s.views[0]?.i;
+/** The picture that a version has of this view. Versions of older films gave their views other ids. */
+export function viewIn(v: Pick<Version, 'views'>, view: View, index: number): View | undefined {
+  if (!index) return v.views[0];
+  return v.views.find((x) => x.id === view.id) ?? (view.n ? v.views.find((x) => x.n === view.n) : undefined);
+}
+
+const pictures = (v: Pick<Version, 'views'>) => v.views.map((x) => x.i).join('|');
+
+export const isKept = (s: State): boolean => !!s.vers?.some((v) => pictures(v) === pictures(s));
+
+/** The version in use. A view added or taken out since does not make it another one, a new picture does. */
+export function versionAt(s: State): number {
+  const list = s.vers ?? [];
+  if (!s.views.length) return -1;
+  const exact = list.findIndex((v) => pictures(v) === pictures(s));
+  if (exact >= 0) return exact;
+  return list.findIndex((v) => s.views.every((view, k) => (viewIn(v, view, k)?.i ?? (k ? view.i : undefined)) === view.i));
+}
 
 function kept(asset: Asset, s: State): Version[] {
   const list = [...(s.vers ?? [])];
-  const at = list.findIndex(sameAs(s));
+  if (!s.views.length) return list;
+  const at = versionAt(s);
   if (at < 0) list.push(versionOf(asset, s));
   else list[at] = versionOf(asset, s);
   return list;
@@ -147,10 +165,10 @@ export function deleteVersion(p: Project, assetId: Id, stateId: Id, index: numbe
   const s = needState(p, assetId, stateId);
   const v = s.vers?.[index];
   if (!v || s.vers!.length < 2) throw new Error(`Version ${index} can't be deleted`);
-  const used = sameAs(s)(v);
+  const used = versionAt(s) === index;
   const out = used ? restoreVersion(p, assetId, stateId, index ? index - 1 : 1) : p;
   return changeState(out, assetId, stateId, (now) => {
-    const vers = now.vers!.filter((x) => x.views[0]?.i !== v.views[0]?.i);
+    const vers = now.vers!.filter((_, k) => k !== index);
     return tidy({ ...now, vers: vers.length ? vers : undefined });
   });
 }

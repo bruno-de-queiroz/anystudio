@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { AddTile, Button, Fact, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
 import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
@@ -10,16 +10,17 @@ interface Props {
   id: Id;
   state: Id;
   busy?: string;
+  at: number;
+  onView: (at: number) => void;
   onEdit: (view?: Id) => void;
 }
 
-export const Views = memo(({ id, state, busy, onEdit }: Props) => {
+export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
   const asset = useAsset(id)!;
   const found = asset.states.find((s) => s.id === state)!;
   const film = useFilmActions();
   const files = useFiles();
   const { toast, fail } = useOverlayActions();
-  const [at, setAt] = useState(0);
   const shown = at < found.views.length ? at : 0;
   const view = found.views[shown];
   const made = madeType(asset.t);
@@ -33,11 +34,11 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
 
   const add = (i: string, n = '') => {
     film.change('Add view', (p) => addView(p, id, state, { n, i }).project);
-    setAt(found.views.length);
+    onView(found.views.length);
   };
   const takeOut = (n: number) => {
     const done = film.change('Take out view', (p) => removeView(p, id, state, found.views[n]!.id));
-    setAt(0);
+    onView(0);
     toast({ text: 'The view is taken out.', undo: () => film.undoStep(done.step) });
   };
   const upload = async (list: File[]) => {
@@ -80,7 +81,7 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
           data-strip=""
           items={found.views.map((v, n) => ({ src: files.src(v.i), label: viewName(asset, found, n) }))}
           current={shown}
-          onPick={setAt}
+          onPick={onView}
           pickName={(n) => `Show view ${n + 1}`}
           remove={(n) => (n ? { icon: 'x', label: `Take out view ${n + 1}`, run: () => takeOut(n) } : undefined)}
         >
@@ -103,7 +104,7 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
           })}
         </div>
       )}
-      <Versions asset={id} state={state} />
+      <Versions asset={id} state={state} view={shown} />
     </div>
   );
 });

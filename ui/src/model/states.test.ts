@@ -4,7 +4,7 @@ import { migrate } from './migrate';
 import type { Project } from './project';
 import {
   addAsset, addState, addView, deleteVersion, duplicateState, keepVersion, moveState, removeAsset,
-  removeState, removeView, renameAsset, restoreVersion, updateState, updateView,
+  removeState, removeView, renameAsset, restoreVersion, updateState, updateView, versionAt, viewIn,
 } from './states';
 import { oldFilm } from './sample';
 
@@ -75,6 +75,25 @@ describe('states', () => {
     expect(now().look).toBe('Painted');
     expect(now().vers).toHaveLength(1);
     expect(() => deleteVersion(p, lamp.id, s, 0)).toThrow();
+  });
+
+  test('versions: a new picture of any view is a version of its own, an added view is not', () => {
+    let p = base();
+    const lamp = asset(p, 'Lamp');
+    const s = lamp.states[0]!.id;
+    const now = () => asset(p, 'Lamp').states[0]!;
+    p = keepVersion(p, lamp.id, s);
+    const count = now().vers!.length;
+    const added = addView(p, lamp.id, s, { n: 'Close', i: 'lamp/close-1.png' });
+    p = keepVersion(added.project, lamp.id, s);
+    expect(now().vers).toHaveLength(count);
+    p = updateView(p, lamp.id, s, added.id, { i: 'lamp/close-2.png' });
+    expect(versionAt(now())).toBe(-1);
+    p = keepVersion(p, lamp.id, s);
+    expect(now().vers!.slice(-2).map((v) => viewIn(v, now().views.at(-1)!, now().views.length - 1)?.i)).toEqual(['lamp/close-1.png', 'lamp/close-2.png']);
+    p = deleteVersion(p, lamp.id, s, count);
+    expect(now().vers).toHaveLength(count);
+    expect(now().views.at(-1)!.i).toBe('lamp/close-1.png');
   });
 
   test('assets: add, rename, remove', () => {
