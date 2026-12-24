@@ -5,7 +5,7 @@ import { useFilm, useOverlayActions } from '../../../state';
 import { useMake } from '../../../make';
 import { message } from '../changes';
 import { generate, type Input, prepare } from './actions';
-import type { Target } from './draft';
+import { find, type Target } from './draft';
 import { EditorForm } from './EditorForm';
 
 export interface AssetEditorProps {
@@ -22,6 +22,7 @@ export const AssetEditor = memo((props: AssetEditorProps) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const type = useFilm((s) => s.project.assets.find((a) => a.id === target.asset)?.t) ?? props.type!;
+  const picture = useFilm((s) => find(s.project, target).view?.i);
   const make = useMake();
   const { fail } = useOverlayActions();
 
@@ -42,7 +43,7 @@ export const AssetEditor = memo((props: AssetEditorProps) => {
 
   return (
     <EditorForm
-      key={target.view ?? 'new'}
+      key={`${target.view ?? 'new'}:${picture}`} // another version has another recipe
       {...props}
       type={type}
       target={target}

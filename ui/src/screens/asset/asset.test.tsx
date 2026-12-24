@@ -159,6 +159,27 @@ describe('asset page', () => {
     expect(shown()).toHaveLength(2);
   });
 
+  it('shows the references of the version in use, on the page and in the editor', async () => {
+    await page();
+    const pics = (i: string) => ({ pics: [{ i, use: 'The face' }] });
+    await act(async () => void film.change('Remake', (p) => {
+      const first = updateView(p, 'mara', 'home', 'v2', { made: pics('mara/photo-1.png') });
+      return updateView(keepVersion(first, 'mara', 'home'), 'mara', 'home', 'v2', { i: 'mara/face-2.png', made: pics('mara/photo-2.png') });
+    }));
+    await click('[data-strip] [aria-label="Show view 2"]');
+    const shown = (q: string) => [...document.querySelectorAll<HTMLElement>(`${q} img, ${q} [data-thumb][style]`)].map((e) => decodeURIComponent(e.outerHTML).match(/photo-\d/)?.[0]);
+    expect(shown('[data-made-from]')).toEqual(['photo-2']);
+    await click('[data-versions] [aria-label="Use version 2"]');
+    expect(shown('[data-made-from]')).toEqual(['photo-1']);
+    await click('[data-made-from] button');
+    expect(shown('[data-dialog=reference]')).toEqual(['photo-1']);
+    await click('[data-dialog=reference] [aria-label=Close]');
+    await click('[data-a=editA]');
+    expect(shown('[data-refs]')).toEqual(['photo-1']);
+    await click('[data-place=editor] [data-versions] [aria-label="Use version 3"]');
+    expect(shown('[data-refs]')).toEqual(['photo-2']);
+  });
+
   it('uses a version and deletes one for good', async () => {
     await page();
     await click('[data-versions] [aria-label="Use version 1"]');
