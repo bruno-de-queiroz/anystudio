@@ -25,3 +25,6 @@ export async function makeFolder(film: string, folder: string): Promise<void> {
 export async function deleteFiles(film: string, files: string[]): Promise<void> {
   await call(`${at('files', film)}/delete`, { body: { files } });
 }
+
+/** Where a picture of the film is shown: a blob or data address as it is, a file of the film by its path. */
+export const fileSrc = (film: string, path: string): string => (/^(blob|data):/.test(path) ? path : fileUrl(film, path));

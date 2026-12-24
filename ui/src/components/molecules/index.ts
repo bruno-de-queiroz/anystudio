@@ -20,3 +20,4 @@ export * from './TextAreaField';
 export * from './TextField';
 export * from './UploadButton';
 export * from './VersionStrip';
+export * from './NoteField';
