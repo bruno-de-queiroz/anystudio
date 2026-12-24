@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import { Button, IconButton } from '../../components';
-import { cameraWords, formatSize } from '../../model';
+import { formatSize } from '../../model';
 import { shallow, useFileSrc, useFilm, useFilmActions, useFrameJob, useOverlayActions } from '../../state';
+import { FrameThumb } from '../../stage/FrameThumb';
 import { useEditFrame, useF, type Drawing } from './data';
 import { DrawBoard } from './DrawBoard';
 import { Found } from './Found';
@@ -22,7 +23,7 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
   const src = useFileSrc();
   const img = useF(id, (f) => f.img);
   const list = useF(id, (f) => f.dws, shallow) ?? none;
-  const cam = useF(id, (f) => f.cam);
+  const lens = useF(id, (f) => f.cam?.lens);
   const searching = useF(id, (f) => !!f.found?.busy);
   const format = useFilm((s) => (s.project.film as { format?: string }).format);
   const busy = !!useFrameJob(id);
@@ -31,7 +32,6 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
   const { toast, fail } = useOverlayActions();
   const more = useMore();
   const [w, h] = formatSize(format);
-  const camera = cam ? `${cam.lens}mm, ${cameraWords(cam, w / h)}` : '';
   const drawing = list.find((d) => d.id === open);
 
   if (drawing) return <DrawBoard id={id} drawing={drawing.id} number={list.indexOf(drawing) + 1} aspect={w / h} onDone={() => onOpen(null)} />;
@@ -62,16 +62,20 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
         )}
       </div>
       {!img && <small className="tw:mb-8 tw:block tw:text-xs tw:text-dim">{more.extract ? 'Both need a picture first.' : 'Drawing needs a picture first.'}</small>}
-      {cam && (
-        <div className="tw:my-8 tw:flex tw:items-center tw:gap-12">
+      {lens && onCamera && (
+        <div className="tw:my-12 tw:flex tw:items-center tw:gap-12">
           <span className="tw:text-sm tw:text-dim">Camera</span>
-          {onCamera ? (
-            <Button small icon="camera" className="tw:flex-1 tw:justify-center" title="Change the camera" onClick={onCamera} data-a="utab">
-              {camera}
-            </Button>
-          ) : (
-            <span className="tw:text-sm">{camera}</span>
-          )}
+          <span className="tw:flex-1 tw:font-mono tw:text-xs">{lens}mm</span>
+          <button
+            type="button"
+            className="tw:block tw:w-1/2 tw:cursor-pointer tw:overflow-hidden tw:rounded-md tw:border-0 tw:bg-picture tw:p-0 tw:hover:brightness-125"
+            aria-label="Change the camera"
+            title="Change the camera"
+            onClick={onCamera}
+            data-a="utab"
+          >
+            <FrameThumb id={id} className="tw:block tw:h-auto tw:w-full" />
+          </button>
         </div>
       )}
       <Found id={id} />
