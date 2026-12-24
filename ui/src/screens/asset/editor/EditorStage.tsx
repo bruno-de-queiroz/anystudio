@@ -13,11 +13,20 @@ interface Props {
   busy?: ReactNode;
   camera?: ReactNode;
   onCamera: (open: boolean) => void;
+  beside?: ReactNode;
 }
 
-export function EditorStage({ src, alt, empty, busy, camera, onCamera }: Props) {
+export function EditorStage({ src, alt, empty, busy, camera, onCamera, beside }: Props) {
   const [view, setView] = useState('picture');
-  const picture = <ZoomImage className="tw:h-[46vh]" src={src} alt={alt} empty={empty} busy={busy} />;
+  const zoom = <ZoomImage className="tw:h-[46vh]" src={src} alt={alt} empty={empty} busy={busy} />;
+  const picture = beside ? (
+    <div className="tw:grid tw:grid-cols-2 tw:gap-28 tw:max-[900px]:grid-cols-1">
+      <div className="tw:min-w-0">{zoom}</div>
+      <div className="tw:-m-4 tw:max-h-[calc(46vh+62px)] tw:min-w-0 tw:overflow-auto tw:p-4 tw:pr-14">{beside}</div>
+    </div>
+  ) : (
+    zoom
+  );
   if (!camera) return picture;
   return (
     <div>

@@ -116,7 +116,6 @@ export function createFiller() {
     const drawn = () => pictures(ctx, sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id)), body.width, body.height);
     const file = async (name: string): Promise<string> => {
       if (extra[name]) return extra[name]();
-      if (name === '@plan') throw new Error('A floor plan cannot be drawn yet.');
       if (name === '@stage' || name === '@plate') return place();
       if (name === '@view') return blocks(ctx, at());
       if (name === '@poses' || name === '@map' || name === '@spots') {

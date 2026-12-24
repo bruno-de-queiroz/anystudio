@@ -22,3 +22,15 @@ export interface BoxSeen {
   readonly share: number;
   readonly x: number;
 }
+
+export interface Furniture {
+  readonly n: string;
+  readonly h: number;
+  readonly r: readonly [number, number, number, number];
+}
+
+export interface FloorRoom extends RoomCamera {
+  readonly m: number;
+  readonly boxes: readonly Furniture[];
+  readonly rub: readonly (readonly [number, number, number, number])[];
+}
