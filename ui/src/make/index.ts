@@ -12,6 +12,8 @@ export interface ViewDraft {
   n: string;
   say?: string;
   multi?: View['multi'];
+  /** The other forms a prop can take. */
+  forms?: string;
   /** Reference pictures and how to use each one. */
   pics: { i: string; use: string }[];
   knobs: GenerateValues;

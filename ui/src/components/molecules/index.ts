@@ -10,6 +10,7 @@ export * from './MegapixelSelect';
 export * from './ModelSelect';
 export * from './NumberField';
 export * from './NumberSlider';
+export * from './PictureStrip';
 export * from './ReferenceItem';
 export * from './SectionHeader';
 export * from './SeedField';
