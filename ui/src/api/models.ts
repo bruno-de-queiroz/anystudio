@@ -11,3 +11,12 @@ const model = z.looseObject({
 export type ModelInfo = z.infer<typeof model>;
 
 export const listModels = () => get(z.array(model), '/anystudio/models');
+
+const loraFiles = z.looseObject({
+  files: z.array(z.string()),
+  /** What each picture model comes with. */
+  models: z.record(z.string(), z.array(z.looseObject({ name: z.string(), role: z.string().optional(), strength: z.number().default(1), there: z.boolean().default(true) }))),
+});
+export type LoraFiles = z.infer<typeof loraFiles>;
+
+export const listLoras = () => get(loraFiles, '/anystudio/loras');

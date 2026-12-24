@@ -87,6 +87,14 @@ export const linkSchema = obj({
   how: z.string().optional(),
 });
 
+/** One LoRA of a model: the file, on or off, how strong. The nodes read a list of these. */
+export const loraSchema = obj({
+  name: z.string(),
+  on: z.boolean(),
+  strength: z.number().min(STRENGTH.min).max(STRENGTH.max),
+});
+export type LoraSetting = z.infer<typeof loraSchema>;
+
 /** The film, a scene and a frame all link to states. */
 const holder = {
   links: z.array(linkSchema),
@@ -97,6 +105,15 @@ const holder = {
 };
 
 export const holderSchema = z.looseObject(holder);
+/** The film's own settings beside its links. What makes its pictures is kept with it. */
+export const filmSchema = z.looseObject({
+  ...holder,
+  /** ControlNet strength of the frame pictures. */
+  control: z.number().min(STRENGTH.min).max(STRENGTH.max).optional(),
+  /** Each picture model keeps its own list. */
+  loras: z.record(z.string(), z.array(loraSchema)).optional(),
+});
+
 export const sceneSchema = z.looseObject({ ...holder, id: z.number() });
 export const frameSchema = z.looseObject({
   ...holder,
@@ -108,18 +125,10 @@ export const frameSchema = z.looseObject({
 export const projectSchema = z.looseObject({
   v: z.literal(2),
   name: z.string().optional(),
-  film: holderSchema,
+  film: filmSchema,
   scenes: z.array(sceneSchema),
   frames: z.array(frameSchema),
   assets: z.array(assetSchema),
   /** The number of the next new id, so that an id is never used twice. */
   nextId: z.number(),
 });
-
-/** One LoRA of a model: the file, on or off, how strong. The nodes read a list of these. */
-export const loraSchema = obj({
-  name: z.string(),
-  on: z.boolean(),
-  strength: z.number().min(STRENGTH.min).max(STRENGTH.max),
-});
-export type LoraSetting = z.infer<typeof loraSchema>;
