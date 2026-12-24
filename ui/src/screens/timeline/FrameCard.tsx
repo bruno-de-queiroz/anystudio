@@ -2,33 +2,20 @@ import { memo, useEffect, useRef, type DragEvent } from 'react';
 import { Button, cx, IconButton } from '../../components';
 import { useGo } from '../../routes';
 import { DEFAULT_FORMAT, type RoleId } from '../../model';
-import { saysJob, useFilm, useFilmActions, useFilmStore, useFrame, useFrameJob, useProgress, useSelection, type Job } from '../../state';
+import { useFilm, useFilmActions, useFilmStore, useFrame, useSelection } from '../../state';
 import { landing } from './flow';
+import { FrameStatus } from './FrameStatus';
 import { FramePicture } from './Picture';
 import { carry, carrying, useAsk } from './shared';
 import { statusOf } from './status';
 import { Mini } from './Tags';
 import { frameLane, type Noted } from './text';
 
-const DOT = "tw:min-w-0 tw:truncate tw:before:mr-6 tw:before:inline-block tw:before:size-8 tw:before:rounded-full tw:before:border-[1.5px] tw:before:content-['']";
-const TONES: Record<string, string> = { ok: 'tw:before:border-ok tw:before:bg-ok', old: 'tw:before:border-old tw:before:bg-old' };
-
-function Busy({ job }: { job: Job }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useProgress(job.uid, ref);
-  return (
-    <span ref={ref} className={cx(DOT, TONES.old, 'tw:relative tw:pb-3 tw:after:absolute tw:after:bottom-0 tw:after:left-0 tw:after:h-2 tw:after:w-[calc(var(--p,0)*100%)] tw:after:bg-acc')}>
-      {saysJob(job)}
-    </span>
-  );
-}
-
 export const FrameCard = memo(function FrameCard({ id, role }: { id: number; role: RoleId }) {
   const frame = useFrame(id);
   const number = useFilm((s) => s.project.frames.findIndex((f) => f.id === id) + 1);
   const status = useFilm((s) => statusOf(s.project, id));
   const format = useFilm((s) => String(s.project.film.format ?? DEFAULT_FORMAT));
-  const job = useFrameJob(id);
   const selected = useSelection((s) => s.frame === id);
   const actions = useFilmActions();
   const store = useFilmStore();
@@ -44,7 +31,7 @@ export const FrameCard = memo(function FrameCard({ id, role }: { id: number; rol
 
   if (!frame) return null;
   const dur = Number(frame.dur) || 0;
-  const [tone, word] = status.split('|') as [string, string];
+  const word = status.split('|')[1];
   const lane = frameLane(frame as unknown as Noted, role, format);
 
   const drop = (e: DragEvent) => {
@@ -86,7 +73,7 @@ export const FrameCard = memo(function FrameCard({ id, role }: { id: number; rol
       >
         <span className="tw:flex tw:h-26 tw:items-center tw:gap-8 tw:rounded-t-md tw:bg-line tw:px-9 tw:text-xs tw:group-hover/open:bg-edge">
           <b className="tw:font-mono tw:text-sm">{number}</b>
-          {job ? <Busy job={job} /> : <span className={cx(DOT, 'tw:before:border-dim', TONES[tone])} data-status={tone}>{word}</span>}
+          <FrameStatus id={id} />
           <span className="tw:ml-auto tw:flex-none tw:font-mono tw:whitespace-nowrap">{dur} s</span>
         </span>
         <span className="tw:relative tw:block tw:aspect-(--ar,1.75) tw:overflow-hidden tw:rounded-b-md tw:bg-picture tw:group-hover/open:brightness-110">

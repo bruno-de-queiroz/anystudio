@@ -6,6 +6,7 @@ import { useGo } from '../routes';
 import { FilmScreen } from '../screens/film';
 import { FrameScreen } from '../screens/frame';
 import { SceneScreen } from '../screens/scene';
+import { FrameStatus } from '../screens/timeline/FrameStatus';
 import { FrameStage } from '../stage/FrameStage';
 import { useFilm, useSelection } from '../state';
 import { PanelDelete } from './PanelDelete';
@@ -33,6 +34,9 @@ const Title = memo(({ scene, frame }: { scene?: number; frame?: number }) => {
       <span className="tw:flex-1" />
       {frame !== undefined && (
         <>
+          <span className="tw:mr-6 tw:flex tw:flex-none tw:text-xs tw:whitespace-nowrap">
+            <FrameStatus id={frame} />
+          </span>
           <IconButton icon="left" label="Previous frame" disabled={before === undefined} onClick={() => go.frame(before!)} data-a="prev" />
           <IconButton icon="right" label="Next frame" disabled={after === undefined} onClick={() => go.frame(after!)} data-a="next" />
         </>

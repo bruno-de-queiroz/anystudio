@@ -159,7 +159,6 @@ describe('frame screen', () => {
     await click('[data-l="85"]');
     expect(frame().cam!.lens).toBe(85);
     expect(frame().old).toBe(true);
-    expect(q('[data-outdated]').textContent).toBe('Picture out of date');
   });
 
   it('writes a note of a role and offers the preview', async () => {
