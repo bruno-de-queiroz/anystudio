@@ -93,4 +93,3 @@ describe('the whole film', () => {
     expect(style?.textContent).toContain('Warm grain');
   });
 });
-
