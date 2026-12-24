@@ -46,6 +46,7 @@ A progress bar uses `useProgress(uid, ref)`, which never goes through React.
 | a picture or canvas with its buttons | `PictureStage` |
 | making a picture or clip | `GeneratePanel` |
 | assets to choose or browse | `AssetPicker`, `AssetGrid`, `AssetTile` |
+| pictures of the film to choose | `PicturePicker` |
 | who is in a scene or frame | `ReferenceList`, `StateSelect` |
 | the camera | `CameraPanel` |
 

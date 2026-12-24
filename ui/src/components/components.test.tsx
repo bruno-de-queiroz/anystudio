@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
-  AddTile, AssetGrid, AssetPicker, AssetTile, Badge, Button, CameraPanel, CheckField, Checkbox, ConfirmDialog, Dialog, Fact, Field,
+  AddTile, AssetGrid, AssetPicker, PicturePicker, AssetTile, Badge, Button, CameraPanel, CheckField, Checkbox, ConfirmDialog, Dialog, Fact, Field,
   FileInput, FloatingPanel, GeneratePanel, ICONS, Icon, IconButton, Input, LoraList, MegapixelSelect, ModelSelect, NumberField,
   NumberSlider, PictureStage, Popover, ProgressBar, ReferenceItem, ReferenceList, SectionHeader, SeedField, Segmented, Select,
   Slider, StateSelect, StrengthField, Switch, Tabs, TextArea, TextAreaField, TextField, Thumb, Toaster, Tooltip, UploadButton,
@@ -98,6 +98,7 @@ const PARTS: [string, ReactNode][] = [
   ['FloatingPanel', <FloatingPanel label="l" {...h}>p</FloatingPanel>],
   ['AssetGrid', <AssetGrid {...h} />],
   ['AssetPicker', <AssetPicker assets={[]} onPick={none} {...h} />],
+  ['PicturePicker', <PicturePicker label="Pictures" groups={[{ pictures: [], chosen: [], onPick: none }]} {...h} />],
   ['ReferenceList', <ReferenceList title="t" items={[]} adding={false} onToggleAdd={none} onOpen={none} onRemove={none} {...h} />],
   ['PictureStage', <PictureStage {...h} />],
   ['CameraPanel', <CameraPanel lens={35} onLens={none} looking={false} onBack={none} onPut={none} onReset={none} {...h} />],

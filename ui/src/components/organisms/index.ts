@@ -1,5 +1,6 @@
 export * from './AssetGrid';
 export * from './AssetPicker';
+export * from './PicturePicker';
 export * from './CameraPanel';
 export * from './GeneratePanel';
 export * from './PictureStage';
