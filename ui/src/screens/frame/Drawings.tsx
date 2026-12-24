@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Button, IconButton } from '../../components';
+import { Button, PictureRow } from '../../components';
 import { formatSize } from '../../model';
 import { shallow, useFileSrc, useFilm, useFilmActions, useFrameJob, useOverlayActions } from '../../state';
 import { FrameThumb } from '../../stage/FrameThumb';
@@ -63,19 +63,11 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
       </div>
       {!img && <small className="tw:mb-8 tw:block tw:text-xs tw:text-dim">{more.extract ? 'Both need a picture first.' : 'Drawing needs a picture first.'}</small>}
       {lens && onCamera && (
-        <div className="tw:my-12 tw:flex tw:items-center tw:gap-12">
+        <div className="tw:mt-10">
           <span className="tw:text-sm tw:text-dim">Camera</span>
-          <span className="tw:flex-1 tw:font-mono tw:text-xs">{lens}mm</span>
-          <button
-            type="button"
-            className="tw:block tw:w-1/2 tw:cursor-pointer tw:overflow-hidden tw:rounded-md tw:border-0 tw:bg-picture tw:p-0 tw:hover:brightness-125"
-            aria-label="Change the camera"
-            title="Change the camera"
-            onClick={onCamera}
-            data-a="utab"
-          >
-            <FrameThumb id={id} className="tw:block tw:h-auto tw:w-full" />
-          </button>
+          <PictureRow label="Change the camera" onOpen={onCamera} open={{ 'data-a': 'utab' }} picture={<FrameThumb id={id} className="tw:absolute tw:inset-0 tw:size-full tw:object-cover" />}>
+            <span className="tw:font-mono tw:text-xs">{lens}mm</span>
+          </PictureRow>
         </div>
       )}
       <Found id={id} />
@@ -83,25 +75,28 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
         <div className="tw:mt-10">
           <span className="tw:text-sm tw:text-dim">Drawings</span>
           {list.map((d, k) => (
-            <div key={d.id} className="tw:mt-6 tw:grid tw:grid-cols-[minmax(110px,42%)_minmax(0,1fr)] tw:items-start tw:gap-12">
-              <div className="tw:relative">
-                <button type="button" className="tw:relative tw:block tw:aspect-(--ar,1.75) tw:w-full tw:cursor-pointer tw:overflow-hidden tw:rounded-md tw:border-0 tw:bg-picture tw:p-0" aria-label={`Open drawing ${k + 1}`} title={`Open drawing ${k + 1}`} onClick={() => onOpen(d.id)} data-a="drawOpen">
+            <PictureRow
+              key={d.id}
+              label={`Open drawing ${k + 1}`}
+              onOpen={() => onOpen(d.id)}
+              open={{ 'data-a': 'drawOpen' }}
+              remove={{ label: `Remove drawing ${k + 1}`, onClick: () => remove(d.id), props: { 'data-a': 'drawDel' } }}
+              picture={
+                <>
                   <img className="tw:absolute tw:inset-0 tw:size-full tw:object-cover" src={src(d.img)} alt="Copy of the frame picture" />
                   <Marks marks={d.marks} aspect={w / h} />
-                </button>
-                <IconButton icon="x" look="over" label={`Remove drawing ${k + 1}`} tip="Remove" className="tw:absolute tw:top-3 tw:right-3" onClick={() => remove(d.id)} data-a="drawDel" />
-              </div>
-              <div className="tw:grid tw:gap-2 tw:text-sm">
-                {d.marks.map((m) => (
-                  <Button key={m.id} variant="bare" className="tw:text-left! tw:text-ink!" onClick={() => onOpen(d.id)}>
-                    <span className="tw:mr-6 tw:inline-block tw:size-8 tw:rounded-full" style={{ background: INK[m.c] }} />
-                    {m.note || `${guess(m)} (add a note)`}
-                  </Button>
-                ))}
-                {!d.marks.length && <small className="tw:text-xs tw:text-dim">Nothing drawn yet</small>}
-                {d.img !== img && <small className="tw:text-xs tw:text-dim">Drawn on an earlier picture</small>}
-              </div>
-            </div>
+                </>
+              }
+            >
+              {d.marks.map((m) => (
+                <Button key={m.id} variant="bare" className="tw:text-left! tw:text-ink!" onClick={() => onOpen(d.id)}>
+                  <span className="tw:mr-6 tw:inline-block tw:size-8 tw:rounded-full" style={{ background: INK[m.c] }} />
+                  {m.note || `${guess(m)} (add a note)`}
+                </Button>
+              ))}
+              {!d.marks.length && <small className="tw:text-xs tw:text-dim">Nothing drawn yet</small>}
+              {d.img !== img && <small className="tw:text-xs tw:text-dim">Drawn on an earlier picture</small>}
+            </PictureRow>
           ))}
         </div>
       )}
