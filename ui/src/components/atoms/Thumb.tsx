@@ -16,7 +16,7 @@ const BOX = 'tw:block tw:aspect-16/10 tw:overflow-hidden tw:rounded-md tw:bg-(co
 export function Thumb({ image, sheet, sound, className, ...rest }: ThumbProps) {
   if (sound)
     return (
-      <span className={cx(BOX, className)} {...rest}>
+      <span className={cx(BOX, className)} data-thumb="" {...rest}>
         <svg className="tw:block tw:size-full tw:text-dim" viewBox="0 0 96 60">
           {[14, 30, 20, 40, 26, 44, 18, 34, 12].map((h, i) => (
             <rect key={i} x={13 + i * 8} y={30 - h / 2} width="4" height={h} rx="2" fill="currentColor" />
@@ -27,6 +27,7 @@ export function Thumb({ image, sheet, sound, className, ...rest }: ThumbProps) {
   return (
     <span
       className={cx(BOX, sheet && 'tw:bg-[length:330%_auto] tw:bg-position-[7%_3%]', className)}
+      data-thumb=""
       style={image ? { backgroundImage: `url("${image}")` } : undefined}
       {...rest}
     />

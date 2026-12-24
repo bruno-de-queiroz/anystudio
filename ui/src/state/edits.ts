@@ -1,6 +1,6 @@
 /** The changes the model has no function for: plain fields, order, and a new picture. */
 import { move } from '../lib/shared';
-import { changeHolder, updateAsset, updateState, updateView } from '../model';
+import { changeHolder, formatSize, updateAsset, updateState, updateView } from '../model';
 import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
 
 /** The object with the fields set; undefined takes a field away. The same object when nothing differs. */
@@ -15,9 +15,28 @@ export function patch<T extends object>(o: T, fields: Partial<T>): T {
   return out as T;
 }
 
+// a new format crops the same pictures: the points of a drawing move so it stays on the same spot of the picture
+function cropped(frames: Frame[], from: unknown, to: string): Frame[] {
+  const shown = (format: unknown) => {
+    const [w, h] = formatSize(format);
+    const a = w / h / (16 / 9);
+    return [Math.min(1, a), Math.min(1, 1 / a)] as const;
+  };
+  const [was, now] = [shown(from), shown(to)];
+  const at = (t: number, i: 0 | 1) => 0.5 + ((t - 0.5) * was[i]) / now[i];
+  return frames.map((f) => {
+    const dws = f.dws as { marks: { s: [number, number][][] }[] }[] | undefined;
+    if (!dws?.some((d) => d.marks.length)) return f;
+    const marks = (m: { s: [number, number][][] }) => ({ ...m, s: m.s.map((q) => q.map(([x, y]) => [at(x, 0), at(y, 1)])) });
+    return { ...f, dws: dws.map((d) => ({ ...d, marks: d.marks.map(marks) })) };
+  });
+}
+
 export function editHolder(p: Project, at: Place, fields: Record<string, unknown>): Project {
   let same = true;
-  const next = changeHolder(p, at, (h) => {
+  const from = at.level === 'film' && typeof fields.format === 'string' ? p.film.format : undefined;
+  const base = from !== undefined && from !== fields.format ? { ...p, frames: cropped(p.frames, from, fields.format as string) } : p;
+  const next = changeHolder(base, at, (h) => {
     const out = patch(h, fields);
     same &&= out === h;
     return out;

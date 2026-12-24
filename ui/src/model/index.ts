@@ -18,3 +18,5 @@ export * from './camera';
 export * from './roles';
 export * from './pictures';
 export * from './frames';
+export * from './notes';
+export * from './scenes';

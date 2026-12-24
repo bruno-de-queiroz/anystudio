@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { clipGraph, extractGraph, fileUrl, joinFilm, pictureGraph, upload } from '../api';
 import { FrameMoreProvider } from '../screens/frame/more';
-import { useFilm, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue } from '../state';
+import { AssetMoreProvider, useFilm, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue } from '../state';
 import { MakeProvider } from '.';
 import { createMake } from './create';
 import { browserMedia } from './media';
@@ -54,7 +54,9 @@ export function MakeRoot({ prompts, stage, go, children }: Props) {
   return (
     <Context value={made}>
       <MakeProvider value={made.make}>
-        <FrameMoreProvider value={more}>{children}</FrameMoreProvider>
+        <FrameMoreProvider value={more}>
+          <AssetMoreProvider value={more}>{children}</AssetMoreProvider>
+        </FrameMoreProvider>
       </MakeProvider>
     </Context>
   );

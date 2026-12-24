@@ -120,6 +120,7 @@ export function createFilm(backend: Backend) {
     moveFrame: (id: number, to: number, scene?: number) =>
       change('Move frame', (p) => edits.reorder(p, 'frames', id, to, scene)),
     moveScene: (id: number, to: number) => change('Move scene', (p) => edits.reorder(p, 'scenes', id, to)),
+    deleteScene: (id: number) => change('Delete scene', (p) => model.removeScene(p, id)),
 
     async open(id: Id) {
       if (!(await saver.settle())) throw new Error('This film is not saved yet. Try again when ComfyUI answers.');

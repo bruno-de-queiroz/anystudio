@@ -1,6 +1,6 @@
 /** The real FrameMore: what the frame screen can have done beyond Make. */
 import type { extractGraph, fileUrl, pictureGraph, upload } from '../api';
-import type { FilmActions, FilmState, JobActions, ReadStore, Toast } from '../state';
+import type { AssetMore, FilmActions, FilmState, JobActions, ReadStore, Toast } from '../state';
 import type { FrameMore } from '../screens/frame/more';
 import { clipInfo } from './clips';
 import { createFound } from './found';
@@ -29,7 +29,7 @@ export interface MoreDeps {
   go: (to: number, from: number) => void;
 }
 
-export function createMore(deps: MoreDeps): FrameMore {
+export function createMore(deps: MoreDeps): FrameMore & AssetMore {
   return {
     clipInfo,
     ...createFound(deps),
