@@ -366,7 +366,10 @@ def test_a_new_prop_from_words_goes_into_the_frame(studio, comfy):
     card(page, 1).click()
     page.click('[data-a=pick][data-k="aProp"]')
     page.click("[data-a=newF][data-c=Prop]")
+    assert page.locator("[data-a=saveC]").is_hidden(), "nothing to save yet"
+    page.fill("[data-ck=look]", "Old")
     page.click("[data-a=saveC]")
+    page.fill("[data-ck=look]", "")
     page.locator("#cerr", has_text="Give the prop a name").wait_for()
     page.fill("[data-ck=n]", "Brass lantern")
     page.click("[data-a=saveC]")
@@ -682,6 +685,7 @@ def test_another_view_of_a_prop_is_painted(studio, comfy):
     assert page.evaluate("ast('Mara').vs.map(v => v.n)") == ["Asleep"] and page.locator(".asv .vsi").count() == 2
     # or a picture you have
     page.click("[data-a=vNew]")
+    page.fill("[data-ck=vn]", "Found")
     page.click("[data-a=saveC]")
     page.locator("#cerr", has_text="Make the view first").wait_for()
     page.click("[data-a=outC]")
@@ -1336,17 +1340,31 @@ def test_making_a_view_is_one_column_and_the_asset_has_two(studio):
     page = posing_page(studio)
     page.evaluate("view('Mara')")
     see, facts = page.locator(".asv .vb").bounding_box(), page.locator("[data-as=n]").bounding_box()
+    assert page.locator(".vown").bounding_box()["y"] < see["y"], "what the view shows is above its picture"
     assert facts["x"] > see["x"] + see["width"] and facts["y"] < see["y"] + see["height"], "the asset keeps its fields beside the picture"
     page.evaluate("newView('Mara')")
-    top = lambda q: page.locator(q).first.bounding_box()["y"]
-    assert top(".edt .vb") < top(".edt .refs") < top("[data-ck=vn]") < top("[data-a=sheetC]")
-    left = [page.locator(q).bounding_box()["x"] for q in (".mkr [data-pm]", ".mkr [data-mp]", ".mkr label.sd", ".mkr [data-creal]", ".mkr [data-a=sheetC]")]
-    assert left == sorted(left), "the same order as in a frame"
-    row, box = page.locator(".mkr .pmr").bounding_box(), page.locator(".edt").bounding_box()
-    assert abs(row["x"] + row["width"] / 2 - box["x"] - box["width"] / 2) < 12
-    assert page.locator(".edt .vb").bounding_box()["width"] > .9 * page.locator("#dlg").bounding_box()["width"]
-    save, dlg = page.locator("[data-a=saveC]").bounding_box(), page.locator("#dlg").bounding_box()
-    assert save["x"] + save["width"] > dlg["x"] + dlg["width"] - 40 and save["y"] + save["height"] > dlg["y"] + dlg["height"] - 50
+    box = lambda q: page.locator(q).first.bounding_box()
+    see, fields, refs, make = (box(q) for q in (".edt .vb", ".cols3>.fields", ".cols3>div:nth-child(2)", ".mkr"))
+    assert see["width"] > .9 * box("#dlg")["width"] and fields["y"] == refs["y"] == make["y"] > see["y"] + see["height"]
+    assert fields["x"] + fields["width"] < refs["x"] and refs["x"] + refs["width"] < make["x"], "what it shows, what it is made from, how it is made"
+    tops = [box(q)["y"] for q in (".mkr [data-pm]", ".mkr [data-mp]", ".mkr label.sd", ".mkr [data-creal]", ".mkr [data-a=sheetC]")]
+    assert tops == sorted(tops), "the same order as in a frame"
+
+    # Save is only there when something has changed, in the middle
+    save = page.locator("[data-a=saveC]")
+    assert save.is_hidden()
+    was = page.input_value("[data-ck=wear]")
+    page.fill("[data-ck=wear]", "Blue pyjamas")
+    b, dlg = save.bounding_box(), box("#dlg")
+    assert abs(b["x"] + b["width"] / 2 - dlg["x"] - dlg["width"] / 2) < 12 and page.evaluate("document.activeElement.dataset.ck") == "wear"
+    page.fill("[data-ck=wear]", was)
+    assert save.is_hidden(), "written back"
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.sheet && !C.busy")
+    assert save.is_visible()
+    page.evaluate("view('Mara')")
+    page.click("[data-a=editA]")
+    assert save.is_hidden()
     page.click('#dlg [aria-label="Back"]')
     assert page.evaluate("!C && dlg.open")
 
