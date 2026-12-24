@@ -715,7 +715,7 @@ def test_clothes_belong_to_one_view(studio, comfy):
     page, _ = studio.open(data, files)
     page.evaluate("view('Mara')")
     page.click("[data-a=vNew]")
-    assert page.locator(".edt>div+div .fields>*>span, .edt>div+div .fields label>span:first-child").all_inner_texts()[:3] == ["Label", "What the view shows", "Wardrobe"] and page.input_value("[data-ck=wear]") == "Grey coat"
+    assert page.locator(".edt .fields>*>span, .edt .fields label>span:first-child").all_inner_texts()[:3] == ["Label", "What the view shows", "Wardrobe"] and page.input_value("[data-ck=wear]") == "Grey coat"
     page.fill("[data-ck=vn]", "At night")
     page.fill("[data-ck=wear]", "Blue pyjamas")
     page.click("[data-a=sheetC]")
@@ -1259,6 +1259,95 @@ def test_places_and_poses_can_be_tried_again(studio, comfy):
     page.locator("#note", has_text="Mara has a new place and pose").wait_for()
 
 
+def posing_page(studio):
+    data, files = placed()
+    data["assets"][0].update(look="Red hair", wear="Grey coat", tall=1.7)
+    page, _ = studio.open(data, files)
+    page.evaluate("PM.find(m => m.id == 'pimage').posed = true")
+    return page
+
+
+def test_a_character_view_has_a_pose_and_a_camera(studio, comfy):
+    page = posing_page(studio)
+    page.evaluate("newView('Mara')")
+    page.click(".edt .chips [data-n=Sitting]")
+    page.click("[data-a=eyeTab][data-t=cam]")
+    assert page.input_value("#posein") == "Sit on a seat" and page.is_checked("[data-cnet]") and not page.locator("canvas[data-six]").count()
+    assert not page.locator("#dlg [data-a=stagePick], #dlg [data-a=stageOut], #dlg [data-sth=h], #dlg [data-bare], #dlg [data-pm]").count(), "nobody else, no place, and the model is fixed"
+    page.click('#dlg [title="Turn right"]')
+    page.click('#dlg [data-a=lens][data-l="50"]')
+    page.click("[data-a=saveC]")
+    assert "make the picture first" in page.inner_text("#cerr") and page.evaluate("dlg.open")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.sheet && !C.busy")
+    job = comfy.jobs[-1]
+    lines = json.loads(next(n for n in job.values() if n["class_type"] == "AnyStudioSkeleton")["inputs"]["people"])
+    text = job["text"]["inputs"]["prompt"]
+    assert len(lines) == 1 and "/camera/studio-" in job["whole"]["inputs"]["image"] and "Clothes: Grey coat." in text and "sit" in text and "goes on below the lower edge" in text and "are not used" in text and "leggings" not in text
+    made = page.evaluate("C.made.eye")
+    assert made["who"]["t"] == 45 and made["cam"]["lens"] == 50 and made["net"]
+    page.click("[data-a=saveC]")
+    page.wait_for_function("ast('Mara').vs?.length == 1")
+
+    # opened again, the pose is still there, and a reset only touches the camera
+    page.evaluate("newView('Mara', 1)")
+    page.click("[data-a=eyeTab][data-t=cam]")
+    assert page.evaluate("[C.eye.stage.who['@me'].t, C.eye.cam.lens]") == [45, 50]
+    page.click("#dlg [data-a=stageHome]")
+    assert page.evaluate("[C.eye.stage.who['@me'].t, C.eye.cam.lens]") == [45, 35]
+
+    # without the ControlNet the chosen model is told in words
+    page.uncheck("[data-cnet]")
+    assert page.locator("#dlg [data-pm]").count()
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.made.eye.net === false && !C.busy")
+    assert "The pose:" in comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
+
+
+def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
+    page = posing_page(studio)
+    page.evaluate("view('Mara')")
+    page.click("[data-a=editA]")
+    page.click("[data-a=eyeTab][data-t=cam]")
+    page.fill("#posein", "Arms up")
+    page.click("#dlg [data-pose] button")
+    six = page.evaluate("sixOf(C.eye, 1344, 768).map(v => v.s.to)")
+    assert len(six) == 6 and all(224 * i - 1 <= x <= 224 * (i + 1) + 1 and 0 < y < 768 for i, s in enumerate(six) for x, y in s), "every figure has its own place"
+    canvas = page.locator("canvas[data-cam3=place]")
+    canvas.scroll_into_view_if_needed()
+    b = canvas.bounding_box()
+    pull(page, (b["x"] + 20, b["y"] + 60), (b["x"] + 80, b["y"] + 60))
+    assert page.evaluate("[!!C.eye.look, C.eye.stage.sel]") == [True, "@me"]
+    page.click("#dlg [data-a=lookBack]")
+    page.click("[data-a=sheetC]")
+    assert page.evaluate("document.querySelector('.edt').scrollTop") == 0, "the progress is seen"
+    page.wait_for_function("C.made?.eye && !C.busy")
+    job = comfy.jobs[-1]
+    assert len(json.loads(next(n for n in job.values() if n["class_type"] == "AnyStudioSkeleton")["inputs"]["people"])) == 6 and "six times in one row" in job["text"]["inputs"]["prompt"]
+    page.evaluate("C.cm = 100; C.eye.on = 1")
+    assert "opaque leggings" in page.evaluate("sameTall(C.eye) && meText(C, C.pics)"), "a pose never uncovers a child"
+    # portraits have no pose, and a sheet without the camera is made as before
+    page.evaluate("newView('Mara')")
+    page.click('.edt .chips [data-n="Face close-ups"]')
+    assert not page.locator("[data-a=eyeTab]").count()
+
+
+def test_the_window_of_an_asset_is_one_column(studio):
+    page = posing_page(studio)
+    page.evaluate("newView('Mara')")
+    top = lambda q: page.locator(q).first.bounding_box()["y"]
+    assert top(".edt .vb") < top(".edt .refs") < top("[data-ck=vn]") < top("[data-a=sheetC]")
+    left = [page.locator(q).bounding_box()["x"] for q in (".mkr [data-pm]", ".mkr [data-mp]", ".mkr label.sd", ".mkr [data-creal]", ".mkr [data-a=sheetC]")]
+    assert left == sorted(left), "the same order as in a frame"
+    row, box = page.locator(".mkr .pmr").bounding_box(), page.locator(".edt").bounding_box()
+    assert abs(row["x"] + row["width"] / 2 - box["x"] - box["width"] / 2) < 12
+    assert page.locator(".edt .vb").bounding_box()["width"] > .9 * page.locator("#dlg").bounding_box()["width"]
+    save, dlg = page.locator("[data-a=saveC]").bounding_box(), page.locator("#dlg").bounding_box()
+    assert save["x"] + save["width"] > dlg["x"] + dlg["width"] - 40 and save["y"] + save["height"] > dlg["y"] + dlg["height"] - 50
+    page.click('#dlg [aria-label="Back"]')
+    assert page.evaluate("!C && dlg.open")
+
+
 def test_a_background_from_another_camera(studio, comfy):
     data, files = placed()
     page, id = studio.open(data, files)
@@ -1746,6 +1835,7 @@ def test_looking_around_leaves_the_camera_where_it_is(studio):
     pull(page, at(.1, .2), at(.3, .2))
     page.mouse.wheel(0, 200)
     page.wait_for_function("U.look.dist > 4")
+    page.wait_for_timeout(450)  # the wheel draws the page once more when it rests
     assert page.evaluate("fi(1).cam") == cam and page.evaluate("picSig(fi(1))") == sig and page.evaluate(look) != before
     assert page.evaluate("U.look.yaw") != 0
 
