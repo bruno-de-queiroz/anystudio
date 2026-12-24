@@ -1,44 +1,41 @@
 # The interface in TypeScript and React
 
-`docs/STRUCTURE.md` is the design. This folder builds one script, `app/ui.js` (global `UI`), which `app/index.html` loads before the old scripts. The built file is in the repository, so users need no Node.
+`docs/STRUCTURE.md` is the design. This folder builds `app/ui.js` and `app/ui.css`, which `app/index.html` loads. `app/old.html` is the old app, kept as a reference. Both built files are in the repository, so users need no Node.
 
 ```
 cd ui
 npm ci
 npm run typecheck
+npm run lint      # also checks which folder may import which
 npm test
-npm run build     # writes app/ui.js; commit it with the change that made it
+npm run build     # writes app/ui.js and app/ui.css; commit them with the change that made them
+npm run gallery   # then open /gallery.html: every component, some beside the old markup
 ```
 
-`src/model/` holds the data: the types, the move from format 1 (`migrate`), links, states and `flat` (one state in the old shape). `src/components/` holds the shared parts. They use the class names of `app/app.css` and know nothing about the app's globals.
+| Folder | What is in it |
+|---|---|
+| `src/model/` | the data: the zod schema of format 2 and its types, the move from format 1 (`migrate`), links, states, `flat` (one state in the old shape), picture sizes, `knobsFor` |
+| `src/api/` | typed calls to our routes and to ComfyUI's, `ApiError`, query options |
+| `src/components/` | `atoms/`, `molecules/`, `organisms/`, see `docs/STRUCTURE.md` |
+| `src/routes.ts`, `src/shell/`, `src/main.tsx` | the hash routes, the page around the screens and its start |
+| `src/make/` | the one way in which a screen has something made |
+| `src/screens/` | one folder for each screen, see its README |
+
+## Looks
+
+`src/theme.css` is the one place for colours and sizes of the app (`app/app.css` is for the old page alone). Tailwind runs without its reset, every class starts with `tw:` so it can't meet an old class name, and one unit of spacing is one pixel.
+
+Two utilities for the same property don't win in the order they are written. A component's look is complete in itself; who changes it from outside marks the class with `!` at its end (`tw:p-6!`).
 
 ## Components
 
-| Component | What it is |
+| Size | Components |
 |---|---|
-| `Button` | plain, `go`, `bare` or `danger`, with or without an icon |
-| `IconButton` | an icon with a label for the tooltip and screen readers |
-| `Icon` | the line drawings (`icons.ts`) |
-| `Field`, `Fact`, `TextField`, `TextArea`, `NumberField` | label and control, a fact to read, a counter, a unit |
-| `Select` | a list from options |
-| `Checkbox` | a tick with its label |
-| `Tabs` | tabs with arrow keys |
-| `Segmented` | one of a few: `md`, lens row, floor plan tools |
-| `Dialog`, `ConfirmDialog` | the modal window, and the question before something is done |
-| `AssetTile` (with `Thumb`) | one asset as a picture with its name |
-| `AssetGrid` (with `AddTile`) | tiles in rows |
-| `AssetPicker` | what opens to choose an asset |
-| `SectionHeader` | a label row with its button |
-| `ReferenceList` | the assets of one type in a frame |
-| `StateSelect` | which state of an asset |
-| `VersionStrip` | former versions |
-| `ProgressBar` | the bar over a picture |
-| `Toast` | the message with Undo |
-| `UploadButton` | choose files |
-| `SeedField`, `ModelSelect`, `MegapixelSelect` | the settings of a new picture |
-| `GenerateRow` | those settings, the main button and a hint, pinned |
-| `FloatingPanel` | the panel over a camera view |
-| `PictureStage` | a picture or canvas with corner buttons and a flyout |
+| atoms | `Badge`, `Button`, `Checkbox`, `Dialog`, `FileInput`, `Icon`, `IconButton`, `Input`, `Popover`, `ProgressBar`, `Select`, `Slider`, `Switch`, `Tabs`, `TextArea`, `Thumb`, `Toaster`, `Tooltip` |
+| molecules | `AddTile`, `AssetTile`, `CheckField`, `ConfirmDialog`, `Fact`, `Field`, `FloatingPanel`, `LoraList`, `MegapixelSelect`, `ModelSelect`, `NumberField`, `NumberSlider`, `ReferenceItem`, `SectionHeader`, `SeedField`, `Segmented`, `StateSelect`, `StrengthField`, `TextAreaField`, `TextField`, `UploadButton`, `VersionStrip` |
+| organisms | `AssetGrid`, `AssetPicker`, `CameraPanel`, `GeneratePanel`, `PictureStage`, `ReferenceList` |
+
+Each takes and passes on `data-*`: the tests find elements by them.
 
 ## Worklist: where the old scripts still build these by hand
 
@@ -51,24 +48,24 @@ npm run build     # writes app/ui.js; commit it with the change that made it
 | `tiles`, `picker`, `likeBox` (app.js) | `AssetPicker`, `AssetGrid`, `AssetTile` |
 | `classes`, `viewSel`, `howIn` (app.js) | `ReferenceList`, `StateSelect` |
 | `viewStrip`, `versHtml` (app.js) | `VersionStrip`, `AssetGrid`, `UploadButton` |
-| `view`, `folderSel`, `keptHtml`, `sharedHtml`, `fact`, `area` (app.js) | `Dialog`, `Field`, `Fact`, `Select`, `Checkbox`, `PictureStage` |
+| `view`, `folderSel`, `keptHtml`, `sharedHtml`, `fact`, `area` (app.js) | `Dialog`, `Field`, `Fact`, `Select`, `CheckField`, `PictureStage` |
 | `inFrames` (app.js) | `SectionHeader`, `StateSelect` |
 | `delAsset`, `delVer`, `delVers` (app.js) | `ConfirmDialog` |
 | `delFilm` (engine.js), `delS` (flow.js) | `ConfirmDialog` |
 | `films` (engine.js) | `Dialog`, `TextField`, `Button` |
-| `charPage`, `refPick` (app.js) | `Dialog`, `PictureStage`, `Field`, `Select`, `UploadButton`, `AssetPicker`, `ModelSelect`, `MegapixelSelect`, `SeedField`, `Checkbox` |
+| `charPage`, `refPick` (app.js) | `Dialog`, `PictureStage`, `Field`, `Select`, `UploadButton`, `AssetPicker`, `ModelSelect`, `MegapixelSelect`, `SeedField`, `CheckField` |
 | `seedBox`, `seedC` (app.js), `seedIn` (engine.js) | `SeedField` |
 | `pmSel` (engine.js) | `ModelSelect` |
 | `mpSel` (app.js) | `MegapixelSelect` |
-| `genBar` (app.js) | `GenerateRow` |
-| `genForm`, `drawBox`, `found` (app.js) | `TextArea`, `SectionHeader`, `Button`, `AssetTile` |
+| `genBar` (app.js) | `GeneratePanel` |
+| `genForm`, `drawBox`, `found` (app.js) | `TextAreaField`, `SectionHeader`, `Button`, `AssetTile` |
 | `frameEd`, `pickForm` (app.js) | `Tabs`, `Segmented`, `PictureStage`, `UploadButton` |
-| `insp`, `fmtBox`, `meter` (app.js) | `Tabs`, `Field`, `Select`, `TextArea`, `SectionHeader` |
+| `insp`, `fmtBox`, `meter` (app.js) | `Tabs`, `Field`, `Select`, `TextAreaField`, `SectionHeader` |
 | `clipTab`, `nextTab` (app.js) | `Segmented`, `PictureStage`, `ProgressBar`, `ModelSelect`, `Button` |
-| `camTab`, `camBar`, `camPic` (app.js), `camKeys`, `eyeTabs`, `eyeView`, `stageBar`, `whoBox` (stage.js) | `FloatingPanel`, `PictureStage`, `Segmented`, `Tabs`, `Checkbox`, `NumberField` |
+| `camTab`, `camBar`, `camPic` (app.js), `camKeys`, `eyeTabs`, `eyeView`, `stageBar`, `whoBox` (stage.js) | `CameraPanel`, `PictureStage`, `Segmented`, `Tabs`, `CheckField`, `NumberField` |
 | `zoomF`, `zoomBar` (app.js) | `Dialog`, `IconButton`, `Button` |
 | `roomHtml` (app.js) | `Segmented`, `Select`, `NumberField` |
 | `trn` (app.js), `trnScene`, `flowTab`, `flowFilm` (flow.js) | `Dialog`, `Segmented`, `Field`, `Button` |
 | `planBox`, `plPick` (plan.js) | `SectionHeader`, `Dialog`, `UploadButton` |
 | `barOf`, `progress` (engine.js) | `ProgressBar` |
-| `toast` (app.js) | `Toast` |
+| `toast` (app.js) | `Toaster`, `toaster` |

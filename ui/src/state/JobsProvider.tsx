@@ -1,17 +1,28 @@
 /** Inside FilmProvider and OverlayProvider: jobs belong to the open film and report their errors as toasts. */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
+import type { Id, Project } from '../model';
 import type { Backend, HistoryEntry } from './backend';
 import type { Equal } from './equal';
 import type { FilmActions } from './film';
 import { useFilmActions, useFilmStore } from './FilmProvider';
 import { jobOf, sameShown, type Job } from './job';
-import { createJobs, type Storage } from './jobs';
+import { createJobs, type JobActions, type Storage } from './jobs';
+import type { Toast } from './overlay';
 import { useOverlayActions } from './OverlayProvider';
 import { paintProgress } from './progress';
 import { useStoreValue } from './store';
 
-/** What a finished job does with the film. */
-export type Finish = (job: Job, entry: HistoryEntry, film: FilmActions) => unknown;
+/** What a finished job works with. The film is the one the job was started in. */
+export interface FinishContext {
+  id: Id;
+  film: FilmActions;
+  project: () => Project;
+  toast: (toast: Omit<Toast, 'id'>) => void;
+  jobs: JobActions;
+}
+
+/** What a finished job does with the film. What it gives back is what `start` resolves to. */
+export type Finish = (job: Job, entry: HistoryEntry, context: FinishContext) => unknown;
 
 const Context = createContext<ReturnType<typeof createJobs> | null>(null);
 
@@ -33,6 +44,7 @@ function only(film: FilmActions, id: string | null, now: () => string | null): F
 interface Props {
   backend: Backend;
   storage?: Storage;
+  /** Taken once, when the page starts. */
   finish: Finish;
   children: ReactNode;
 }
@@ -40,17 +52,21 @@ interface Props {
 export function JobsProvider({ backend, storage, finish, children }: Props) {
   const film = useFilmActions();
   const filmStore = useFilmStore();
-  const { fail } = useOverlayActions();
-  const latest = useRef(finish);
-  latest.current = finish;
-  const [jobs] = useState(() =>
-    createJobs({
+  const { fail, toast } = useOverlayActions();
+  const [jobs] = useState(() => {
+    const made: ReturnType<typeof createJobs> = createJobs({
       backend,
       storage,
       failed: fail,
-      finish: (job, entry) => latest.current(job, entry, only(film, filmStore.get().id, () => filmStore.get().id)),
-    }),
-  );
+      finish: (job, entry) => {
+        const id = filmStore.get().id!;
+        const project = () => filmStore.get().project;
+        const mine = only(film, id, () => filmStore.get().id);
+        return finish(job, entry, { id, film: mine, project, toast, jobs: made.actions });
+      },
+    });
+    return made;
+  });
   useEffect(() => {
     const open = () => jobs.openFilm(filmStore.get().id);
     const unheard = jobs.listen();

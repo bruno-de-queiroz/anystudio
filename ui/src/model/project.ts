@@ -1,39 +1,14 @@
 /** The whole film, format 2: who holds links, and the ids. types.ts has the assets themselves. */
-import type { Asset, Id, Level, Link } from './types';
+import type { z } from 'zod';
+import type { filmSchema, frameSchema, holderSchema, projectSchema, sceneSchema } from './schema';
+import type { Asset, Id, Level } from './types';
 
 /** The film, a scene and a frame all link to states. */
-export interface Holder {
-  links: Link[];
-  /** Assets inherited from above that are left out here. */
-  skip?: Id[];
-  /** How to use an asset (by id) or another frame ("frame:4") here, when there is no own link to keep it. */
-  how?: Record<string, string>;
-  [key: string]: unknown;
-}
-
-export type Film = Holder;
-
-export interface Scene extends Holder {
-  id: number;
-}
-
-export interface Frame extends Holder {
-  id: number;
-  /** The scene's id. */
-  sc: number;
-}
-
-export interface Project {
-  v: 2;
-  name?: string;
-  film: Film;
-  scenes: Scene[];
-  frames: Frame[];
-  assets: Asset[];
-  /** The number of the next new id, so that an id is never used twice. */
-  nextId: number;
-  [key: string]: unknown;
-}
+export type Holder = z.infer<typeof holderSchema>;
+export type Film = z.infer<typeof filmSchema>;
+export type Scene = z.infer<typeof sceneSchema>;
+export type Frame = z.infer<typeof frameSchema>;
+export type Project = z.infer<typeof projectSchema>;
 
 /** Where a link is made: the film, a scene or a frame. */
 export type Place = { level: 'film' } | { level: 'scene' | 'frame'; id: number };
@@ -55,7 +30,7 @@ export function chain(p: Project, at: Place): [Level, Holder][] {
 
 /** The same project with one holder changed. */
 export function changeHolder(p: Project, at: Place, change: (h: Holder) => Holder): Project {
-  if (at.level === 'film') return { ...p, film: change(p.film) };
+  if (at.level === 'film') return { ...p, film: change(p.film) as Film };
   const key = at.level === 'scene' ? 'scenes' : 'frames';
   return { ...p, [key]: p[key].map((h) => (h.id === at.id ? change(h) : h)) };
 }
@@ -64,7 +39,7 @@ export function changeHolder(p: Project, at: Place, change: (h: Holder) => Holde
 export function changeHolders(p: Project, change: (h: Holder) => Holder): Project {
   return {
     ...p,
-    film: change(p.film),
+    film: change(p.film) as Film,
     scenes: p.scenes.map((s) => change(s) as Scene),
     frames: p.frames.map((f) => change(f) as Frame),
   };

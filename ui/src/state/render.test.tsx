@@ -52,6 +52,8 @@ let film: FilmActions;
 let jobs: JobActions;
 let overlay: ReturnType<typeof useOverlayActions>;
 let selection: ReturnType<typeof useSelectionActions>;
+// the test takes hold of the actions here, to call them from outside
+/* oxlint-disable react/globals */
 const Hands = () => {
   film = useFilmActions();
   jobs = useJobActions();
@@ -59,6 +61,7 @@ const Hands = () => {
   selection = useSelectionActions();
   return null;
 };
+/* oxlint-enable react/globals */
 
 const Note = () => {
   const toast = useOverlay((s) => s.toast);
@@ -92,7 +95,7 @@ beforeEach(async () => {
   root = createRoot(box);
   await act(async () =>
     root.render(
-      <Providers backend={server} finish={(job, _entry, f) => f.addPicture(Number(job.f), { file: 'new.png' })}>
+      <Providers backend={server} finish={(job, _entry, { film }) => film.addPicture(Number(job.f), { file: 'new.png' })}>
         <Hands />
         <Timeline />
         <Tile />

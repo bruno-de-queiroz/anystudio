@@ -37,7 +37,7 @@ def undo(page):
 
 def test_the_first_film_from_an_empty_start_to_disk_and_back(studio, pack, monkeypatch, tmp_path):
     monkeypatch.setattr(pack, "store", pack.Store(str(tmp_path)))
-    page = studio.page("/anystudio/app/index.html")
+    page = studio.page("/anystudio/app/old.html")
     page.get_by_text("No films yet.").wait_for()
     page.fill("#nfn", "The Last Light")
     page.click("#nf button.go")
@@ -62,7 +62,7 @@ def test_a_film_without_a_name_is_explained(studio):
 
 def test_two_windows_cannot_overwrite_each_other(studio):
     first, id = studio.open(three(), FILES)
-    second = studio.page(f"/anystudio/app/index.html?film={id}")
+    second = studio.page(f"/anystudio/app/old.html?film={id}")
     second.wait_for_function("id => PID == id", arg=id)
     card(first, 1).click()
     first.fill("[data-dir=script]", "From the first window")
@@ -1922,7 +1922,7 @@ def test_run_makes_the_film_and_a_second_run_only_what_changed(studio, comfy):
     page.wait_for_timeout(1100)
     page.click("#runb")
     page.wait_for_function("film.last.key == filmKey() && !running")
-    assert len(comfy.made("clip")) == 3 and "The window." in comfy.made("clip")[-1]["text"]["inputs"]["prompt"]
+    assert len(comfy.made("clip")) == 3 and "The window." in comfy.made("clip")[-1]["clip"]["inputs"]["prompt"]
     assert saved(page)["film"]["last"]["filename"] in films()
 
 

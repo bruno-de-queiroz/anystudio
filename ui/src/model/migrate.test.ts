@@ -52,7 +52,7 @@ describe('migrate', () => {
     const [one, two] = p.frames as any[];
     expect(p.film.links.map((l) => l.a)).toEqual([id('Ink')]);
     expect(p.film.refs).toBeUndefined();
-    expect(p.scenes[0]!.links.map((l) => l.a)).toEqual([id('Lamp'), id('Flat')]);
+    expect(p.scenes[0]!.links.map((l) => l.a)).toEqual([id('Flat'), id('Lamp')]);
     expect(p.scenes[0]!.refs).toEqual(['map:1']);
     expect((p.scenes[0] as any).d.art.set).toBeUndefined();
     expect(one.skip).toEqual([id('Ink')]);
@@ -72,8 +72,8 @@ describe('migrate', () => {
     const shown = resolve(p, { level: 'frame', id: 1 });
     expect(shown.map((r) => [r.asset.n, r.state.n, r.from])).toEqual([
       ['Mara', 'Red dress', 'frame'],
-      ['Lamp', 'Default', 'scene'],
       ['Flat', 'Default', 'scene'],
+      ['Lamp', 'Default', 'scene'],
     ]);
   });
 

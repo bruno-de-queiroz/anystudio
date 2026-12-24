@@ -75,6 +75,18 @@ export function createSaver(backend: Backend, current: () => Project, status: (s
       while (!blocked && !failing && dirty());
       return blocked || !dirty();
     },
+    /** Nothing is written from here on, and what was on its way has arrived. For deleting the film. */
+    async hold() {
+      blocked = true;
+      clearTimeout(timer);
+      await flying;
+      // a failed save must not try again
+      clearTimeout(timer);
+    },
+    release() {
+      blocked = false;
+      if (dirty()) this.touched();
+    },
     /** A film just read from the server. */
     start(id: Id | null, revision: number, project: Project) {
       clearTimeout(timer);

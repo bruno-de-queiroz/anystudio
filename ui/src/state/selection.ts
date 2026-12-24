@@ -21,6 +21,8 @@ export function createSelection(start: Selection = { film: null }) {
   const actions = {
     show,
     openFilm: (id: Id | null) => show({ film: id }),
+    /** Closes everything when the film is another one. */
+    keep: (id: Id | null) => void (film() !== id && show({ film: id })),
     openScene: (scene: number) => show({ film: film(), scene }),
     openFrame: (frame: number) => show({ film: film(), frame }),
     /** An asset opens over the frame or scene, which stays. */

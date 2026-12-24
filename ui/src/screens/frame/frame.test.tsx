@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, useEffect } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../shell/App';
+import { MakeProvider, type Make } from '../../make';
+import { useFilmActions, useFilmStore, useSelection } from '../../state';
+import { fakeBackend } from '../../state/fake';
+import { Providers } from '../../state/Providers';
+import FrameScreen, { useStageSlot, type StageSlot } from '.';
+import { frameOf } from './data';
+import { sampleFilm } from './sample';
+
+const draws = vi.hoisted(() => ({}) as Record<string, number>);
+vi.mock('../../components', async (real) => {
+  const all = await real<typeof import('../../components')>();
+  const count = (name: 'ReferenceList' | 'PictureStage' | 'GeneratePanel') => (props: object) => {
+    draws[name] = (draws[name] ?? 0) + 1;
+    const Real = all[name] as React.ComponentType<object>;
+    return <Real {...props} />;
+  };
+  return { ...all, ReferenceList: count('ReferenceList'), PictureStage: count('PictureStage'), GeneratePanel: count('GeneratePanel') };
+});
+
+let film: ReturnType<typeof useFilmActions>;
+let store: ReturnType<typeof useFilmStore>;
+let shown: { asset?: string };
+let slot: StageSlot;
+/* oxlint-disable react/globals */
+function Hands() {
+  film = useFilmActions();
+  store = useFilmStore();
+  shown = useSelection((s) => s);
+  useEffect(() => void film.open('one'), []);
+  return null;
+}
+const Stage = () => {
+  slot = useStageSlot();
+  return <canvas />;
+};
+/* oxlint-enable react/globals */
+
+const picture = vi.fn(async () => {});
+const preview = vi.fn(async () => {});
+const make = { picture, preview, words: () => 'the words', stop: async () => {} } as unknown as Make;
+
+let root: Root;
+let box: HTMLElement;
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+beforeEach(async () => {
+  localStorage.clear();
+  const queries = createQueryClient();
+  queries.setQueryData(['models'], [{ id: 'qwen', name: 'Qwen', posed: true }]);
+  queries.setQueryData(['loras'], { files: [], models: {} });
+  box = document.body.appendChild(document.createElement('div'));
+  root = createRoot(box);
+  const backend = fakeBackend({ one: sampleFilm() });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queries}>
+        <Providers backend={backend} finish={() => {}}>
+          <MakeProvider value={make}>
+            <Hands />
+            <FrameScreen id={1} stage={<Stage />} />
+          </MakeProvider>
+        </Providers>
+      </QueryClientProvider>,
+    ),
+  );
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  box.remove();
+  vi.clearAllMocks();
+});
+
+const q = <T extends Element = HTMLElement>(s: string) => document.querySelector<T & HTMLElement>(s)!;
+const frame = () => frameOf(store.get().project, 1)!;
+const click = (s: string) => act(async () => q(s).click());
+const type = (el: Element, value: string) =>
+  act(async () => {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+const since = async (run: () => Promise<unknown>) => {
+  for (const k of Object.keys(draws)) delete draws[k];
+  await run();
+  return { ...draws };
+};
+const section = (t: string) => q(`[data-type="${t}"]`);
+
+describe('frame screen', () => {
+  it('typing the prompt draws neither references nor the picture, and is one undo step', async () => {
+    const field = q<HTMLTextAreaElement>('[data-gp]');
+    expect(await since(() => type(field, 'A'))).toEqual({});
+    expect(await since(() => type(field, 'Ab'))).toEqual({});
+    expect(frame().ask).toBe('Ab');
+    // the counters do count
+    expect((await since(() => act(async () => void film.editFrame(1, { img: undefined })))).PictureStage).toBeGreaterThan(0);
+    await act(async () => void film.undo());
+    await act(async () => void film.undo());
+    expect(frame().ask).toBe('Mara sits by the window and looks at the lamp.');
+  });
+
+  it('shows the references with where they come from', () => {
+    expect(section('Character').textContent).toContain('Mara');
+    expect(section('Background').textContent).toContain('From scene');
+    expect(section('Style').textContent).toContain('From film');
+  });
+
+  it('adds an asset in a chosen state', async () => {
+    await act(async () => void film.unlink({ level: 'frame', id: 1 }, 'mara'));
+    await click('[aria-label="Add to Characters"]');
+    await act(async () => q('[data-slot="picker"] button').click());
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[data-states] button')][1]!.click());
+    expect(frame().links).toContainEqual({ a: 'mara', s: 'old' });
+  });
+
+  it('leaves out what is inherited and keeps the note of the frame', async () => {
+    await click('[aria-label="Take Ink out of this frame"]');
+    expect(frame().skip).toEqual(['ink']);
+    await type(q('[data-how="mara"]'), 'only the face');
+    expect(frame().links[0]!.how).toBe('only the face');
+  });
+
+  it('opens an asset from its tile', async () => {
+    await act(async () => section('Prop').querySelector<HTMLElement>('[title="Look closer"]')!.click());
+    expect(shown.asset).toBe('lamp');
+  });
+
+  it('has the picture made with the settings of the film', async () => {
+    await click('[data-a="gen"]');
+    expect(picture).toHaveBeenCalledWith(1, expect.objectContaining({ model: 'qwen', seed: 21, faces: true, control: 1 }));
+  });
+
+  it('keeps a new seed in the film', async () => {
+    await click('[aria-label="New seed"]');
+    expect((store.get().project.film as { seed?: number }).seed).toBeTypeOf('number');
+  });
+
+  it('gives the 3D view its slot and changes the lens', async () => {
+    await click('[role="tab"][data-t="cam"]');
+    expect(slot.frame).toBe(1);
+    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), findAgain: vi.fn(), regeneratePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
+    await act(async () => {
+      slot.provide(commands);
+      slot.report({ looking: true, staged: true, ownPlace: true, canUndo: true });
+    });
+    await click('[data-a="lookSet"]');
+    expect(commands.put).toHaveBeenCalled();
+    await click('[data-l="85"]');
+    expect(frame().cam!.lens).toBe(85);
+    expect(frame().old).toBe(true);
+    expect(q('[data-outdated]').textContent).toBe('Picture out of date');
+  });
+
+  it('writes a note of a role and offers the preview', async () => {
+    await click('[role="tab"][data-role="photo"]');
+    const light = q<HTMLTextAreaElement>('[data-n="light"]');
+    expect(light.placeholder).toBe('From the scene: Low sun');
+    await type(light, 'Lamp only');
+    expect(frame().d!.photo!.light).toBe('Lamp only');
+    await click('[data-a="preview"]');
+    expect(preview).toHaveBeenCalledWith(1);
+  });
+
+  it('saves a transition to the next frame', async () => {
+    await click('[role="tab"][data-a="clipT"]');
+    await click('[data-a="trans"]');
+    await click('[data-pre="Whip pan"]');
+    await click('[data-a="settrans"]');
+    expect((store.get().project.trans as Record<number, unknown>)[1]).toEqual({ text: 'Whip pan', len: 1 });
+  });
+
+  it('asks before the frame is deleted', async () => {
+    await click('[data-a="del"]');
+    expect(store.get().project.frames).toHaveLength(2);
+    await click('[data-answer="yes"]');
+    expect(store.get().project.frames.map((f) => f.id)).toEqual([2]);
+  });
+
+  it('draws on the picture and removes a drawing with undo', async () => {
+    await click('[data-a="drawOnF"]');
+    expect(frame().dws).toHaveLength(1);
+    const pic = q('[data-pic]');
+    pic.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const point = (name: string, x: number) =>
+      act(async () => void pic.dispatchEvent(new MouseEvent(name, { bubbles: true, clientX: x, clientY: 50, button: 0 })));
+    await point('pointerdown', 10);
+    await point('pointermove', 60);
+    await point('pointerup', 60);
+    expect(frame().dws![0]!.marks[0]!.s[0]).toEqual([[0.1, 0.5], [0.6, 0.5]]);
+    await click('[data-a="drawDone"]');
+    await click('[data-a="drawDel"]');
+    expect(frame().dws).toHaveLength(0);
+  });
+});
