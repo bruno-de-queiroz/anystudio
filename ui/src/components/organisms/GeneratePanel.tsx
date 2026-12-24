@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import type { ReactNode } from 'react';
-import { Button, IconButton, Popover, ProgressBar, Select, type DataProps } from '../atoms';
+import { Button, cx, IconButton, Popover, ProgressBar, Select, type DataProps } from '../atoms';
 import { CheckField, LoraList, MegapixelSelect, ModelSelect, SeedField, StrengthField, type LoraLine } from '../molecules';
 import { knobsFor, LAYOUTS, NO_FIGURES, type KnobType, type Layout } from '../../model/knobs';
 import type { LoraSetting } from '../../model/schema';
@@ -49,13 +49,17 @@ export interface GeneratePanelProps extends DataProps {
   seedTip?: string;
   /** A switch that only this screen has, before the button. */
   extra?: ReactNode;
+  quality?: { value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
+  inline?: boolean;
+  action?: string;
+  again?: boolean;
 }
 
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
 /** The one place to make a picture or a clip: its settings, the button and the progress, in one row. */
 export function GeneratePanel(p: GeneratePanelProps) {
-  const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, ...rest } = p;
+  const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
     defaultValues: values,
     onSubmit: ({ value }) => onGenerate(value),
@@ -69,7 +73,10 @@ export function GeneratePanel(p: GeneratePanelProps) {
 
   return (
     <form
-      className="tw:sticky tw:-bottom-14 tw:z-2 tw:-mx-16 tw:mt-auto tw:-mb-14 tw:flex tw:flex-col tw:items-center tw:gap-6 tw:border-t tw:border-line tw:bg-bg tw:px-16 tw:pt-10 tw:pb-12 tw:text-center"
+      className={cx(
+        'tw:flex tw:flex-col tw:items-center tw:gap-6 tw:text-center',
+        !inline && 'tw:sticky tw:-bottom-14 tw:z-2 tw:-mx-16 tw:mt-auto tw:-mb-14 tw:border-t tw:border-line tw:bg-bg tw:px-16 tw:pt-10 tw:pb-12',
+      )}
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -95,14 +102,25 @@ export function GeneratePanel(p: GeneratePanelProps) {
                 onChange={(id) => set('model', id)}
                 className="tw:w-auto! tw:flex-[1_1_auto]"
               />
-              <MegapixelSelect
-                model={v.model}
-                size={size}
-                value={v.mp}
-                onChange={(mp) => set('mp', mp)}
-                className="tw:w-auto! tw:flex-[1_1_auto]"
-                data-mp=""
-              />
+              {quality ? (
+                <Select
+                  aria-label="Quality"
+                  className="tw:w-auto! tw:flex-[1_1_auto]"
+                  data-q=""
+                  value={quality.value}
+                  onChange={quality.onChange}
+                  options={quality.options}
+                />
+              ) : (
+                <MegapixelSelect
+                  model={v.model}
+                  size={size}
+                  value={v.mp}
+                  onChange={(mp) => set('mp', mp)}
+                  className="tw:w-auto! tw:flex-[1_1_auto]"
+                  data-mp=""
+                />
+              )}
               <SeedField
                 value={v.seed}
                 tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
@@ -167,7 +185,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                 </Popover>
               )}
               {extra}
-              <Button type="submit" variant="go" icon="spark" className="tw:flex-none tw:whitespace-nowrap" disabled={disabled || !!busy} data-a="gen">
+              <Button type="submit" variant={again ? undefined : 'go'} icon={again ? 'again' : 'spark'} className="tw:flex-none tw:whitespace-nowrap" disabled={disabled || !!busy} data-a={action}>
                 {label}
               </Button>
             </div>

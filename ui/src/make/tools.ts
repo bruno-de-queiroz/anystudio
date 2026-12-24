@@ -58,7 +58,7 @@ export interface Prompts {
   view(film: Film, asset: Id, state: Id, draft: ViewDraft): ViewRequest | Promise<ViewRequest>;
   /** The views of a state as drafts, to make them all again. */
   views(project: Project, asset: Id, state: Id): ViewDraft[];
-  preview(film: Film, frame: number): ClipRequest | Promise<ClipRequest>;
+  preview(film: Film, frame: number, knobs?: GenerateValues): ClipRequest | Promise<ClipRequest>;
   clip(film: Film, frame: number, knobs?: GenerateValues): ClipRequest | Promise<ClipRequest>;
   film(project: Project): FilmRequest;
   /** Asked after every change by the header, so it must be quick. */

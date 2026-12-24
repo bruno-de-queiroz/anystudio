@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** The clip panel of one frame: what it offers, what it makes, and how a clip is deleted. */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, queryOptions } from '@tanstack/react-query';
@@ -25,9 +24,9 @@ vi.mock('../../api', async (importOriginal) => {
   };
 });
 
-/* oxlint-disable react/globals */
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
+/* oxlint-disable react/globals */
 function Hands() {
   film = useFilmActions();
   store = useFilmStore();
@@ -47,7 +46,6 @@ beforeEach(async () => {
   vi.mocked(deleteFiles).mockClear();
   const data = testFilm();
   data.frames = data.frames.map((f) => ({ ...f, cam: { yaw: 0, pitch: 0, dist: 3, lens: 35 } })) as typeof data.frames;
-  // frame 1 has a preview and a clip, kept as renders under the keys the clip texts give
   const view = clipView(data as unknown as Project);
   const one = view.frames[0]!;
   const clip = clipOf(view, one)!;
@@ -79,7 +77,14 @@ describe('the clip panel', () => {
   it('plays the preview of the frame and offers the make form', async () => {
     expect(box.querySelector('video')?.getAttribute('src')).toContain('preview-1.mp4');
     expect(buttonWith('Preview again')).toBeDefined();
-    expect(buttonWith('Make clip')).toBeDefined();
+    expect(box.querySelectorAll('button[type="submit"]')).toHaveLength(1);
+    expect(box.textContent).not.toContain('Wan');
+  });
+
+  it('makes another take with the one button', async () => {
+    await act(async () => buttonWith('Preview again')?.click());
+    expect(Object.values((store.get().project.film as { takes?: Record<string, number> }).takes ?? {})).toEqual([1]);
+    expect(make.preview).toHaveBeenCalledWith(1, expect.objectContaining({ model: 'h3' }));
   });
 
   it('asks before it deletes a clip, then removes it from the film and the folder', async () => {
