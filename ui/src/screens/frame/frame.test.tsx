@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../AppProviders';
+import { createQueryClient } from '../../shell/App';
 import { MakeProvider, type Make } from '../../make';
 import { useFilmActions, useFilmStore, useSelection } from '../../state';
 import { fakeBackend } from '../../state/fake';

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { viewUrl, type MadeFilm } from '../api';
 import { Button, buttonClass, IconButton, Select } from '../components';
-import { DEFAULT_FORMAT, FORMATS, QUALITIES } from '../model';
+import { DEFAULT_FORMAT, formatLabel, FORMATS, QUALITIES } from '../model';
 import { saysJob, useFilm, useFilmActions, useJobs, useOverlayActions, type FilmState } from '../state';
 import { RunButton } from './RunButton';
 import { tellHost, useHost } from './useHost';
@@ -9,7 +9,7 @@ import { tellHost, useHost } from './useHost';
 /** The joined film, as Watch film and the download show it. */
 export const lastFilm = (s: FilmState) => s.project.film.last as (MadeFilm & { q?: string }) | undefined;
 
-const FORMAT_OPTIONS = Object.entries(FORMATS).map(([value, f]) => ({ value, label: `${value} ${f.name}, ${f.size[0]} x ${f.size[1]}` }));
+const FORMAT_OPTIONS = Object.keys(FORMATS).map((value) => ({ value, label: formatLabel(value) }));
 const QUALITY_OPTIONS = QUALITIES.map((q) => ({ value: q, label: q }));
 
 const FilmName = memo(() => {

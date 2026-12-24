@@ -4,7 +4,7 @@ import '../src/styles.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createQueryClient } from '../src/AppProviders';
+import { createQueryClient } from '../src/shell/App';
 import { MakeProvider, type Make } from '../src/make';
 import FrameScreen, { FrameMoreProvider, type FrameMore } from '../src/screens/frame';
 import { sampleFilm } from '../src/screens/frame/sample';

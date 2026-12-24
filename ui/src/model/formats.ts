@@ -13,3 +13,11 @@ export const DEFAULT_FORMAT = '16:9';
 export const QUALITIES = ['Draft', 'Final'];
 
 export const formatOf = (format: unknown) => FORMATS[String(format)] ?? FORMATS[DEFAULT_FORMAT]!;
+
+export const formatSize = (format: unknown): [number, number] => formatOf(format).size;
+
+/** The words of a format in a menu: "16:9 Widescreen, 1344 x 768". */
+export const formatLabel = (format: string): string => {
+  const { name, size } = formatOf(format);
+  return `${format} ${name}, ${size[0]} x ${size[1]}`;
+};
