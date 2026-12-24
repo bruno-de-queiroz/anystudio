@@ -1,8 +1,9 @@
 import { useForm } from '@tanstack/react-form';
 import { Button, IconButton, Popover, ProgressBar, Select, type DataProps } from '../atoms';
 import { CheckField, LoraList, MegapixelSelect, ModelSelect, SeedField, StrengthField, type LoraLine } from '../molecules';
-import { knobsFor, LAYOUTS, type KnobType, type Layout } from '../../model/knobs';
+import { knobsFor, LAYOUTS, NO_FIGURES, type KnobType, type Layout } from '../../model/knobs';
 import type { LoraSetting } from '../../model/schema';
+import { newSeed } from '../../model/seed';
 
 export interface GenerateModel {
   id: string;
@@ -47,7 +48,6 @@ export interface GeneratePanelProps extends DataProps {
   seedTip?: string;
 }
 
-const NO_FIGURES = 'It cannot follow the figures';
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
 /** The one place to make a picture or a clip: its settings, the button and the progress, in one row. */
@@ -100,7 +100,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                 value={v.seed}
                 tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
                 onChange={(seed) => form.setFieldValue('seed', seed)}
-                onRoll={() => form.setFieldValue('seed', Math.floor(Math.random() * 1e6))}
+                onRoll={() => form.setFieldValue('seed', newSeed())}
                 data-seed=""
               />
               {knobs.layout && (

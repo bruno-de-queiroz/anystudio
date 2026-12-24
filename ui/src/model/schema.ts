@@ -3,6 +3,7 @@
  * come from here. Every object keeps the fields it does not know, so a film never fails to load because of one.
  */
 import { z } from 'zod';
+import { STRENGTH } from './knobs';
 
 /** Keeps unknown fields when it reads, and has only the named ones as a type, so a typo does not compile. */
 const obj = <S extends z.ZodRawShape>(shape: S): z.ZodType<z.output<z.ZodObject<S>>> =>
@@ -119,6 +120,6 @@ export const projectSchema = z.looseObject({
 export const loraSchema = obj({
   name: z.string(),
   on: z.boolean(),
-  strength: z.number().min(0).max(2),
+  strength: z.number().min(STRENGTH.min).max(STRENGTH.max),
 });
 export type LoraSetting = z.infer<typeof loraSchema>;

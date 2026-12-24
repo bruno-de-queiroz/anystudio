@@ -13,6 +13,7 @@ export * from './IconButton';
 export * from './icons';
 export * from './Input';
 export * from './Popover';
+export * from './popupClass';
 export * from './pressable';
 export * from './ProgressBar';
 export * from './Select';

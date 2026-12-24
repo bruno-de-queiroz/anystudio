@@ -8,3 +8,4 @@ export type { OldAsset, OldView, OldWords } from './old';
 export * from './sizes';
 export * from './knobs';
 export * from './schema';
+export * from './seed';

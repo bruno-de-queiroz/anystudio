@@ -2,7 +2,7 @@ import { Dialog as Base, DialogContent, DialogTitle } from '@ui-sdk/react/dialog
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import type { DataProps } from './data';
-import { dialogClass } from './dialogClass';
+import { dialogClass, dialogTitleClass } from './dialogClass';
 
 export interface DialogProps extends DataProps {
   open: boolean;
@@ -26,7 +26,7 @@ export function Dialog({ open, onClose, title, label, size, children, ...rest }:
   return (
     <Base open={open} onOpenChange={(o) => !o && onClose()} closeOnOutsidePress={false}>
       <DialogContent aria-label={label} className={cx(dialogClass, size ? SIZES[size] : 'tw:w-[min(560px,94vw)]')} {...rest}>
-        {title && <DialogTitle className="tw:mt-0 tw:mb-12 tw:text-lg tw:font-bold">{title}</DialogTitle>}
+        {title && <DialogTitle className={dialogTitleClass}>{title}</DialogTitle>}
         {children}
       </DialogContent>
     </Base>

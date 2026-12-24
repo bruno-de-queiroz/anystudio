@@ -1,4 +1,5 @@
 import { Select, type DataProps } from '../atoms';
+import { NO_FIGURES } from '../../model/knobs';
 
 export interface PictureModel {
   id: string;
@@ -25,7 +26,7 @@ export function ModelSelect({ models, value, onChange, only, label = 'Picture mo
       title={label}
       options={models.map((m) => {
         const off = !!only && !only.includes(m.id);
-        return { value: m.id, label: m.name, disabled: off, title: off ? 'It cannot follow the figures' : undefined };
+        return { value: m.id, label: m.name, disabled: off, title: off ? NO_FIGURES : undefined };
       })}
       value={value}
       onChange={onChange}

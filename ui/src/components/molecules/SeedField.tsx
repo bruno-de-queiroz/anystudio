@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { IconButton, Input, type DataProps } from '../atoms';
-
-export const isSeed = (n: number) => Number.isInteger(n) && n >= 0 && n <= 999999;
+import { isSeed, MAX_SEED } from '../../model/seed';
 
 export interface SeedFieldProps extends DataProps {
   value: number;
@@ -28,7 +27,7 @@ export function SeedField({ value, onChange, onRoll, tip, ...rest }: SeedFieldPr
           type="number"
           aria-label="Seed"
           min={0}
-          max={999999}
+          max={MAX_SEED}
           step={1}
           value={typed ?? value}
           onChange={(e) => setTyped(e.target.value)}

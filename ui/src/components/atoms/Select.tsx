@@ -11,6 +11,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cx } from './cx';
 import type { DataProps } from './data';
 import { fieldClass } from './fieldClass';
+import { popupClass } from './popupClass';
 
 export interface Option {
   value: string;
@@ -56,7 +57,7 @@ export function Select({ options, value, onChange, placeholder, search, small, c
       </SelectTrigger>
       <SelectContent
         sideOffset={4}
-        className="tw:m-0 tw:max-h-(--available-height) tw:min-w-(--anchor-width) tw:overflow-auto tw:rounded-lg tw:border tw:border-line tw:bg-field tw:p-4 tw:text-left tw:text-ink tw:shadow-float"
+        className={cx(popupClass, 'tw:max-h-(--available-height) tw:min-w-(--anchor-width) tw:bg-field tw:p-4')}
       >
         {search && <SelectInput className={cx(fieldClass(true), 'tw:w-full tw:mb-4')} placeholder={search} aria-label={search} />}
         <SelectList>

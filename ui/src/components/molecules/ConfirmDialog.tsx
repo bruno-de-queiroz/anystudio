@@ -1,6 +1,6 @@
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogTitle } from '@ui-sdk/react/alert-dialog';
 import type { ReactNode } from 'react';
-import { Button, buttonClass, cx, dialogClass, type DataProps } from '../atoms';
+import { Button, buttonClass, cx, dialogClass, dialogTitleClass, type DataProps } from '../atoms';
 
 export interface ConfirmDialogProps extends DataProps {
   open: boolean;
@@ -20,7 +20,7 @@ export function ConfirmDialog({ open, title, action, onConfirm, onCancel, danger
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <AlertDialogContent className={cx(dialogClass, 'tw:w-[min(560px,94vw)]')} {...rest}>
-        <AlertDialogTitle className="tw:mt-0 tw:mb-12 tw:text-lg tw:font-bold">{title}</AlertDialogTitle>
+        <AlertDialogTitle className={dialogTitleClass}>{title}</AlertDialogTitle>
         {children}
         <p className="tw:text-bad" role="alert">
           {error}

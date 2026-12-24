@@ -1,5 +1,6 @@
 import { Badge, IconButton, Select, Switch, cx, type DataProps } from '../atoms';
 import { NumberSlider } from './NumberSlider';
+import { STRENGTH } from '../../model/knobs';
 
 export interface LoraLine {
   /** The file. */
@@ -41,7 +42,7 @@ export function LoraList({ loras, choices, onChange, onAdd, onRemove, makes = 'p
               <span className={cx('tw:w-130 tw:flex-none tw:truncate tw:text-sm', !l.on && 'tw:text-dim')} title={l.name}>
                 {name}
               </span>
-              <NumberSlider label={`Strength of ${name}`} value={l.strength} onChange={(strength) => onChange(l.name, { strength })} min={0} max={2} step={0.05} />
+              <NumberSlider label={`Strength of ${name}`} value={l.strength} onChange={(strength) => onChange(l.name, { strength })} {...STRENGTH} />
               {l.own ? (
                 <IconButton icon="x" label={`Remove ${name}`} onClick={() => onRemove(l.name)} />
               ) : (

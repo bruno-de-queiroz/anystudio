@@ -37,6 +37,12 @@ export const KNOBS = {
   figures: row('turntable', false, false, true, false),
 };
 
+/** How strong a LoRA or the ControlNet can be. */
+export const STRENGTH = { min: 0, max: 2, step: 0.05 };
+
+/** Why a model or a layout is greyed out. */
+export const NO_FIGURES = 'It cannot follow the figures';
+
 export type Knob = keyof typeof KNOBS;
 export type Knobs = Record<Knob, boolean>;
 
