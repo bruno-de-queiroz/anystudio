@@ -67,7 +67,7 @@ export const Found = memo(function Found({ id }: { id: number }) {
           ))}
         </datalist>
       ))}
-      {found.items.length > 0 && cam && <small className="tw:mt-8 tw:block tw:text-xs tw:text-dim">Camera: {cam.lens} mm, {cameraWords(cam)}.</small>}
+      {found.items.length > 0 && cam && <small className="tw:mt-8 tw:block tw:text-xs tw:text-dim">Camera: {cam.lens}mm, {cameraWords(cam)}.</small>}
       <div className="tw:mt-8 tw:flex tw:items-center tw:gap-8">
         {busy ? (
           <span className="tw:text-dim">{found.busy}</span>

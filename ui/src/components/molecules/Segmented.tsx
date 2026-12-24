@@ -24,14 +24,14 @@ export interface SegmentedProps extends DataProps {
 
 const BOXES = {
   md: 'tw:my-12 tw:grid tw:grid-cols-3 tw:gap-2 tw:rounded-md tw:border tw:border-line tw:p-2',
-  lens: 'tw:inline-flex tw:rounded-md tw:border tw:border-line tw:p-2',
+  lens: 'tw:flex tw:flex-wrap tw:rounded-md tw:border tw:border-line tw:p-2',
   tools: 'tw:inline-flex tw:gap-2 tw:rounded-md tw:bg-field tw:p-2',
 };
 const ITEM = 'tw:cursor-pointer tw:border-0 tw:bg-transparent tw:whitespace-nowrap tw:disabled:pointer-events-none tw:disabled:opacity-45';
 const PICKED = 'tw:hover:bg-field tw:data-pressed:bg-tint tw:data-pressed:text-acc2 tw:data-pressed:hover:bg-tint';
 const ITEMS = {
   md: `tw:justify-center tw:rounded-sm tw:px-4 tw:py-6 tw:text-sm ${PICKED}`,
-  lens: `tw:flex-1 tw:rounded-md tw:px-0 tw:py-4 tw:font-mono tw:text-xs ${PICKED}`,
+  lens: `tw:grow tw:rounded-md tw:px-4 tw:py-4 tw:font-mono tw:text-xs ${PICKED}`,
   tools: 'tw:min-h-28 tw:rounded-md tw:px-10 tw:py-4 tw:text-sm tw:hover:bg-field tw:data-pressed:bg-acc tw:data-pressed:text-on',
 };
 

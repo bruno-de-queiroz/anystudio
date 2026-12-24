@@ -1,6 +1,6 @@
 export * from './backend';
 export { shallow, type Equal } from './equal';
-export { createStore, useStoreValue, type ReadStore, type Store } from './store';
+export { createStore, settled, useStoreValue, type ReadStore, type Store } from './store';
 export * from './selectors';
 export { useFileSrc } from './useFileSrc';
 export type { Picture } from './edits';

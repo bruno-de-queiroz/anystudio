@@ -32,7 +32,7 @@ export function CameraPanel(p: CameraPanelProps) {
           className="tw:basis-full"
           value={String(lens)}
           disabled={lensLocked && busy}
-          segments={lenses.map((l) => ({ id: String(l), label: `${l} mm`, props: { 'data-l': l } }))}
+          segments={lenses.map((l) => ({ id: String(l), label: `${l}mm`, props: { 'data-l': l } }))}
           onChange={(l) => onLens(Number(l))}
         />
         {texture && (

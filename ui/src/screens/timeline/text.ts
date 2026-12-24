@@ -36,6 +36,6 @@ export function frameLane(frame: Noted, role: RoleId, format: string): { text: s
   }
   const values = ROLES[role].frame.map(([key]) => say(frame.d?.[role]?.[key])).filter(Boolean);
   const cam = frame.cam as Parameters<typeof cameraWords>[0] | undefined;
-  if (role === 'photo' && cam) values.unshift(`${cam.lens} mm, ${cameraWords(cam, formatAspect(format))}`);
+  if (role === 'photo' && cam) values.unshift(`${cam.lens}mm, ${cameraWords(cam, formatAspect(format))}`);
   return { text: values.join('. ') || 'Follows the scene', empty: !values.length };
 }

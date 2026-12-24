@@ -29,6 +29,29 @@ export function createStore<S extends object>(initial: S): Store<S> {
   };
 }
 
+/** The same store, heard only once changes pause: for what is slow to work out. */
+export function settled<S>(store: ReadStore<S>, ms: number): ReadStore<S> {
+  let state = store.get();
+  return {
+    get: () => state,
+    subscribe(listener) {
+      state = store.get();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stop = store.subscribe(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          state = store.get();
+          listener();
+        }, ms);
+      });
+      return () => {
+        clearTimeout(timer);
+        stop();
+      };
+    },
+  };
+}
+
 /** Draws again only when the selected value differs. A selector may build a new list or object each time. */
 export function useStoreValue<S, T>(store: ReadStore<S>, selector: (s: S) => T, equal: Equal<T> = shallow): T {
   const last = useRef<{ state: S; selector: (s: S) => T; value: T } | null>(null);

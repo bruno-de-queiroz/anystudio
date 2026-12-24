@@ -31,7 +31,7 @@ export const Drawings = memo(function Drawings({ id, open, onOpen, onCamera }: P
   const { toast, fail } = useOverlayActions();
   const more = useMore();
   const [w, h] = formatSize(format);
-  const camera = cam ? `${cam.lens} mm, ${cameraWords(cam, w / h)}` : '';
+  const camera = cam ? `${cam.lens}mm, ${cameraWords(cam, w / h)}` : '';
   const drawing = list.find((d) => d.id === open);
 
   if (drawing) return <DrawBoard id={id} drawing={drawing.id} number={list.indexOf(drawing) + 1} aspect={w / h} onDone={() => onOpen(null)} />;

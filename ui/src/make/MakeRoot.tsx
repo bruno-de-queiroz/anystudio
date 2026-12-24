@@ -1,14 +1,17 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { clipGraph, extractGraph, fileUrl, joinFilm, pictureGraph, upload } from '../api';
 import { FrameMoreProvider } from '../screens/frame/more';
-import { AssetMoreProvider, useFilm, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue } from '../state';
+import { AssetMoreProvider, settled, useFilmActions, useFilmStore, useJobActions, useOverlayActions, useStoreValue, type FilmState, type ReadStore } from '../state';
 import { MakeProvider } from '.';
 import { createMake } from './create';
 import { browserMedia } from './media';
 import { createMore } from './more';
 import type { Prompts, Stage } from './tools';
 
-const Context = createContext<(ReturnType<typeof createMake> & { prompts: Prompts }) | null>(null);
+const PLAN_AFTER_MS = 250;
+
+type Made = ReturnType<typeof createMake> & { prompts: Prompts; calm: ReadStore<FilmState> };
+const Context = createContext<Made | null>(null);
 
 interface Props {
   prompts: Prompts;
@@ -35,6 +38,7 @@ export function MakeRoot({ prompts, stage, go, children }: Props) {
       watch: () => void open('watch'),
     }),
     prompts,
+    calm: settled(store, PLAN_AFTER_MS),
   }));
   const [more] = useState(() =>
     createMore({
@@ -64,7 +68,7 @@ export function useRun() {
   const made = useContext(Context);
   if (!made) throw new Error('No MakeRoot');
   const running = useStoreValue(made.running, (s) => s.says);
-  const plan = useFilm((s) => {
+  const plan = useStoreValue(made.calm, (s) => {
     const p = made.prompts.plan(s.project);
     return { label: p.label, says: p.says, ready: p.join || p.pictures.length + p.previews.length + p.clips.length > 0 };
   });

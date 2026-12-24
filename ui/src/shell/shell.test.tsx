@@ -182,6 +182,7 @@ describe('the shell', () => {
     await until(() => expect(name()).toBe('One'));
     delete draws.timeline;
     await type('[data-typed]', 'S');
+    await settle(400);
     delete draws.header;
     await type('[data-typed]', 'Sh');
     await type('[data-typed]', 'She');
