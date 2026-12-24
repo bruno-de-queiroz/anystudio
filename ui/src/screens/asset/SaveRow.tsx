@@ -1,4 +1,4 @@
-import { Button } from '../../components';
+import { Button, cx } from '../../components';
 
 interface Props {
   changed: boolean;
@@ -8,15 +8,16 @@ interface Props {
   onSave: () => void;
   onDiscard: () => void;
   onUndo?: () => void;
+  className?: string;
 }
 
-export function SaveRow({ changed, again, busy, error, onSave, onDiscard, onUndo }: Props) {
+export function SaveRow({ changed, again, busy, error, onSave, onDiscard, onUndo, className = 'tw:justify-end' }: Props) {
   return (
     <>
       <p className="tw:m-0 tw:text-bad tw:empty:hidden" role="alert">
         {error}
       </p>
-      <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-8 tw:empty:hidden">
+      <div className={cx('tw:flex tw:flex-wrap tw:gap-8 tw:empty:hidden', className)}>
         {changed && (
           <>
             <Button variant="go" disabled={busy} onClick={onSave} data-a="keepS">

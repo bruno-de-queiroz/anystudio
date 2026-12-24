@@ -106,10 +106,10 @@ describe('asset page', () => {
   it('a new name alone regenerates nothing, and a taken one is refused', async () => {
     await page();
     await type('[data-fields=asset] [data-as=n]', 'Flat');
-    await click('[data-fields=asset] [data-a=keepS]');
-    expect($('[data-fields=asset] [role=alert]').textContent).toBe('That name is already used. Choose another.');
+    await click('[data-a=keepS]');
+    expect($('[role=alert]').textContent).toBe('That name is already used. Choose another.');
     await type('[data-fields=asset] [data-as=n]', 'Mia');
-    await click('[data-fields=asset] [data-a=keepS]');
+    await click('[data-a=keepS]');
     expect(asset('mara').n).toBe('Mia');
     expect(calls).toEqual([]);
   });

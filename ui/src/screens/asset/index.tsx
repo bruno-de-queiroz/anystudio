@@ -86,19 +86,20 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
         <IconButton icon="trash" label={`Delete ${n}`} onClick={() => setDeleting(true)} data-a="delA" />
         <IconButton icon="x" label="Close" onClick={onClose} data-a="close" />
       </div>
-      <div className="tw:grid tw:min-h-0 tw:flex-1 tw:grid-rows-[minmax(0,1fr)] tw:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] tw:gap-24 tw:pt-8 tw:max-[900px]:block tw:max-[900px]:overflow-auto">
+      <div className="tw:grid tw:min-h-0 tw:flex-1 tw:grid-rows-[minmax(0,1fr)] tw:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] tw:gap-24 tw:pt-8 tw:max-[900px]:block tw:max-[900px]:overflow-auto">
+        <div className="tw:min-h-0 tw:overflow-auto tw:p-4">
+          <div className="tw:mb-13 tw:grid tw:gap-13">
+            <KeptIn id={asset} />
+          </div>
+          <AssetFields id={asset} busy={!!working} work={work}>
+            <UsedIn asset={asset} onOpen={openFrame} />
+          </AssetFields>
+        </div>
         <div className="tw:flex tw:min-h-0 tw:flex-col tw:gap-12 tw:overflow-auto tw:rounded-lg tw:bg-bg tw:px-16 tw:pt-6 tw:pb-16 tw:*:flex-none">
           <StateTabs asset={asset} state={chosen} onChoose={choose} />
           <StateFields id={asset} state={chosen} busy={!!working} work={work}>
             <Views key={chosen} id={asset} state={chosen} busy={working} onEdit={onEdit} />
           </StateFields>
-        </div>
-        <div className="tw:min-h-0 tw:overflow-auto tw:p-4">
-          <div className="tw:mb-13 tw:grid tw:gap-13">
-            <KeptIn id={asset} />
-          </div>
-          <AssetFields id={asset} busy={!!working} work={work} />
-          <UsedIn asset={asset} onOpen={openFrame} />
         </div>
       </div>
       {deleting && <DeleteAsset id={asset} onClose={() => setDeleting(false)} onDeleted={onClose} />}
