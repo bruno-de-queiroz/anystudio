@@ -56,6 +56,20 @@ TypeScript and React in `ui/`, built by Vite into `app/ui.js` and `app/ui.css`. 
 
 The open film itself is one store with undo, not a query: the app owns it and saves it.
 
+### State and drawing
+
+- Shared state comes from contexts, never from globals or props handed down through many levels. One context for each concern: film, selection (what is open), jobs (what is being made), dialogs and toasts.
+- A context holds a store that never changes, not the data. Components read with a selector, `useFilm(s => ...)`, and draw again only when their own part changed. A new prompt letter must not draw the timeline.
+- Changes are named actions on the store. They return new objects only for what changed, so everything else keeps its identity.
+- Values that cost time (resolved links, prompts, flow curves) are memoized on their inputs, once, in a selector or a hook. Lists have stable ids as keys, and their rows are `memo` components that get plain values or stable callbacks.
+- `useMemo` and `useCallback` stand where a memo component or an expensive value needs them, not everywhere.
+- Progress ticks and dragging in the 3D view don't go through React: they draw on their canvas or set a CSS variable, and the store gets the result at the end.
+- Logic without a screen lives in `lib/` as pure functions: flow, plan, rooms, poses, stage.
+
+### No repeats
+
+Every rule, text, number and look has one place. Before writing something new, look for it in `model/`, `lib/` and `components/`. When a second place needs it, move it there and use it in both.
+
 The old scripts in `app/` are replaced screen by screen. After each step the app works and all tests pass:
 
 1. Tools, model with the move from the old file format, shared components.
