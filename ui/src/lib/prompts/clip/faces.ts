@@ -63,10 +63,9 @@ export function firm(p: ClipProject, clip: Clip, b: ClipSpec): ClipSpec {
     .join(' ');
   const names = faces.reduce((t, a) => t.replaceAll(new RegExp(escapeRe(a.name), 'gi'), ''), said);
   const lines = b.prompt.split('\n');
-  // the first digit of the subject line, which the old code took as the number
   const numberOf = (name: string): string | undefined => {
     const line = lines.find((x) => x.startsWith('<Subject') && x.includes(`> ${name},`));
-    return /\d/.exec(line?.slice(0, 12) ?? '')?.[0];
+    return /\d+/.exec(line?.slice(0, 12) ?? '')?.[0];
   };
   const moves = clip.map((f) => noteOf(p, f, 'photo', 'move'));
   const still =

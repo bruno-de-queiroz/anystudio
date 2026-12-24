@@ -100,12 +100,12 @@ function randomFilm(rnd, { frames: want = 4, scenes: sceneCount = 2, q = null, f
   const bg = assets.find((a) => a.t === 'Background');
   const sound = assets.find((a) => a.t === 'Sound');
 
-  // scenes: a 3D set only when the scene has no references (see the test)
+  // scenes: some have a 3D set and references of their own
   const scenes = [];
   for (let s = 1; s <= sceneCount; s++) {
     const scene = { id: s, refs: [], d: { director: {}, art: {}, photo: {}, sound: {} } };
     if (bg && chance(0.5)) scene.d.art.set = bg.n;
-    else if (chance(0.5)) scene.refs = [pick(others.length ? others : people)].filter(Boolean);
+    if (chance(0.5)) scene.refs = [pick(others.length ? others : people)].filter(Boolean);
     if (chance(0.5)) scene.d.art.dressing = pick(['Blue chairs', 'Old radio']);
     if (chance(0.5)) scene.d.photo.light = pick(['Warm lamp light', 'Cold window light']);
     if (chance(0.3)) scene.d.sound.ambience = 'Traffic outside';

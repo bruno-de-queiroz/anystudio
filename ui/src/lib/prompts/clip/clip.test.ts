@@ -10,11 +10,6 @@ import type { ClipProject } from './types';
 /** What can not be the same, because format 2 keeps less or sorts differently. The recorder keeps the films away from these. */
 export const LEFT_OUT: { rule: string; reason: string }[] = [
   {
-    rule: 'a scene with a 3D set and its own references',
-    reason:
-      'migrate() puts the set after the scene references (or before the first background); the old code put it first. The pictures would come in another order.',
-  },
-  {
     rule: 'a frame that skips the 3D set of its scene',
     reason: 'The old code never skipped the set; format 2 leaves out whatever a holder skips.',
   },
@@ -131,7 +126,7 @@ describe('clip texts, requests and keys: the old results', () => {
     expect(count(/"pins"/)).toBeGreaterThan(0);
     expect(count(/"videos"/)).toBeGreaterThan(0);
     expect(count(/Continues without a cut/)).toBeGreaterThanOrEqual(0);
-    expect(count(/undefined/)).toBeGreaterThanOrEqual(0);
+    expect(count(/undefined/)).toBe(0);
     expect(count(/Subject 1>/)).toBeGreaterThan(0);
     expect(count(/A woman|A man|a small/)).toBeGreaterThanOrEqual(0);
     expect(all.some((k) => k.over)).toBe(true);

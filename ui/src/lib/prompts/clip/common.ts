@@ -132,8 +132,7 @@ const DIRECTIONS = [
 
 /** Where the camera looks from, how high it is, and how far: "front view, eye-level shot, medium shot". */
 export function cameraWords(c: { yaw: number; pitch: number; dist: number; lens: number; ty?: number }, aspect: number): string {
-  // A negative yaw gives an index below 0, which has no name: the text then reads "undefined". Kept as it was.
-  const direction = DIRECTIONS[Math.floor(((c.yaw % 360) + 22.5) / 45) % 8];
+  const direction = DIRECTIONS[Math.floor(((((c.yaw % 360) + 360) % 360) + 22.5) / 45) % 8];
   const v = c.pitch;
   const angle = v < -15 ? 'low-angle shot' : v < 15 ? 'eye-level shot' : v < 45 ? 'elevated shot' : 'high-angle shot';
   let distance: string;
