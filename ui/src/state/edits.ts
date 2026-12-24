@@ -55,11 +55,12 @@ export interface Picture {
   sig?: string;
   seed?: number;
   fmt?: string;
+  used?: { i: string; n: string }[];
   gk?: string;
 }
 
 export function addPicture(p: Project, frame: number, pic: Picture): Project {
-  const { file, sig, seed, fmt, gk } = pic;
+  const { file, sig, seed, fmt, gk, used } = pic;
   return {
     ...p,
     frames: p.frames.map((f) => {
@@ -77,13 +78,14 @@ export function addPicture(p: Project, frame: number, pic: Picture): Project {
         ...add('pf', fmt),
         ...add('made', sig),
         ...add('seeds', seed),
+        ...add('used', used),
         ...(gk && { gk: { i: file, k: gk } }),
       };
     }),
   };
 }
 
-const PICTURE_FIELDS = ['img', 'vers', 'v', 'old', 'made', 'pf', 'seeds', 'gk', 'clip', 'takes', 'pv'];
+const PICTURE_FIELDS = ['img', 'vers', 'v', 'old', 'made', 'pf', 'seeds', 'used', 'gk', 'clip', 'takes', 'pv'];
 
 export function addFrame(p: Project, sc: number, at: number, from?: Frame): { project: Project; id: number } {
   const id = p.nextId;

@@ -200,4 +200,18 @@ describe('frame screen', () => {
     await click('[data-a="drawDel"]');
     expect(frame().dws).toHaveLength(0);
   });
+
+  it('shows what each version of the picture was made from', async () => {
+    const lamp = store.get().project.assets.find((a) => a.id === 'lamp')!.states[0]!.views[0]!.i;
+    await act(async () => {
+      film.addPicture(1, { file: 'frames/a.png', used: [{ i: lamp, n: 'Lamp' }, { i: 'gone.png', n: 'Mara, face' }] });
+      film.addPicture(1, { file: 'frames/b.png', used: [] });
+    });
+    await click('[data-a="zoomF"]');
+    expect(q('[data-made-from]').textContent).toContain('None.');
+    await click('[aria-label="Previous version"]');
+    expect([...document.querySelectorAll('[data-made-from] button')].map((b) => b.textContent)).toEqual(['Lamp', 'Mara, faceNo longer in the film']);
+    await click('[aria-label="Previous version"]');
+    expect(q('[data-made-from]')).toBeNull();
+  });
 });

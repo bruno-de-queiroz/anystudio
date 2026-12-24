@@ -1,14 +1,17 @@
-import { memo, useState } from 'react';
+import { useState } from 'react';
 import { Dialog, IconButton, ReferenceList, SectionHeader, ZoomImage } from '../../components';
-import type { View } from '../../model';
 import { useFiles } from '../library/files';
 
+interface Props {
+  pics?: { i: string; name: string; note?: string }[];
+}
+
 /** The pictures that the shown version was made from. */
-export const MadeFrom = memo(({ made }: { made: View['made'] }) => {
+export function MadeFrom({ pics }: Props) {
   const files = useFiles();
   const [open, setOpen] = useState<string>();
-  if (!made?.pics) return null;
-  if (!made.pics.length)
+  if (!pics) return null;
+  if (!pics.length)
     return (
       <div data-made-from="">
         <SectionHeader title="References" />
@@ -19,7 +22,7 @@ export const MadeFrom = memo(({ made }: { made: View['made'] }) => {
     <>
       <ReferenceList
         title="References"
-        items={made.pics.map((p) => ({ id: p.i, name: p.use, image: files.src(p.i), notes: p.as === 'look' ? ['Only colours and materials'] : undefined }))}
+        items={pics.map((p) => ({ id: p.i, name: p.name, image: files.src(p.i), notes: p.note ? [p.note] : undefined }))}
         onOpen={setOpen}
         data-made-from=""
       />
@@ -30,4 +33,4 @@ export const MadeFrom = memo(({ made }: { made: View['made'] }) => {
       )}
     </>
   );
-});
+}

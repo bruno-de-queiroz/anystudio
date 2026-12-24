@@ -7,7 +7,7 @@ import type { SceneFacts } from './place/facts';
 import { pictureRequest, type FilmFacts } from './request';
 import { frameMegapixels, seedOf, sizeAt } from './size';
 import { formatSize } from '../../../model/formats';
-import type { FrameInput, PictureRequest } from './types';
+import type { FrameInput, PictureRequest, UsedPicture } from './types';
 
 export interface Stage {
   facts: SceneFacts;
@@ -45,6 +45,19 @@ export function frameAsk(f: FrameInput, stage?: Stage): string {
 function refsOf(text: FrameText, facts: SceneFacts): FrameText['images'][number]['i'][] {
   const map = facts.things.length ? '@map' : '@poses';
   return text.images.map((x) => (x.i === '@stage' ? facts.place : x.i === '@map' ? map : x.i));
+}
+
+/** The pictures of the film that a frame is made from. The 3D view of a place counts as its background. */
+export function framePictures(f: FrameInput, stage?: Stage): UsedPicture[] {
+  const way = frameWay(f, stage);
+  const sent = textOf(f, way, stage).images.flatMap(({ i, n }) => (typeof i === 'string' ? [{ i, n }] : i.grid.map((x) => ({ i: x, n }))));
+  const main = (id: string) => f.assets.find((a) => a.id === id)!.i;
+  const all = [
+    ...sent.map(({ i, n }) => ({ i: /^@one\w*:/.test(i) ? main(i.split(':')[1]!) : i.replace('@paint:', ''), n })),
+    ...(way === 'plain' ? [] : f.assets.filter((a) => a.t === 'Background' && a.i)).map(({ i, n }) => ({ i, n })),
+    ...(way === 'empty' ? [] : faceRefs(f)).map((x) => ({ i: x.image, n: x.name })),
+  ];
+  return all.filter((x, k) => !x.i.startsWith('@') && all.findIndex((y) => y.i === x.i) === k);
 }
 
 export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): PictureRequest {

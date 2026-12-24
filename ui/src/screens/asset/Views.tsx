@@ -106,7 +106,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
         </div>
       )}
       <Versions asset={id} state={state} view={shown} />
-      <MadeFrom made={view?.made} />
+      <MadeFrom pics={view?.made?.pics?.map((p) => ({ i: p.i, name: p.use, note: p.as === 'look' ? 'Only colours and materials' : undefined }))} />
     </div>
   );
 });

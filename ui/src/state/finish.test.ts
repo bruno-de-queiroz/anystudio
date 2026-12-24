@@ -29,8 +29,8 @@ async function setup() {
 describe('what a finished job does', () => {
   it('gives a frame its picture, and reads the scene from it unless it was painted over the figures', async () => {
     const { frame, run, stage } = await setup();
-    expect(await run({ kind: 'pic', f: 1, fmt: '16:9', seed: 7, sig: 's' })).toBe('frames/frame-1.png');
-    expect(frame(1)).toMatchObject({ img: 'frames/frame-1.png', old: false, seeds: { 'frames/frame-1.png': 7 } });
+    expect(await run({ kind: 'pic', f: 1, fmt: '16:9', seed: 7, sig: 's', used: [{ i: 'mara.png', n: 'Mara' }] })).toBe('frames/frame-1.png');
+    expect(frame(1)).toMatchObject({ img: 'frames/frame-1.png', old: false, seeds: { 'frames/frame-1.png': 7 }, used: { 'frames/frame-1.png': [{ i: 'mara.png', n: 'Mara' }] } });
     expect(stage.readScene).toHaveBeenCalledWith(1, expect.anything());
     await run({ kind: 'pic', f: 2, keep: true });
     expect([frame(2).seen, stage.readScene.mock.calls.length]).toEqual(['frames/frame-2.png', 1]);

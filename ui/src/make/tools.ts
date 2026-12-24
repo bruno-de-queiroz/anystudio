@@ -13,6 +13,7 @@ export interface PictureRequest {
   body: object;
   sig?: string;
   fmt?: string;
+  used?: { i: string; n: string }[];
   seed?: number;
   gk?: string;
   keep?: boolean;

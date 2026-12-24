@@ -6,7 +6,7 @@ import type { GenerateValues } from '../../components/organisms';
 import { frameById, type Id, type Project } from '../../model';
 import { assetFilm, draftsOf, facesFor, fileOfView, formOf, freshPics } from './asset-form';
 import type { Draw } from './drawn';
-import { assetModel, assetRequest, assetSize, frameAsk, frameInput, frameRequest, pictureSignature, type FrameInput, type Model, type PictureRequest } from './picture';
+import { assetModel, assetRequest, assetSize, frameAsk, frameInput, framePictures, frameRequest, pictureSignature, type FrameInput, type Model, type PictureRequest } from './picture';
 import { realPlace } from './picture/figures';
 import { pictureSettings } from './settings';
 
@@ -44,11 +44,13 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
     const real = !!realPlace(p, at);
     if (real && !got.scene) throw new Error('The 3D scene of this frame could not be measured.');
     const stage = real ? { facts: got.scene!, models: got.models ?? [] } : undefined;
-    const request = frameRequest(inputOf(p, frame, knobs), { format, seed: knobs.seed, megapixels: knobs.mp }, stage);
+    const input = inputOf(p, frame, knobs);
+    const request = frameRequest(input, { format, seed: knobs.seed, megapixels: knobs.mp }, stage);
     return {
       body: await got.fill(chosen(request, knobs)),
       sig: String(pictureSignature(p, frame, knobs.model as Model)),
       fmt: format,
+      used: framePictures(input, stage),
       seed: knobs.seed,
       keep: real || (!at.free && !!(at.geo || (at.figs as unknown[] | undefined)?.length)),
     };

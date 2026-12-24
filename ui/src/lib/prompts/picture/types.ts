@@ -90,6 +90,11 @@ export interface LikeSource {
   how?: string;
 }
 
+export interface UsedPicture {
+  i: string;
+  n: string;
+}
+
 export interface BlockedFacts {
   figures: string[];
   otherBlocks: boolean;

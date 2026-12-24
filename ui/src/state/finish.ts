@@ -12,6 +12,7 @@ export type PictureJob = {
   f: number;
   sig?: string;
   fmt?: string;
+  used?: { i: string; n: string }[];
   seed?: number;
   gk?: string;
   keep?: boolean;
@@ -132,8 +133,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     const { film, project, toast } = context;
     const id = job.f as number;
     if (job.kind === 'pic') {
-      const { sig, seed, fmt, gk } = job as Job & PictureJob;
-      film.addPicture(id, { file, sig, seed, fmt, gk });
+      const { sig, seed, fmt, gk, used } = job as Job & PictureJob;
+      film.addPicture(id, { file, sig, seed, fmt, gk, used });
       if (!frameById(project(), id)) return;
       if (job.keep) film.result((p) => editFrame(p, id, (f) => ({ seen: file, at: { img: file, cam: f.cam && { ...(f.cam as object) } } })));
       else stage.readScene(id, context);

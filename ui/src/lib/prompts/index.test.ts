@@ -47,7 +47,6 @@ const prompts = drawing().made;
 const knobs: GenerateValues = { model: 'klein', mp: 1, seed: 7, layout: 'single', lifelike: false, faces: true, control: 0.5, loras: { klein: [{ name: 'a.safetensors', on: true, strength: 1 }] } };
 const open = (project: Project) => ({ id: 'film', project });
 const assetNamed = (p: Project, n: string) => p.assets.find((a) => a.n === n)!;
-
 describe('picture', () => {
   it('takes LoRAs, strength, seed, faces and size from the knobs', async () => {
     const p = film();
@@ -59,6 +58,9 @@ describe('picture', () => {
     expect(body.images).not.toContain('@one');
     expect(got).toMatchObject({ seed: 7, fmt: '16:9', keep: false });
     expect(got.sig).toBe(String(pictureSignature(p, p.frames[0]!.id, 'klein')));
+    const files = p.assets.flatMap((a) => a.states.flatMap((s) => s.views.map((v) => v.i)));
+    expect(got.used!.map((x) => x.i).filter((i) => !files.includes(i))).toEqual([]);
+    expect(got.used![0]).toEqual({ i: 'mara/red.png', n: expect.stringContaining('Mara') });
     const bare = await made.picture(open(p), p.frames[0]!.id, { ...knobs, faces: false, mp: 2 });
     expect(bare.body).toMatchObject({ faces: [], width: 1856 });
   });
@@ -91,6 +93,10 @@ describe('picture', () => {
     expect(got.keep).toBe(true);
     expect(got.body).toMatchObject({ model: 'qwen', poses: 'drawn/poses.png', spots: 'drawn/spots.png', place: 'flat/main.png', loras: [] });
     expect(asked).toContain('@poses');
+    expect(got.used!.map((x) => x.i)).toEqual(expect.arrayContaining(['mara/red.png', 'flat/main.png']));
+    expect(got.used!.filter((x) => x.i.startsWith('@'))).toEqual([]);
+    const noFaces = await made.picture(open(p), p.frames[0]!.id, { ...knobs, faces: false });
+    expect(noFaces.used!.map((x) => x.i)).toContain('mara/red.png');
     await expect(drawing().made.picture(open(p), p.frames[0]!.id, knobs)).rejects.toThrow('could not be measured');
   });
 

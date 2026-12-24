@@ -52,6 +52,7 @@ export type FrameData = Frame & {
   geo?: unknown;
   free?: boolean;
   pf?: Record<string, string>;
+  used?: Record<string, { i: string; n: string }[]>;
   dws?: Drawing[];
   dk?: string;
   found?: { img: string; busy?: string; items: FoundItem[] };
