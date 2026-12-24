@@ -10,3 +10,7 @@ export * from './knobs';
 export * from './formats';
 export * from './schema';
 export * from './seed';
+export * from './camera';
+export * from './roles';
+export * from './pictures';
+export * from './frames';

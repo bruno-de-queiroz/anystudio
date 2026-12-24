@@ -35,7 +35,7 @@ vi.mock('../screens/asset', () => ({
 vi.mock('../screens/frame', async () => {
   const { useFilmActions, useFrame } = await import('../state');
   return {
-    FrameScreen: ({ frame }: { frame: number }) => {
+    FrameScreen: ({ id: frame }: { id: number }) => {
       const film = useFilmActions();
       const action = (useFrame(frame)?.action as string | undefined) ?? '';
       return (

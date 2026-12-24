@@ -2,6 +2,7 @@ export * from './backend';
 export { shallow, type Equal } from './equal';
 export { createStore, useStoreValue, type ReadStore, type Store } from './store';
 export * from './selectors';
+export { useFileSrc } from './useFileSrc';
 export type { Picture } from './edits';
 export { emptyProject } from './film';
 export type { Changed, ChangeOptions, FilmActions, FilmState } from './film';
