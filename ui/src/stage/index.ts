@@ -11,5 +11,4 @@ export { paintPlate, plateRequest, nameSpots, type PlaceText } from './jobs';
 export { sceneOfFrame } from './scene';
 export { serverApi, stageResources, type StageApi, type StageContext } from './context';
 
-/* the picture node writes the words for an empty place itself, as the old app left it to it */
 export const stage = createStageTools({ placeText: () => '' });
