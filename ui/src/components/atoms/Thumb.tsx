@@ -10,7 +10,7 @@ export interface ThumbProps extends DataProps {
   className?: string;
 }
 
-const BOX = 'tw:block tw:aspect-16/10 tw:overflow-hidden tw:rounded-md tw:bg-(color:--thumb,var(--tw-color-field)) tw:bg-cover tw:bg-center';
+const BOX = 'tw:block tw:aspect-16/10 tw:overflow-hidden tw:rounded-md tw:bg-(color:--thumb,var(--tw-color-field))';
 
 /** The small picture of an asset. */
 export function Thumb({ image, sheet, sound, className, ...rest }: ThumbProps) {
@@ -26,7 +26,7 @@ export function Thumb({ image, sheet, sound, className, ...rest }: ThumbProps) {
     );
   return (
     <span
-      className={cx(BOX, sheet && 'tw:bg-[length:330%_auto] tw:bg-position-[7%_3%]', className)}
+      className={cx(BOX, sheet ? 'tw:bg-[length:330%_auto] tw:bg-position-[7%_3%]' : 'tw:bg-cover tw:bg-center', className)}
       style={image ? { backgroundImage: `url("${image}")` } : undefined}
       {...rest}
     />
