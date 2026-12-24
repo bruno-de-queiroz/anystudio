@@ -364,7 +364,7 @@ def test_a_new_prop_from_words_goes_into_the_frame(studio, comfy):
     data["film"]["pm"] = "klein"
     page, id = studio.open(data, FILES)
     card(page, 1).click()
-    page.click('[data-a=pick][data-k="gProp"]')
+    page.click('[data-a=pick][data-k="aProp"]')
     page.click("[data-a=newF][data-c=Prop]")
     page.click("[data-a=saveC]")
     page.locator("#cerr", has_text="Give the prop a name").wait_for()
@@ -418,7 +418,7 @@ def test_a_picture_can_be_saved_as_a_background_as_it_is(studio, comfy, tmp_path
     (tmp_path / "My street.png").write_bytes(made.png())
     page, _ = studio.open(three(), FILES)
     card(page, 3).click()
-    page.click('[data-a=pick][data-k="gBackground"]')
+    page.click('[data-a=pick][data-k="aBackground"]')
     page.click("[data-a=newF][data-c=Background]")
     add_reference(page)
     page.set_input_files("[data-up=C]", str(tmp_path / "My street.png"))
@@ -1228,8 +1228,161 @@ def test_a_pose_in_words(studio, comfy):
     count = len(comfy.jobs)
     page.evaluate("setPose(fi(1), 'Mara', 'ties her shoe'); null")
     assert len(comfy.jobs) == count, "the same words are not worked out twice"
+    page.click("[data-a=poseAgain]")
+    page.locator("#note", has_text="Mara has a new pose").wait_for()
+    assert len(comfy.jobs) == count + 1, "another try at the same words"
+    again = comfy.jobs[-1]
+    assert again["text"]["inputs"]["prompt"] == graph["text"]["inputs"]["prompt"] and again != graph, "only the seed is new"
+    page.evaluate("fi(1).stage.who.Mara.x = 2; null")
+    page.click("[data-a=undel]")
+    assert page.evaluate("fi(1).stage.who.Mara") == mara
     page.evaluate("fi(1).stage.who.Mara.x = 1; setPose(fi(1), 'Mara', 'Kneel'); null")
     assert page.evaluate("[fi(1).stage.who.Mara.ps, fi(1).stage.who.Mara.j ?? 0, fi(1).stage.who.Mara.say ?? 0]") == ["kneel", 0, 0]
+
+
+def test_places_and_poses_can_be_tried_again(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    assert "sampling_mode.seed" not in comfy.jobs[-1]["ask"]["inputs"]
+    page.evaluate("(() => {const f = fi(1); Object.assign(f.stage.who.Mara, {x: 3, hand: 1}); f.stage.sel = ''; camDone(f)})()")
+    page.click("[data-a=whereAgain]")
+    page.locator("#note", has_text="Everybody has a new place and pose").wait_for()
+    ask = comfy.jobs[-1]["ask"]["inputs"]
+    assert ask["sampling_mode"] == "on" and ask["sampling_mode.seed"] > 0
+    assert page.evaluate("fi(1).stage.who.Mara.x") != 3
+    page.click("[data-a=undel]")
+    assert page.evaluate("[fi(1).stage.who.Mara.x, fi(1).stage.who.Mara.hand]") == [3, 1], "what was set by hand is not lost"
+
+    # one person only
+    page.evaluate("fi(1).stage.sel = 'Mara'; draw()")
+    page.get_by_title("Find another place and pose for Mara").click()
+    page.locator("#note", has_text="Mara has a new place and pose").wait_for()
+
+
+def test_a_background_from_another_camera(studio, comfy):
+    data, files = placed()
+    page, id = studio.open(data, files)
+    page.evaluate("newThing('Background', () => dlg.close()); C.pics = [{i: 'backgrounds/flat.png', use: ''}]; charPage()")
+    page.fill("[data-ck=n]", "Other side")
+    page.click("[data-a=eyeTab][data-t=cam]")
+    page.wait_for_function("C.eye?.set && !C.busy && shapes[C.eye.place.room.shape] && pics['backgrounds/flat.png']")
+    canvas = page.locator("canvas[data-cam3=place]")
+    assert not page.locator("#dlg [data-net], #dlg .stg").count(), "only the camera"
+    was = page.evaluate("C.eye.cam.yaw")
+    b = canvas.bounding_box()
+    pull(page, (b["x"] + 300, b["y"] + 150), (b["x"] + 200, b["y"] + 150))
+    assert page.evaluate("[C.eye.cam.yaw, !!C.eye.look, eyeMoved(C)]") == [was, True, False], "looking around moves nothing"
+    page.click("#dlg [data-a=lookSet]")
+    page.click('#dlg [data-a=lens][data-l="50"]')
+    assert page.evaluate("[C.eye.cam.lens, eyeMoved(C), !!U.look]") == [50, True, False]
+    page.click("[data-a=saveC]")
+    page.locator("#cerr", has_text="The camera was moved").wait_for()
+
+    # only the camera is new: one step, from the view with holes and the picture
+    count = len(comfy.jobs)
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.sheet && !C.busy")
+    assert len(comfy.jobs) == count + 1 and "/camera/view-" in str(comfy.jobs[-1]) and "backgrounds/flat.png" in str(comfy.jobs[-1])
+    made = page.evaluate("C.made")
+    assert made["eye"]["i"] == "backgrounds/flat.png" and made["eye"]["cam"]["lens"] == 50
+
+    # with words too, the model then changes that picture
+    page.fill("[data-ck=wear]", "Blue evening")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.made.wear == 'Blue evening' && !C.busy")
+    assert len(comfy.jobs) == count + 3 and "Blue evening" in str(comfy.jobs[-1]) and "/camera/room" in str(comfy.jobs[-1])
+    page.click("[data-a=saveC]")
+    page.wait_for_function("ast('Other side')?.made?.eye")
+    assert saved(page)["assets"][-1]["made"]["eye"]["cam"]["lens"] == 50
+
+    # a view of a background only needs a camera
+    page.evaluate("newView('Flat')")
+    page.evaluate("C.vn = C.say = ''; charPage()")
+    page.click("[data-a=eyeTab][data-t=cam]")
+    page.wait_for_function("C.eye?.set && !C.busy")
+    page.evaluate("C.eye.cam.yaw += 30; charPage()")
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.sheet && !C.busy && C.vn")
+    page.click("[data-a=saveC]")
+    page.wait_for_function("ast('Flat').vs?.length == 1")
+
+
+def test_a_long_status_stays_inside_the_card(studio):
+    page, _ = studio.open(three(), FILES)
+    page.locator(".slate .dot").first.evaluate("e => {e.textContent = 'Finishing the place from this camera'}")
+    slate, dot, time = (page.locator(q).first.bounding_box() for q in (".slate", ".slate .dot", ".slate .num"))
+    assert dot["x"] + dot["width"] <= time["x"] and time["x"] + time["width"] <= slate["x"] + slate["width"]
+
+
+def test_the_camera_line_is_in_the_middle_column(studio):
+    page, _ = studio.open(three(), FILES)
+    card(page, 3).click()
+    order = page.locator(".sheetb.fr > div:nth-child(2) > div").evaluate_all("L => L.slice(0, 3).map(d => d.innerText.split('\\n')[0])")
+    assert order == ["Draw on this frame", "Camera", "Characters"] and not page.locator(".gf .camr, .bigf .tile").count()
+    assert "Not rendered" not in page.locator(".bigf .ct").inner_text()
+
+
+def test_the_place_from_a_camera_can_be_painted_again(studio, comfy):
+    data, files = placed()
+    page, _ = studio.open(data, {**files, "backgrounds/flat.png": made.png(size=(1344, 768))})
+    in_place(page)
+    page.evaluate("fi(1).cam = {...staged(fi(1)).room.cam}; draw()")
+    assert not page.locator(".plt").count(), "the picture of the place is used as it is"
+    page.evaluate("fi(1).cam.yaw += 20; camDone(fi(1))")
+    page.click("[data-a=plateAgain]")
+    page.locator("[data-a=plateBig]").wait_for()
+    first, sig = page.evaluate("[fi(1).stage.plate, picSig(fi(1))]")
+    assert "r" not in first
+    page.click("[data-a=plateAgain]")
+    page.locator("#note", has_text="The place was painted again").wait_for()
+    second = page.evaluate("fi(1).stage.plate")
+    assert second["k"] == first["k"] and second["i"] != first["i"] and second["r"] > 0
+    assert page.evaluate("picSig(fi(1))") != sig, "the picture of the frame is out of date"
+    page.click("[data-a=undel]")
+    assert page.evaluate("[fi(1).stage.plate, picSig(fi(1))]") == [first, sig]
+    page.click("[data-a=plateBig]")
+    page.locator("dialog .pbig, .pbig").first.wait_for()
+
+
+def test_another_frame_as_a_reference(studio, comfy):
+    data = three()
+    data["film"]["pm"] = "pimage"
+    page, _ = studio.open(data, FILES)
+    card(page, 2).click()
+    before = page.evaluate("picSig(fi(2))")
+    page.click('[data-a=pick][data-k="aFrame"]')
+    assert page.locator(".pk [data-a=like]").evaluate_all("L => L.map(b => b.dataset.id)") == ["1", "3"], "not itself"
+    page.click('.pk [data-a=like][data-id="1"]')
+    assert page.evaluate("[fi(2).like, picSig(fi(2)) != %s]" % repr(before).replace("None", "null")) == [[1], True]
+    page.fill('[data-how="frame:1"]', "only the light")
+    text, images = page.evaluate("(() => {const r = picText(fi(2)); return [r.text, r.im.map(x => x.i)]})()")
+    assert "samples in <image" in text and "only the light" in text and images[-1] == "@paint:frames/a.png", "H3 would copy the whole frame"
+    page.evaluate("film.pm = 'klein'")
+    text, images = page.evaluate("(() => {const r = picText(fi(2)); return [r.text, r.im.map(x => x.i)]})()")
+    assert "is another frame of the same film" in text and "only the light" in text and images[-1] == "frames/a.png"
+    page.evaluate("film.pm = 'pimage'")
+    assert "frames/a.png" not in page.evaluate("JSON.stringify(fi(1).like || [])")
+
+    # deleted and brought back, the reference follows
+    page.evaluate("pk = {lv: 'frame', id: 1}; draw()")
+    page.click("[data-a=del]")
+    assert page.evaluate("fi(2).like ?? 0") == 0
+    page.click("[data-a=undel]")
+    assert page.evaluate("fi(2).like") == [1]
+    page.evaluate("pk = {lv: 'frame', id: 2}; open = true; draw()")
+    page.click('.sec.cl .x[data-a=like]')
+    assert page.evaluate("[fi(2).like ?? 0, fi(2).how ?? 0, picSig(fi(2)) == %s]" % repr(before)) == [0, 0, True]
+
+
+def test_every_way_to_paint_gets_the_other_frame(studio):
+    data, files = placed()
+    data["frames"][0]["like"] = [2]
+    data["film"]["pm"] = "pimage"
+    page, _ = studio.open(data, files)
+    in_place(page)
+    assert page.evaluate("""(() => {const f = fi(1), i = fi(2).img, has = r => r.text.includes('the samples in <image') && r.im.some(x => x.i == '@paint:' + i);
+        const W = FMT[film.format][1], H = FMT[film.format][2], A = castOf(f, W, H)
+        return [has(crews(f)[0]), has(stageText(f)), has(wholeText(f, A, W, H)), has(posedText(f, A, W, H))]})()""") == [True] * 4
 
 
 def test_the_height_belongs_to_the_character(studio):
@@ -1341,6 +1494,14 @@ def test_small_faces_of_a_frame_are_painted_again(studio, comfy):
     faces = {n["inputs"]["name"]: sent[k.replace("image1", "image2")]["inputs"]["image"] for k, n in sent.items() if n["class_type"] == "AnyStudioHead"}
     assert set(faces) == {"Mara", "Ada"} and faces["Ada"] == f"storyboard/{id}/characters/ada-face.png", "the close-ups show the face best"
     assert "- Ada (small girl)" in sent["face_ask"]["inputs"]["prompt"]
+
+    card(page, 1).click()
+    page.uncheck("[data-faces]")
+    page.evaluate("makePic(fi(1))")
+    page.wait_for_function("!jobs.length")
+    assert "face_ask" not in comfy.made("picture")[-1] and saved(page)["film"]["noFaces"]
+    page.check("[data-faces]")
+    assert page.evaluate("picFaces(fi(1)).length") == 2
 
 
 def test_zoom_into_the_picture_of_a_frame(studio, comfy):

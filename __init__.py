@@ -252,7 +252,7 @@ async def people(request):
 async def where(request):
     project, b = request.match_info["id"], await request.json()
     who = [(str(n), str(what)) for n, what in b["who"]][:8]
-    return web.json_response(graphs.where(look.where(who, str(b["ask"]), [(str(k), str(n)) for k, n in b.get("poses", [])][:40]), loadable(project, [b["image"]])[0]))
+    return web.json_response(graphs.where(look.where(who, str(b["ask"]), [(str(k), str(n)) for k, n in b.get("poses", [])][:40]), loadable(project, [b["image"]])[0], seed=int(b.get("seed") or 0)))
 
 
 @routes.post("/anystudio/spots/{id}")
@@ -292,7 +292,7 @@ async def clip(request):
 async def extract(request):
     project, b = request.match_info["id"], await request.json()
     known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:6]
-    return web.json_response(graphs.extract(look.question(known), loadable(project, [b["image"], *(k["image"] for k in b["known"][:6])])))
+    return web.json_response(graphs.extract(look.question(known), loadable(project, [b["image"], *(k["image"] for k in b["known"][:6])]), int(b.get("seed") or 0)))
 
 
 @routes.post("/anystudio/collect/{id}")

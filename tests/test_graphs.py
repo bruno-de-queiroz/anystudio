@@ -165,7 +165,11 @@ def test_people_are_painted_one_after_the_other(graphs):
 def test_where_people_stand(graphs, pack):
     text = pack.look.where([("Mara", "a woman, 165 cm tall")], "Mara cooks.", [("stand", "Stand"), ("work", "Work at a table")])
     assert "- Mara (a woman, 165 cm tall)" in text and '"Mara cooks."' in text and '"work" (work at a table)' in text and '[{"name"' in text
-    assert whole(graphs.where(text, "place.png"))["ask"]["inputs"]["prompt"] == text
+    ask = whole(graphs.where(text, "place.png"))["ask"]["inputs"]
+    assert ask["prompt"] == text and ask["sampling_mode"] == "off", "the same question gets the same answer"
+    again = whole(graphs.where(text, "place.png", seed=7))["ask"]["inputs"]
+    assert again["sampling_mode"] == "on" and again["sampling_mode.seed"] == 7 and again["images.image1"] == ["frame", 0]
+    assert whole(graphs.extract("What is there?", ["a.png"], 7))["ask"]["inputs"]["sampling_mode.seed"] == 7
 
 
 def test_what_is_around_people(graphs, pack):

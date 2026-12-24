@@ -326,14 +326,23 @@ def posed(whole, prompt, images, skeleton, width, height, seed, prefix, things=N
     return g
 
 
-def where(question, image, marked=None):
+def think(question, length, seed=None):
+    """The vision model answers. The same question gets the same answer, unless there is a seed: then it is another try."""
+    ask = {"clip": ["clip", 0], "prompt": question, "max_length": length, "sampling_mode": "off"}
+    if seed:
+        ask.update({"sampling_mode": "on", **{f"sampling_mode.{k}": v for k, v in dict(temperature=1.0, top_k=64, top_p=.95, min_p=.02, repetition_penalty=1.0, presence_penalty=0.0, seed=seed).items()}})
+    return {"class_type": "TextGenerateV2", "inputs": ask}
+
+
+def where(question, image, marked=None, seed=None):
     """Asks the vision model where people would stand in a place, or, with a second picture in which their spots are marked, what is around them."""
     g = {
         "frame": node("LoadImage", image=image),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
-        "ask": {"class_type": "TextGenerateV2", "inputs": {"clip": ["clip", 0], "prompt": question, "max_length": 700, "sampling_mode": "off", "images.image1": ["frame", 0]}},
+        "ask": think(question, 700, seed),
         "said": node("AnyStudioSaid", answer=["ask", 0]),
     }
+    g["ask"]["inputs"]["images.image1"] = ["frame", 0]
     if marked:
         g["marked"] = node("LoadImage", image=marked)
         g["ask"]["inputs"]["images.image2"] = ["marked", 0]
@@ -449,12 +458,12 @@ def picture_models(files, nodes):
     return [{"id": k, "name": name, "posed": k == "pimage" and posed} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
 
 
-def extract(question, images):
+def extract(question, images, seed=None):
     """images: the frame, then the pictures of things that already have a name."""
     g = {
         "frame": node("LoadImage", image=images[0]),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
-        "ask": {"class_type": "TextGenerateV2", "inputs": {"clip": ["clip", 0], "prompt": question, "max_length": 1536, "sampling_mode": "off", "images.image1": ["frame", 0]}},
+        "ask": think(question, 1536, seed),
         "boxes": node("AnyStudioBoxes", image=["frame", 0], answer=["ask", 0]),
         "depth": node("LoadMoGeModel", model_name=MODELS["depth"]),
         "space": node("MoGeInference", moge_model=["depth", 0], image=["frame", 0], resolution_level=9, fov_x_degrees=0, batch_size=1,
@@ -465,6 +474,7 @@ def extract(question, images):
                      fov=["fov", 0], batch_size=8),
         "found": node("AnyStudioFound", answer=["ask", 0], pose=["pose", 0], space=["space", 0]),
     }
+    g["ask"]["inputs"]["images.image1"] = ["frame", 0]
     for i, name in enumerate(images[1:], 2):
         g[f"known{i}"] = node("LoadImage", image=name)
         g["ask"]["inputs"][f"images.image{i}"] = [f"known{i}", 0]
