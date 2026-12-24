@@ -95,7 +95,7 @@ describe('asset page', () => {
   it('saves the look, makes the inheriting states again, and undoes it', async () => {
     await page();
     await type('[data-fields=asset] [data-as=look]', 'Long hair');
-    await button('Save and regenerate views');
+    await button('Save and regenerate assets');
     expect(asset('mara').look).toBe('Long hair');
     expect(calls).toEqual(['views mara home', 'views mara rain']);
     expect(project().frames[0]!.old).toBe(true);

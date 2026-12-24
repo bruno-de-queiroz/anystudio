@@ -20,7 +20,7 @@ export function SaveRow({ changed, again, busy, error, onSave, onDiscard, onUndo
         {changed && (
           <>
             <Button variant="go" disabled={busy} onClick={onSave} data-a="keepS">
-              {again ? 'Save and regenerate views' : 'Save'}
+              {again ? 'Save and regenerate assets' : 'Save'}
             </Button>
             <Button onClick={onDiscard} data-a="dropS">
               Discard

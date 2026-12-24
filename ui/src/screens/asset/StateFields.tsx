@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form';
-import { memo, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Collapsible, TextAreaField, TextField } from '../../components';
 import { DIMENSIONS, MADE, madeType, updateState, type Asset, type Id, type State } from '../../model';
 import { useAsset, useFilm, useFilmActions } from '../../state';
@@ -35,9 +35,10 @@ interface Props {
   state: Id;
   busy: boolean;
   work: Work;
+  children: ReactNode;
 }
 
-function Form({ asset, state, busy, work }: { asset: Asset; state: State; busy: boolean; work: Work }) {
+function Form({ asset, state, busy, work, children }: Omit<Props, 'id' | 'state'> & { asset: Asset; state: State }) {
   const film = useFilmActions();
   const regenerate = useRegenerate(work);
   const [error, setError] = useState('');
@@ -61,37 +62,40 @@ function Form({ asset, state, busy, work }: { asset: Asset; state: State; busy: 
   });
 
   return (
-    <form
-      className="tw:grid tw:gap-10"
-      data-fields="state"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
-      <div className={ROW}>
-        <form.Field name="n">{(f) => <TextField label="State name" maxLength={40} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="n" />}</form.Field>
-        {wearLabel && (
-          <form.Field name="wear">{(f) => <TextAreaField label={wearLabel} maxLength={160} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="wear" />}</form.Field>
-        )}
-        <form.Field name="note">{(f) => <TextAreaField label="Note" maxLength={200} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="note" />}</form.Field>
-      </div>
-      {(made || DIMENSIONS[asset.t]) && (
-        <form.Subscribe selector={(s) => overrides(s.values)}>
-          {(note) => (
-            <Collapsible label="Own look and size" note={note} data-own="">
-              <div className={ROW}>
-                <form.Field name="size">{(f) => <SizeFields type={asset.t} value={f.state.value} hints={sizeForm(asset)} onChange={f.handleChange} disabled={busy} />}</form.Field>
-                {made && (
-                  <form.Field name="look">
-                    {(f) => <TextAreaField label="Look in this state" maxLength={200} placeholder={asset.look || MADE[made].description} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="look" />}
-                  </form.Field>
-                )}
-              </div>
-            </Collapsible>
+    <>
+      <form
+        className="tw:grid tw:gap-10"
+        data-fields="state"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <div className={ROW}>
+          <form.Field name="n">{(f) => <TextField label="State name" maxLength={40} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="n" />}</form.Field>
+          {wearLabel && (
+            <form.Field name="wear">{(f) => <TextAreaField label={wearLabel} maxLength={160} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="wear" />}</form.Field>
           )}
-        </form.Subscribe>
-      )}
+          <form.Field name="note">{(f) => <TextAreaField label="Note" maxLength={200} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="note" />}</form.Field>
+        </div>
+        {(made || DIMENSIONS[asset.t]) && (
+          <form.Subscribe selector={(s) => overrides(s.values)}>
+            {(note) => (
+              <Collapsible label="Own look and size" note={note} data-own="">
+                <div className={ROW}>
+                  <form.Field name="size">{(f) => <SizeFields type={asset.t} value={f.state.value} hints={sizeForm(asset)} onChange={f.handleChange} disabled={busy} />}</form.Field>
+                  {made && (
+                    <form.Field name="look">
+                      {(f) => <TextAreaField label="Look in this state" maxLength={200} placeholder={asset.look || MADE[made].description} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="look" />}
+                    </form.Field>
+                  )}
+                </div>
+              </Collapsible>
+            )}
+          </form.Subscribe>
+        )}
+      </form>
+      {children}
       <form.Subscribe selector={(s) => s.values}>
         {(v) => (
           <SaveRow
@@ -107,13 +111,13 @@ function Form({ asset, state, busy, work }: { asset: Asset; state: State; busy: 
           />
         )}
       </form.Subscribe>
-    </form>
+    </>
   );
 }
 
-export const StateFields = memo(({ id, state, busy, work }: Props) => {
+export function StateFields({ id, state, ...rest }: Props) {
   const asset = useAsset(id)!;
   const found = asset.states.find((s) => s.id === state)!;
   const key = useFilm((s) => JSON.stringify([state, formOf(s.project.assets.find((a) => a.id === id)!.states.find((x) => x.id === state)!)]));
-  return <Form key={key} asset={asset} state={found} busy={busy} work={work} />;
-});
+  return <Form key={key} asset={asset} state={found} {...rest} />;
+}
