@@ -1,18 +1,15 @@
 """The inside of the AnyStudio Picture node, as a plain workflow with fixed ids. See docs/PICTURE.md.
 Nothing here touches ComfyUI. A picture that goes in is a link, [node id, output]; `have` is the set of model and LoRA files that are there."""
 import json
-import math
 import re
-from typing import Callable, NamedTuple
+from typing import NamedTuple
 
 from . import faces, graphs
-from .graphs import MODELS, node
+from .parts import FACES, MODELS, SPEED, Lora, Model, Outside, applied, chain, expand, needs, node, read_faces, read_loras, speed_lora
 
 REFERENCES = 16  # image1 to image16: six people, props, samples and the map of a full frame
-FACES = 6
 LAYOUTS = ("single", "grid", "turntable")
 LIFELIKE = ("off", "people", "object", "place")
-SPEED = "speed"
 # steps that each speed LoRA is made for
 STEPS = {MODELS["picture_fine"]: 8, MODELS["picture_fast"]: 5, MODELS["klein_fast"]: 8, MODELS["h3_refs_fast"]: 8}
 # Without the speed LoRA a model takes its full number of steps. These are from ComfyUI's own templates:
@@ -62,12 +59,6 @@ MARKS = {
 NEW = re.compile(r"\b(brand[- ]?new|unused|never used|unworn|factory[- ]new|mint condition|(just|fresh|straight) (out of|from) the (box|shop|factory))\b", re.I)
 
 
-class Lora(NamedTuple):
-    file: str
-    role: str  # speed, view or model
-    fills: tuple  # the files that do the same job: naming one of them replaces this one
-
-
 class Job(NamedTuple):
     """The knobs, as every model gets them."""
     prompt: str = ""
@@ -82,61 +73,6 @@ class Job(NamedTuple):
     spots: list = None
     view: list = None
     drawn_pose: bool = False
-
-
-class Model(NamedTuple):
-    paint: Callable  # (job, have) -> workflow with a "result" link
-    poses: bool  # its ControlNet follows drawn poses
-    place: bool  # it keeps a finished place
-    view: bool  # it paints a place from another camera
-    naming: Callable  # how it was taught to call the pictures
-    steps: tuple  # with and without its speed LoRA
-
-
-def read_loras(text):
-    """[(file, on, strength)] from the JSON of the knob."""
-    like = 'It looks like [{"name": "file.safetensors", "on": true, "strength": 1.0}]'
-    if not str(text or "").strip():
-        return ()
-    try:
-        items = json.loads(text)
-    except ValueError:
-        raise ValueError(f"loras is not JSON. {like}") from None
-    if not isinstance(items, list):
-        raise ValueError(f"loras must be a list. {like}")
-    out = []
-    for item in items:
-        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"]:
-            raise ValueError(f"Every entry of loras needs a name. {like}")
-        on, strength = item.get("on", True), item.get("strength", 1.0)
-        if not isinstance(on, bool):
-            raise ValueError(f"loras: \"on\" of {item['name']} must be true or false")
-        if isinstance(strength, bool) or not isinstance(strength, (int, float)) or not math.isfinite(strength):
-            raise ValueError(f"loras: the strength of {item['name']} must be a number")
-        out.append((item["name"], on, float(strength)))
-    return tuple(out)
-
-
-def read_faces(text):
-    """[(name, what they are, number of the face picture)] from the JSON of the knob."""
-    like = 'It looks like [{"name": "Mara", "what": "woman", "face": 1}]'
-    if not str(text or "").strip():
-        return []
-    try:
-        items = json.loads(text)
-    except ValueError:
-        raise ValueError(f"faces is not JSON. {like}") from None
-    if not isinstance(items, list) or len(items) > FACES:
-        raise ValueError(f"faces must be a list of at most {FACES} people. {like}")
-    out = []
-    for k, item in enumerate(items, 1):
-        if not isinstance(item, dict) or not all(isinstance(item.get(x), str) and item[x] for x in ("name", "what")):
-            raise ValueError(f"Every entry of faces needs a name and what they are. {like}")
-        face = item.get("face", k)
-        if isinstance(face, bool) or not isinstance(face, int) or not 1 <= face <= FACES:
-            raise ValueError(f"faces: \"face\" of {item['name']} must be a number from 1 to {FACES}, for the input face1 to face{FACES}")
-        out.append((item["name"], item["what"], face))
-    return out
 
 
 def _speeds(*files):
@@ -156,42 +92,8 @@ def usual(model, have, poses=False, view=False):
     return [Lora(MODELS["pimage"], "model", (MODELS["pimage"],))]
 
 
-def _applied(job, have, mine, foreign=()):
-    """[(id, file, strength, role)] of the LoRAs that are on and there. A usual one that the list does not name keeps its place; on: false switches it off."""
-    named = {name for name, _, _ in job.loras}
-    listed = [(name, on, strength) for name, on, strength in job.loras if name not in foreign]
-    out, ids, n = [], set(), 0
-    for file, on, strength in [(u.file, True, 1.0) for u in mine if not named & set(u.fills)] + listed:
-        if not on or file not in have:
-            continue
-        own = next((u for u in mine if file in u.fills), None)
-        key = own and {"view": "angle"}.get(own.role, "fast")
-        if not key or key in ids:
-            n += 1
-            key = f"lora{n}"
-        ids.add(key)
-        out.append((key, file, strength, own.role if own else ""))
-    return out
-
-
-def _chain(g, loras):
-    """The LoRAs one after the other on the model. Gives the end of the chain."""
-    last = ["unet", 0]
-    for key, file, strength, _ in loras:
-        if file == MODELS["klein_fast"]:  # this one has a loader of its own, which also gives the sigmas
-            g[key] = node("Flux3PDDLoader", model=last, pdd_name=file, steps="8", lora_strength=strength)
-        else:
-            g[key] = node("LoraLoaderModelOnly", model=last, lora_name=file, strength_model=strength)
-        last = [key, 0]
-    return last
-
-
-def _speed(loras):
-    return next(((key, file) for key, file, _, role in loras if role == SPEED), None)
-
-
 def _turned(job, have):
-    return any(role == "view" for *_, role in _applied(job, have, usual("qwen", have, view=True)))
+    return any(role == "view" for *_, role in applied(job.loras, have, usual("qwen", have, view=True)))
 
 
 def _refs(g, key, name, links, first=1):
@@ -213,9 +115,9 @@ def qwen(job, have):
     g = graphs._qwen(prompt, len(images), job.width, job.height, job.seed)
     _refs(g, "text", "images.image_{}", images)
     del g["fast"]
-    loras = _applied(job, have, usual("qwen", have, view=view))
-    last = _chain(g, loras)
-    speed = _speed(loras)
+    loras = applied(job.loras, have, usual("qwen", have, view=view))
+    last = chain(g, loras)
+    speed = speed_lora(loras)
     g["sample"]["inputs"]["steps"] = STEPS[speed[1]] if speed else FULL["qwen"]
     if job.poses is not None and MODELS["picture_control"] in have:
         g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
@@ -236,8 +138,8 @@ def klein(job, have):
         if job.drawn_pose:  # Klein puts things where the reference has them, so the skeleton has to be as big as the picture
             g["refs"]["inputs"]["resolution.megapixels"] = round(max(1, job.width * job.height / 1024 ** 2), 3)
     del g["fast"]
-    loras = _applied(job, have, usual("klein", have))
-    last = _chain(g, loras)
+    loras = applied(job.loras, have, usual("klein", have))
+    last = chain(g, loras)
     pdd = next((key for key, file, _, _ in loras if file == MODELS["klein_fast"]), None)
     if pdd:
         g["shift"]["inputs"]["model"] = last
@@ -257,7 +159,7 @@ def pimage(job, have):
     g = graphs._pimage(job.prompt, len(job.images[:9]), job.width, job.height, job.seed)
     _refs(g, "text", "images.image_{}", job.images[:9])
     del g["fast"]
-    g["shift"]["inputs"]["model"] = _chain(g, _applied(job, have, usual("pimage", have), foreign=(MODELS["h3_refs_fast"],)))
+    g["shift"]["inputs"]["model"] = chain(g, applied(job.loras, have, usual("pimage", have), foreign=(MODELS["h3_refs_fast"],)))
     return g
 
 
@@ -266,9 +168,9 @@ def _posed(job, have):
     The control ends early, so H3 paints skin and cloth on its own; much stronger than this, or up to the last step, burns the skin."""
     width, height = job.width, job.height
     g = {"unet": node("UNETLoader", unet_name=MODELS["h3_refs"], weight_dtype="default")}
-    loras = _applied(job, have, usual("pimage", have, poses=True), foreign=(MODELS["pimage"],))
-    last = _chain(g, loras)
-    speed = _speed(loras)
+    loras = applied(job.loras, have, usual("pimage", have, poses=True), foreign=(MODELS["pimage"],))
+    last = chain(g, loras)
+    speed = speed_lora(loras)
     g.update({
         "shift": node("MiniMaxH3SigmaShift", model=last, shift_video=12.0, shift_audio=3.0),
         "clip": node("CLIPLoader", clip_name=MODELS["h3_clip"], type="minimax", device="default"),
@@ -358,16 +260,6 @@ def _faces(g, job, who, pictures, have):
     g["result"] = g.pop("save")["inputs"]["images"]
 
 
-def _needs(g, have):
-    """A missing model says which file it needs."""
-    loaders = {"UNETLoader": ("unet_name", "diffusion_models"), "CLIPLoader": ("clip_name", "text_encoders"), "VAELoader": ("vae_name", "vae")}
-    for n in g.values():
-        if isinstance(n, dict) and n["class_type"] in loaders:
-            key, folder = loaders[n["class_type"]]
-            if n["inputs"][key] not in have:
-                raise ValueError(f"The picture needs {n['inputs'][key]}. Put it in ComfyUI/models/{folder}.")
-
-
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
           layout="single", lifelike="off", faces="", face_images=None, drawn=False, drawn_pose=False, have=frozenset()):
     """The workflow of one picture, and the link to it: references, paint, lifelike, faces."""
@@ -383,21 +275,11 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
     who = read_faces(faces)
     job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose)
     g = how.paint(job, have)
-    _needs(g, have)
+    needs(g, have)
     if lifelike != "off":
         _lifelike(g, job, lifelike_words(lifelike, drawn, job.prompt), have)
     _faces(g, job, who, face_images or {}, have)
     return g, g.pop("result")
-
-
-class Outside(list):
-    """A link to a part outside the node. It keeps its id, also when a part inside has the same one."""
-
-
-def expand(g, result, prefix):
-    """The workflow with ids that are unique in the whole job, and the same in every run: they start with the id of the node."""
-    at = lambda v: list(v) if isinstance(v, Outside) else [prefix + v[0], v[1]] if isinstance(v, list) else v
-    return {prefix + k: {**n, "inputs": {i: at(v) for i, v in n["inputs"].items()}} for k, n in g.items()}, at(result)
 
 
 def capabilities(model):

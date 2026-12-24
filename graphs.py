@@ -4,36 +4,9 @@ import json
 import math
 import re
 
+from .parts import MODELS, node
+
 FPS = 24
-MODELS = {
-    "picture": "qwen_image_2.1_int8_convrot.safetensors",
-    "picture_fast": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
-    "picture_fine": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
-    "picture_control": "Qwen-Image-2.1-Fun-Controlnet-Union.safetensors",
-    "angle": "QI2.1_AnyAngle.safetensors",
-    "picture_clip": "qwen3vl_8b_int8_convrot.safetensors",
-    "picture_vae": "qwen_image_2.1_vae_bf16.safetensors",
-    "klein": "flux3-image-klein-int8-convrot.safetensors",
-    "klein_fast": "Flux-3-Klein-turbo-pdd-4_8-steps-comfy.safetensors",
-    "klein_clip": "qwen3vl_4b_bf16.safetensors",
-    "klein_vae": "flux2-vae.safetensors",
-    "pimage": "p-image-oss_lora_bf16.safetensors",
-    "pimage_clip": "p-image-oss_text_encoder_int8_convrot.safetensors",
-    "pimage_vae": "p-image-oss_vae_int8_convrot.safetensors",
-    "h3_frames": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-    "h3_refs": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
-    "h3_clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-    "h3_refs_fast": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
-    "h3_control": "minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
-    "h3_vae": "minimax_h3_video_vae_int8_convrot.safetensors",
-    "body": "sam_3d_body_dinov3_int8_convrot.safetensors",
-    "depth": "moge_2_vitl_normal_fp16.safetensors",
-    "h3_audio_vae": "minimax_h3_audio_vae_fp32.safetensors",
-}
-
-
-def node(kind, **inputs):
-    return {"class_type": kind, "inputs": inputs}
 
 
 def h3_length(seconds):
