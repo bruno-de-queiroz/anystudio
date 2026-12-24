@@ -1,4 +1,5 @@
 """What the app asks ComfyUI for, over HTTP."""
+import json
 import os
 
 import pytest
@@ -161,6 +162,17 @@ def test_a_clip(call, new_film, comfy):
     assert "face1" not in call(f"/anystudio/clip/{id}", ask)[1], "the clips laid in have their faces already"
     g = call(f"/anystudio/clip/{id}", {**ask, "pins": []})[1]
     assert "face1" in g and g["clip"]["inputs"]["faces"] == '[{"name": "Mara", "what": "woman", "face": 1}]'
+
+
+def test_a_clip_takes_its_loras_and_its_quality(call, new_film, pack):
+    id = new_film(files=FRAME)
+    ask = {"prompt": "x", "keyframes": [{"image": "frames/a.png", "at": 0}], "refs": [], "sounds": [], "seconds": 3, "width": 672, "height": 384, "seed": 1, "fast": True}
+    speed = pack.graphs.MODELS["h3_refs_fast"]
+    status, g = call(f"/anystudio/clip/{id}", {**ask, "loras": [{"name": speed, "on": False}]})
+    assert status == 200 and g["clip"]["inputs"]["quality"] == "draft"
+    assert json.loads(g["clip"]["inputs"]["loras"]) == [{"name": speed, "on": False}]
+    assert call(f"/anystudio/clip/{id}", {**ask, "fast": False})[1]["clip"]["inputs"]["quality"] == "final"
+    assert call(f"/anystudio/clip/{id}", {**ask, "loras": "{"})[0] == 400
 
 
 def test_reading_a_picture(call, new_film):
