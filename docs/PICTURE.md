@@ -25,6 +25,8 @@ Nothing is cut out, laid in or stitched. Only step 4 puts something back: the fa
 | `width`, `height`, `seed` | number | |
 | `image1` ... `image10` | IMAGE, optional | references |
 | `poses` | IMAGE, optional | skeletons, for the ControlNet |
+| `control` | number, 0 to 2 | strength of the ControlNet. Lower keeps closer to the references, higher to the poses |
+| `loras` | text (JSON) | `[{"name": file, "on": true, "strength": 1.0}]`, in the order in which they are applied |
 | `place`, `spots` | IMAGE, optional | the finished place, and where something new belongs |
 | `view` | IMAGE, optional | the place from the wanted camera, with holes |
 | `layout` | single, grid, turntable | how the subject is shown |
@@ -41,6 +43,8 @@ The node knows nothing about characters or frames. Which knobs make sense is one
 | Knob | Character | Prop | Background | Frame |
 |---|---|---|---|---|
 | Model, size, seed, references | yes | yes | yes | yes |
+| LoRAs: on or off, strength | yes | yes | yes | yes |
+| ControlNet strength | turntable | | | yes |
 | Lifelike | yes | yes | yes | |
 | Single, Grid, Turntable | yes | yes | | |
 | Face refining | yes | | | yes |
@@ -50,6 +54,15 @@ The node knows nothing about characters or frames. Which knobs make sense is one
 ## Models
 
 One function for each model, with the same signature. It says what the model can do (`poses`, `place`, `view`), and the app greys out what it can't. A new model is one new function and one line in the table.
+
+## LoRAs
+
+- Each model has its own list. It starts with the LoRAs the model comes with here (the speed LoRA, for example), then the user's own, chosen from the files in `models/loras`.
+- Every one has a switch and a strength. The app remembers them for each model in the film.
+- An empty `loras` means the usual ones of the model at their usual strength.
+- With the speed LoRA off, the model takes its full number of steps. This is much slower, and the app says so.
+- The LoRAs work on step 2. Lifelike and faces keep their own, tested setup.
+- A LoRA whose file is gone is left out, and the app marks it.
 
 ## Rules for the sub-graph
 
