@@ -307,3 +307,27 @@ def test_the_button_and_the_app_view_inside_comfyui(studio, new_film):
     app.locator("[data-a=films]").click()
     app.locator(f'[data-a=openFilm][data-id="{other}"]').click()
     page.wait_for_function("id => comfy.graph.nodes[0].widgets[0].value == id", arg=other)
+
+
+def test_the_columns_of_the_drawer_can_be_resized(studio, pack):
+    page, id = studio.open_next(*placed(), "#/", width=1600, height=950)
+    divider = lambda n: page.locator(f"[data-divider='{n}']")
+    left = lambda n: round(divider(n).bounding_box()["x"])
+    first, second = left(0), left(1)
+    at = divider(1).bounding_box()
+    page.mouse.move(at["x"] + 5, at["y"] + 200)
+    page.mouse.down()
+    page.mouse.move(at["x"] - 95, at["y"] + 200, steps=4)
+    page.mouse.up()
+    assert abs(left(1) - second + 100) < 3 and left(0) == first
+    page.evaluate("location.hash = '#/frame/1'")
+    page.locator("[data-frame='1'] [data-divider='1']").wait_for()
+    assert abs(left(1) - second + 100) < 3, "a frame has the same columns"
+    page.reload()
+    divider(1).wait_for()
+    assert abs(left(1) - second + 100) < 3, "the width is kept"
+    divider(0).focus()
+    page.keyboard.press("ArrowRight")
+    assert left(0) > first
+    divider(0).dblclick()
+    assert (left(0), left(1)) == (first, second)

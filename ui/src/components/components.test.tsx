@@ -13,6 +13,7 @@ import {
   Slider, StateSelect, StrengthField, Switch, Tabs, TextArea, TextAreaField, TextField, Thumb, Toaster, Tooltip, UploadButton,
   VersionStrip, createToaster, type GenerateValues,
 } from '.';
+import { moved } from './organisms/Columns';
 
 let root: Root | undefined;
 let box: HTMLElement;
@@ -266,4 +267,10 @@ describe('pickers', () => {
   test('a model that cannot paint that large shows its largest size', () => {
     expect(html(<MegapixelSelect model="qwen" size={[1344, 768]} value={4} onChange={none} />)).toContain('2 MP');
   });
+});
+
+test('a divider changes only the two columns beside it, and keeps both wide enough', () => {
+  expect(moved([600, 300, 300], 0, 50)).toEqual([650, 250, 300]);
+  expect(moved([600, 300, 300], 1, -500)).toEqual([600, 200, 400]);
+  expect(moved([600, 300, 300], 0, 500)).toEqual([700, 200, 300]);
 });
