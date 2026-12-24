@@ -31,6 +31,8 @@ export const StageView = memo(function StageView(props: StageViewProps) {
       made.destroy();
       stage.current = null;
     };
+    // made once; the effects below pass on what changes
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => stage.current?.listen(events));
