@@ -1,4 +1,5 @@
 /* The data the picture texts read, and the request they make. Format 2 values come in through from-model.ts. */
+import type { SkeletonFigure } from '../../poses/skeleton';
 
 export type Model = 'qwen' | 'klein' | 'pimage';
 export type Layout = 'single' | 'grid' | 'turntable';
@@ -24,7 +25,7 @@ export interface PictureRequest {
   drawn: boolean;
   drawn_pose: boolean;
   /** Set by the caller when a pose, place, spots or view is sent: the file keys of the picture. */
-  poses?: string;
+  poses?: string | SkeletonFigure[];
   place?: string;
   spots?: string;
   view?: string;
@@ -108,6 +109,14 @@ export interface LikeSource {
   how?: string;
 }
 
+/** A plain room built of grey blocks and figures, which the picture is painted over. The 3D code fills it. */
+export interface BlockedFacts {
+  /** The names of the grey figures, in their order, already paired with the people. Empty when no figures were read. */
+  figures: string[];
+  /** Whether other blocks stand in the room (a window, furniture). */
+  otherBlocks: boolean;
+}
+
 /** Everything a frame's picture needs. frame.ts reads it; from-model.ts fills it from the project. */
 export interface FrameInput {
   id: number;
@@ -129,6 +138,8 @@ export interface FrameInput {
    * a frame without a 3D set leaves it out.
    */
   turns: Record<string, number>;
+  /** Set when the frame is painted over a blocked room. */
+  blocked?: BlockedFacts;
   /** The characters of the film, in its order, that the frame uses. Their face pictures are sent. */
   faces: PictureSource[];
   noFaces: boolean;
@@ -141,6 +152,8 @@ export interface FrameInput {
 export interface MakePicture {
   i: string;
   use: string;
+  /** For a background: only its colours and materials count, or it is a floor plan. */
+  as?: 'look' | 'plan' | '';
 }
 
 /** The form of an asset being made or changed (a sheet, a prop, a place or one view of them). */
@@ -161,6 +174,12 @@ export interface MakeInput {
   /** Set for one view: the view kind, and the asset it belongs to. */
   multi?: 'body' | 'face' | '';
   pics: MakePicture[];
+  /** The short name of a view. */
+  vn?: string;
+  /** The Lifelike switch. Unset means on for characters and props, off for places. */
+  real?: boolean;
+  /** Made again after the description changed: then the words count more than the pictures. */
+  remake?: boolean;
   /** Words or picture for the clothes of a person (see docs/PICTURE.md). */
   wardrobe?: Wardrobe;
   view?: ViewOf;
@@ -173,4 +192,11 @@ export interface ViewOf {
   look: string;
   wear: string;
   tall?: number;
+  wide?: number;
+  kg?: number;
+  how?: string;
+  /** The asset's id, its main picture, and whether that shows one person only. */
+  id?: string;
+  main?: string;
+  one?: boolean;
 }

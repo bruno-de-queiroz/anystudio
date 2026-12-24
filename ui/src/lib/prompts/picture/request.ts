@@ -1,9 +1,6 @@
 /* The one function that fills the request of every picture: frames, characters, props, places and
    their views all end here, so nothing is built twice. */
-import { FORMATS, frameMegapixels, megapixelChoices, seedOf, sizeAt } from './size';
-import { framePicture, faceRefs } from './frame';
-import { makeAsk, viewAsk } from './asset';
-import type { FaceRef, FrameInput, ImageRef, Layout, LoraSetting, Lifelike, MakeInput, Model, PictureRequest } from './types';
+import type { FaceRef, ImageRef, Layout, LoraSetting, Lifelike, Model, PictureRequest } from './types';
 
 /** What a picture step needs from the caller. Only the text, the references and the size are required. */
 export interface RequestParts {
@@ -49,52 +46,7 @@ export interface FilmFacts {
   megapixels?: number;
 }
 
-/** The request of a frame's picture. */
-export function frameRequest(f: FrameInput, film: FilmFacts): PictureRequest {
-  const text = framePicture(f);
-  const megapixels = frameMegapixels(f.model, film.megapixels);
-  return pictureRequest({
-    model: f.model,
-    prompt: text.text,
-    images: text.images.map((x) => x.i),
-    size: sizeAt(FORMATS[film.format]!, megapixels),
-    seed: seedOf(film.seed),
-    faces: faceRefs(f),
-  });
-}
-
-/** The model an asset is made with: its own choice, else the kind's default, else the film's (as the app did). */
-export function assetModel(c: MakeInput, filmModel: string | undefined): Model {
-  const models = ['qwen', 'klein', 'pimage'];
-  const kind: Partial<Record<MakeInput['t'], string>> = { Character: 'qwen', Prop: 'pimage' };
-  const picked = [c.pm, kind[c.t], filmModel].find((m) => m && models.includes(m));
-  return (picked ?? 'qwen') as Model;
-}
-
-/** The megapixels of an asset's picture, as the form chose them, else the default of its kind. */
-export function assetMegapixels(c: MakeInput, model: Model, film: FilmFacts): number {
-  const choices = megapixelChoices(model);
-  const byKind =
-    (model === 'pimage' && c.t === 'Prop') || !!c.multi || (c.t === 'Character' && !c.view)
-      ? 2
-      : (c.t === 'Background' && Number(film.megapixels)) || 1;
-  return Math.min(Number(c.mp) || byKind, choices.at(-1)!);
-}
-
-/** The size of an asset's picture: a fixed sheet, or the film's format for a place. */
-export function assetSize(c: MakeInput, model: Model, film: FilmFacts): [number, number] {
-  const base: [number, number] = c.t === 'Background' ? FORMATS[film.format]! : [1344, 768];
-  return sizeAt(base, assetMegapixels(c, model, film));
-}
-
-/** The request of a new sheet, prop, place or view. The references are the pictures the form holds. */
-export function assetRequest(c: MakeInput, film: FilmFacts, filmModel: string | undefined, seed: number): PictureRequest {
-  const model = assetModel(c, filmModel);
-  return pictureRequest({
-    model,
-    prompt: c.view ? viewAsk(c) : makeAsk(c),
-    images: c.pics.map((p) => p.i),
-    size: assetSize(c, model, film),
-    seed,
-  });
+/** The request that finishes a place seen from a moved camera: `view` is that look at it, with holes. */
+export function emptyPlaceRequest(view: string, place: string, size: [number, number], seed: number): PictureRequest {
+  return { ...pictureRequest({ model: 'qwen', prompt: '', images: [], size, seed }), view, place };
 }

@@ -116,5 +116,11 @@ export function viewOf(p: Project, assetId: string, stateId?: string): ViewOf {
     look: state.look || asset.look || '',
     wear: state.wear ?? '',
     tall: state.tall ?? asset.tall,
+    wide: state.wide ?? asset.wide,
+    kg: state.kg ?? asset.kg,
+    how: asset.how,
+    id: asset.id,
+    main: state.views[0]?.i,
+    one: state.views[0]?.multi === '',
   };
 }

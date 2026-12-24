@@ -18,6 +18,9 @@ export const list = (items: string[]): string => items.join(', ').replace(/, ([^
 
 export const upFirst = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
+/** The clothes of a person as a part of a sentence: "wearing a grey coat". */
+export const wearing = (wear: string): string => `wearing ${dot(wear).replace(/\.$/, '')}`;
+
 /** A note on use, kept in front of the sentence it changes. Empty notes change nothing. */
 export const withNote = (t: string, note: string): string =>
   note ? `${t.replace(/\.$/, '')}, except where this note says otherwise: ${dot(note)}` : t;

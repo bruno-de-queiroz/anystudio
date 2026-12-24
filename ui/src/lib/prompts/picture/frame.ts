@@ -1,6 +1,7 @@
 /* The text and the references of a frame's picture: the people, places, props, styles and light the
    frame uses, numbered in the order the prompt names them. Same wording and order as the app had. */
-import { dot, kindOf, list, sizeSay, tallOf, upFirst, withNote } from '../shared';
+import { dot, kindOf, list, sizeSay, tallOf, upFirst, wearing, withNote } from '../shared';
+import { blockedText } from './blocked';
 import { cameraWords, sideOf } from './camera';
 import type { FaceRef, FrameInput, ImageRef, LikeSource, Model, PictureSource, SourceView } from './types';
 
@@ -55,7 +56,7 @@ function fitView(f: FrameInput, a: PictureSource): SourceView & { side: string }
 }
 
 /** What a frame's own note says about an asset, without the spaces around it. */
-const noteOf = (a: PictureSource): string => (a.how || '').trim();
+export const noteOf = (a: PictureSource): string => (a.how || '').trim();
 
 /** The real size of a person or a thing, after its name, for the frames that show it. */
 const sizeNote = (a: PictureSource): string => {
@@ -63,17 +64,39 @@ const sizeNote = (a: PictureSource): string => {
   return size ? ` ${a.n} ${size}.` : '';
 };
 
+/** A prop as one thing: a prop sheet shows it from several sides, so the model has to pick one. */
+export const thing = (a: PictureSource, shown: string): string =>
+  a.sheet
+    ? `the one object that the prop sheet ${shown} shows from several sides and in its other forms (take the side and form that fit here, and show it one time)`
+    : `the thing in ${shown}`;
+
+/** MiniMax H3 copies a whole frame that it gets, so it gets one cut up, for the light and the colours. */
+export const likeImage = (model: Model, g: LikeSource): string => (model === 'pimage' ? '@paint:' + g.img : g.img);
+
+/** The sentence about another frame that this one should match, with what the user wrote about it. */
+export function likeSay(model: Model, g: LikeSource, shown: string): string {
+  const text =
+    model === 'pimage'
+      ? `Match the light, the colours and the materials of the samples in ${shown}, which are no place and no picture to copy.`
+      : `${shown} is another frame of the same film. The place, its things, the light, the colours and the style match it, and who is in both looks the same, with the same hair and clothes. Its camera, its framing, its poses and people who are not named here are not copied.`;
+  return withNote(text, g.how ?? '');
+}
+
 /** Writes the sentences of one frame, and numbers its pictures as it goes. */
 class FrameWords {
   readonly images: { i: ImageRef; n: string }[] = [];
   readonly out: string[] = [];
   grid = false;
+  /** Painted over a blocked room. */
+  readonly over: boolean;
 
   constructor(
     readonly f: FrameInput,
     readonly mode: FrameMode,
     readonly sets: boolean,
-  ) {}
+  ) {
+    this.over = !!f.blocked && (mode === 'main' || !f.free);
+  }
 
   /** Adds one reference picture and gives the tag that names it in the text. */
   pic(i: ImageRef, n: string): string {
@@ -99,7 +122,7 @@ class FrameWords {
     const fit = this.mode === 'one' && views.length ? fitView(this.f, a) : null;
     const words = this.f.wardrobe === 'words' && !!a.wear;
     const kept = words ? 'same face and hair' : KEEP;
-    const wearing = words ? `, wearing ${dot(a.wear).replace(/\.$/, '')}` : '';
+    const clothes = words ? `, ${wearing(a.wear)}` : '';
     if (fit && fit.i !== a.i) {
       const shown = this.pic(fit.i, a.n + ', ' + fit.n);
       const tail =
@@ -108,7 +131,7 @@ class FrameWords {
           : fit.side === 'side'
             ? ', seen from the side: same face, hair and clothes.'
             : `: ${kept}.`;
-      this.put(a, `${a.n} is the person in the picture ${shown}${wearing}${tail}`);
+      this.put(a, `${a.n} is the person in the picture ${shown}${clothes}${tail}`);
     } else if (views.length && this.mode === 'apart') {
       this.put(a, `${a.n} is the person in ${this.each(a, views)}: ${KEEP}.`);
     } else if (views.length && this.mode === 'grid') {
@@ -117,16 +140,17 @@ class FrameWords {
       const numbered = views.map((x, i) => `number ${i + 1} is ${x.n || (i ? 'another view' : 'the main view')}`).join(', ');
       this.put(a, `${a.n} is the one person in the reference sheet ${tag}: ${numbered}. ${upFirst(KEEP)}.`);
     } else if (this.mode === 'one' && !a.one) {
-      this.put(a, `${a.n} is the person in the picture ${this.pic(`@one:${a.id}`, a.n)}${wearing}: ${kept}.`);
+      this.put(a, `${a.n} is the person in the picture ${this.pic(`@one:${a.id}`, a.n)}${clothes}: ${kept}.`);
     } else {
-      this.put(a, `${a.n} is the person in the ${a.one ? 'picture' : 'character sheet'} ${this.pic(a.i, a.n)}${wearing}: ${kept}.`);
+      this.put(a, `${a.n} is the person in the ${a.one ? 'picture' : 'character sheet'} ${this.pic(a.i, a.n)}${clothes}: ${kept}.`);
     }
   }
 
   background(a: PictureSource): void {
     const views = this.sets ? manyViews(a) : [];
     const shown = views.length ? this.each(a, views) : this.pic(a.i, a.n);
-    this.put(a, `The place is the one in ${shown}.`);
+    const looks = `The place looks like the one in ${shown}: take only its materials, colours and kind of windows from there, not its camera, its layout or any person or figure in it.`;
+    this.put(a, this.over && this.mode !== 'main' ? looks : `The place is the one in ${shown}.`);
   }
 
   prop(a: PictureSource): void {
@@ -135,28 +159,26 @@ class FrameWords {
       this.put(a, `${a.n}: as in ${this.each(a, views)}.`);
       return;
     }
-    const sheet = a.sheet
-      ? `the one object that the prop sheet ${this.pic(a.i, a.n)} shows from several sides and in its other forms (take the side and form that fit here, and show it one time)`
-      : `as in ${this.pic(a.i, a.n)}`;
-    this.put(a, `${a.n}: ${sheet}.`);
+    const shown = this.pic(a.i, a.n);
+    this.put(a, `${a.n}: ${a.sheet ? thing(a, shown) : `as in ${shown}`}.`);
   }
 
   style(a: PictureSource): void {
-    this.put(a, `Use only the painting style of ${this.pic(a.i, a.n)}, not its people, place or camera.`);
+    this.put(
+      a,
+      this.over
+        ? `Paint with the brushwork and colours of the paint samples ${this.pic('@paint:' + a.i, a.n + ', as paint samples')}. They are samples, not a place.`
+        : `Use only the painting style of ${this.pic(a.i, a.n)}, not its people, place or camera.`,
+    );
   }
 
   light(a: PictureSource): void {
     this.put(a, `Light the scene like ${this.pic(a.i, a.n)}.`);
   }
 
-  /** The frames this one should match. Their picture is sent, and what the user wrote about them is kept. */
+  /** The frames this one should match. Their picture is sent. */
   like(g: LikeSource): void {
-    const pimage = this.f.model === 'pimage';
-    const shown = this.pic(pimage ? '@paint:' + g.img : g.img, `Frame ${g.number}`);
-    const text = pimage
-      ? `Match the light, the colours and the materials of the samples in ${shown}, which are no place and no picture to copy.`
-      : `${shown} is another frame of the same film. The place, its things, the light, the colours and the style match it, and who is in both looks the same, with the same hair and clothes. Its camera, its framing, its poses and people who are not named here are not copied.`;
-    this.out.push(withNote(text, g.how ?? ''));
+    this.out.push(likeSay(this.f.model, g, this.pic(likeImage(this.f.model, g), `Frame ${g.number}`)));
   }
 }
 
@@ -177,6 +199,7 @@ function aboveAll(pics: PictureSource[]): string {
 export function frameText(f: FrameInput, mode: FrameMode, sets: boolean): FrameText {
   const w = new FrameWords(f, mode, sets);
   const camera = f.free && mode !== 'main' ? '' : `Camera: ${f.cam.lens} mm, ${cameraWords(f.cam, f.aspect)}.`;
+  if (w.over) w.out.push(blockedText(w));
   w.out.push(dot(f.ask || ''), camera);
   const pics = f.assets.filter((a) => a.i && PICTURE_KINDS.includes(a.t));
   const by = (t: string) => pics.filter((a) => a.t === t);
@@ -205,15 +228,12 @@ export function faceRefs(f: FrameInput): FaceRef[] {
   }));
 }
 
+/** Over a blocked room one fitting view was as good for every model, and faster. */
+const modeOf = (f: FrameInput): FrameMode => (f.blocked && !f.free ? 'one' : MODE_OF_MODEL[f.model]);
+
 /** The picture of a frame as the model gets it: the mode of the model, and a grid only when it fits. */
-export function framePicture(f: FrameInput, mode: FrameMode = MODE_OF_MODEL[f.model]): FrameText {
+export function framePicture(f: FrameInput, mode: FrameMode = modeOf(f)): FrameText {
   const first = frameText(f, mode, mode !== 'main' && mode !== 'one');
   if (mode === 'grid' && first.images.length > MAX_GRID) return frameText(f, mode, false);
   return first;
-}
-
-/** The sheet's text for the question the app shows: the text, then the list of references. */
-export function frameAsk(f: FrameInput): string {
-  const q = framePicture(f);
-  return q.text + (q.images.length ? '\n\n' + q.images.map((x, i) => `<image${i + 1}>  ${x.n}`).join('\n') : '');
 }

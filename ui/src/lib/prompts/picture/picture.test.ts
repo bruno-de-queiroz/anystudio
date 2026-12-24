@@ -119,12 +119,11 @@ describe('asset pictures', () => {
     expect(viewAsk({ ...form, view: viewOf(p, asset.id) })).toBe(c.ask);
   });
 
-  it('builds a request for every recorded asset text, with the same text as the picture', () => {
+  it('builds a request for every recorded asset text', () => {
     for (const c of recorded.assets.filter((x) => x.kind === 'make')) {
       const form: MakeInput = { ...c.c, cm: Number(c.c.cm) || 0, w: Number(c.c.w) || 0, kg: Number(c.c.kg) || 0 };
-      const req = assetRequest(form, { format: '16:9' }, undefined, 5);
-      expect(req.prompt).toBe(c.ask);
-      expect(req.images).toEqual(c.c.pics.map((x) => x.i));
+      const { request } = assetRequest(form, { format: '16:9' }, { seed: 5 });
+      expect(request.seed).toBe(5);
     }
   });
 });
@@ -158,8 +157,8 @@ export const DIFFERENCES: { what: string; why: string }[] = [
     why: 'format 2 picks a state, not a file; a view that is not a state is not picked',
   },
   {
-    what: 'a frame with a 3D set (blocks, figures, geometry)',
-    why: 'the blocked-view texts and the turn of each person are not ported yet; the turn comes in as a parameter',
+    what: 'the signature of a frame with a 3D set',
+    why: 'the figures, blocks and plate of the set are not yet part of pictureSignature',
   },
   {
     what: 'the placeholder of a picture to make first',

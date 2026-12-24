@@ -1,6 +1,6 @@
 /* The texts that paint a new character, prop or place, and one new view of one. The wording is the
    one the app has always sent: the spaces inside each text are kept, so the recorded texts match. */
-import { dot, isMain, sizeSay, takes, tallOf } from '../shared';
+import { dot, isMain, sizeSay, takes, tallOf, wearing } from '../shared';
 import type { MakeInput } from './types';
 
 /* ---------- the views an asset can have ---------- */
@@ -69,7 +69,7 @@ function characterSheet(c: MakeInput): string {
   const clothes = c.wear || c.pics.some((p) => p.use.trim()) ? '' : ', clothes, shoes';
   const words = c.wardrobe === 'words' && main && !!c.wear;
   const sentence = words
-    ? `Turnaround sheet of one single person, the person in <image1>, wearing ${dot(c.wear).replace(/\.$/, '')}: same face, hair, body and art style.`
+    ? `Turnaround sheet of one single person, the person in <image1>, ${wearing(c.wear)}: same face, hair, body and art style.`
     : `Turnaround sheet of one single person${main ? `, the person in <image1>: same face, hair, body${clothes} and art style` : ''}.`;
   const size = sizeSay(c);
   return `${sentence} ${takes(c.pics, 'person')} ${dot(c.look)} ${size ? `Body proportions of somebody who ${size}.` : ''} ${words ? '' : wardrobeOf(c.wear)} ${SIX}`;
