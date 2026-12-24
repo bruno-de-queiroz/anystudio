@@ -11,6 +11,7 @@ export interface ViewDraft {
   pics: { i: string; use: string }[];
   knobs: GenerateValues;
   camera?: unknown;
+  remake?: boolean;
 }
 
 export interface Make {

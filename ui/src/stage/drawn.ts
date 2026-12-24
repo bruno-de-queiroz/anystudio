@@ -1,13 +1,14 @@
 import { listModels } from '../api';
 import type { Draw, Drawn } from '../lib/prompts';
-import { turnOf, type ModelInfo, type PictureRequest } from '../lib/prompts/picture';
-import { atHome, plateKey, studioScene, type Resources, type StageScene } from '../lib/stage';
-import { formatSize, sizeAt, type Project } from '../model';
+import type { ModelInfo } from '../lib/prompts/picture';
+import { atHome, plateKey, type Resources, type StageScene } from '../lib/stage';
+import { formatSize, sizeAt } from '../model';
+import { createAssetShot } from './asset-shot';
 import { serverApi, srcIn, stageResources, type StageApi, type StageContext } from './context';
 import { createFiller, type FillContext } from './fill';
 import { nameSpots, paintPlate, spotKey } from './jobs';
 import { factsOf } from './scene-facts';
-import { heightOf, placeRoom, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
+import { placeRoom, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 
 interface Options {
   api?: StageApi;
@@ -57,8 +58,8 @@ export function createDraw({ api = serverApi, resources = stageResources, models
         fill: (request) => filler.fill(at, frame, request, async () => place),
       };
     }
-    const { asset, state, draft } = wanted;
-    return { models: await known(), fill: (request) => filler.fill(at, undefined, request, noPlace, { '@pose': () => posed(at, asset, state, draft, request) }) };
+    const { shot, fill } = createAssetShot(at, filler, wanted);
+    return { models: await known(), shot, fill };
   };
 
   async function measured(at: FillContext, frame: number, place: string, width: number, height: number) {
@@ -69,19 +70,4 @@ export function createDraw({ api = serverApi, resources = stageResources, models
     const current = stage?.spots?.k === spotKey(p, scene, at.resources, width, height);
     return factsOf({ scene, res: at.resources, width, height, place, around: current ? stage?.spots?.w : undefined });
   }
-
-  async function posed(at: FillContext, asset: string, state: string, draft: { n: string; multi?: string }, size: PictureRequest): Promise<string> {
-    const p: Project = at.project();
-    const found = p.assets.find((a) => a.id === asset)!;
-    const inState = found.states.find((s) => s.id === state)!;
-    const height = heightOf({ asset: found, tall: inState.tall ?? found.tall, look: inState.look || found.look, wear: inState.wear } as Parameters<typeof heightOf>[0]);
-    const mode = turnOf({ multi: draft.multi ?? '' } as Parameters<typeof turnOf>[0]);
-    const scene = studioScene({ height, view: draft.n, faces: mode === 'face' });
-    const { file } = await filler.studio(at, scene, mode, size.width, size.height);
-    return file;
-  }
 }
-
-const noPlace = async (): Promise<string> => {
-  throw new Error('This picture has no 3D place.');
-};

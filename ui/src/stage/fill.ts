@@ -13,6 +13,7 @@ export interface Drawn {
   place?: string;
   poses?: string | object[];
   spots?: string;
+  view?: string;
   width: number;
   height: number;
 }
@@ -141,6 +142,7 @@ export function createFiller() {
     if (body.place) out.place = await file(body.place);
     if (typeof body.poses === 'string') out.poses = await file(body.poses);
     if (body.spots) out.spots = await file(body.spots);
+    if (body.view) out.view = await file(body.view);
     return out;
   }
 

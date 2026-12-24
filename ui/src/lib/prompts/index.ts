@@ -1,3 +1,4 @@
+import { pictureGraph } from '../../api';
 import type { ViewDraft } from '../../make';
 import { clipPrompts } from '../../make/clips';
 import type { Film, Prompts } from '../../make/tools';
@@ -5,7 +6,7 @@ import type { GenerateValues } from '../../components/organisms';
 import { frameById, type Id, type Project } from '../../model';
 import { assetFilm, draftsOf, facesFor, fileOfView, formOf, freshPics } from './asset-form';
 import type { Draw } from './drawn';
-import { assetRequest, frameAsk, frameInput, frameRequest, pictureSignature, type FrameInput, type Model, type PictureRequest } from './picture';
+import { assetModel, assetRequest, assetSize, frameAsk, frameInput, frameRequest, pictureSignature, type FrameInput, type Model, type PictureRequest } from './picture';
 import { realPlace } from './picture/figures';
 import { pictureSettings } from './settings';
 
@@ -25,6 +26,14 @@ const chosen = (request: PictureRequest, knobs: GenerateValues): PictureRequest 
   control: knobs.control,
   loras: knobs.loras[request.model] ?? [],
 });
+
+async function emptyPlace(film: Film, body: PictureRequest): Promise<string> {
+  if (!film.work) throw new Error('This place cannot be painted from here.');
+  const spec = { kind: 'room' as const, f: 'place', key: String(body.view), says: 'Finishing the place from this camera' };
+  const file = await film.work.jobs.start(spec, () => pictureGraph(film.id, body));
+  if (typeof file !== 'string') throw new Error('The place was not painted.');
+  return file;
+}
 
 export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
   async function picture(film: Film, frame: number, knobs: GenerateValues) {
@@ -50,8 +59,12 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
     draft.pics = freshPics(p, asset, state, draft);
     const form = formOf(p, asset, state, draft);
     const got = await drawn(film, { asset, state, draft });
-    const { request } = assetRequest(form, assetFilm(p, got.models), { seed: draft.knobs.seed });
-    const body = await got.fill(chosen({ ...request, faces: facesFor(p, asset, state, form, draft.knobs) }, draft.knobs));
+    const about = assetFilm(p, got.models);
+    const shot = await got.shot?.(form, assetSize(form, assetModel(form, about), about));
+    const { first, request } = assetRequest(form, about, { seed: draft.knobs.seed, ...shot });
+    const plate = first && first !== request ? await emptyPlace(film, await got.fill(chosen(first, draft.knobs))) : undefined;
+    const images = request.images.map((i) => (i === '@plate' && plate ? plate : i));
+    const body = await got.fill(chosen({ ...request, images, faces: facesFor(p, asset, state, form, draft.knobs) }, draft.knobs));
     return { body, ...fileOfView(p, asset, state, draft) };
   }
 

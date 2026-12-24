@@ -25,7 +25,7 @@ export interface MovedCamera {
   made: boolean;
 }
 
-export interface Shot {
+export interface AssetShot {
   seed: number;
   studio?: StudioFacts;
   moved?: MovedCamera;
@@ -89,7 +89,7 @@ function posedBody(c: MakeInput, pictures: MakePicture[], studio: StudioFacts, m
   return { ask: studioAsk(c, pictures, studio), images: poseFirst ? ['@pose', ...images] : [...images, '@pose'], poseFirst, posed: true };
 }
 
-function bodyOf(c: MakeInput, pictures: MakePicture[], shot: Shot, model: Model, film: AssetFilm): Body {
+function bodyOf(c: MakeInput, pictures: MakePicture[], shot: AssetShot, model: Model, film: AssetFilm): Body {
   const studio = studioFor(c, shot.studio);
   if (c.t === 'Background' && !shot.moved && c.pics.some((p) => p.as === 'plan')) {
     const others = c.pics.filter((p) => p.as !== 'plan');
@@ -120,7 +120,7 @@ function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, w
   return prompt.replace(/<image(\d+)>/g, (_m, n: string) => `<image${Number(n) >= body.images.length ? 1 : Number(n) + 1}>`).trim();
 }
 
-export function assetRequest(c: MakeInput, film: AssetFilm, shot: Shot): AssetRequests {
+export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): AssetRequests {
   const model = assetModel(c, film);
   const size = assetSize(c, model, film);
   const { moved, seed } = shot;

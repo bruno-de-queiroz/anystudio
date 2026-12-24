@@ -1,5 +1,6 @@
 import type { GenerateModel, GenerateValues } from '../../../components';
 import { isSeed, newSeed, type AssetType, type Layout, type Project, type View } from '../../../model';
+import { cameraOf } from '../../../lib/prompts/asset-form';
 import { sizeForm } from '../sizes';
 import type { Pose } from './Studio';
 
@@ -48,8 +49,7 @@ export function startPics(p: Project, t: Target): Pic[] {
 }
 
 export function startPose(p: Project, t: Target): Pose | undefined {
-  const made = find(p, t).view?.made as { camera?: unknown; eye?: unknown } | undefined;
-  return (made?.camera ?? made?.eye) as Pose | undefined;
+  return cameraOf(find(p, t).view) as Pose | undefined;
 }
 
 export const multiOf = (layout: Layout): View['multi'] => (layout === 'turntable' ? 'body' : layout === 'grid' ? 'face' : '');

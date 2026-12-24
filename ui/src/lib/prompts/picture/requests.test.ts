@@ -21,7 +21,7 @@ import {
   type ModelInfo,
   type PictureRequest,
   type SceneFacts,
-  type Shot,
+  type AssetShot,
 } from '.';
 
 type Body = Partial<PictureRequest>;
@@ -46,7 +46,7 @@ interface Recorded {
   place: { films: OldFilm[]; cases: PlaceCase[] };
   plates: { format: string; place: string; body: Body }[];
   blocked: { films: OldFilm[]; cases: { film: number; frame: number; text: string; names: string[]; body: Body; sig: number }[] };
-  assets: { films: OldFilm[]; cases: { film: number; asset: string; c: OldForm; extra: Partial<Shot>; bodies: Body[] }[] };
+  assets: { films: OldFilm[]; cases: { film: number; asset: string; c: OldForm; extra: Partial<AssetShot>; bodies: Body[] }[] };
   remakes: { films: OldFilm[]; cases: { film: number; asset: string; bodies: Body[] }[] };
 }
 

@@ -3,7 +3,7 @@ export type KnobType = 'Character' | 'Prop' | 'Background' | 'Frame' | 'Clip';
 export const LAYOUTS = ['single', 'grid', 'turntable'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
-type Shown = boolean | 'turntable';
+type Shown = boolean | Layout;
 
 const row = (Character: Shown, Prop: Shown, Background: Shown, Frame: Shown, Clip: Shown): Record<KnobType, Shown> => ({
   Character,
@@ -22,7 +22,7 @@ export const KNOBS = {
   control: row('turntable', false, false, true, false),
   lifelike: row(true, true, true, false, false),
   layout: row(true, true, false, false, false),
-  faces: row(true, false, false, true, true),
+  faces: row('single', false, false, true, true),
   camera: row(true, true, true, true, false),
   figures: row('turntable', false, false, true, false),
 };
@@ -35,6 +35,6 @@ export type Knob = keyof typeof KNOBS;
 export type Knobs = Record<Knob, boolean>;
 
 export function knobsFor(type: KnobType, layout: Layout = 'single'): Knobs {
-  const on = (s: Shown) => (s === 'turntable' ? layout === 'turntable' : s);
+  const on = (s: Shown) => (typeof s === 'string' ? layout === s : s);
   return Object.fromEntries(Object.entries(KNOBS).map(([knob, types]) => [knob, on(types[type])])) as Knobs;
 }

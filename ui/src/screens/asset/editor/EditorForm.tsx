@@ -2,7 +2,8 @@ import { useForm } from '@tanstack/react-form';
 import { useRef, useState } from 'react';
 import { Button, GeneratePanel, IconButton, type GenerateValues } from '../../../components';
 import { tallOf } from '../../../lib/poses';
-import { CATEGORY, diskFolder, formatOf, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type MadeType, type View } from '../../../model';
+import { studioHome } from '../../../lib/stage';
+import { CATEGORY, diskFolder, formatOf, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type Layout, type MadeType, type View } from '../../../model';
 import { useFilm, useFilmActions, useFilmStore } from '../../../state';
 import { useFiles } from '../../library/files';
 import { sizeOf } from '../sizes';
@@ -50,9 +51,16 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const current = useRef(start.knobs);
   const [layout, setLayout] = useState(start.knobs.layout);
   const [pose, setPose] = useState(start.pose);
+  const inStudio = useRef(false);
   const form = useForm({ defaultValues: start.fields });
 
-  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics, camera: pose });
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics, camera: pose ?? (inStudio.current ? {} : undefined) });
+  const relayout = (next: Layout) => {
+    if (next === layout) return;
+    setLayout(next);
+    if (next !== 'single' && pose?.who)
+      setPose({ ...pose, cam: studioHome({ height: pose.who.h ?? 1.7, view: main ? undefined : form.state.values.label, faces: next === 'grid' }) });
+  };
   const add = (files: string[]) => {
     setPics((now) => [...now, ...files.filter((i) => !now.some((p) => p.i === i)).map((i) => ({ i, use: '' }))].slice(0, MAX_REFERENCES));
     if (pics.length + files.length > MAX_REFERENCES) onError(`Up to ${MAX_REFERENCES} pictures. Take one out first.`);
@@ -72,7 +80,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
     form.setFieldValue('say', words);
     const values = { ...current.current, layout: layoutOf(multi) };
     current.current = values;
-    setLayout(values.layout);
+    relayout(values.layout);
     setKnobs((k) => ({ values, key: k.key + 1 }));
   };
 
@@ -130,6 +138,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
                 alt={view ? `${asset!.n}, ${name}` : 'The main reference'}
                 empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
                 busy={busy && <Making says={says} />}
+                onCamera={(open) => (inStudio.current = open && made === 'Character')}
                 camera={
                   made === 'Character' || (made === 'Background' && state?.views[0]) ? (
                     <Studio
@@ -138,7 +147,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
                       character={made === 'Character'}
                       layout={layout}
                       height={tallOf({ tall: sizeOf(type, v.size).tall ?? asset?.tall, t: type, look: v.look || asset?.look, wear: v.wear || state?.wear })}
-                      view={v.label}
+                      view={main ? '' : v.label}
                       pose={pose}
                       onPose={setPose}
                       busy={busy}
@@ -185,7 +194,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
             loraChoices={lora.choices}
             onChange={(values) => {
               current.current = values;
-              setLayout(values.layout);
+              relayout(values.layout);
             }}
             onGenerate={(values) => onGenerate(input(), values)}
             label={go}

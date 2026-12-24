@@ -176,3 +176,16 @@ describe('clips, the film and Run', () => {
     expect(prompts.words(p, { frame: p.frames[0]!.id })).toContain('<image1>  ');
   });
 });
+
+describe('the camera of an asset', () => {
+  it('reaches the model as a skeleton picture', async () => {
+    const p = film();
+    const mara = assetNamed(p, 'Mara');
+    const { made } = drawing({ shot: async () => ({ studio: { turnDeg: 90, looks: 'left', heightM: 1.7, sits: false, rows: 1 } }) });
+    const draft = { n: 'Side', say: '', multi: '' as const, pics: [{ i: mara.states[0]!.views[0]!.i, use: '' }], knobs: { ...knobs, model: 'qwen' }, camera: {} };
+    const { body } = await made.view(open(p), mara.id, mara.states[0]!.id, draft);
+    expect((body as Request).images[0]).toBe('drawn/pose.png');
+    expect(body).toMatchObject({ drawn_pose: true });
+    expect((body as Request).prompt).toContain('the nose points to the left');
+  });
+});

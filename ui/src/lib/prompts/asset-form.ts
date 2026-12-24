@@ -1,6 +1,6 @@
 import type { ViewDraft } from '../../make';
 import type { GenerateValues } from '../../components/organisms';
-import { assetById, CATEGORY, slug, stateById, type AssetType, type Id, type Project } from '../../model';
+import { assetById, CATEGORY, slug, stateById, type AssetType, type Id, type Project, type View } from '../../model';
 import { newSeed } from '../../model/seed';
 import { assetMegapixels, assetModel, factsOf, remakeForms, viewOf, type AssetFilm, type MakeInput, type ModelInfo } from './picture';
 
@@ -27,7 +27,7 @@ export function formOf(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): 
     mp: knobs.mp,
     forms: (state.views[0]?.made?.forms as string | undefined) ?? '',
     real: knobs.lifelike,
-    remake: !!draft.id,
+    remake: !!draft.remake,
     ...(t === 'Character' || !main ? { multi } : {}),
     ...(!main && { view: viewOf(p, assetId, stateId) }),
   };
@@ -60,8 +60,13 @@ export function fileOfView(p: Project, assetId: Id, stateId: Id, draft: ViewDraf
 export function facesFor(p: Project, assetId: Id, stateId: Id, form: MakeInput, knobs: GenerateValues) {
   const { state } = stateById(p, assetId, stateId);
   const image = state.views.find((v) => v.multi === 'face')?.i || state.views[0]?.i;
-  if (!knobs.faces || form.t !== 'Character' || !form.view || !image) return [];
+  if (!knobs.faces || form.multi || form.t !== 'Character' || !form.view || !image) return [];
   return [{ name: form.n, what: 'person', image }];
+}
+
+export function cameraOf(view: View | undefined): unknown {
+  const made = view?.made as { camera?: unknown; eye?: unknown } | undefined;
+  return made?.camera ?? made?.eye;
 }
 
 export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
@@ -70,6 +75,7 @@ export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
   const { main, views } = remakeForms(p, assetId, stateId);
   const old = state.views[0]!.i;
   const film = assetFilm(p);
+  const { t } = main;
   return [{ id: state.views[0]!.id, form: main }, ...views].map(({ id, form }) => {
     const view = state.views.find((v) => v.id === id)!;
     return {
@@ -77,6 +83,8 @@ export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
       n: view.n,
       say: form.say,
       multi: form.multi,
+      remake: true,
+      camera: t === 'Character' ? cameraOf(view) : undefined,
       pics: form.pics.map((x) => ({ i: x.i === '@main' ? old : x.i, use: x.use })),
       knobs: {
         model: assetModel(form, film),

@@ -4,8 +4,11 @@ import {
 } from '../../../model';
 import type { Make, ViewDraft } from '../../../make';
 import type { FilmActions } from '../../../state';
+import { poseOf } from '../../../lib/poses';
+import { cameraWords } from '../../../model';
 import { sizeOf } from '../sizes';
 import { find, multiOf, type Fields, type Pic, type Target } from './draft';
+import type { Pose } from './Studio';
 
 export interface Input {
   film: FilmActions;
@@ -15,10 +18,17 @@ export interface Input {
   folder?: string;
   fields: Fields;
   pics: Pic[];
-  camera?: unknown;
+  camera?: Partial<Pose>;
 }
 
-const labelOf = (f: Fields, main: boolean) => f.label.trim() || (main ? '' : f.say.trim().slice(0, 40) || 'View');
+const labelOf = (f: Fields, main: boolean, pose?: Partial<Pose>) =>
+  f.label.trim() || (main ? '' : (f.say.trim() || (pose && poseLabel(pose)) || 'View').slice(0, 40));
+
+const poseLabel = ({ cam, who }: Partial<Pose>): string => {
+  if (who?.j) return who.say || 'My pose';
+  if (who?.ps) return poseOf(who.ps).name;
+  return cam ? cameraWords(cam).split(',')[0]! : '';
+};
 
 function checkName({ project, type, fields }: Input): string {
   const n = fields.n.trim();
@@ -50,13 +60,13 @@ export function prepare(input: Input, knobs: GenerateValues): string | { target:
     const wrong = checkName(input);
     if (wrong) return wrong;
   }
-  if (!main && !fields.say.trim()) return 'Describe what the view shows.';
+  if (!main && !fields.say.trim() && !input.camera) return 'Describe what the view shows.';
   if (!pics.length && !fields.look.trim() && !target.asset) return `Choose a picture, or describe the ${MADE[type as MadeType].noun}.`;
   if (!target.asset) target = { ...target, ...create(input) };
   else target = { ...target, state: find(project(), target).state!.id };
   const draft: ViewDraft = {
     ...(target.view && { id: target.view }),
-    n: labelOf(fields, main),
+    n: labelOf(fields, main, input.camera),
     say: fields.say.trim() || undefined,
     multi: multiOf(knobs.layout),
     forms: fields.forms.trim() || undefined,
