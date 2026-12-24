@@ -209,3 +209,11 @@ dialog.vw2{width:96vw;height:94vh;max-width:none;max-height:none}dialog.vw2[open
 @media(max-width:900px){.vw2 .edt .vb.eye{height:auto;--w:100%;--kw:auto}.vb.eye>.cv{height:auto}.vb.eye>.cv>.pic{margin:0}.knobs{position:static;margin-top:10px;max-height:none;box-shadow:none}}
 .gpin .pmr select{flex:1 1 120px;width:auto;min-width:0}.gpin .pmr .sd{flex:none}
 .gf textarea{display:block}.gf #gd{margin:-8px 0 0}
+/* the camera of a frame has the same floating controls. In a narrow column they go below the picture */
+.sheetb.fr:not(.drawing){grid-template-columns:minmax(0,2fr) minmax(0,.95fr) minmax(0,1fr)}.colm{container-type:inline-size}.colm>.bigf{min-width:0}
+.vb.eye.fcam{margin:0 0 12px;--kw:252px;--h:clamp(240px,var(--sh,560px) - 285px,max(540px,(100cqw - var(--kw) - 24px)/var(--ar,1.75)));--w:min(100% - var(--kw) - 24px,var(--h)*var(--ar,1.75));position:relative;height:var(--h);margin-bottom:12px}
+.fcam .trn{order:0;justify-content:flex-start}.fcam .txs{padding:0}.fcam .cv1>.it{flex:1 0 100%;justify-content:center}
+@container (max-width:640px){.fcam{height:auto;--w:100%;--kw:auto}.fcam>.cv{height:auto}.fcam>.cv>.pic{margin:0}.fcam>.knobs{position:static;width:auto;margin-top:10px;max-height:none;box-shadow:none}}
+.fcam .pose>.it{justify-content:center}.whob{position:absolute;left:8px;bottom:8px;z-index:2;display:grid;gap:8px;justify-items:start}.whob>.ib{padding:7px!important;background:#17181bd9;color:#fff}.whob>.ib:is(:hover,[aria-expanded=true]){background:var(--edge)}
+.whob>.row{display:grid;gap:6px;max-height:200px;overflow:auto;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0006}.whob>.row .it{border-color:transparent}.whob>.row .it.on{border-color:var(--edge)}.whob>.row .it.sl{border-color:var(--acc)}
+.vb.fcam>.cv{align-items:flex-start}.fcam>.knobs{top:0;right:0;max-height:100%}.gpin .pmr select[data-pm]{flex-basis:180px}.gpin .pmr select:not([data-pm]){flex-basis:150px}.gpin .sd input{width:82px}

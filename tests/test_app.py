@@ -276,6 +276,7 @@ def test_a_frame_without_a_background_has_the_same_camera(studio, comfy):
     page.click("[data-a=lookSet]")
     turned = page.evaluate("fi(1).cam")
     assert turned["yaw"] == 18 and turned["pitch"] == 14 and saved(page)["frames"][0]["cam"] == turned
+    page.click("[data-a=whoOpen]")
     page.click('[data-a=stagePick][data-k="Mara"]')
     page.fill("#posein", "crouch")
     page.press("#posein", "Enter")
@@ -1252,6 +1253,7 @@ def test_the_real_place_is_the_normal_camera(studio, comfy):
         f.stage.plate = {k: plateKey(f), i: 'frames/a.png'}
         const now = look(); delete f.stage.plate; return now == was}""")
 
+    page.click("[data-a=whoOpen]")
     page.click('[data-a=stagePick][data-k="Lamp"]')
     page.fill("[data-sth=y]", "80")
     page.press("[data-sth=y]", "Tab")
@@ -1277,6 +1279,7 @@ def test_the_real_place_is_the_normal_camera(studio, comfy):
 def test_a_pose_in_words(studio, comfy):
     page, _ = studio.open(*placed())
     in_place(page)
+    page.click("[data-a=whoOpen]")
     page.click('[data-a=stagePick][data-k="Mara"]')
     page.fill("#posein", "ties her shoe")
     page.press("#posein", "Enter")
@@ -1299,6 +1302,88 @@ def test_a_pose_in_words(studio, comfy):
     assert page.evaluate("fi(1).stage.who.Mara") == mara
     page.evaluate("fi(1).stage.who.Mara.x = 1; setPose(fi(1), 'Mara', 'Kneel'); null")
     assert page.evaluate("[fi(1).stage.who.Mara.ps, fi(1).stage.who.Mara.j ?? 0, fi(1).stage.who.Mara.say ?? 0]") == ["kneel", 0, 0]
+
+
+def test_the_controls_float_beside_the_picture_of_a_frame(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.set_viewport_size({"width": 1700, "height": 950})
+    page.evaluate("fi(1).stage.sel = 'Mara'; draw()")
+    box = lambda q: page.locator(q).bounding_box()
+    pic, panel = box(".fcam .pic"), box(".fcam>.knobs")
+    assert pic["x"] + pic["width"] < panel["x"] and pic["width"] > 500 and abs(pic["y"] - panel["y"]) < 2
+    knobs, names = page.locator(".fcam>.knobs"), page.locator(".whob [data-a=stagePick]")
+    assert [knobs.locator(q).count() for q in (".lens", "[data-net]", "[data-a=stageHome]", "#posein", "[data-a=stagePick]")] == [1, 1, 1, 1, 0]
+    knobs.evaluate("e => e.scrollTop = 60")
+    page.click('#insp [title="Turn right"]')
+    assert knobs.evaluate("e => e.scrollTop") > 0, "the panel stays where it was"
+
+    button = box("[data-a=whoOpen]")
+    assert button["x"] - pic["x"] < 20 and pic["y"] + pic["height"] - button["y"] - button["height"] < 20 and not names.count()
+    page.click("[data-a=whoOpen]")
+    assert names.evaluate_all("L => L.map(b => b.dataset.k)") == ["Mara", "Lamp"]
+    page.keyboard.press("Escape")
+    assert not names.count() and page.evaluate("open"), "only the list closes"
+    page.click("[data-a=whoOpen]")
+    page.click("#gp")
+    assert not names.count(), "a click elsewhere closes it"
+
+    page.set_viewport_size({"width": 1000, "height": 950})
+    pic, panel = box(".fcam .pic"), box(".fcam>.knobs")
+    assert panel["y"] >= pic["y"] + pic["height"], "below the picture when there is no room beside it"
+
+
+def test_ctrl_z_takes_back_what_was_done_to_a_figure(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    who, back = "JSON.stringify([fi(1).stage.who, fi(1).stage.out || {}])", page.locator("[data-a=dollBack]")
+    seen = [page.evaluate(who)]
+    assert not back.count(), "nothing was done yet"
+
+    def did():
+        seen.append(page.evaluate(who))
+        assert seen[-1] != seen[-2]
+
+    x, y = page.evaluate("(() => {const c = document.querySelector('canvas[data-cam3]'), b = c.getBoundingClientRect(), q = spots(fi(1), c.width, c.height).find(q => q.a.n == 'Mara'); return [b.x + (q.x + q.w / 2) / c.width * b.width, b.y + (q.y + q.h / 2) / c.height * b.height]})()")
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 40, y, steps=4)
+    page.keyboard.press("Control+z")
+    page.mouse.up()
+    did()
+    page.click('#insp [title="Turn right"]')
+    did()
+    page.fill("#posein", "Sit")
+    page.keyboard.press("Control+z")
+    assert page.evaluate(who) == seen[-1], "in a text field it is the undo of the text"
+    page.fill("#posein", page.locator("#poses option").nth(1).get_attribute("value"))
+    page.click(".pose button:has-text('Set pose')")
+    did()
+    page.fill("[data-sth=h]", "150")
+    page.locator("[data-sth=h]").blur()
+    did()
+    assert page.evaluate("ast('Mara').tall") == 1.5
+    page.click("[data-a=stageOut]")
+    did()
+    page.click('#insp [data-a=lens][data-l="50"]')
+    for n, was in enumerate(reversed(seen[:-1])):
+        back.click() if n == 1 else page.keyboard.press("Control+z")
+        assert page.evaluate(who) == was, n
+    assert not back.count() and page.evaluate("ast('Mara').tall") != 1.5
+    page.keyboard.press("Control+z")
+    assert page.evaluate(who) == seen[0] and page.evaluate("fi(1).cam.lens") == 50, "the camera stays"
+
+
+def test_ctrl_z_in_the_pose_of_a_view(studio, comfy):
+    page = posing_page(studio)
+    page.evaluate("newView('Mara')")
+    page.click("[data-a=eyeTab][data-t=cam]")
+    turn = "Object.values(C.eye.stage.who)[0].t || 0"
+    was = page.evaluate(turn)
+    page.click('#dlg [title="Turn right"]')
+    assert page.evaluate(turn) != was
+    page.keyboard.press("Control+z")
+    assert page.evaluate(turn) == was and page.evaluate("dlg.open")
 
 
 def test_places_and_poses_can_be_tried_again(studio, comfy):
@@ -1610,12 +1695,14 @@ def test_the_height_belongs_to_the_character(studio):
     data["frames"][1].update(chars=[], sc=1)
     page, _ = studio.open(data, files)
     in_place(page)
+    page.click("[data-a=whoOpen]")
     page.click('[data-a=stagePick][data-k="Mara"]')
     page.fill("[data-sth=h]", "182")
     page.press("[data-sth=h]", "Tab")
     assert page.evaluate("[ast('Mara').tall, fi(1).stage.who.Mara.h]") == [1.82, 1.82]
     page.evaluate("pk = {lv: 'frame', id: 2}; draw(); U.tab = 'cam'; draw()")
     page.wait_for_function("fi(2).stage && !jobs.length")
+    page.click("[data-a=whoOpen]")
     page.click("[data-a=stagePick][data-k=Mara]")
     assert page.evaluate("fi(2).stage.who.Mara.h") == 1.82, "the next frame knows it"
     page.evaluate("view(ast('Mara').k)")
@@ -1980,7 +2067,7 @@ def test_looking_around_leaves_the_camera_where_it_is(studio):
     page.click("[data-a=stageAim]")
     assert page.evaluate("[U.look.tx, fi(1).cam.tx ?? null]") == [mara["x"], None]
     page.click("[data-a=lookBack]")
-    assert page.evaluate("U.look") is None and page.locator("[data-a=lookSet]").count() == 0
+    assert page.evaluate("U.look") is None and page.locator("[data-a=lookSet]").is_disabled()
 
     b = page.locator(".cv canvas").bounding_box()
     pull(page, at(.1, .2), at(.3, .2))
