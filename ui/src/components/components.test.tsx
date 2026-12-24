@@ -101,7 +101,7 @@ const PARTS: [string, ReactNode][] = [
   ['ReferenceList', <ReferenceList title="t" items={[]} adding={false} onToggleAdd={none} onOpen={none} onRemove={none} {...h} />],
   ['PictureStage', <PictureStage {...h} />],
   ['CameraPanel', <CameraPanel lens={35} onLens={none} looking={false} onBack={none} onPut={none} onReset={none} {...h} />],
-  ['GeneratePanel', <GeneratePanel type="Frame" models={two} size={[64, 64]} values={values} onGenerate={none} label="g" {...h} />],
+  ['GeneratePanel', <GeneratePanel type="Frame" models={two} size={[64, 64]} values={values} onGenerate={none} {...h} />],
 ];
 
 test.each(PARTS)('%s passes data-* on', (_name, node) => {
@@ -234,13 +234,13 @@ describe('LoRAs', () => {
 
 describe('the generate panel', () => {
   const panel = (more: object = {}) => (
-    <GeneratePanel type="Character" models={two} size={[1344, 768]} values={values} onGenerate={none} label="Generate picture" {...more} />
+    <GeneratePanel type="Character" models={two} size={[1344, 768]} values={values} onGenerate={none} {...more} />
   );
 
   test('shows the knobs of its type', () => {
     mount(panel());
     for (const hook of ['data-layout', 'data-creal', 'data-faces', 'data-seed', 'data-advanced']) expect($(`[${hook}]`), hook).not.toBeNull();
-    act(() => root!.render(<GeneratePanel key="bg" type="Background" models={two} size={[64, 64]} values={values} onGenerate={none} label="g" />));
+    act(() => root!.render(<GeneratePanel key="bg" type="Background" models={two} size={[64, 64]} values={values} onGenerate={none} />));
     expect($('[data-layout]')).toBeNull();
     expect($('[data-faces]')).toBeNull();
     expect($('[data-creal]')).not.toBeNull();

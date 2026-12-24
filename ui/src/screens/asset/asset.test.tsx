@@ -155,7 +155,7 @@ describe('editor', () => {
     await page();
     await click('[data-a=editA]');
     expect($<HTMLInputElement>('[data-seed] input, input[data-seed], [aria-label=Seed]').value).toBe('421337');
-    await button('Make the sheet again');
+    await button('Generate');
     expect(calls).toEqual(['view mara home v1 body qwen']);
     expect(asset('mara').states[0]!.views[0]!.i).toBe('made/1.png');
     expect(asset('mara').states[0]!.vers!.map((v) => v.views[0]!.i)).toContain('mara/sheet.png');
@@ -164,10 +164,10 @@ describe('editor', () => {
   it('a new view needs words; a chip gives them and the layout', async () => {
     await page();
     await click('[data-a=vNew]');
-    await button('Make view');
+    await button('Generate');
     expect($('[data-place=editor] [role=alert]').textContent).toBe('Describe what the view shows.');
     await button('All angles');
-    await button('Make view');
+    await button('Generate');
     expect(calls).toEqual(['view mara home new body qwen']);
     expect(asset('mara').states[0]!.views.map((v) => v.n)).toEqual(['', 'Face close-ups', 'All angles']);
   });
@@ -192,11 +192,11 @@ describe('library', () => {
   it('makes a new character with its sheet', async () => {
     await library();
     await click('[data-a=newR]');
-    await button('Make character sheet');
+    await button('Generate');
     expect($('[data-place=editor] [role=alert]').textContent).toBe('Give the character a name.');
     await type('[data-ck=n]', 'Tom');
     await type('[data-ck=look]', 'Old man');
-    await button('Make character sheet');
+    await button('Generate');
     const tom = project().assets.find((a) => a.n === 'Tom')!;
     expect(tom.states[0]!.views).toHaveLength(1);
     expect(calls[0]).toContain('body qwen');

@@ -105,14 +105,13 @@ export function Gallery() {
       </Section>
       <Section title="Generate row">
         <Compare old={old.generate} width={660}>
-          <GeneratePanel type="Frame" models={models} size={[1344, 768]} values={values} label="Generate picture" onGenerate={none}
-            hint="The current picture is kept as a version" loraInfo={loraInfo} loraChoices={['ink.safetensors', 'paper.safetensors']} />
+          <GeneratePanel type="Frame" models={models} size={[1344, 768]} values={values} onGenerate={none} loraInfo={loraInfo} loraChoices={['ink.safetensors', 'paper.safetensors']} />
         </Compare>
         {(['Character', 'Prop', 'Background', 'Clip'] as const).map((type) => (
           <div key={type} data-panel={type} style={{ width: 800, padding: '14px 16px' }}>
             <SectionHeader title={type} />
             <GeneratePanel type={type} models={models} size={[1344, 768]} values={values} onGenerate={none}
-              label={type === 'Clip' ? 'Make clip' : 'Generate picture'} busy={type === 'Clip' ? { says: 'Making the clip', progress: 0.4 } : undefined} />
+              busy={type === 'Clip' ? { says: 'Making the clip', progress: 0.4 } : undefined} />
           </div>
         ))}
         <div style={{ width: 460, display: 'grid', gap: 10 }}>

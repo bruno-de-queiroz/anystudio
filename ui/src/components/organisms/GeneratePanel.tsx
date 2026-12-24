@@ -30,7 +30,6 @@ export interface GeneratePanelProps extends DataProps {
   values: GenerateValues;
   onChange?: (values: GenerateValues) => void;
   onGenerate: (values: GenerateValues) => void;
-  label: string;
   disabled?: boolean;
   hint?: string;
   busy?: { says: string; progress: number };
@@ -48,7 +47,7 @@ export interface GeneratePanelProps extends DataProps {
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
 export function GeneratePanel(p: GeneratePanelProps) {
-  const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
+  const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
     defaultValues: values,
     onSubmit: ({ value }) => onGenerate(value),
@@ -173,7 +172,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
               )}
               {extra}
               <Button type="submit" variant={again ? undefined : 'go'} icon={again ? 'again' : 'spark'} className="tw:flex-none tw:whitespace-nowrap" disabled={disabled || !!busy} data-a={action}>
-                {label}
+                Generate
               </Button>
             </div>
           );

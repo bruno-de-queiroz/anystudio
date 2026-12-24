@@ -76,13 +76,13 @@ afterEach(async () => {
 describe('the clip panel', () => {
   it('plays the preview of the frame and offers the make form', async () => {
     expect(box.querySelector('video')?.getAttribute('src')).toContain('preview-1.mp4');
-    expect(buttonWith('Preview again')).toBeDefined();
+    expect(buttonWith('Generate')).toBeDefined();
     expect(box.querySelectorAll('button[type="submit"]')).toHaveLength(1);
     expect(box.textContent).not.toContain('Wan');
   });
 
   it('makes another take with the one button', async () => {
-    await act(async () => buttonWith('Preview again')?.click());
+    await act(async () => buttonWith('Generate')?.click());
     expect(Object.values((store.get().project.film as { takes?: Record<string, number> }).takes ?? {})).toEqual([1]);
     expect(make.preview).toHaveBeenCalledWith(1, expect.objectContaining({ model: 'h3' }));
   });

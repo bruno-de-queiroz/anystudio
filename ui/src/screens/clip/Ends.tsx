@@ -16,7 +16,7 @@ export function Ends({ frame, state: s, file, busy, changeEnd, onTransition }: P
   const film = useFilmActions();
   const { fail, toast } = useOverlayActions();
   const says = s.nextStarts
-    ? `Frame ${s.number + 1} starts on it.${file ? '' : ' Preview again to see it.'}`
+    ? `Frame ${s.number + 1} starts on it.${file ? '' : ' Generate again to see it.'}`
     : file ? 'The clip reaches it at its last moment.' : 'Not in the clip yet. Make the clip again to end on it.';
   return (
     <div className="tw:mt-2 tw:flex tw:items-center tw:gap-12" data-ends="">

@@ -117,7 +117,6 @@ export function ClipScreen({ frame, continueClip, changeEnd }: ClipScreenProps) 
           options: [{ value: 'Draft', label: `Draft, ${st.draftSize}` }, { value: 'Final', label: `Final, ${st.finalSize}` }],
           onChange: (q) => actions.editFilm({ q }),
         }}
-        label={pv ? (file ? 'Preview again' : 'Preview') : file ? 'Make another take' : 'Render this clip'}
         action={pv ? (file ? 'pvTake' : 'preview') : file ? 'take' : 'rend'}
         again={!!file}
         disabled={!!job || tooLong}

@@ -87,7 +87,6 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const name = view ? viewName({ t: type }, state!, index) : '';
   const title = start.isNew ? `New ${texts.noun}` : view ? `Edit ${main ? name : 'view'} of ${asset!.n}` : main ? `${asset!.n}: ${state!.n}` : `New view of ${asset!.n}`;
   const single = !start.isNew && !main;
-  const go = single ? (view ? 'Make it again' : 'Make view') : view ? texts.again : texts.go;
   const says = single ? 'Making the view' : texts.busy;
 
   const sub = adding && (
@@ -197,7 +196,6 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
               relayout(values.layout);
             }}
             onGenerate={(values) => onGenerate(input(), values)}
-            label={go}
             disabled={busy}
             hint={single ? undefined : texts.hint}
           />

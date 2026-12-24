@@ -18,7 +18,6 @@ export type MadeType = 'Character' | 'Prop' | 'Background';
 export interface TypeTexts {
   noun: string;
   go: string;
-  again: string;
   busy: string;
   hint?: string;
   wear?: string;
@@ -34,7 +33,6 @@ export const MADE: Record<MadeType, TypeTexts> = {
   Character: {
     noun: 'character',
     go: 'Make character sheet',
-    again: 'Make the sheet again',
     busy: 'Making the character sheet',
     wear: 'Wardrobe',
     description: 'Face, hair and body',
@@ -52,7 +50,6 @@ export const MADE: Record<MadeType, TypeTexts> = {
   Prop: {
     noun: 'prop',
     go: 'Make prop sheet',
-    again: 'Make the sheet again',
     busy: 'Making the prop sheet',
     hint: 'From four sides, and in its other forms.',
     description: 'Shape, material, colour, age and details',
@@ -67,7 +64,6 @@ export const MADE: Record<MadeType, TypeTexts> = {
   Background: {
     noun: 'background',
     go: 'Make background',
-    again: 'Make it again',
     busy: 'Making the background',
     hint: 'The empty place, in the format of the film.',
     wear: 'Time of day, weather and light',

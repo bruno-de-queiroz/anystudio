@@ -17,7 +17,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const loras = useQuery(lorasQuery()).data;
   const busy = !!useFrameJob(id);
   const has = useF(id, (f) => !!(f.ask ?? '').trim());
-  const img = useF(id, (f) => !!f.img);
   const madeIn = useF(id, (f) => (f.img ? f.pf?.[f.img] : undefined));
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');
   const old = useFilm((s) => {
@@ -47,9 +46,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       ? `This picture was made in ${madeIn}, so it is cropped here`
       : old
         ? 'You changed something after this picture was made'
-        : img
-          ? 'The current picture is kept as a version'
-          : undefined;
+        : undefined;
 
   return (
     <GeneratePanel
@@ -60,7 +57,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       values={values}
       onChange={keep}
       onGenerate={(v) => make.picture(id, v).catch(fail)}
-      label={img ? 'Generate new picture' : 'Generate picture'}
       disabled={!has || busy}
       hint={hint}
       figures={posed}
