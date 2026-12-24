@@ -25,6 +25,7 @@ def slug(text, fallback="untitled"):
 class Store:
     def __init__(self, root):
         self.root = os.path.realpath(root)
+        self.deleted = set()  # an open page still shows the old picture under a deleted name, so it is not given out again
 
     def home(self, project, must_exist=True):
         if project != slug(project):
@@ -114,9 +115,9 @@ class Store:
         full = self.path(project, relative)
         os.makedirs(full, exist_ok=True)
         stem, n = slug(stem, "file"), 1
-        while os.path.exists(os.path.join(full, (file := f"{stem}{'' if n == 1 else f'-{n}'}{ext}"))):
+        while os.path.exists(path := os.path.join(full, (file := f"{stem}{'' if n == 1 else f'-{n}'}{ext}"))) or path in self.deleted:
             n += 1
-        return os.path.join(full, file), f"{relative}/{file}"
+        return path, f"{relative}/{file}"
 
     def make_folder(self, project, folder):
         parts = [slug(p) for p in str(folder).split("/") if p]
@@ -153,7 +154,11 @@ class Store:
         have = {c["file"] for c in self.clips(project)}
         for name in files:
             if name in have:
-                os.remove(self.path(project, name))
+                self._delete(self.path(project, name))
+
+    def _delete(self, path):
+        os.remove(path)
+        self.deleted.add(path)
 
     def delete_files(self, project, files):
         """Delete pictures and sounds of an asset, and its folder when nothing is left in it. Clips and everything else are refused."""
@@ -164,7 +169,7 @@ class Store:
                 raise Refused("Only pictures and sounds of this film can be deleted here")
         for path in paths:
             if os.path.isfile(path):
-                os.remove(path)
+                self._delete(path)
             folder = os.path.dirname(path)
             if os.path.isdir(folder) and os.path.dirname(os.path.realpath(folder)) != home and os.path.realpath(folder) != home and not os.listdir(folder):
                 os.rmdir(folder)

@@ -157,6 +157,14 @@ def test_deleting_files_of_an_asset(pack, store):
     assert not os.path.exists(store.path(id, "characters/mara")) and os.path.isdir(store.path(id, "characters"))
 
 
+def test_a_new_file_never_gets_the_name_of_a_deleted_one(store):
+    id = store.create("One")
+    for file in ("props/lamp.png", "props/lamp-2.png"):
+        put(store, id, file)
+    store.delete_files(id, ["props/lamp-2.png"])
+    assert store.target(id, "props", "lamp.png", {".png"})[1] == "props/lamp-3.png"
+
+
 @pytest.fixture
 def finished(tmp_path_factory):
     return tmp_path_factory.mktemp("finished")
