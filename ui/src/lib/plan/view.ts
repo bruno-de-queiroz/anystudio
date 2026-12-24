@@ -1,4 +1,4 @@
-import type { Point, Size } from '../rooms/geometry';
+import type { Point, Size } from '../shared';
 import { MAP_MARGIN_M, MARKER_HALF_M } from './constants';
 
 /* Scale between the map and the scene: metres on the floor and map units on the screen. */

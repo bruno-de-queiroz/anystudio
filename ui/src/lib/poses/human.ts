@@ -1,8 +1,8 @@
 /* Moving the joints of a figure and keeping them possible: bone lengths stay, limbs bend only as far as a body can */
 import { JOINT, type Joints, type Vec3 } from './types';
-import { add, blend, clamp, copy, cross, dot, len, midpoint, scale, sub, unit } from './vectors';
+import { DEG, clamp } from '../shared';
+import { add, blend, copy, cross, dot, len, midpoint, scale, sub, unit } from './vectors';
 
-const DEG = Math.PI / 180;
 
 const copy2 = (J: Joints): Joints => J.map(copy);
 

@@ -1,4 +1,4 @@
-import { clamp, type Size } from './geometry';
+import { clamp, type Size } from '../shared';
 
 /* Shape steps on a 0/1 mask. A box slides over each line of pixels: grow keeps a pixel when the box
    touches any 1, shrink keeps it only when the box is all 1. Pixels past the edge repeat the edge. */

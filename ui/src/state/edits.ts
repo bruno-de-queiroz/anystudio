@@ -1,4 +1,5 @@
 /** The changes the model has no function for: plain fields, order, and a new picture. */
+import { move } from '../lib/shared';
 import { changeHolder, updateAsset, updateState, updateView } from '../model';
 import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
 
@@ -45,11 +46,9 @@ export function reorder(p: Project, list: 'frames' | 'scenes', id: number, to: n
   const items: { id: number }[] = p[list];
   const from = items.findIndex((x) => x.id === id);
   if (from < 0) return p;
-  let item = items[from]!;
+  const item = items[from]!;
   const moved = scene !== undefined && (item as Frame).sc !== scene;
-  if (moved) item = { ...item, sc: scene } as Frame;
-  const out = items.filter((_, i) => i !== from);
-  out.splice(Math.max(0, Math.min(out.length, to)), 0, item);
+  const out = move(moved ? items.map((x) => (x === item ? { ...x, sc: scene } : x)) : items, from, to);
   return !moved && out.every((x, i) => x === items[i]) ? p : { ...p, [list]: out };
 }
 

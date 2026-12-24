@@ -1,5 +1,5 @@
 import { DOOR, DOOR_HEIGHT_M, EYE_HEIGHT_M, GLASS, WALL, WALL_HEIGHT_M } from './constants';
-import { FILM_WIDTH_MM, clamp } from './geometry';
+import { clamp, FILM_WIDTH_MM } from '../shared';
 import type { BoxSeen, RoomBox, RoomCamera, RoomPlan } from './types';
 
 /* The view from a camera, drawn as flat blocks: walls, doors, windows and boxes (furniture, people).

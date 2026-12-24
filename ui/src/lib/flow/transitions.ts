@@ -5,7 +5,8 @@ import {
   MIN_TRANSITION_SECONDS,
 } from './constants';
 import { clipsOf, clipWith, isLastOfScene, joinOf, sceneOf } from './film';
-import { clamp, roundTenth, sumSeconds } from './math';
+import { clamp } from '../shared';
+import { roundTenth, sumSeconds } from './math';
 import { clipFilmSeconds } from './timing';
 import type { FilmData, Frame, JoinTo, Scene, Transition } from './types';
 

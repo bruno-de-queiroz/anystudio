@@ -1,4 +1,4 @@
-import type { Point } from '../rooms/geometry';
+import type { Point } from '../shared';
 
 /* Size of the map in its own drawing units. The big map is taller. */
 export const MAP_WIDTH = 204;

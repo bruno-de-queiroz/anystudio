@@ -1,4 +1,4 @@
-import type { Point, Size } from '../rooms/geometry';
+import type { Point, Size } from '../shared';
 import { fitPlanView, type PlanView } from './view';
 import { cameraSpot } from './camera';
 import { personSpot, type PlacedFrame } from './people';

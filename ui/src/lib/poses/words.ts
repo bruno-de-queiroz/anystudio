@@ -1,4 +1,5 @@
 /* A pose in words, and the arms of a pose in words. A picture model takes a bent grey arm for a thing when nobody says so */
+import { clamp } from '../shared';
 import type { JointName, Joints, Vec3 } from './types';
 import { JOINT } from './types';
 import { dot, len, midpoint, sub, unit } from './vectors';
@@ -66,7 +67,7 @@ export function armWords(J: Joints, on: (hand: JointName) => string): string {
   const arm = (a: number, b: number, c: number, s: number): string => {
     const u = unit(sub(J[b], J[a]));
     const w = unit(sub(J[c], J[b]));
-    const bent = (Math.acos(Math.max(-1, Math.min(1, dot(u, w)))) * 180) / Math.PI;
+    const bent = (Math.acos(clamp(dot(u, w), -1, 1)) * 180) / Math.PI;
     const d = unit(sub(J[c], J[a]));
     const out = dot(sub(J[c], hipCentre), left) * s;
     const hand = c === JOINT.rightHand ? 'rightHand' : 'leftHand';

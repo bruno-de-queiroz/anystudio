@@ -10,7 +10,8 @@ import {
   SNAP_TO_FLAT,
 } from './constants';
 import { cloneCurve, curveFn } from './curve';
-import { clamp, roundTenth } from './math';
+import { clamp } from '../shared';
+import { roundTenth } from './math';
 import type { Curve, Handle } from './types';
 
 /* the first and the last point stay at the ends of the scene. Only the points between can move along it */

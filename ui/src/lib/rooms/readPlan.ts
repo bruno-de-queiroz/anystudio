@@ -1,5 +1,5 @@
 import { DOOR, GLASS, STANDARD_WALL_M, WALL } from './constants';
-import type { Size } from './geometry';
+import type { Size } from '../shared';
 import { boxFilter, closeMask, openMask } from './morphology';
 import type { RoomPlan } from './types';
 

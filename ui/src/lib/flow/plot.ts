@@ -18,7 +18,8 @@ import {
   REMOVE_LOCK_MS,
 } from './constants';
 import { curveFn } from './curve';
-import { clamp, roundTenth, sumSeconds } from './math';
+import { clamp } from '../shared';
+import { roundTenth, sumSeconds } from './math';
 import type { Curve, Frame, Handle } from './types';
 
 /* a point of the plot: x along the scene, y as log2 of the speed */

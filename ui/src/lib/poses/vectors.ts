@@ -46,5 +46,3 @@ export const blend = (...parts: [Vec3, number][]): Vec3 =>
   parts.reduce<Vec3>((sum, [v, t]) => add(sum, v, t), [0, 0, 0]);
 
 export const copy = (a: Vec3): Vec3 => [a[0], a[1], a[2]];
-
-export const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));

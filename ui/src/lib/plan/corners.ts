@@ -1,4 +1,4 @@
-import type { Point } from '../rooms/geometry';
+import type { Point } from '../shared';
 import type { PlacedPlan } from './types';
 
 /* The four corners of a floor plan picture on the map, turned and moved as it is set. */

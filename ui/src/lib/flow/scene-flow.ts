@@ -2,7 +2,8 @@
 import { MAX_SCENE_SECONDS, MIN_FRAME_SECONDS } from './constants';
 import { isFlat } from './curve';
 import { clipsOf, sceneFrames } from './film';
-import { clamp, pluralize } from './math';
+import { clamp } from '../shared';
+import { pluralize } from './math';
 import { shareLength } from './share';
 import type { FilmData, Frame, FlowMode, Curve, Scene, SceneFlow } from './types';
 

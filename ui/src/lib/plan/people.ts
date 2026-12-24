@@ -1,4 +1,4 @@
-import type { Point } from '../rooms/geometry';
+import type { Point } from '../shared';
 import { LABEL_REACH_M, LABEL_ROW_M, PERSON_JOINTS, SAME_PERSON_M } from './constants';
 import type { Joints } from './types';
 

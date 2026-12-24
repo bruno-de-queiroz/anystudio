@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_GESTURE_PLAN, SAMPLE_GESTURES, SAMPLE_LAYOUTS, SAMPLE_LOOKUP } from '../../../scripts/sample-inputs.mjs';
-import type { Point } from '../rooms/geometry';
+import type { Point } from '../shared';
 import {
   DEFAULT_AREA_M,
   LABEL_OFFSET,

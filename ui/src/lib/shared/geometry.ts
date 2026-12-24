@@ -9,8 +9,3 @@ export interface Size {
 
 /** Full width of the film in millimetres. A lens of this many mm to the width gives a normal view. */
 export const FILM_WIDTH_MM = 36;
-
-/** Keep a value between low and high. */
-export function clamp(value: number, low: number, high: number): number {
-  return Math.max(low, Math.min(high, value));
-}

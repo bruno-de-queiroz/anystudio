@@ -1,4 +1,5 @@
 /* The new flow functions must give what the old app/flow.js gave. old-results.json is written by scripts/record-flow.mjs */
+import { clamp } from '../shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import * as flow from './index';
@@ -243,7 +244,7 @@ describe('pure helpers', () => {
   test('rounding and clamping keep the old values', () => {
     expect(flow.roundTenth(1.25)).toBe(1.3);
     expect(flow.roundMilli(0.0004)).toBe(0);
-    expect(flow.clamp(3, 0, 2)).toBe(2);
+    expect(clamp(3, 0, 2)).toBe(2);
     expect(flow.pluralize(1, 'frame')).toBe('1 frame');
     expect(flow.pluralize(0, 'frame')).toBe('0 frames');
   });

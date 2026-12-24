@@ -1,4 +1,5 @@
 /* A person in the place: where the joints are in the room, how big the body is, and how tall an asset is */
+import { clamp } from '../shared';
 import { poseOf } from './library';
 import { human } from './human';
 import { limbs, HEAD_LIMB_INDEXES, type Limb } from './limbs';
@@ -38,7 +39,7 @@ export function jointsOf(p: Figure): Joints {
 
 /* The head grows for a small person: 1 for a grown one, more for a child */
 export function headScale(height: number): number {
-  return 1 + Math.max(0, Math.min(CHILD_HEAD_MAX, (CHILD_HEAD_FROM - height) * CHILD_HEAD_PER_METRE));
+  return 1 + clamp((CHILD_HEAD_FROM - height) * CHILD_HEAD_PER_METRE, 0, CHILD_HEAD_MAX);
 }
 
 /* The body of a figure in the room. Radii grow with the height, and the head grows again for children */

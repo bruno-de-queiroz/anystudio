@@ -1,5 +1,5 @@
 import { FLAT_TOLERANCE, MAX_DOUBLINGS, SEGMENT_STEPS } from './constants';
-import { clamp } from './math';
+import { clamp } from '../shared';
 import type { Curve, Handle } from './types';
 
 /* how far the handles of a steady curve reach: a third of the scene */

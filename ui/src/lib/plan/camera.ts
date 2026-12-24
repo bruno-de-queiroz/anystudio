@@ -1,4 +1,4 @@
-import { FILM_WIDTH_MM, type Point } from '../rooms/geometry';
+import { FILM_WIDTH_MM, type Point } from '../shared';
 import { UNSET_TY_SHARE } from './constants';
 import type { CameraPose } from './types';
 

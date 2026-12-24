@@ -1,5 +1,4 @@
-import type { Point } from '../rooms/geometry';
-import { clamp } from '../rooms/geometry';
+import { clamp, type Point } from '../shared';
 import {
   ARROW_STEP_M,
   MIN_DRAG_SPAN_M,

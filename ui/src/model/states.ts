@@ -1,4 +1,5 @@
 /** Changing assets, their states, views and versions. Every function returns a new project. */
+import { move } from '../lib/shared';
 import { assetById, changeHolders, newId, type Holder, type Project } from './project';
 import type { Asset, AssetType, Id, State, Version, View } from './types';
 
@@ -30,14 +31,6 @@ function changeState(p: Project, assetId: Id, stateId: Id, change: (s: State) =>
 /** Drops keys that were set to undefined, so that "take away" leaves no trace. */
 const tidy = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
-
-/** Moves one item of a list to a new place. */
-function move<T>(list: T[], from: number, to: number): T[] {
-  const out = [...list];
-  const [item] = out.splice(from, 1);
-  out.splice(Math.max(0, Math.min(out.length, to)), 0, item!);
-  return out;
-}
 
 /* ---------- states ---------- */
 
