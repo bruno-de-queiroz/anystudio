@@ -994,6 +994,20 @@ def test_the_seed_of_an_asset_can_be_seen_and_changed(studio, comfy):
     assert page.input_value("[data-cseed]") != "77"
 
 
+def test_the_columns_scroll_and_the_windows_do_not(studio):
+    page = posing_page(studio)
+    page.set_viewport_size({"width": 1300, "height": 620})
+    rolls = "q => {const e = document.querySelector(q); e.scrollTop = 40; return e.scrollTop}"
+    page.evaluate("view('Mara')")
+    assert page.evaluate(rolls, "#dlg .asv>div+div") == 40 and page.evaluate(rolls, "#dlg") == 0
+    page.evaluate("view('Mara')")
+    assert page.evaluate("document.querySelector('#dlg .asv>div+div').scrollTop") == 40, "it stays where it was"
+    page.evaluate("newView('Mara')")
+    assert [page.evaluate(rolls, q) for q in ("#dlg", ".asv.edt", ".cols3>.fields")] == [0, 0, 40]
+    page.evaluate("charPage()")
+    assert [page.evaluate("q => document.querySelector(q).scrollTop", f".cols3>div:nth-child({n})") for n in (1, 2)] == [40, 0]
+
+
 def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
     data, files = placed()
     page, _ = studio.open(data, files)
@@ -1333,6 +1347,16 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     panel = knobs.bounding_box()
     assert big["x"] + big["width"] <= panel["x"] and panel["x"] + panel["width"] < frame["x"] + frame["width"] and frame["y"] < panel["y"] < frame["y"] + 20, "the controls float over the empty side"
     assert [knobs.locator(q).count() for q in (".lens", "[data-cnet]", "#posein", "[data-a=stageHome]")] == [1, 0, 1, 1]
+    page.evaluate("(p => Object.assign(p, {say: 'waves', j: jointsOf(p).map(q => [...q])}))(C.eye.stage.who['@me']); charPage()")
+    at = lambda q: knobs.locator(q).bounding_box()
+    keys = [at(f"[data-a={a}]") for a in ("lookBack", "lookSet", "stageHome")]
+    assert len({k["y"] for k in keys}) == 1 and max(k["width"] for k in keys) - min(k["width"] for k in keys) < 1, "three words in one row"
+    assert knobs.locator("[data-a=lookSet]").is_disabled() and not knobs.locator("[data-a=stageAim]").count()
+    rows = [at(q) for q in (".lens", "[data-a=lookBack]", ".trn>.row", "#posein", "[data-a=poseAgain]", "small")]
+    assert all(a["y"] + a["height"] <= b["y"] for a, b in zip(rows, rows[1:])), "from the lens down to the hint"
+    assert abs(rows[3]["width"] - rows[0]["width"]) < 1 and at(".pose .eq>button:first-child")["y"] == rows[4]["y"]
+    assert abs(rows[2]["x"] + rows[2]["width"] / 2 - rows[0]["x"] - rows[0]["width"] / 2) < 1
+    page.evaluate("(p => {delete p.say; delete p.j})(C.eye.stage.who['@me']); charPage()")
     b = canvas.bounding_box()
     pull(page, (b["x"] + 20, b["y"] + 60), (b["x"] + 80, b["y"] + 60))
     assert page.evaluate("[!!C.eye.look, C.eye.stage.sel]") == [True, "@me"]
