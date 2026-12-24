@@ -161,15 +161,42 @@ export function restoreVersion(p: Project, assetId: Id, stateId: Id, index: numb
   );
 }
 
-export function deleteVersion(p: Project, assetId: Id, stateId: Id, index: number): Project {
+/** The pictures that one view has had, at the place of their version. A picture that several versions share is there once. */
+export function versionPictures(s: State, view: number): { images: (string | undefined)[]; current: number } {
+  const shown = s.views[view];
+  if (!shown) return { images: [], current: -1 };
+  const all = (s.vers ?? []).map((v) => viewIn(v, shown, view)?.i);
+  const at = versionAt(s);
+  const current = at < 0 ? all.length : at;
+  all[current] = shown.i;
+  return { images: all.map((i, k) => (k === (i === shown.i ? current : all.lastIndexOf(i)) ? i : undefined)), current };
+}
+
+/** The version whose picture takes the place of a deleted one: the one before it, or else the one after it. */
+export function versionBeside(images: (string | undefined)[], index: number): number {
+  const before = Math.max(-1, ...images.flatMap((i, k) => (i && k < index ? [k] : [])));
+  return before >= 0 ? before : images.findIndex((i, k) => k > index && !!i);
+}
+
+/** Deletes one picture of one view. The other views keep all of theirs. */
+export function deleteVersion(p: Project, assetId: Id, stateId: Id, view: number, index: number): Project {
   const s = needState(p, assetId, stateId);
-  const v = s.vers?.[index];
-  if (!v || s.vers!.length < 2) throw new Error(`Version ${index} can't be deleted`);
-  const used = versionAt(s) === index;
-  const out = used ? restoreVersion(p, assetId, stateId, index ? index - 1 : 1) : p;
-  return changeState(out, assetId, stateId, (now) => {
-    const vers = now.vers!.filter((_, k) => k !== index);
-    return tidy({ ...now, vers: vers.length ? vers : undefined });
+  const { images } = versionPictures(s, view);
+  const to = versionBeside(images, index);
+  if (!images[index] || to < 0) throw new Error(`Version ${index} can't be deleted`);
+  const shown = s.views[view]!;
+  const other = to < s.vers!.length ? viewIn(s.vers![to]!, shown, view)! : shown;
+  const without = <T extends Pick<Version, 'views'>>(v: T): T => {
+    const old = viewIn(v, shown, view);
+    return old?.i === images[index] ? { ...v, views: v.views.map((x) => (x === old ? { ...structuredClone(other), id: x.id } : x)) } : v;
+  };
+  const next = s.vers!.map(without);
+  const vers = next.filter((v, k) => v === s.vers![k] || !next.some((x, j) => pictures(x) === pictures(v) && (x === s.vers![j] ? j !== k : j < k)));
+  return changeState(p, assetId, stateId, (now) => {
+    const out = { ...without(now), vers };
+    const same = shown.i === images[index] && vers.find((v) => pictures(v) === pictures(out));
+    if (!same) return out;
+    return tidy({ ...out, look: same.look && same.look !== needAsset(p, assetId).look ? same.look : undefined, wear: same.wear });
   });
 }
 

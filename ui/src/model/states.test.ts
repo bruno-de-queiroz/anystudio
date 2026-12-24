@@ -4,7 +4,7 @@ import { migrate } from './migrate';
 import type { Project } from './project';
 import {
   addAsset, addState, addView, deleteVersion, duplicateState, keepVersion, moveState, removeAsset,
-  removeState, removeView, renameAsset, restoreVersion, updateState, updateView, versionAt, viewIn,
+  removeState, removeView, renameAsset, restoreVersion, updateState, updateView, versionAt, versionPictures, viewIn,
 } from './states';
 import { oldFilm } from './sample';
 
@@ -70,11 +70,11 @@ describe('states', () => {
     p = restoreVersion(p, lamp.id, s, 0);
     expect(now().views[0]!.i).toBe('lamp/main.png');
     expect(now()).not.toHaveProperty('look');
-    p = deleteVersion(p, lamp.id, s, 0);
+    p = deleteVersion(p, lamp.id, s, 0, 0);
     expect(now().views[0]!.i).toBe('lamp/new.png');
     expect(now().look).toBe('Painted');
     expect(now().vers).toHaveLength(1);
-    expect(() => deleteVersion(p, lamp.id, s, 0)).toThrow();
+    expect(() => deleteVersion(p, lamp.id, s, 0, 0)).toThrow();
   });
 
   test('versions: a new picture of any view is a version of its own, an added view is not', () => {
@@ -91,9 +91,28 @@ describe('states', () => {
     expect(versionAt(now())).toBe(-1);
     p = keepVersion(p, lamp.id, s);
     expect(now().vers!.slice(-2).map((v) => viewIn(v, now().views.at(-1)!, now().views.length - 1)?.i)).toEqual(['lamp/close-1.png', 'lamp/close-2.png']);
-    p = deleteVersion(p, lamp.id, s, count);
+    p = deleteVersion(p, lamp.id, s, now().views.length - 1, count);
     expect(now().vers).toHaveLength(count);
     expect(now().views.at(-1)!.i).toBe('lamp/close-1.png');
+  });
+
+  test('versions: deleting one of a view leaves those of the other views', () => {
+    let p = base();
+    const lamp = asset(p, 'Lamp');
+    const s = lamp.states[0]!.id;
+    const [main, side] = lamp.states[0]!.views.map((v) => v.id) as [string, string];
+    const of = (view: number) => versionPictures(asset(p, 'Lamp').states[0]!, view).images.filter(Boolean);
+    const at = (view: number, i: string) => versionPictures(asset(p, 'Lamp').states[0]!, view).images.indexOf(i);
+    for (const [view, i] of [[main, 'm2'], [side, 's2'], [main, 'm3']] as const)
+      p = keepVersion(updateView(keepVersion(p, lamp.id, s), lamp.id, s, view, { i }), lamp.id, s);
+    expect([of(0), of(1)]).toEqual([['lamp/main.png', 'm2', 'm3'], ['lamp/side.png', 's2']]);
+    p = deleteVersion(p, lamp.id, s, 0, at(0, 'lamp/main.png'));
+    expect([of(0), of(1)]).toEqual([['m2', 'm3'], ['lamp/side.png', 's2']]);
+    p = deleteVersion(p, lamp.id, s, 0, at(0, 'm3'));
+    expect([of(0), of(1)]).toEqual([['m2'], ['lamp/side.png', 's2']]);
+    expect(asset(p, 'Lamp').states[0]!.views.map((v) => v.i)).toEqual(['m2', 's2']);
+    p = deleteVersion(p, lamp.id, s, 1, at(1, 'lamp/side.png'));
+    expect([of(0), of(1)]).toEqual([['m2'], ['s2']]);
   });
 
   test('assets: add, rename, remove', () => {

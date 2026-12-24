@@ -144,22 +144,39 @@ describe('asset page', () => {
       return updateView(kept, 'mara', 'home', 'v2', { i: 'mara/face-2.png' });
     }));
     const shown = () => [...document.querySelectorAll<HTMLImageElement>('[data-versions] img')].map((i) => i.src.replace(/.*mara/, 'mara').replace('%2F', '/'));
-    expect(shown()).toHaveLength(3);
+    expect(shown()).toHaveLength(2);
     await click('[data-strip] [aria-label="Show view 2"]');
     expect(shown().map((x) => x.match(/face(-2)?/)?.[0])).toEqual(['face', 'face-2']);
     await click('[data-versions] [aria-label="Use version 2"]');
     expect(asset('mara').states[0]!.views[1]!.i).toBe('mara/face.png');
     expect($('[data-strip] [aria-label="Show view 2"]').getAttribute('aria-pressed')).toBe('true');
+    await click('[data-versions] [aria-label="Delete version 2"]');
+    await click('[data-dialog=delete-version] [data-answer=yes]');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect($('[data-versions]')).toBeNull();
+    expect(calls.join()).toContain('remove mara/face.png');
+    await click('[data-strip] [aria-label="Show view 1"]');
+    expect(shown()).toHaveLength(2);
   });
 
   it('uses a version and deletes one for good', async () => {
     await page();
     await click('[data-versions] [aria-label="Use version 1"]');
     expect(asset('mara').states[0]!.views[0]!.i).toBe('mara/old.png');
+    await click('[data-versions] [aria-label="Use version 2"]');
+    await click('[data-versions] [aria-label="Delete version 1"]');
+    await click('[data-dialog=delete-version] [data-answer=yes]');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(calls.join()).toContain('remove mara/old.png');
+  });
+
+  it('deletes the picture in use and leaves the other views, with the file that one of them is made from', async () => {
+    await page();
     await click('[data-versions] [aria-label="Delete version 2"]');
     await click('[data-dialog=delete-version] [data-answer=yes]');
     await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
-    expect(calls.join()).toContain('remove mara/sheet.png');
+    expect(asset('mara').states[0]!.views.map((v) => v.i)).toEqual(['mara/old.png', 'mara/face.png']);
+    expect(calls.join()).not.toContain('remove');
   });
 
   it('asks before it deletes the asset, then takes it out of the frames and its files away', async () => {
