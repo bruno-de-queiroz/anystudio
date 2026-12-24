@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Button, IconButton, Input } from '../atoms';
+import { LOOK_AROUND } from './CameraPanel';
 import { POSE_LIBRARY, poseOf } from '../../lib/poses';
 
 const POSES: string[] = Object.values(POSE_LIBRARY).map((p) => p.name);
@@ -17,11 +18,10 @@ export interface PoseControlsProps {
   waiting?: boolean;
   onPose?: (words: string, again?: boolean) => void;
   onTurn: (degrees: number) => void;
-  hint: string;
   children?: ReactNode;
 }
 
-export function PoseControls({ figure, label, busy, waiting, onPose, onTurn, hint, children }: PoseControlsProps) {
+export function PoseControls({ figure, label, busy, waiting, onPose, onTurn, children }: PoseControlsProps) {
   return (
     <div className="tw:grid tw:gap-10" data-stg="">
       {onPose && <PoseForm key={`${label}:${figure.say ?? figure.ps ?? ''}:${!!figure.j}`} figure={figure} label={label} busy={busy || waiting} onPose={onPose} />}
@@ -31,7 +31,7 @@ export function PoseControls({ figure, label, busy, waiting, onPose, onTurn, hin
         <IconButton icon="redo" label="Turn right" disabled={busy} onClick={() => onTurn(45)} data-a="stageTurn" data-t="45" />
         {children}
       </div>
-      <small className="tw:text-xs tw:text-dim">{hint}</small>
+      <small className="tw:text-xs tw:text-dim">{onPose ? 'Describe any pose in your own words, or drag the yellow points: the one on the face turns the head. Drag the body to move the person.' : LOOK_AROUND}</small>
     </div>
   );
 }

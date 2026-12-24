@@ -118,6 +118,43 @@ def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
     until(page, lambda: comfy.made("picture"), "no sheet")
 
 
+def test_picture_and_camera_share_one_place_under_a_floating_toolbar(studio, pack, comfy):
+    page, id = studio.open_next(*placed(), "#/frame/1", width=1600, height=950)
+
+    def box(selector):
+        return {k: round(v) for k, v in page.locator(selector).last.bounding_box().items()}
+
+    def both():
+        page.get_by_role("tab", name="Picture").last.click()
+        picture = box("[data-stage-size]")
+        page.get_by_role("tab", name="Camera").last.click()
+        page.locator("[data-grip]").last.wait_for()
+        assert box("[data-stage-size]") == picture
+
+    both()
+    page.click("[data-a=maxi]")
+    both()
+    at = box("[data-grip]")
+    page.mouse.move(at["x"] + 60, at["y"] + 15)
+    page.mouse.down()
+    page.mouse.move(at["x"] - 140, at["y"] + 95, steps=4)
+    page.mouse.up()
+    assert box("[data-grip]") == {**at, "x": at["x"] - 200, "y": at["y"] + 80}
+    page.click("[data-a=panelMin]")
+    assert page.locator("[data-net]").count() == 0
+    page.reload()
+    page.get_by_role("tab", name="Camera").last.click()
+    page.click("[data-a=panelMin]")
+    page.locator("[data-net]").wait_for()
+    page.set_viewport_size({"width": 504, "height": 1200})
+    both()
+    page.set_viewport_size({"width": 1600, "height": 950})
+    mara = next(a["id"] for a in stored(pack, id)["assets"] if a["n"] == "Mara")
+    page.evaluate(f"location.hash = '#/asset/{mara}'")
+    page.locator("[data-a=editA]").first.click()
+    both()
+
+
 def test_only_drawings_on_the_current_picture_reach_the_clip(studio, pack, comfy):
     data, files = placed()
     mark = lambda note: {"id": note, "c": "red", "s": [[[.2, .5], [.7, .4]]], "note": note}

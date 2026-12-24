@@ -25,3 +25,4 @@ export * from './UploadButton';
 export * from './VersionStrip';
 export * from './ZoomImage';
 export * from './NoteField';
+export * from './StageSize';

@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, type CameraStageProps } from '../../../components';
+import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, type CameraPanelProps, type CameraStageProps } from '../../../components';
 import { studioHome, studioScene, ME, type Camera, type StageFigure } from '../../../lib/stage';
 import type { Id, Layout } from '../../../model';
 import { saysJob, useFileSrc, useFilm, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
 import { roomOf, sceneOf } from '../../../stage/scene';
 import { message } from '../changes';
+import { EDITOR_STAGE, STUDIO_RATIO } from './stage-size';
 
 export interface Pose {
   cam: Camera;
@@ -14,8 +15,6 @@ export interface Pose {
 }
 
 const UNDO_STEPS = 100;
-const STUDIO_RATIO = 1.75;
-const LAYERS = { texture: true, controlNet: false };
 
 interface Props {
   asset: Id | undefined;
@@ -47,6 +46,7 @@ function Person({ layout, height, view, pose, onPose, busy }: Props) {
   const store = useFilmStore();
   const { fail } = useOverlayActions();
   const blocked = busy || !!job;
+  const [net, setNet] = useState(false);
 
   const change = (next: AssetPose) => {
     const was = latest.current.who;
@@ -69,6 +69,7 @@ function Person({ layout, height, view, pose, onPose, busy }: Props) {
       ratio={STUDIO_RATIO}
       home={home}
       camera={shown.cam}
+      controlNet={{ on: net, onChange: setNet }}
       onLens={(lens) => onPose({ ...shown, cam: { ...shown.cam, lens } })}
       busy={blocked}
       job={job}
@@ -80,11 +81,10 @@ function Person({ layout, height, view, pose, onPose, busy }: Props) {
           busy={blocked}
           onPose={(words, again) => void describe(words, again).catch((e: unknown) => fail(message(e)))}
           onTurn={(degrees) => change({ ...shown, who: { ...shown.who, t: ((shown.who.t ?? 0) + degrees + 360) % 360, hand: 1 } })}
-          hint="Describe any pose in your own words, or drag the yellow points: the one on the face turns the head. Drag the view to look around, scroll to move closer."
         />
       }
     >
-      {(ref, onLook) => <AssetStage ref={ref} onLook={onLook} onUndo={undo} value={value} onChange={change} layout={layout} height={height} view={view} busy={blocked} />}
+      {(ref, onLook) => <AssetStage ref={ref} controlNet={net} onLook={onLook} onUndo={undo} value={value} onChange={change} layout={layout} height={height} view={view} busy={blocked} />}
     </Framed>
   );
 }
@@ -100,6 +100,8 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   const src = useFileSrc();
   const [resources] = useState(stageResources);
   const asked = useRef(false);
+  const [texture, setTexture] = useState(true);
+  const layers = useMemo(() => ({ texture, controlNet: false }), [texture]);
 
   useEffect(() => {
     if (room || !img || asked.current || jobs.list().some((j) => j.kind === 'place' && j.img === img)) return;
@@ -118,15 +120,15 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
   const move = (cam: Camera) => onPose({ cam, i: room.i });
   return (
-    <Framed home={room.cam as Camera} camera={scene.camera} onLens={(lens) => move({ ...scene.camera, lens })} busy={busy}>
+    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} onLens={(lens) => move({ ...scene.camera, lens })} busy={busy}>
       {(ref, onLook) => (
-        <StageView ref={ref} onLook={onLook} onCamera={move} scene={scene} layers={LAYERS} selected="" busy={busy} resources={resources} className="tw:w-full" />
+        <StageView ref={ref} onLook={onLook} onCamera={move} scene={scene} layers={layers} selected="" busy={busy} resources={resources} className="tw:w-full" />
       )}
     </Framed>
   );
 }
 
-interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'> {
+interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'controlNet'> {
   home: Camera;
   camera: Camera;
   onLens: (mm: number) => void;
@@ -135,18 +137,20 @@ interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ra
   children: (ref: Ref<StageHandle>, onLook: (look: Camera | null) => void) => ReactNode;
 }
 
-function Framed({ home, camera, onLens, busy, job, children, ...stage }: FramedProps) {
+function Framed({ home, camera, onLens, busy, job, texture, controlNet, children, ...stage }: FramedProps) {
   const ref = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
   return (
     <CameraStage
       {...stage}
-      maxHeight="46vh"
+      most={EDITOR_STAGE}
       busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
       panel={{
         lens: camera.lens,
         onLens,
         busy,
+        texture,
+        controlNet,
         looking,
         onBack: () => ref.current?.lookBack(),
         onPut: () => ref.current?.putCamera(),

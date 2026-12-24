@@ -91,10 +91,10 @@ export function drawPoseView(canvas: HTMLCanvasElement, scene: StageScene, res: 
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
   const place = scene.place;
-  if (!place) return;
+  if (!place && !scene.studio) return;
   if (!alone) {
     const p = newCanvas(W, H);
-    const picture = res.picture(place.url);
+    const picture = place && res.picture(place.url);
     if (!texture || !picture || !atHome(scene, picture)) drawStage(p, { ...scene, who: {} }, res, { texture });
     else cover(context2d(p), picture, W, H);
     g.globalAlpha = 0.45;
@@ -105,6 +105,7 @@ export function drawPoseView(canvas: HTMLCanvasElement, scene: StageScene, res: 
 }
 
 export function drawPoseOver(canvas: HTMLCanvasElement, scene: StageScene, res: Resources, texture: boolean): void {
+  if (!scene.place && !scene.studio) return;
   const v = newCanvas(1, 1);
   drawPoseView(v, scene, res, texture);
   context2d(canvas).drawImage(v, 0, 0, canvas.width, canvas.height);

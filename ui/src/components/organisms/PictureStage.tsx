@@ -15,19 +15,20 @@ export interface PictureStageProps extends DataProps {
   children?: ReactNode;
   note?: string;
   corner?: ReactNode;
+  cornerAt?: 'left' | 'right';
   flyout?: Flyout;
   busy?: ReactNode;
   className?: string;
 }
 
-export function PictureStage({ image, alt = '', children, note, corner, flyout, busy, className, ...rest }: PictureStageProps) {
+export function PictureStage({ image, alt = '', children, note, corner, cornerAt = 'right', flyout, busy, className, ...rest }: PictureStageProps) {
   return (
     <div className={cx('tw:mx-auto tw:block', className ?? 'tw:w-full')} {...rest}>
       <span className="tw:relative tw:block tw:aspect-(--ar,1.75) tw:overflow-hidden tw:rounded-md tw:bg-picture tw:[&>canvas]:absolute tw:[&>canvas]:inset-0 tw:[&>canvas]:size-full">
         {image ? <img className="tw:absolute tw:inset-0 tw:size-full tw:object-cover" src={image} alt={alt} /> : null}
         {children}
         {note ? <span className={cx('tw:absolute tw:bottom-8 tw:rounded-sm tw:bg-shade-strong tw:px-8 tw:py-2 tw:text-xs', flyout ? 'tw:left-50' : 'tw:left-10')}>{note}</span> : null}
-        {corner ? <span className="tw:absolute tw:top-8 tw:right-8 tw:z-1 tw:flex tw:gap-6">{corner}</span> : null}
+        {corner ? <span className={cx('tw:absolute tw:top-8 tw:z-1 tw:flex tw:gap-6', cornerAt === 'left' ? 'tw:left-8' : 'tw:right-8')}>{corner}</span> : null}
         {flyout && (
           <span className="tw:absolute tw:bottom-8 tw:left-8 tw:z-2">
             <Popover

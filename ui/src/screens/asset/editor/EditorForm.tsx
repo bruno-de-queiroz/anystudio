@@ -18,6 +18,7 @@ import { EditorStage } from './EditorStage';
 import { PlanRoom } from './PlanRoom';
 import { RefPicker } from './RefPicker';
 import { References } from './References';
+import { STUDIO_RATIO } from './stage-size';
 import { Studio } from './Studio';
 import { ViewFields } from './ViewFields';
 
@@ -149,6 +150,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
                 alt={view ? `${asset!.n}, ${name}` : 'The main reference'}
                 empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
                 busy={busy && <Making says={says} />}
+                ratio={made === 'Background' ? undefined : STUDIO_RATIO}
                 beside={plan && <PlanRoom key={plan.i} src={files.src(plan.i)!} kept={room} format={format} busy={busy} />}
                 onCamera={(open) => (inStudio.current = open && made === 'Character')}
                 camera={

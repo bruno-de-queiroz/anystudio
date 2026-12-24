@@ -5,7 +5,7 @@ import type { IconName } from './icons';
 import type { PressableProps } from './pressable';
 
 export interface ButtonProps extends PressableProps {
-  variant?: Exclude<ButtonVariant, 'icon' | 'over'>;
+  variant?: Exclude<ButtonVariant, 'icon'>;
   icon?: IconName;
   small?: boolean;
 }

@@ -1,4 +1,4 @@
-import { Button, NumberField, PoseControls } from '../../components';
+import { Button, LOOK_AROUND, NumberField, PoseControls } from '../../components';
 import { tallOf } from '../../lib/poses';
 import { useAsset, useFilmActions, useResolved } from '../../state';
 import { useEditFrame, useF, type Standing } from './data';
@@ -25,9 +25,7 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
 
   if (!person || !asset)
     return (
-      <small className="tw:text-xs tw:text-dim">
-        Click a person to pose them. Drag the view to look around, hold Shift to slide, scroll to move closer. The camera stays where it is.
-      </small>
+      <small className="tw:text-xs tw:text-dim">Click a person to pose them. {LOOK_AROUND}</small>
     );
   return (
     <PoseControls
@@ -38,11 +36,6 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
       waiting={!commands}
       onPose={character ? (words, again) => commands?.pose(sel, words, again) : undefined}
       onTurn={(degrees) => stand({ t: (person.t + degrees + 360) % 360, hand: 1 })}
-      hint={
-        character
-          ? 'Describe any pose in your own words, or drag the yellow points: the one on the face turns the head. Drag the body to move the person.'
-          : 'Click a person to pose them. Drag the view to look around, hold Shift to slide, scroll to move closer. The camera stays where it is.'
-      }
     >
         <NumberField
           inline

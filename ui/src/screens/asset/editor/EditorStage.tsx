@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Tabs, ZoomImage } from '../../../components';
+import { StageSize, Tabs, ZoomImage } from '../../../components';
+import { EDITOR_STAGE } from './stage-size';
 
 const VIEWS = [
   { id: 'picture', label: 'Picture', icon: 'image' as const },
@@ -12,35 +13,45 @@ interface Props {
   empty: string;
   busy?: ReactNode;
   camera?: ReactNode;
+  ratio?: number;
   onCamera: (open: boolean) => void;
   beside?: ReactNode;
 }
 
-export function EditorStage({ src, alt, empty, busy, camera, onCamera, beside }: Props) {
+export function EditorStage({ src, alt, empty, busy, camera, ratio, onCamera, beside }: Props) {
   const [view, setView] = useState('picture');
-  const zoom = <ZoomImage className="tw:h-[46vh]" src={src} alt={alt} empty={empty} busy={busy} />;
-  const picture = beside ? (
-    <div className="tw:grid tw:grid-cols-2 tw:gap-28 tw:max-[900px]:grid-cols-1">
-      <div className="tw:min-w-0">{zoom}</div>
-      <div className="tw:-m-4 tw:max-h-[calc(46vh+62px)] tw:min-w-0 tw:overflow-auto tw:p-4 tw:pr-14">{beside}</div>
-    </div>
-  ) : (
-    zoom
-  );
-  if (!camera) return picture;
+  const shown =
+    camera && view === 'camera' ? (
+      <>
+        {camera}
+        {busy}
+      </>
+    ) : (
+      <StageSize most={EDITOR_STAGE} ratio={ratio}>
+        <ZoomImage className="tw:h-full tw:min-h-0!" src={src} alt={alt} empty={empty} busy={busy} />
+      </StageSize>
+    );
   return (
     <div>
-      <Tabs label="View" look="plain" tabs={VIEWS} value={view} onChange={(id) => {
-          setView(id);
-          onCamera(id === 'camera');
-        }} />
-      {view === 'picture' ? (
-        picture
+      {camera && (
+        <Tabs
+          label="View"
+          look="plain"
+          tabs={VIEWS}
+          value={view}
+          onChange={(id) => {
+            setView(id);
+            onCamera(id === 'camera');
+          }}
+        />
+      )}
+      {beside ? (
+        <div className="tw:grid tw:grid-cols-2 tw:gap-28 tw:max-[900px]:grid-cols-1">
+          <div className="tw:min-w-0">{shown}</div>
+          <div className="tw:-m-4 tw:max-h-[calc(46vh+62px)] tw:min-w-0 tw:overflow-auto tw:p-4 tw:pr-14">{beside}</div>
+        </div>
       ) : (
-        <>
-          {camera}
-          {busy}
-        </>
+        shown
       )}
     </div>
   );

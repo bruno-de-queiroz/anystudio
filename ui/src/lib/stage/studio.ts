@@ -1,5 +1,4 @@
 import { headOf, jointsOf, lensOf, placeFigure, turnHead, JOINT } from '../poses';
-import { viewSize } from './camera';
 import { context2d, layer } from './canvas';
 import { bodyOf, drawBody } from './figures';
 import { drawLines, lineWidthOf, skeletonIn } from './pictures';
@@ -101,7 +100,7 @@ export function dollsOf(scene: StageScene, mode: TurnMode, res: Resources, W: nu
   return { rows, dolls };
 }
 
-function drawDolls(g: CanvasRenderingContext2D, dolls: Doll[], res: Resources, W: number, H: number, bodies: boolean): void {
+function drawDolls(g: CanvasRenderingContext2D, dolls: Doll[], res: Resources, W: number, H: number, lines: boolean): void {
   const t = lineWidthOf(W, H);
   for (const { own, spot, k, dx, dy, box } of dolls) {
     g.save();
@@ -109,20 +108,20 @@ function drawDolls(g: CanvasRenderingContext2D, dolls: Doll[], res: Resources, W
     g.rect(...box);
     g.clip();
     g.transform(k, 0, 0, k, dx, dy);
-    if (bodies) drawBody(g, lensOf(own.camera, W, H), bodyOf(spot.p, 0), W, H);
-    drawLines(g, skeletonIn(own, res, [spot], W, H), t / k);
+    if (!lines) drawBody(g, lensOf(own.camera, W, H), bodyOf(spot.p, 0), W, H);
+    else drawLines(g, skeletonIn(own, res, [spot], W, H), t / k);
     g.restore();
   }
 }
 
-export function drawTurntable(canvas: HTMLCanvasElement, scene: StageScene, mode: TurnMode, res: Resources): void {
+export function drawTurntable(canvas: HTMLCanvasElement, scene: StageScene, mode: TurnMode, res: Resources, lines: boolean): void {
   const g = context2d(canvas);
   const W = canvas.width;
   const H = canvas.height;
   const got = dollsOf(scene, mode, res, W, H);
-  g.fillStyle = '#d9d9d9';
+  g.fillStyle = lines ? '#000' : '#d9d9d9';
   g.fillRect(0, 0, W, H);
-  if (got) drawDolls(g, got.dolls, res, W, H, true);
+  if (got) drawDolls(g, got.dolls, res, W, H, lines);
 }
 
 export function studioPose(scene: StageScene, mode: TurnMode, res: Resources, W: number, H: number): { canvas: HTMLCanvasElement; rows: number } {
@@ -131,12 +130,6 @@ export function studioPose(scene: StageScene, mode: TurnMode, res: Resources, W:
   const [canvas, g] = layer(W, H);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  drawDolls(g, got.dolls, res, W, H, false);
+  drawDolls(g, got.dolls, res, W, H, true);
   return { canvas, rows: got.rows };
-}
-
-export function drawStudioLines(canvas: HTMLCanvasElement, scene: StageScene, res: Resources): void {
-  const size = viewSize(scene, canvas.width);
-  const spots = spotsOf(scene, res, size.width, size.height).filter((q) => q.w);
-  drawLines(context2d(canvas), skeletonIn(scene, res, spots, size.width, size.height), 3);
 }

@@ -4,6 +4,7 @@ import { createStore, saysJob, shallow, useFilm, useFilmActions, useFrameJob, us
 import { useEditFrame, useF } from './data';
 import { FigureControls } from './FigureControls';
 import { StageSlotProvider, type StageCommands, type StageReport, type StageSlot } from './stage-slot';
+import { FRAME_STAGE } from './stage-size';
 
 const NOTHING: StageReport = { looking: false, staged: false, ownPlace: false, canUndo: false };
 
@@ -46,6 +47,7 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
 
   return (
     <CameraStage
+      most={FRAME_STAGE}
       busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
       corner={
         (canUndo || again) && (

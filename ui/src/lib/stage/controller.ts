@@ -6,7 +6,7 @@ import { turnFigure } from './placing';
 import { isUndoKey } from './pointer';
 import { releaseResources, retainResources, type Resources } from './resources';
 import { StageState, type StageEvents } from './state';
-import { drawStudioLines, drawTurntable, type TurnMode } from './studio';
+import { drawTurntable, type TurnMode } from './studio';
 import type { Camera, Layers, StageScene } from './types';
 
 export interface StageProps {
@@ -64,10 +64,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     const { texture, controlNet } = props.layers;
     try {
       drawStage(canvas, view, res, { texture, marks: { selected: state.selected } });
-      if (controlNet && !view.studio && view.place) drawPoseOver(canvas, view, res, texture);
-      if (view.studio) drawStudioLines(canvas, view, res);
+      if (controlNet) drawPoseOver(canvas, view, res, texture);
       if (state.look) drawCameraOutline(canvas, state.scene.camera, state.look);
-      if (props.turntable) drawTurntable(props.turntable.canvas, state.scene, props.turntable.mode, res);
+      if (props.turntable) drawTurntable(props.turntable.canvas, state.scene, props.turntable.mode, res, controlNet);
     } catch (error) {
       events.onError?.(error as Error);
     }

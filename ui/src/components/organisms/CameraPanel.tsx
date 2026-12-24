@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Button, type DataProps } from '../atoms';
 import { CheckField, FloatingPanel, Segmented } from '../molecules';
 
+export const LOOK_AROUND = 'Drag the view to look around, hold Shift to slide, scroll to move closer. The camera stays where it is.';
 export const LENSES = [24, 35, 50, 85];
 
 export interface CameraPanelProps extends DataProps {
@@ -58,9 +59,7 @@ export function CameraPanel(p: CameraPanelProps) {
           Reset
         </Button>
       </div>
-      {children ?? (
-        <small className="tw:text-xs tw:text-dim">Drag the view to look around, hold Shift to slide, scroll to move closer. The camera stays where it is.</small>
-      )}
+      {children ?? <small className="tw:text-xs tw:text-dim">{LOOK_AROUND}</small>}
     </FloatingPanel>
   );
 }
