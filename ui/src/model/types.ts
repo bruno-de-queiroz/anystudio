@@ -1,6 +1,6 @@
 /** The data of a film, format 2. See docs/STRUCTURE.md for the rules. */
 export type Id = string;
-export type AssetType = 'Character' | 'Background' | 'Prop' | 'Style' | 'Light' | 'Sound' | 'Other';
+export type AssetType = 'Character' | 'Background' | 'Prop' | 'Style' | 'Light' | 'Sound' | 'Map' | 'Other';
 export type Level = 'film' | 'scene' | 'frame';
 
 /** How a picture was made: enough to make it again. */
