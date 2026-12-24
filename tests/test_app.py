@@ -1325,9 +1325,11 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     page.click("[data-a=eyeTab][data-t='']")
     picture = page.locator(".edt .zs").bounding_box()
     page.click("[data-a=eyeTab][data-t=cam]")
-    assert all(abs(frame[k] - picture[k]) < 2 for k in ("x", "y", "height")), "both tabs have the same frame"
-    pose = page.locator(".vb.eye>.stg").bounding_box()
-    assert pose["x"] > frame["x"] + frame["width"] and abs(pose["y"] - frame["y"]) < 2 and abs(big["height"] - frame["height"]) < 2, "the pose is beside a camera of full height"
+    assert all(abs(frame[k] - picture[k]) < 2 for k in frame), "both tabs have the same frame"
+    knobs = page.locator(".vb.eye>.knobs")
+    panel = knobs.bounding_box()
+    assert big["x"] + big["width"] <= panel["x"] and panel["x"] + panel["width"] < frame["x"] + frame["width"] and frame["y"] < panel["y"] < frame["y"] + 20, "the controls float over the empty side"
+    assert [knobs.locator(q).count() for q in (".lens", "[data-cnet]", "#posein", "[data-a=stageHome]")] == [1, 1, 1, 1]
     b = canvas.bounding_box()
     pull(page, (b["x"] + 20, b["y"] + 60), (b["x"] + 80, b["y"] + 60))
     assert page.evaluate("[!!C.eye.look, C.eye.stage.sel]") == [True, "@me"]
