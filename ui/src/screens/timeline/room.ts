@@ -1,4 +1,4 @@
-import type { Camera } from '../../lib/poses';
+import { DEFAULT_FIGURE_JOINTS, type Camera } from '../../lib/poses';
 import type { Project } from '../../model';
 import { resolvedAt } from '../../state';
 import type { FrameData } from '../frame/data';
@@ -8,12 +8,7 @@ export interface RoomFigure {
   k?: number;
 }
 
-const PLAIN: RoomFigure = {
-  j: [
-    [0.02, 1.37, 0.27], [0.02, 1.17, 0.12], [-0.22, 1.05, 0.1], [-0.27, 0.62, 0.2], [-0.2, 0.1, 0.32], [0.22, 1.05, 0.1], [0.52, 0.97, 0.05],
-    [0.41, 1.3, 0.24], [-0.12, 0.48, -0.1], [-0.33, 0.12, 0.22], [-0.3, 0.1, -0.35], [0.12, 0.48, -0.1], [0.4, 0.6, 0.36], [0.4, 0.1, 0.3],
-  ],
-};
+const PLAIN: RoomFigure = { j: DEFAULT_FIGURE_JOINTS };
 const NEW_CAM: Camera = { yaw: 30, pitch: 12, dist: 5.2, lens: 35 };
 
 function figuresOf(p: Project, frame: FrameData): RoomFigure[] {

@@ -114,20 +114,11 @@ export function addFrame(p: Project, sc: number, at: number, from?: Frame): { pr
   return { project: { ...p, frames, nextId: id + 1 }, id };
 }
 
-export function removeFrame(p: Project, id: number): Project {
-  return p.frames.some((f) => f.id === id) ? { ...p, frames: p.frames.filter((f) => f.id !== id) } : p;
-}
-
 export function addScene(p: Project, at: number): { project: Project; id: number } {
   const id = p.nextId;
   const scenes = [...p.scenes];
   scenes.splice(at, 0, { id, links: [] } as Scene);
   return { project: { ...p, scenes, nextId: id + 1 }, id };
-}
-
-export function removeScene(p: Project, id: number): Project {
-  if (p.scenes.length < 2) return p;
-  return { ...p, scenes: p.scenes.filter((s) => s.id !== id), frames: p.frames.filter((f) => f.sc !== id) };
 }
 
 export function editFlow(

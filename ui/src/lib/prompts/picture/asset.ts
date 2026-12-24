@@ -1,28 +1,8 @@
+import { MADE } from '../../../model/assetTypes';
 import { dot, isMain, sizeSay, takes, tallOf, wearing } from '../shared';
 import type { MakeInput } from './types';
 
-export const PROP_VIEWS: [string, string][] = [
-  ['From the side', 'Seen exactly from its side, turned by 90 degrees'],
-  ['From the back', 'Seen from behind, turned by 180 degrees, so that the side that was hidden is seen'],
-  ['From above', 'Seen straight from above, looking down on it'],
-];
-
-export const VIEWS: Record<'Character' | 'Prop' | 'Background', [string, string, ('face' | 'body')?][]> = {
-  Prop: PROP_VIEWS,
-  Character: [
-    ['The face', 'A close portrait of the face, looking at the camera'],
-    ['The back', 'The whole body seen from behind'],
-    ['The side', 'The whole body seen from the side'],
-    ['Sitting', 'Sitting on a plain stool, the whole body is seen'],
-    ['Face close-ups', 'Eight portraits of the face, from all sides', 'face'],
-    ['All angles', 'Six views of the whole body, turning step by step', 'body'],
-  ],
-  Background: [
-    ['The other way', 'Seen from the opposite end of the place, looking back'],
-    ['From above', 'Seen from high up in a corner, looking down'],
-    ['A detail', 'A close look at one corner of the place'],
-  ],
-};
+export const VIEWS = { Character: MADE.Character.views, Prop: MADE.Prop.views, Background: MADE.Background.views };
 
 export const sheetSay = (kind: 'face' | 'body'): string | undefined => VIEWS.Character.find((v) => v[2] === kind)?.[1];
 

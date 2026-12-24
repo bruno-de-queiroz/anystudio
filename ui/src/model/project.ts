@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { filmSchema, frameSchema, holderSchema, projectSchema, sceneSchema } from './schema';
-import type { Asset, Id, Level } from './types';
+import type { Asset, Id, Level, State } from './types';
 
 export type Holder = z.infer<typeof holderSchema>;
 export type Film = z.infer<typeof filmSchema>;
@@ -11,6 +11,13 @@ export type Project = z.infer<typeof projectSchema>;
 export type Place = { level: 'film' } | { level: 'scene' | 'frame'; id: number };
 
 export const assetById = (p: Project, id: Id): Asset | undefined => p.assets.find((a) => a.id === id);
+
+export function stateById(p: Project, assetId: Id, stateId?: Id): { asset: Asset; state: State } {
+  const asset = assetById(p, assetId);
+  const state = asset?.states.find((s) => s.id === (stateId ?? asset.states[0]!.id));
+  if (!asset || !state) throw new Error(`No state ${stateId} of asset ${assetId}`);
+  return { asset, state };
+}
 
 export function chain(p: Project, at: Place): [Level, Holder][] {
   const film: [Level, Holder] = ['film', p.film];

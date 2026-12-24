@@ -1,17 +1,10 @@
-import { assetById, type Project } from '../../../model/project';
+import { stateById, type Project } from '../../../model/project';
 import type { Asset, State, View } from '../../../model/types';
 import { VIEWS } from './asset';
 import { viewOf } from './from-model';
 import type { MakeInput, MakePicture } from './types';
 
 type AssetKind = MakeInput['t'];
-
-function find(p: Project, assetId: string, stateId?: string): { asset: Asset; state: State } {
-  const asset = assetById(p, assetId);
-  const state = asset?.states.find((s) => s.id === (stateId ?? asset.states[0]!.id));
-  if (!asset || !state) throw new Error(`No state ${stateId} of asset ${assetId}`);
-  return { asset, state };
-}
 
 function madeWith(t: AssetKind, view: View, mp: number): Pick<MakeInput, 'pm' | 'mp'> {
   const made = view.made;
@@ -21,15 +14,11 @@ function madeWith(t: AssetKind, view: View, mp: number): Pick<MakeInput, 'pm' | 
 
 const canRemake = (t: AssetKind, v: View): boolean => !!(v.made || v.say || VIEWS[t].some(([n]) => n === v.n));
 
-export function remakeForms(p: Project, assetId: string, stateId?: string): { main: MakeInput; views: { id: string; form: MakeInput }[] } {
-  const { asset, state } = find(p, assetId, stateId);
+export function factsOf(asset: Asset, state: State) {
   const t = asset.t as AssetKind;
-  const [first, ...others] = state.views;
-  if (!first) throw new Error(`${asset.n} has no picture`);
   const tall = state.tall ?? asset.tall;
   const wide = state.wide ?? asset.wide;
-  const wear = t === 'Prop' ? '' : (state.wear ?? '').trim();
-  const base = {
+  return {
     t,
     n: asset.n,
     cm: tall ? Math.round(tall * 100) : 0,
@@ -37,7 +26,17 @@ export function remakeForms(p: Project, assetId: string, stateId?: string): { ma
     kg: (state.kg ?? asset.kg) || 0,
     look: state.look || asset.look || '',
     how: asset.how || '',
-    wear,
+    wear: t === 'Prop' ? '' : (state.wear ?? '').trim(),
+  };
+}
+
+export function remakeForms(p: Project, assetId: string, stateId?: string): { main: MakeInput; views: { id: string; form: MakeInput }[] } {
+  const { asset, state } = stateById(p, assetId, stateId);
+  const t = asset.t as AssetKind;
+  const [first, ...others] = state.views;
+  if (!first) throw new Error(`${asset.n} has no picture`);
+  const base = {
+    ...factsOf(asset, state),
     remake: true,
   };
   const picturesOf = (v: View): MakePicture[] => (v.made?.pics as MakePicture[] | undefined) ?? [{ i: first.i, use: '' }];
@@ -82,7 +81,7 @@ function photoOf(state: State): string {
 }
 
 export function startPictures(p: Project, assetId: string, multi: MakeInput['multi'], stateId?: string): MakePicture[] {
-  const { asset, state } = find(p, assetId, stateId);
+  const { asset, state } = stateById(p, assetId, stateId);
   const main = state.views[0]?.i ?? '';
   const photo = asset.t === 'Character' && multi === 'face' && photoOf(state);
   return photo ? [{ i: photo, use: '' }, { i: main, use: 'the clothes' }] : [{ i: main, use: '' }];

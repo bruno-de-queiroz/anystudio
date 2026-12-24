@@ -1,6 +1,6 @@
 import { MB_BYTES, MEGABYTE_DECIMALS_BELOW } from './constants';
 import { clipsOf } from './film';
-import type { FilmData, Frame, Joins, Scene } from './types';
+import type { FilmData, Frame } from './types';
 
 export interface StoredFile {
   file: string;
@@ -34,26 +34,6 @@ export const totalMegabytes = (files: readonly StoredFile[]): number =>
 
 export const megabyteText = (mb: number): string =>
   mb < MEGABYTE_DECIMALS_BELOW ? mb.toFixed(1) : String(Math.round(mb));
-
-export function filmWithoutScene(film: FilmData, sceneId: number): FilmData {
-  const joins: Joins = { ...film.joins };
-  film.frames.forEach((f, i) => {
-    if (f.sc === sceneId || film.frames[i + 1]?.sc === sceneId) delete joins[f.id];
-  });
-  return {
-    ...film,
-    frames: film.frames.filter((f) => f.sc !== sceneId),
-    scenes: film.scenes.filter((s) => s.id !== sceneId),
-    joins,
-  };
-}
-
-export function planHeirId(remaining: readonly Scene[], gone: Scene, hasPlan: (s: Scene) => boolean): number | undefined {
-  if (!gone.plan) return undefined;
-  const set = gone.d?.art?.set;
-  const heir = remaining.find((s) => !s.plan && set && s.d?.art?.set === set);
-  return heir && !hasPlan(heir) ? heir.id : undefined;
-}
 
 export function rendersWithout(renders: Record<string, string>, files: readonly string[]): Record<string, string> {
   return Object.fromEntries(Object.entries(renders).filter(([, file]) => !files.includes(file)));

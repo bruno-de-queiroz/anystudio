@@ -123,7 +123,7 @@ export function createFilm(backend: Backend) {
       });
       return id;
     },
-    removeFrame: (id: number) => change('Delete frame', (p) => edits.removeFrame(p, id)),
+    removeFrame: (id: number) => change('Delete frame', (p) => model.removeFrame(p, id)),
     addScene(at: number): number {
       let id = 0;
       change('Add scene', (p) => {
@@ -133,7 +133,7 @@ export function createFilm(backend: Backend) {
       });
       return id;
     },
-    removeScene: (id: number) => change('Delete scene', (p) => edits.removeScene(p, id)),
+    removeScene: (id: number) => change('Delete scene', (p) => model.removeScene(p, id)),
     editFlow: (scene: number, curves: { pace?: Curve; speed?: Curve }, lengths?: number[], o?: ChangeOptions) =>
       change('Edit flow', (p) => edits.editFlow(p, scene, curves, lengths), o),
 

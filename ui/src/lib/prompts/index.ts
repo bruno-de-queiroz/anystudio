@@ -2,7 +2,7 @@ import type { ViewDraft } from '../../make';
 import { clipPrompts } from '../../make/clips';
 import type { Film, Prompts } from '../../make/tools';
 import type { GenerateValues } from '../../components/organisms';
-import type { Id, Project } from '../../model';
+import { frameById, type Id, type Project } from '../../model';
 import { assetFilm, draftsOf, facesFor, fileOfView, formOf, freshPics } from './asset-form';
 import type { Draw } from './drawn';
 import { assetRequest, frameAsk, frameInput, frameRequest, pictureSignature, type FrameInput, type Model, type PictureRequest } from './picture';
@@ -12,7 +12,7 @@ import { pictureSettings } from './settings';
 export * from './drawn';
 export * from './settings';
 
-const frameOf = (p: Project, id: number) => p.frames.find((f) => f.id === id)!;
+const frameOf = (p: Project, id: number) => frameById(p, id)!;
 
 const inputOf = (p: Project, frame: number, knobs: GenerateValues): FrameInput => ({
   ...frameInput(p, frame),

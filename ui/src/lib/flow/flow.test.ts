@@ -325,12 +325,7 @@ describe('helpers moved out of the handlers and the drawing', () => {
     expect(flow.megabyteText(9.96)).toBe('10.0');
     expect(flow.megabyteText(12.4)).toBe('12');
     expect(flow.totalMegabytes([{ file: 'a', size: 2000000 }])).toBe(2);
-    expect(flow.planHeirId([{ id: 2, d: { art: { set: 'hall' } } }], film.scenes[0], () => false)).toBe(2);
-    expect(flow.planHeirId([{ id: 2, d: { art: { set: 'hall' } } }], film.scenes[0], () => true)).toBeUndefined();
     expect(flow.rendersWithout({ a: 'x.mp4', b: 'y.mp4' }, ['x.mp4'])).toEqual({ b: 'y.mp4' });
-    const without = flow.filmWithoutScene({ ...film, joins: { 2: { text: 'Cut', len: 1 } } }, 2);
-    expect(without.frames.map((f) => f.id)).toEqual([1, 2]);
-    expect(without.joins).toEqual({});
     const files = flow.sceneClipFiles(
       { ...film, rendered: (c) => (c[0].id === 1 ? 'clips/clip-1.mp4' : c[0].id === 3 ? 'clips/clip-3.mp4' : undefined) },
       film.frames.filter((f) => f.sc === 1),

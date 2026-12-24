@@ -1,45 +1,25 @@
 import type { ViewDraft } from '../../make';
 import type { GenerateValues } from '../../components/organisms';
-import { assetById, type Id, type Project } from '../../model';
+import { assetById, CATEGORY, slug, stateById, type AssetType, type Id, type Project } from '../../model';
 import { newSeed } from '../../model/seed';
-import { assetMegapixels, assetModel, remakeForms, viewOf, type AssetFilm, type MakeInput, type ModelInfo } from './picture';
-
-const FOLDERS: Record<string, string> = { Character: 'Characters', Background: 'Backgrounds', Prop: 'Props', Style: 'Styles', Light: 'Light', Sound: 'Sounds', Map: 'Maps', Other: 'Other' };
-
-const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled';
+import { assetMegapixels, assetModel, factsOf, remakeForms, viewOf, type AssetFilm, type MakeInput, type ModelInfo } from './picture';
 
 const SHEETS: Record<GenerateValues['layout'], 'body' | 'face' | ''> = { single: '', grid: 'face', turntable: 'body' };
 
-function find(p: Project, assetId: Id, stateId: Id) {
-  const asset = assetById(p, assetId);
-  const state = asset?.states.find((s) => s.id === stateId);
-  if (!asset || !state) throw new Error(`No state ${stateId} of asset ${assetId}`);
-  return { asset, state };
-}
-
 export function isMainDraft(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): boolean {
-  const main = find(p, assetId, stateId).state.views[0];
+  const main = stateById(p, assetId, stateId).state.views[0];
   return !main || draft.id === main.id;
 }
 
 export function formOf(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): MakeInput {
-  const { asset, state } = find(p, assetId, stateId);
+  const { asset, state } = stateById(p, assetId, stateId);
   const t = asset.t as MakeInput['t'];
   const main = isMainDraft(p, assetId, stateId, draft);
-  const tall = state.tall ?? asset.tall;
-  const wide = state.wide ?? asset.wide;
   const { knobs } = draft;
   const added = main && t === 'Character' ? SHEETS[knobs.layout] : '';
   const multi = draft.multi ?? (draft.id ? undefined : added);
   return {
-    t,
-    n: asset.n,
-    cm: tall ? Math.round(tall * 100) : 0,
-    w: wide ? Math.round(wide * 1000) / 10 : 0,
-    kg: (state.kg ?? asset.kg) || 0,
-    look: state.look || asset.look || '',
-    how: asset.how || '',
-    wear: t === 'Prop' ? '' : (state.wear ?? '').trim(),
+    ...factsOf(asset, state),
     say: draft.say || '',
     vn: draft.n,
     pics: draft.pics.map((x) => ({ ...x })),
@@ -69,7 +49,7 @@ export function assetFilm(p: Project, models?: ModelInfo[]): AssetFilm {
 export function fileOfView(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): { dir: string; name: string } {
   const asset = assetById(p, assetId)!;
   const { cat, dir } = asset as { cat?: string; dir?: string };
-  const folder = `${slug(FOLDERS[cat || asset.t] ?? asset.t)}/${slug(dir || asset.n)}`;
+  const folder = `${slug(CATEGORY[(cat || asset.t) as AssetType] ?? asset.t)}/${slug(dir || asset.n)}`;
   if (!isMainDraft(p, assetId, stateId, draft)) {
     const label = draft.n.trim() || draft.say?.trim().slice(0, 40) || 'View';
     return { dir: folder, name: `${slug(asset.n)}-${slug(label)}` };
@@ -78,14 +58,14 @@ export function fileOfView(p: Project, assetId: Id, stateId: Id, draft: ViewDraf
 }
 
 export function facesFor(p: Project, assetId: Id, stateId: Id, form: MakeInput, knobs: GenerateValues) {
-  const { state } = find(p, assetId, stateId);
+  const { state } = stateById(p, assetId, stateId);
   const image = state.views.find((v) => v.multi === 'face')?.i || state.views[0]?.i;
   if (!knobs.faces || form.t !== 'Character' || !form.view || !image) return [];
   return [{ name: form.n, what: 'person', image }];
 }
 
 export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
-  const { state } = find(p, assetId, stateId);
+  const { state } = stateById(p, assetId, stateId);
   if (!state.views.length) return [];
   const { main, views } = remakeForms(p, assetId, stateId);
   const old = state.views[0]!.i;
@@ -113,7 +93,7 @@ export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
 }
 
 export function freshPics(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): ViewDraft['pics'] {
-  const { state } = find(p, assetId, stateId);
+  const { state } = stateById(p, assetId, stateId);
   const now = state.views[0]?.i;
   const before = state.vers?.at(-1)?.views[0]?.i;
   if (!now || isMainDraft(p, assetId, stateId, draft)) return draft.pics;

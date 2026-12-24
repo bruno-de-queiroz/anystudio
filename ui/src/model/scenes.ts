@@ -1,3 +1,4 @@
+import { removeFrames } from './frames';
 import { assetById, type Holder, type Project } from './project';
 import type { Id } from './types';
 
@@ -12,8 +13,7 @@ export function removeScene(p: Project, id: number): Project {
   const set = backgroundOf(p, gone);
   const heir = gone.plan && set ? rest.find((s) => !s.plan && backgroundOf(p, s) === set) : undefined;
   return {
-    ...p,
+    ...removeFrames(p, new Set(p.frames.filter((f) => f.sc === id).map((f) => f.id))),
     scenes: heir ? rest.map((s) => (s === heir ? { ...s, plan: gone.plan } : s)) : rest,
-    frames: p.frames.filter((f) => f.sc !== id),
   };
 }

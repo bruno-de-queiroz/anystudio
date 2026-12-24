@@ -1,5 +1,5 @@
 import type { collect, MadeFilm, upload } from '../api';
-import type { Frame, Id, Project } from '../model';
+import { frameById, type Frame, type Id, type Project } from '../model';
 import type { HistoryEntry } from './backend';
 import type { FilmActions } from './film';
 import type { Job } from './job';
@@ -52,8 +52,6 @@ export interface FinishDeps {
   stage: StageTools;
   look: (frame: number) => void;
 }
-
-const frameOf = (p: Project, id: unknown): Frame | undefined => p.frames.find((f) => f.id === id);
 
 function editFrame(p: Project, id: unknown, edit: (f: Frame) => Partial<Frame>): Project {
   const frames = p.frames.map((f) => (f.id === id ? patch(f, edit(f)) : f));
@@ -112,7 +110,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
 
   function scene(job: Job, entry: HistoryEntry, context: FinishContext) {
     const answer = said(entry, 'found');
-    const frame = frameOf(context.project(), job.f);
+    const frame = frameById(context.project(), job.f);
     if (!frame || !answer) return undefined;
     const read = JSON.parse(answer) as ReadScene;
     if (job.auto) {
@@ -136,7 +134,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     if (job.kind === 'pic') {
       const { sig, seed, fmt, gk } = job as Job & PictureJob;
       film.addPicture(id, { file, sig, seed, fmt, gk });
-      if (!frameOf(project(), id)) return;
+      if (!frameById(project(), id)) return;
       if (job.keep) film.result((p) => editFrame(p, id, (f) => ({ seen: file, at: { img: file, cam: f.cam && { ...(f.cam as object) } } })));
       else stage.readScene(id, context);
     } else if (job.kind === 'room') {
@@ -151,7 +149,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         film: { ...p.film, renders: { ...(p.film.renders as object | undefined), [job.key!]: file } },
       }));
     } else if (job.kind === 'last') {
-      const next = (p: Project) => frameOf(p, id)?.next as { raw: string; L?: object[] } | undefined;
+      const next = (p: Project) => frameById(p, id)?.next as { raw: string; L?: object[] } | undefined;
       if (next(project())?.raw !== job.raw) return;
       film.result((p) =>
         editFrame(p, id, () => {
