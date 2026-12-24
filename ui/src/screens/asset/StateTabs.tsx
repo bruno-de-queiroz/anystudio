@@ -62,9 +62,7 @@ export const StateTabs = memo(({ asset, state, onChoose }: { asset: Id; state: I
         onOpenChange={setAdding}
         className="tw:flex tw:flex-col tw:gap-6"
         trigger={
-          <Button variant="bare" icon="plus" data-a="addState">
-            Add state
-          </Button>
+          <IconButton icon="plus" label="Add state" data-a="addState" />
         }
       >
         <Button onClick={() => add(false)} data-a="addEmpty">

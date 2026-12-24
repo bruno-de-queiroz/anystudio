@@ -151,6 +151,9 @@ def test_picture_and_camera_share_one_place_under_a_floating_toolbar(studio, pac
     page.set_viewport_size({"width": 1600, "height": 950})
     mara = next(a["id"] for a in stored(pack, id)["assets"] if a["n"] == "Mara")
     page.evaluate(f"location.hash = '#/asset/{mara}'")
+    fit, picture = box("[data-z=fit]"), box("[data-place=asset] [role=group][aria-label*=Scroll]")
+    assert abs(picture["y"] + picture["height"] - fit["y"] - fit["height"] - 8) < 3, "the zoom buttons lie in the corner of the picture"
+    assert page.locator("[data-as=how]").count() == 0
     page.locator("[data-a=editA]").first.click()
     both()
 

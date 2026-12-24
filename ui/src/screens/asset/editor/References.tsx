@@ -33,8 +33,10 @@ export const References = memo(({ pics, onChange, onAdd, adding, placeholder, di
         {pics.map((p, k) => (
           <AssetTile
             key={p.i}
-            asset={{ id: p.i, name: k ? `Picture ${k + 1}` : 'Main', image: files.src(p.i) }}
+            asset={{ id: p.i, name: '', image: files.src(p.i) }}
+            mark={k ? undefined : 'Main'}
             title={k ? 'Make this the main picture' : 'The main picture'}
+            props={{ 'aria-label': k ? `Make picture ${k + 1} the main one` : 'Main picture' }}
             disabled={disabled}
             onPick={() => k && onChange([p, ...pics.filter((x) => x !== p)])}
             corner={{ icon: 'x', label: `Take out picture ${k + 1}`, tip: 'Take out', onClick: () => onChange(pics.filter((x) => x !== p)) }}
@@ -66,9 +68,7 @@ export const References = memo(({ pics, onChange, onAdd, adding, placeholder, di
           </AssetTile>
         ))}
         {pics.length < MAX_REFERENCES && (
-          <AddTile label="Add reference" onClick={onAdd} aria-expanded={adding} disabled={disabled} data-a="refC">
-            Add reference
-          </AddTile>
+          <AddTile label="Add reference" onClick={onAdd} aria-expanded={adding} disabled={disabled} data-a="refC" />
         )}
       </AssetGrid>
     </div>

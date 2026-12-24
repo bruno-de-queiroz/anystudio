@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { Button, Fact, PictureStrip, UploadButton, ZoomImage } from '../../components';
+import { AddTile, Button, Fact, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
 import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
@@ -53,7 +53,7 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
   const name = view ? viewName(asset, found, shown) : '';
 
   return (
-    <div className="tw:flex tw:min-h-full tw:flex-col tw:gap-12" data-views={state}>
+    <div className="tw:flex tw:flex-[1_0_auto]! tw:flex-col tw:gap-12" data-views={state}>
       {view && made && (
         <section className="tw:flex tw:items-start tw:gap-18 tw:rounded-lg tw:bg-bg tw:px-14 tw:pt-12 tw:pb-14">
           <div className="tw:grid tw:min-w-0 tw:flex-1 tw:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] tw:gap-13">
@@ -85,9 +85,7 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
           remove={(n) => (n ? { icon: 'x', label: `Take out view ${n + 1}`, run: () => takeOut(n) } : undefined)}
         >
           {!full && made && (
-            <Button icon="plus" className="tw:h-76 tw:w-132 tw:justify-center tw:border-dashed!" disabled={!!busy} onClick={() => onEdit()} data-a="vNew">
-              {found.views.length ? 'Add a view' : MADE[made].go}
-            </Button>
+            <AddTile label={found.views.length ? 'Add a view' : MADE[made].go} className="tw:h-76 tw:w-132" disabled={!!busy} onClick={() => onEdit()} data-a="vNew" />
           )}
           {!full && <UploadButton look="tile" label="Upload" onFiles={(f) => void upload(f)} data-vadd="" />}
         </PictureStrip>

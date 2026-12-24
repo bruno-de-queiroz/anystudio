@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, type DragEvent } from 'react';
-import { Button, cx } from '../../components';
+import { AddTile, Button, cx } from '../../components';
 import { sumSeconds } from '../../lib/flow';
 import { useGo } from '../../routes';
 import type { Frame, RoleId } from '../../model';
@@ -91,14 +91,7 @@ export const SceneBlock = memo(function SceneBlock({ id, role }: { id: number; r
             <Gap id={f} onInsert={insertAfter} />
           </Fragment>
         ))}
-        <Button
-          className="tw:mt-26 tw:h-(--ch,126px) tw:w-(--cw,224px) tw:flex-none tw:border-dashed! tw:text-dim!"
-          onClick={() => insert(endOfScene(store.get().project, id))}
-          data-a="add"
-          data-sc={id}
-        >
-          Add frame
-        </Button>
+        <AddTile label="Add frame" className="tw:mt-26 tw:h-(--ch,126px) tw:w-(--cw,224px)" onClick={() => insert(endOfScene(store.get().project, id))} data-a="add" data-sc={id} />
       </div>
     </section>
   );

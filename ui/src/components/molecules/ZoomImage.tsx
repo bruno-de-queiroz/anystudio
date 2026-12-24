@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Button, cx, IconButton, type DataProps } from '../atoms';
 
 export interface ZoomImageProps extends DataProps {
@@ -14,8 +14,16 @@ const MOST = 8;
 export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomImageProps) {
   const box = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
-  const [ratio, setRatio] = useState<number>();
+  const bar = useRef<HTMLDivElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
+  const seat = () => {
+    const { naturalWidth: iw = 0, naturalHeight: ih = 0 } = img.current ?? {};
+    if (!box.current || !bar.current || !iw || !ih) return;
+    const { clientWidth: w, clientHeight: h } = box.current;
+    const k = Math.min(w / iw, h / ih);
+    bar.current.style.right = `${(w - iw * k) / 2 + 8}px`;
+    bar.current.style.bottom = `${(h - ih * k) / 2 + 8}px`;
+  };
   const paint = () => {
     const { s, x, y } = view.current;
     if (img.current) img.current.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
@@ -43,6 +51,14 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
     return () => el.removeEventListener('wheel', wheel);
   }, [src]);
 
+  useEffect(() => {
+    seat();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(seat);
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, [src, !busy]);
+
   const drag = (e: PointerEvent) => {
     if (e.buttons !== 1 || view.current.s === 1) return;
     view.current.x += e.movementX;
@@ -56,7 +72,7 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
   };
 
   return (
-    <div className={cx('tw:relative tw:min-h-180 tw:[container-type:size]', className ?? 'tw:flex-1')} {...rest}>
+    <div className={cx('tw:relative tw:min-h-180', className ?? 'tw:flex-1')} {...rest}>
       <div
         ref={box}
         className="tw:absolute tw:inset-0 tw:grid tw:touch-none tw:place-items-center tw:overflow-hidden tw:rounded-md tw:bg-picture"
@@ -75,7 +91,7 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
             src={src}
             alt={alt}
             draggable={false}
-            onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || undefined)}
+            onLoad={seat}
           />
         ) : (
           <span className="tw:p-20 tw:text-center tw:text-dim">{empty}</span>
@@ -83,10 +99,10 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
         {busy}
       </div>
       {src && !busy && (
-        <div className="tw:pointer-events-none tw:absolute tw:inset-0 tw:m-auto tw:flex tw:items-end tw:justify-end tw:gap-6 tw:p-8" style={ratio ? { width: `min(100cqw, 100cqh * ${ratio})`, height: `min(100cqh, 100cqw / ${ratio})` } : undefined}>
-          <IconButton icon="minus" look="over" className="tw:pointer-events-auto" label="Zoom out" onClick={() => zoom(0.8)} data-z="out" />
-          <IconButton icon="plus" look="over" className="tw:pointer-events-auto" label="Zoom in" onClick={() => zoom(1.25)} data-z="in" />
-          <Button variant="over" className="tw:pointer-events-auto tw:text-sm tw:leading-[18px]!" title="Show the whole picture" onClick={fit} data-z="fit">
+        <div ref={bar} className="tw:absolute tw:right-8 tw:bottom-8 tw:flex tw:gap-6">
+          <IconButton icon="minus" look="over" label="Zoom out" onClick={() => zoom(0.8)} data-z="out" />
+          <IconButton icon="plus" look="over" label="Zoom in" onClick={() => zoom(1.25)} data-z="in" />
+          <Button variant="over" className="tw:text-sm tw:leading-[18px]!" title="Show the whole picture" onClick={fit} data-z="fit">
             Fit
           </Button>
         </div>

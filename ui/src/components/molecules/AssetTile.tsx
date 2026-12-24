@@ -15,6 +15,7 @@ export interface TileInfo {
 export interface AssetTileProps extends DataProps {
   asset: TileInfo;
   on?: boolean;
+  mark?: string;
   disabled?: boolean;
   title?: string;
   onPick?: () => void;
@@ -25,7 +26,7 @@ export interface AssetTileProps extends DataProps {
   className?: string;
 }
 
-export function AssetTile({ asset, on, disabled, title, onPick, corner, note, props, children, className, ...rest }: AssetTileProps) {
+export function AssetTile({ asset, on, mark = on ? 'In' : undefined, disabled, title, onPick, corner, note, props, children, className, ...rest }: AssetTileProps) {
   const line = 'tw:block tw:overflow-hidden tw:text-xs tw:text-ellipsis tw:whitespace-nowrap tw:in-data-[slot=section]:leading-[1.3] tw:in-data-[slot=section]:wrap-break-word tw:in-data-[slot=section]:whitespace-normal';
   return (
     <div className={cx('tw:group tw:relative tw:min-w-0', className)} {...rest}>
@@ -38,9 +39,9 @@ export function AssetTile({ asset, on, disabled, title, onPick, corner, note, pr
         onClick={onPick}
         {...props}
       >
-        {on && <Badge className="tw:absolute tw:top-9 tw:left-9">In</Badge>}
+        {mark && <Badge className="tw:absolute tw:top-9 tw:left-9">{mark}</Badge>}
         <Thumb image={asset.image} sheet={asset.sheet} sound={asset.sound} className={cx(on && 'tw:outline-2 tw:outline-offset-1 tw:outline-acc', asset.warning && WARNED)} />
-        <small className={cx(line, 'tw:mt-3')}>{asset.name}</small>
+        {asset.name && <small className={cx(line, 'tw:mt-3')}>{asset.name}</small>}
         {asset.notes?.map((n) => (
           <small key={n} className={cx(line, 'tw:mt-3 tw:text-dim')}>
             {n}

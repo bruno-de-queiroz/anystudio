@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { memo, useState } from 'react';
-import { SectionHeader, Switch, TextAreaField, TextField } from '../../components';
+import { Switch, TextAreaField, TextField } from '../../components';
 import { DIMENSIONS, MADE, madeType, updateState, type Asset, type Id, type State } from '../../model';
 import { useAsset, useFilm, useFilmActions } from '../../state';
 import { message, remember } from './changes';
@@ -8,6 +8,7 @@ import { SaveRow } from './SaveRow';
 import { sizeForm, SizeFields, sizeOf } from './sizes';
 import { keepAll, useRegenerate, type Work } from './useRegenerate';
 
+const ROW = 'tw:grid tw:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] tw:gap-x-18 tw:gap-y-10';
 const ownOf = (s: State) => !!(s.look || s.tall || s.wide || s.kg);
 const formOf = (s: State) => ({ n: s.n, wear: s.wear ?? '', note: (s.note as string | undefined) ?? '', own: ownOf(s), look: s.look ?? '', size: sizeForm(s) });
 
@@ -59,18 +60,20 @@ function Form({ asset, state, busy, work }: { asset: Asset; state: State; busy: 
 
   return (
     <form
-      className="tw:grid tw:gap-13"
+      className="tw:grid tw:gap-10"
       data-fields="state"
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <form.Field name="n">{(f) => <TextField label="State name" maxLength={40} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="n" />}</form.Field>
-      {wearLabel && (
-        <form.Field name="wear">{(f) => <TextAreaField label={wearLabel} maxLength={160} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="wear" />}</form.Field>
-      )}
-      <form.Field name="note">{(f) => <TextAreaField label="Note" maxLength={200} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="note" />}</form.Field>
+      <div className={ROW}>
+        <form.Field name="n">{(f) => <TextField label="State name" maxLength={40} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="n" />}</form.Field>
+        {wearLabel && (
+          <form.Field name="wear">{(f) => <TextAreaField label={wearLabel} maxLength={160} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="wear" />}</form.Field>
+        )}
+        <form.Field name="note">{(f) => <TextAreaField label="Note" maxLength={200} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="note" />}</form.Field>
+      </div>
       {(made || DIMENSIONS[asset.t]) && (
         <form.Field name="own">
           {(own) => (
@@ -80,14 +83,14 @@ function Form({ asset, state, busy, work }: { asset: Asset; state: State; busy: 
                 <span>Own look and size</span>
               </div>
               {own.state.value && (
-                <>
+                <div className={ROW}>
                   <form.Field name="size">{(f) => <SizeFields type={asset.t} value={f.state.value} hints={sizeForm(asset)} onChange={f.handleChange} disabled={busy} />}</form.Field>
                   {made && (
                     <form.Field name="look">
                       {(f) => <TextAreaField label="Look in this state" maxLength={200} placeholder={asset.look || MADE[made].description} value={f.state.value} onChange={f.handleChange} disabled={busy} data-ss="look" />}
                     </form.Field>
                   )}
-                </>
+                </div>
               )}
             </>
           )}
@@ -116,10 +119,5 @@ export const StateFields = memo(({ id, state, busy, work }: Props) => {
   const asset = useAsset(id)!;
   const found = asset.states.find((s) => s.id === state)!;
   const key = useFilm((s) => JSON.stringify([state, formOf(s.project.assets.find((a) => a.id === id)!.states.find((x) => x.id === state)!)]));
-  return (
-    <section className="tw:mt-18 tw:border-t tw:border-line tw:pt-14">
-      <SectionHeader title={`In the state ${found.n}`} />
-      <Form key={key} asset={asset} state={found} busy={busy} work={work} />
-    </section>
-  );
+  return <Form key={key} asset={asset} state={found} busy={busy} work={work} />;
 });

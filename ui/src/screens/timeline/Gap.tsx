@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Button, cx, Icon } from '../../components';
+import { Button, cx, Icon, IconButton } from '../../components';
 import { filmEffectAfter } from '../../lib/flow';
 import { useFilm } from '../../state';
 import { filmOf, gapLabel, nextFrame } from './flow';
@@ -40,14 +40,13 @@ export const Gap = memo(function Gap({ id, onInsert }: { id: number; onInsert: (
         </i>
         <span className={cx('tw:line-clamp-2 tw:text-xs tw:leading-[1.3]', joined ? 'tw:text-ink' : 'tw:text-dim')}>{words}</span>
       </Button>
-      <Button
-        variant="bare"
-        className="tw:absolute tw:-bottom-27 tw:left-1/2 tw:-translate-x-1/2 tw:px-6! tw:py-5! tw:text-xs tw:whitespace-nowrap tw:opacity-0 tw:group-hover/gap:opacity-100 tw:focus:opacity-100"
+      <IconButton
+        icon="plus"
+        label="Add frame"
+        className="tw:absolute tw:-bottom-27 tw:left-1/2 tw:-translate-x-1/2 tw:p-5! tw:opacity-0 tw:group-hover/gap:opacity-100 tw:focus:opacity-100"
         onClick={() => onInsert(id)}
         data-a="add"
-      >
-        Add frame
-      </Button>
+      />
     </div>
   );
 });

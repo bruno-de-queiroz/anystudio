@@ -73,11 +73,13 @@ function Form({ asset, busy, work }: Omit<Props, 'id'> & { asset: Kept }) {
           {(f) => <TextAreaField label="Description" maxLength={200} placeholder={MADE[made].description} value={f.state.value} onChange={f.handleChange} disabled={busy} data-as="look" />}
         </form.Field>
       )}
-      <form.Field name="how">
-        {(f) => (
-          <TextAreaField label="How to use it" note="For every frame. A frame can have its own instead." maxLength={200} placeholder="For example: only the jacket, or: always closed" value={f.state.value} onChange={f.handleChange} disabled={busy} data-as="how" />
-        )}
-      </form.Field>
+      {(asset.t !== 'Character' || asset.how) && (
+        <form.Field name="how">
+          {(f) => (
+            <TextAreaField label="How to use it" note="For every frame. A frame can have its own instead." maxLength={200} placeholder="For example: only the jacket, or: always closed" value={f.state.value} onChange={f.handleChange} disabled={busy} data-as="how" />
+          )}
+        </form.Field>
+      )}
       <form.Subscribe selector={(s) => s.values}>
         {(v) => (
           <SaveRow

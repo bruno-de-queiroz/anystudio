@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { Button, ConfirmDialog, TransitionDialog } from '../../components';
+import { AddTile, ConfirmDialog, TransitionDialog } from '../../components';
 import { useGo } from '../../routes';
 import { shallow, useFilm, useFilmActions, useFilmStore, useOverlayActions, useSelection } from '../../state';
 import { FilmBlock } from './FilmBlock';
@@ -45,14 +45,7 @@ export function TimelineScreen() {
           <SceneBlock key={id} id={id} role={role} />
         ))}
         <div className="tw:-mx-14 tw:border-t tw:border-line tw:px-14 tw:pt-16 tw:pb-14">
-          <Button
-            icon="plus"
-            className="tw:w-full tw:justify-center tw:border-dashed! tw:p-14! tw:text-dim!"
-            onClick={() => go.scene(film.addScene(store.get().project.scenes.length))}
-            data-a="addscene"
-          >
-            Add scene
-          </Button>
+          <AddTile label="Add scene" className="tw:h-48 tw:w-full" onClick={() => go.scene(film.addScene(store.get().project.scenes.length))} data-a="addscene" />
         </div>
       </div>
       {asking?.kind === 'frame' && (
