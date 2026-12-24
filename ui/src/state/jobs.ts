@@ -7,7 +7,7 @@ import { createStore } from './store';
 
 const POLL = 1000;
 
-export type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
+export type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface JobsOptions {
   backend: Backend;
@@ -101,6 +101,8 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     if (prompts.length) await backend.cancel(prompts);
   };
 
+  const storedOf = (id: Id): Job[] => JSON.parse(storage?.getItem(keyOf(id)) || '[]');
+
   const actions = {
     /** `graph` builds what is queued; the job shows as waiting meanwhile. */
     async start(spec: Partial<Job> & Pick<Job, 'kind'>, graph: () => unknown): Promise<unknown> {
@@ -134,6 +136,12 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       keep();
       await cancel(all);
     },
+    /** Stops what a film still has in the queue, whether it is open or not. */
+    async stopFilm(id: Id) {
+      if (id === film) return actions.stopAll();
+      await cancel(storedOf(id));
+      storage?.removeItem(keyOf(id));
+    },
   };
 
   return {
@@ -145,7 +153,7 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       if (id === film) return;
       film = id;
       era++;
-      const stored: Job[] = id === null ? [] : JSON.parse(storage?.getItem(keyOf(id)) || '[]');
+      const stored = id === null ? [] : storedOf(id);
       store.set({ jobs: stored.filter((j) => j.id).map((j) => ({ ...j, uid: j.uid ?? newUid() })) });
       for (const j of list()) follow(j.uid, j.id!).catch(failed);
     },

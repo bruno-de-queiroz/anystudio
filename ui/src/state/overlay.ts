@@ -14,6 +14,8 @@ export interface Toast {
   text: string;
   bad?: boolean;
   undo?: () => void;
+  /** Another button, when there is no undo. */
+  action?: { label: string; run: () => void };
 }
 
 export function createOverlay() {

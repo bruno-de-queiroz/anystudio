@@ -14,3 +14,5 @@ export * from './SelectionProvider';
 export * from './OverlayProvider';
 export * from './JobsProvider';
 export { Providers } from './Providers';
+export * from './finish';
+export { clientId, serverBackend } from './server';
