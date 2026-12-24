@@ -162,6 +162,50 @@ def finished(tmp_path_factory):
     return tmp_path_factory.mktemp("finished")
 
 
+def two(data):
+    """The same film as the new interface saves it: format 2."""
+    states = [{"id": "s2", "n": "Default", "views": [{"id": "v3", "n": "", "i": "characters/mara/mara.png"}]}]
+    return {"v": 2, "name": data["name"], "rev": data["rev"], "film": {"links": []}, "scenes": [{"id": 1, "links": []}],
+            "frames": [], "assets": [{"id": "a1", "t": "Character", "n": "Mara", "states": states}], "nextId": 4}
+
+
+def test_the_first_save_in_format_2_keeps_the_old_film(store, tmp_path):
+    id = store.create("One", made.film([made.frame(1)]))
+    old = store.load(id)
+    store.save(id, two(old))
+    kept = tmp_path / id / "project-v1.json"
+    assert json.loads(kept.read_text("utf8")) == old
+    store.save(id, store.load(id))
+    store.save(id, store.load(id))
+    assert json.loads(kept.read_text("utf8")) == old, "only the first save keeps it"
+
+
+def test_a_save_in_the_old_format_or_of_a_new_film_keeps_no_copy(store, tmp_path):
+    one = store.create("One", made.film())
+    store.save(one, store.load(one))
+    started = store.create("Two", two({"name": "Two", "rev": 0}))
+    store.save(started, store.load(started))
+    assert not list(tmp_path.glob("*/project-v1.json"))
+
+
+@pytest.mark.parametrize("format", [1, 2])
+def test_the_files_of_a_film_of_either_format(store, finished, format):
+    id = store.create("One", made.film())
+    if format == 2:
+        store.save(id, two(store.load(id)))
+    for file in ("characters/mara/mara.png", "clips/clip-1.mp4"):
+        put(store, id, file)
+    assert [p["name"] for p in store.projects()] == ["One"]
+    count = store.contents(id, str(finished))
+    assert (count["assets"], count["clips"]) == (1, 1), "the kept old film is no asset"
+    assert store.move(id, "characters/mara/mara.png", "other/old") == "other/old/mara.png"
+    store.delete_files(id, ["other/old/mara.png"])
+    store.delete_clips(id, ["clips/clip-1.mp4"])
+    assert store.clips(id) == []
+    store.remove(id, str(finished))
+    assert store.projects() == []
+
+
 def test_deleting_a_film_takes_everything_of_it_and_nothing_else(store, finished, tmp_path):
     one, two = store.create("One"), store.create("One two")
     for id in (one, two):
