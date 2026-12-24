@@ -218,6 +218,11 @@ async def people(request):
     if model not in graphs.PICTURE:
         raise Refused("This picture model is not known")
     width, height, groups = int(b["width"]), int(b["height"]), []
+    if b.get("guided"):
+        w = b["guided"]
+        place, poses, spots = (loadable(project, [i])[0] for i in (b["place"], w["poses"], w["spots"]))
+        return web.json_response(await sharp(graphs.guided(place, str(w["prompt"]), await asyncio.to_thread(references, project, w["images"]), poses, spots,
+                                                           width, height, int(b["seed"]), f"storyboard/{project}/{stamp()}-picture"), b, project))
     if b.get("whole"):
         if model != "pimage":
             raise Refused("Only MiniMax H3 paints everybody at once")

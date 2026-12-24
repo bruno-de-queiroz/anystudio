@@ -1173,6 +1173,8 @@ def in_place(page):
     """Opens the camera of frame 1 and waits until everybody stands in the real place."""
     card(page, 1).click()
     page.click("[data-a=utab][data-t=cam]")
+    page.wait_for_function("staged(fi(1)) && !jobs.length")
+    page.evaluate("stageAuto(fi(1), true); null")  # as the first picture does
     page.wait_for_function("staged(fi(1)) && !jobs.length && fi(1).stage.who.Mara?.said && cuts['props/lamp.png'] !== null && pics['backgrounds/flat.png'] && shapes[staged(fi(1)).room.shape]")
 
 
@@ -1610,7 +1612,8 @@ def test_the_height_belongs_to_the_character(studio):
     page.press("[data-sth=h]", "Tab")
     assert page.evaluate("[ast('Mara').tall, fi(1).stage.who.Mara.h]") == [1.82, 1.82]
     page.evaluate("pk = {lv: 'frame', id: 2}; draw(); U.tab = 'cam'; draw()")
-    page.wait_for_function("fi(2).stage?.who.Mara && !jobs.length")
+    page.wait_for_function("fi(2).stage && !jobs.length")
+    page.click("[data-a=stagePick][data-k=Mara]")
     assert page.evaluate("fi(2).stage.who.Mara.h") == 1.82, "the next frame knows it"
     page.evaluate("view(ast('Mara').k)")
     assert page.input_value("[data-as=cm]") == "182"
@@ -2046,6 +2049,50 @@ def test_h3_follows_the_joints_of_everybody_when_its_controlnet_is_there(studio,
     assert moved == [True, False, False, 0], "a spot is only named for where somebody is now, and a picture is made without it too"
     refused = page.evaluate("""fetch('/anystudio/people/' + PID, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({place: 'backgrounds/room.png', width: 640, height: 480, seed: 1, model: 'pimage', whole: {prompt: 'a', images: [], skeleton: [{to: [], from: []}]}})}).then(async r => [r.status, await r.text()])""")
     assert refused[0] >= 400 and "could not be read" in refused[1]
+
+
+def test_one_pass_follows_the_skeletons_and_no_word_tells_a_pose(studio, comfy):
+    page, _ = studio.open(*placed())
+    in_place(page)
+    page.evaluate("""(() => {const f = fi(1), w = f.stage.who; film.pm = 'pimage'; PM.find(m => m.id == 'qwen').posed = true; f.ask = 'Mara is cooking.'; f.cam = {yaw: 0, pitch: 4, dist: 4, lens: 24, ty: 1};
+        Object.assign(w.Mara, {x: 0, y: 0, z: .5, t: 0, h: 1.7, ps: 'sit'}); hiddenBy = () => new Set(); camDone(f)})()""")
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).img == 'frames/frame-1.png'")
+    g = comfy.made("picture")[-1]
+    text = g["text"]["inputs"]["prompt"]
+    assert "control" in g and "figure" not in g and "things" not in g and sum(n["class_type"] == "KSampler" for k, n in g.items() if not k.startswith("face")) == 1
+    assert "/camera/poses-" in g["poses"]["inputs"]["image"] and g["image2"]["inputs"]["image"] == g["poses"]["inputs"]["image"] and "/camera/spots-" in g["spots"]["inputs"]["image"]
+    assert "exactly one person" in text and "Mara is cooking." in text and "<image2> is the map" in text
+    assert not [w for w in ("sit", "facing", "turned", "seen from", "arm", "knee") if f" {w}" in text], "the pose is only in the picture"
+    assert page.evaluate("picAsk(fi(1)).startsWith('A photo of a real place')"), "the app shows what is sent"
+    spots = """() => {const f = fi(1), W = 1344, H = 768, L = castOf(f, W, H), v = guideSpots(f, L, W, H), S = skeletonOf(f, L.P, W, H)[0], g = v.getContext('2d'), at = ([x, y]) => g.getImageData(Math.round(x), Math.round(y), 1, 1).data[0];
+        return [[1, 2, 5, 8, 11].map(i => at(S.to[i])), at([5, 5])]}"""
+    assert page.evaluate(spots) == [[255] * 5, 0], "new only where she is"
+    front = page.evaluate("""(spots) => {const real = drawMesh; drawMesh = (g, a, c, W, H) => {g.fillRect(0, 0, W, H); return true}; const o = eval(spots)(); drawMesh = real; return o}""", spots)
+    assert front == [[0] * 5, 0], "what stands in front of her stays"
+    page.evaluate("""(() => {const w = fi(1).stage.who; cuts['props/lamp.png'] = [Object.assign(document.createElement('canvas'), {width: 40, height: 80})]; w.Lamp = {x: 1, y: 0, z: 0, t: 0, h: .6}; camDone(fi(1))})()""")
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("!jobs.length && fi(1).vers.length > 1")
+    g = comfy.made("picture")[-1]
+    assert "/camera/map-" in g["image3"]["inputs"]["image"] and g["image2"]["inputs"]["image"].endswith("props/lamp.png") and "There is Lamp" in g["text"]["inputs"]["prompt"]
+
+
+def test_places_and_poses_are_worked_out_once(studio, comfy):
+    page, _ = studio.open(*placed())
+    card(page, 1).click()
+    page.click("[data-a=utab][data-t=cam]")
+    page.wait_for_function("staged(fi(1)) && !jobs.length")
+    page.evaluate("window.wheres = 0; {const real = api; api = (u, b) => {if (/where|spots/.test(u)) wheres++; return real(u, b)}}; null")
+    assert page.evaluate("[fi(1).stage.who, wheres]") == [{}, 0], "the view starts empty"
+    page.evaluate("A.gen(); null")
+    page.wait_for_function("fi(1).img && !jobs.length")
+    who = page.evaluate("fi(1).stage.who")
+    assert list(who) == ["Mara"] and page.evaluate("wheres") == 1, "the first picture puts her in"
+    page.evaluate("fi(1).ask = 'Mara runs away.'; A.gen(); null")
+    page.wait_for_function("fi(1).vers.length > 1 && !jobs.length")
+    assert page.evaluate("[fi(1).stage.who, wheres]") == [who, 1], "a new text moves nobody"
+    page.evaluate("whereAgain(fi(1)); null")
+    page.wait_for_function("wheres == 2 && !jobs.length")
 
 
 def test_who_cannot_be_seen_is_not_asked_for(studio):

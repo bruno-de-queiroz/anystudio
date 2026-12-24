@@ -61,9 +61,11 @@ def test_only_installed_picture_models_are_offered(graphs):
     assert offered(everything, nodes - {"Flux3PDDLoader"}) == ["qwen", "pimage"]
     assert offered([f for f in everything if f != graphs.MODELS["klein_vae"]], nodes) == ["qwen", "pimage"]
     assert offered([], nodes) == []
+    drawn = nodes | {"ZImageFunControlnet"}
     posed = lambda files, nodes: [m["id"] for m in graphs.picture_models(lambda folder: files, nodes) if m["posed"]]
     assert posed(everything, nodes) == [], "ComfyUI is too old for the ControlNet"
     assert posed(everything, nodes | {"MiniMaxH3FunControlNetApply"}) == ["pimage"]
+    assert posed(everything, drawn) == ["qwen"] and posed([f for f in everything if f != graphs.MODELS["picture_control"]], drawn) == []
     assert posed([f for f in everything if f != graphs.MODELS["h3_control"]], nodes | {"MiniMaxH3FunControlNetApply"}) == []
 
 
@@ -198,6 +200,15 @@ def test_h3_paints_everybody_at_once(graphs):
     assert "best" not in g and g["save"]["inputs"]["images"] == ["small", 0]
     g = whole(graphs.together("place.png", "a", [], 1376, 736, 5, "x/picture", after="ring.png"))
     assert "sample" not in g and g["with_after"]["inputs"]["image"] == ["fit", 0], "nothing for the model to do"
+
+
+def test_everybody_is_painted_in_one_pass_with_the_controlnet(graphs):
+    g = whole(graphs.guided("place.png", "<image1> <image2>", ["mara.png", "map.png"], "poses.png", "spots.png", 1376, 736, 5, "x/picture"))
+    kinds = [n["class_type"] for n in g.values()]
+    assert kinds.count("KSampler") == 1 and not [k for k in kinds if k.startswith("AnyStudio")], "one pass, and nothing is laid in"
+    control = g["control"]["inputs"]
+    assert control["image"] == ["poses", 0] and control["inpaint_image"] == ["place", 0] and control["mask"] == ["new", 0] and g["cache"]["inputs"]["model"] == ["control", 0]
+    assert g["image2"]["inputs"]["image"] == "map.png" and g["whole"]["inputs"]["image"] == "place.png" and g["save"]["inputs"]["images"] == ["decode", 0]
 
 
 def test_h3_follows_poses_with_its_controlnet(graphs):

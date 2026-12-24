@@ -8,6 +8,7 @@ MODELS = {
     "picture": "qwen_image_2.1_int8_convrot.safetensors",
     "picture_fast": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
     "picture_fine": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
+    "picture_control": "Qwen-Image-2.1-Fun-Controlnet-Union.safetensors",
     "angle": "QI2.1_AnyAngle.safetensors",
     "picture_clip": "qwen3vl_8b_int8_convrot.safetensors",
     "picture_vae": "qwen_image_2.1_vae_bf16.safetensors",
@@ -241,6 +242,27 @@ def people(whole, groups, width, height, seed, prefix, model="qwen", blend=None)
     return g
 
 
+def guided(whole, prompt, images, poses, spots, width, height, seed, prefix):
+    """The place with everybody in it, in one pass of Qwen with its ControlNet. No word tells a pose, and nothing is cut out or laid in.
+    images: the people, things and samples, the last one is the map: the skeletons on black, and the things where they are. poses: the skeletons alone, for the ControlNet.
+    spots: white where something new belongs, black where the place stays, also where a table is in front of somebody.
+    Each half alone fails: without the map the ControlNet puts people in the right spot but leaves their arms down, without the ControlNet the place changes and lines are painted on people."""
+    g = _fine(_qwen(prompt, len(images), width, height, seed))
+    last = g.pop("result")
+    g["whole"] = node("LoadImage", image=whole)
+    g["place"] = node("ImageScale", image=["whole", 0], upscale_method="lanczos", width=width, height=height, crop="center")
+    g["poses"], g["spots"] = node("LoadImage", image=poses), node("LoadImage", image=spots)
+    g["new"] = node("ImageToMask", image=["spots", 0], channel="red")
+    g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
+    g["control"] = node("ZImageFunControlnet", model=["fast", 0], model_patch=["patch", 0], vae=["vae", 0], image=["poses", 0], inpaint_image=["place", 0], mask=["new", 0],
+                        strength=1.0, start_percent=0.0, end_percent=1.0)
+    g["cache"]["inputs"]["model"] = ["control", 0]
+    g["save"] = node("SaveImage", images=last, filename_prefix=prefix)
+    for i, name in enumerate(images, 1):
+        g[f"image{i}"] = node("LoadImage", image=name)
+    return g
+
+
 def together(whole, prompt, images, width, height, seed, prefix, model="pimage", things=None, figure=None, after=None):
     """Everybody at once, in one look at the whole place. MiniMax H3 can do that: light, shadows and what hides whom come out right by themselves.
     All three are pictures on nothing, as big as the place. things: props laid into it before. figure: the posed figures. after: things so small that they would melt when the picture is painted."""
@@ -454,11 +476,12 @@ def pose(text, seed):
 
 
 def picture_models(files, nodes):
-    """The picture models this computer can run. files(folder) lists file names. posed: the H3 pose ControlNet is there too."""
+    """The picture models this computer can run. files(folder) lists file names. posed: its pose ControlNet is there too."""
     have = {f for folder in ("diffusion_models", "loras", "text_encoders", "vae", "model_patches") for f in files(folder)}
     needs = {"klein": "Flux3PDDLoader", "pimage": "PH3ImageConditioning", "qwen": "TextEncodeQwenImage21"}
-    posed = "MiniMaxH3FunControlNetApply" in nodes and all(MODELS[p] in have for p in POSED)
-    return [{"id": k, "name": name, "posed": k == "pimage" and posed} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
+    posed = {"pimage": "MiniMaxH3FunControlNetApply" in nodes and all(MODELS[p] in have for p in POSED),
+             "qwen": "ZImageFunControlnet" in nodes and all(MODELS[p] in have for p in ("picture_control", "picture_fine"))}
+    return [{"id": k, "name": name, "posed": posed.get(k, False)} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
 
 
 def extract(question, images, seed=None):

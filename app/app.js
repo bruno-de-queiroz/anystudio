@@ -489,7 +489,7 @@ if(t.className=='hdl'){if(e.button)return;e.preventDefault();t.setPointerCapture
 });
 
 const LENS=[24,35,50,85];
-function camTab(f,busy){if(!busy&&!U.busy)setTimeout(()=>pk.id==f.id&&U.tab=='cam'&&stageAuto(f).catch(fail));const dis=U.busy?'disabled':'';return camView(f,busy,dis,`<label class="row txs" title="The poses as MiniMax H3 gets them"><input type="checkbox" data-net ${U.net?'checked':''}>ControlNet</label>`,staged(f)&&(f.ask||'').trim()||!staged(f)&&f.img?ib('again',staged(f)?(f.stage.who[f.stage.sel]&&ast(f.stage.sel)?.t=='Character'?`Find another place and pose for ${esc(f.stage.sel)}`:'Find other places and poses for everybody'):'Read the camera and the people from the picture again','data-a="whereAgain"',dis):'')+(f.stage?stageBar(f)+plateBar(f):'')}
+function camTab(f,busy){if(!busy&&!U.busy)setTimeout(()=>pk.id==f.id&&U.tab=='cam'&&stageAuto(f).catch(fail));const dis=U.busy?'disabled':'';return camView(f,busy,dis,`<label class="row txs" title="The poses as the picture model gets them"><input type="checkbox" data-net ${U.net?'checked':''}>ControlNet</label>`,staged(f)&&(f.ask||'').trim()||!staged(f)&&f.img?ib('again',staged(f)?(f.stage.who[f.stage.sel]&&ast(f.stage.sel)?.t=='Character'?`Find another place and pose for ${esc(f.stage.sel)}`:'Find other places and poses for everybody'):'Read the camera and the people from the picture again','data-a="whereAgain"',dis):'')+(f.stage?stageBar(f)+plateBar(f):'')}
 /* the view of a camera with its lens and buttons, for a frame and for a background */
 /* the lens and the switches, the buttons for looking around, and the view itself */
 const camView=(f,busy,dis,net,more)=>camBar(f,dis,net)+camPic(f,busy,camLook(f,dis,more));
