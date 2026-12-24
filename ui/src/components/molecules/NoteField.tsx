@@ -13,10 +13,11 @@ export interface NoteFieldProps extends DataProps {
   inheritedText?: string;
   onChange: (text: string) => void;
   onDone: () => void;
+  script?: boolean;
 }
 
 /** One note of a department. Empty, it shows what it follows; with its own text, it can give that up. */
-export const NoteField = memo(function NoteField({ name, label, value, limit, inheritedFrom, inheritedText, onChange, onDone, ...rest }: NoteFieldProps) {
+export const NoteField = memo(function NoteField({ name, label, value, limit, inheritedFrom, inheritedText, onChange, onDone, script, ...rest }: NoteFieldProps) {
   return (
     <div className="tw:mb-12">
       <TextAreaField
@@ -24,17 +25,21 @@ export const NoteField = memo(function NoteField({ name, label, value, limit, in
         value={value}
         maxLength={limit}
         counter
+        action={
+          inheritedFrom &&
+          value && (
+            <Button variant="link" className="tw:ml-10" data-reset={name} onClick={() => onChange('')}>
+              {`Use the ${inheritedFrom}'s note`}
+            </Button>
+          )
+        }
         placeholder={inheritedFrom ? `From the ${inheritedFrom}: ${inheritedText}` : ''}
+        className={script ? 'tw:font-mono tw:text-sm! tw:leading-[1.5]' : undefined}
         data-n={name}
         onChange={onChange}
         onBlur={onDone}
         {...rest}
       />
-      {inheritedFrom && value && (
-        <Button small className="tw:mt-6" data-reset={name} onClick={() => onChange('')}>
-          {`Use the ${inheritedFrom}'s note`}
-        </Button>
-      )}
     </div>
   );
 });

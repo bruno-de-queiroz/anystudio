@@ -1,4 +1,3 @@
-/* The scene from above: the floor plan under the cameras and people, each frame as a button on its camera. */
 import { useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { Button, type DataProps } from '../../components/atoms';
 import {
@@ -19,23 +18,17 @@ import { MAP_SIZE, planTransform, type MapFrame } from './planGeometry';
 export interface PlanMapProps extends DataProps {
   layout: PlanLayout;
   frames: MapFrame[];
-  /** The plan, or none for the default room. */
   plan?: PlacedPlan;
-  /** The picture of the plan, as a browser address. */
   planSrc?: string;
-  /** Shows the handles of the plan: move, size and turn. */
   editing: boolean;
   onOpenFrame: (frame: number) => void;
-  /** A mouse drag ended: the new pose of the plan, stored as one step. */
   onCommit: (pose: PlanPose) => void;
-  /** An arrow key moved the plan, in metres; onNudgeEnd when the field of keys is left. */
   onNudge: (dx: number, dy: number) => void;
   onNudgeEnd: () => void;
 }
 
 const poseOf = (plan: PlacedPlan): PlanPose => ({ x: plan.x, y: plan.y, w: plan.w, r: plan.r });
 const HANDLE = '#f2ff59';
-/** The corners of the picture, as signs of its half width and height. */
 const CORNERS: [number, number][] = [
   [-1, -1],
   [1, -1],
@@ -43,7 +36,6 @@ const CORNERS: [number, number][] = [
   [-1, 1],
 ];
 
-/** The plan as a group: its picture centred on the origin, so one transform moves, turns and scales it. */
 function PlanGroup({ plan, view, src, editing, onNudge, onNudgeEnd }: {
   plan: PlacedPlan;
   view: PlanView;
@@ -93,7 +85,6 @@ function PlanGroup({ plan, view, src, editing, onNudge, onNudgeEnd }: {
   );
 }
 
-/** The room of the map when no floor plan is chosen: the area that the map is fitted to. */
 function DefaultRoom({ view }: { view: PlanView }) {
   const [x0, z0] = view.toMap(...DEFAULT_AREA_M[0]!);
   const [x1, z1] = view.toMap(...DEFAULT_AREA_M[1]!);
@@ -130,7 +121,7 @@ export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, o
               <g key={`${g.name}${i}`}>
                 <circle cx={x} cy={y} r={6} fill="#c9cad0" stroke="#1c1d1f" />
                 {g.label && (
-                  <text x={left ? x - 9 : x + 9} y={y - 5} fontSize={5} fill="#fff" textAnchor={left ? 'end' : undefined}>
+                  <text x={left ? x - 9 : x + 9} y={y - 5} fontSize={8} fill="#fff" stroke="#000a" strokeWidth={2} paintOrder="stroke" textAnchor={left ? 'end' : undefined}>
                     {g.label}
                   </text>
                 )}
@@ -146,8 +137,7 @@ export function PlanMap({ layout, frames, plan, planSrc, editing, onOpenFrame, o
         return (
           <Button
             key={id}
-            small
-            className="tw:absolute tw:-translate-1/2"
+            className="tw:absolute tw:grid tw:size-30 tw:-translate-1/2 tw:place-items-center tw:rounded-full! tw:border-2! tw:border-white! tw:bg-acc! tw:p-0! tw:text-on! tw:hover:bg-acc2!"
             style={{ left: `${(a / W) * 100}%`, top: `${(b / H) * 100}%` }}
             data-pk="frame"
             data-id={id}

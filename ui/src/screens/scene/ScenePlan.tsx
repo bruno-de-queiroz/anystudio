@@ -1,11 +1,10 @@
-/* The floor plan of a scene with its map: choosing, moving, turning and sizing the plan, and the cameras on it. */
 import { useMemo, useState } from 'react';
-import type { DataProps } from '../../components/atoms';
+import { cx, type DataProps } from '../../components/atoms';
 import { ConfirmDialog, SectionHeader } from '../../components/molecules';
 import { fileSrc } from '../../api';
 import type { Asset } from '../../model';
 import type { PlacedPlan, PlanPose } from '../../lib/plan';
-import { useFilm, useFilmActions, useFilmStore, useSelectionActions } from '../../state';
+import { useFilm, useFilmActions, useFilmStore, useSelectionActions, shallow } from '../../state';
 import { PlanControls } from './PlanControls';
 import { PlanMap } from './PlanMap';
 import { PlanPicker } from './PlanPicker';
@@ -13,7 +12,6 @@ import { imageRatio, planFor, planOwnerId, sceneMap } from './planGeometry';
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-/** The pictures a floor plan can be: the plans of the film, and the first pictures of places and props. */
 const choicesOf = (plans: (string | undefined)[], assets: readonly Asset[]): string[] => {
   const firsts = assets.filter((a) => a.t !== 'Character').map((a) => a.states[0]?.views[0]?.i);
   return [...new Set([...plans, ...firsts])].filter((x): x is string => !!x);
@@ -27,6 +25,11 @@ export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps)
   const assets = useFilm((s) => s.project.assets);
   const plan = useFilm((s) => planFor(s.project, sceneId));
   const owner = useFilm((s) => planOwnerId(s.project, sceneId));
+  const here = useFilm((s) => s.project.frames.some((f) => f.sc === sceneId));
+  const shared = useFilm((s) => {
+    const i = planOwnerId(s.project, sceneId);
+    return i === undefined ? [] : s.project.scenes.flatMap((x, n) => (x.id !== sceneId && planOwnerId(s.project, x.id) === i ? [n + 1] : []));
+  }, shallow);
   const plans = useFilm((s) => s.project.scenes.map((x) => (x.plan as { i?: string } | undefined)?.i), (a, b) => a.length === b.length && a.every((x, i) => x === b[i]));
   const choices = useMemo(() => choicesOf(plans, assets), [plans, assets]);
   const select = useSelectionActions();
@@ -41,7 +44,6 @@ export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps)
   const map = useMemo(() => sceneMap(frames, assets, sceneId, fit), [frames, assets, sceneId, fit]);
   const current = plan;
 
-  // the plan as it is now, read from the store so that a drag or a key sees what came before
   const now = (): PlacedPlan | undefined => store.get().project.scenes.find((s) => s.id === owner)?.plan as PlacedPlan | undefined;
   const write = (change: Partial<PlacedPlan>, merge?: string) => {
     const current = now();
@@ -55,15 +57,15 @@ export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps)
     const ratio = await imageRatio(fileSrc(filmId, file)).catch(() => undefined);
     if (ratio === undefined) return;
     if (owner !== undefined && now()) return write({ i: file, a: ratio });
-    // a new plan is as large as the room, in its middle
     film.editScene(sceneId, { plan: { i: file, x: 0.5, y: 1.25, w: round1(Math.min(9, 10.5 / ratio)), a: ratio, r: 0 } });
   };
 
   return (
-    <section className="tw:mb-16" {...rest}>
-      <SectionHeader title="Floor plan">
-        <span>{active ? 'Move it until it fits the cameras' : frames.length ? 'Choose a camera to open its frame' : ''}</span>
+    <section className="tw:mb-18" {...rest}>
+      <SectionHeader title={active ? 'Place the floor plan' : 'Floor plan'}>
+        <span>{active ? 'Move it until it fits the cameras' : here ? 'Choose a camera to open its frame' : ''}</span>
       </SectionHeader>
+      <div className={cx('tw:mx-auto', active ? 'tw:max-w-420' : 'tw:max-w-280')}>
       <PlanMap
         layout={map.layout}
         frames={map.frames}
@@ -78,9 +80,11 @@ export function ScenePlan({ sceneId, ...rest }: { sceneId: number } & DataProps)
         }}
         onNudgeEnd={film.endStep}
       />
-      <div className="tw:mt-8">
+      </div>
+      <div className="tw:my-10">
         <PlanControls
           hasPlan={!!current}
+          shared={shared}
           editing={active}
           width={round1(current?.w ?? 0)}
           turn={Math.round(current?.r ?? 0)}

@@ -48,19 +48,11 @@ afterEach(() => {
 const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === name || b.getAttribute('aria-label') === name)!;
 
 describe('one scene', () => {
-  it('a reference from the film is marked, and taking it out leaves a skip in this scene', () => {
+  it('what comes from the film is marked and stays; what is the scene\'s own can be removed', () => {
     expect(document.body.textContent).toContain('From film');
-    act(() => button('Take Warm grain out of this frame').click());
-    expect(scene(1).skip).toEqual(['style']);
-  });
-
-  it('deleting asks first, then takes the scene and its frames', () => {
-    act(() => button('Delete scene').click());
-    expect(document.body.textContent).toContain('This deletes 2 frames.');
-    expect(store.get().project.scenes).toHaveLength(2);
-    act(() => document.querySelector<HTMLButtonElement>('[data-answer="yes"]')!.click());
-    expect(store.get().project.scenes.map((s) => s.id)).toEqual([2]);
-    expect(store.get().project.frames.map((f) => f.id)).toEqual([3]);
+    expect(button('Remove Warm grain')).toBeUndefined();
+    act(() => button('Remove Lamp').click());
+    expect(scene(1).links.map((l) => l.a)).toEqual(['flat', 'mara']);
   });
 
   it('arrow keys move the plan, and one run of keys is one step', () => {

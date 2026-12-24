@@ -18,13 +18,14 @@ export interface TabsProps extends DataProps {
   tabs: Tab[];
   value: string;
   onChange: (id: string) => void;
-  /** column: at the top of a sheet column. side: the roles beside a frame. plain: inside a dialog. */
-  look?: 'column' | 'side' | 'plain';
+  /** column: at the top of a sheet column. sheet: stretched over a column of the film or a scene. side: the roles beside a frame. plain: inside a dialog. */
+  look?: 'column' | 'sheet' | 'side' | 'plain';
   children?: ReactNode;
 }
 
 const LISTS = {
   column: 'tw:-mx-16 tw:-mt-14 tw:mb-12 tw:flex tw:gap-2 tw:border-b tw:border-line tw:px-10',
+  sheet: 'tw:sticky tw:top-0 tw:z-3 tw:-mt-16 tw:mb-14 tw:flex tw:border-b tw:border-line tw:bg-bg tw:max-[900px]:static',
   side: 'tw:sticky tw:-top-16 tw:z-3 tw:-mx-16 tw:-mt-16 tw:mb-14 tw:flex tw:border-b tw:border-line tw:bg-bg',
   plain: 'tw:mb-12 tw:flex tw:flex-none tw:gap-2 tw:border-b tw:border-line',
 };
@@ -45,7 +46,7 @@ export function Tabs({ label, tabs, value, onChange, look = 'column', children, 
             value={t.id}
             className={cx(
               'tw:cursor-pointer tw:rounded-none tw:border-0 tw:border-b-2 tw:border-transparent tw:bg-transparent tw:text-dim tw:hover:bg-transparent tw:hover:text-ink tw:data-selected:border-acc tw:data-selected:text-ink',
-              look === 'side' ? 'tw:flex-1 tw:px-2 tw:py-13' : 'tw:px-10 tw:py-12',
+              look === 'side' || look === 'sheet' ? 'tw:flex-1 tw:px-2 tw:py-13' : 'tw:px-10 tw:py-12',
               t.icon && 'tw:inline-flex tw:items-center tw:gap-8',
             )}
             {...t.props}

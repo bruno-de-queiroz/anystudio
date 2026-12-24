@@ -1,25 +1,49 @@
-/** The whole film: the finished film if there is one, what it uses, and the notes of every department. The format is in the header. */
-import { fileSrc } from '../../api/files';
-import { SectionHeader } from '../../components/molecules';
-import { LinkedAssets, NotesPanel } from '../../components/organisms';
-import { useFilm } from '../../state';
+import { viewUrl } from '../../api';
+import { Field, SectionHeader, Select } from '../../components';
+import { LevelSheet, LinkedAssets, NotesPanel } from '../../components/organisms';
+import { DEFAULT_FORMAT, formatLabel, FORMATS } from '../../model';
+import { lastFilm } from '../../shell/Header';
+import { useFilm, useFilmActions } from '../../state';
+import { FlowPanel } from '../flow';
 
 const AT = { level: 'film' } as const;
+const OPTIONS = Object.keys(FORMATS).map((value) => ({ value, label: formatLabel(value) }));
+
+function Format() {
+  const format = useFilm((s) => (typeof s.project.film.format === 'string' ? s.project.film.format : DEFAULT_FORMAT));
+  const { editFilm } = useFilmActions();
+  return (
+    <div className="tw:mb-20">
+      <Field label="Format" note={<span className="tw:mt-6 tw:block">Every frame, camera view and clip uses this shape.</span>}>
+        <Select aria-label="Format" options={OPTIONS} value={format} onChange={(v) => editFilm({ format: v })} data-a="fmt" />
+      </Field>
+    </div>
+  );
+}
+
+function Finished() {
+  const last = useFilm(lastFilm);
+  if (!last) return null;
+  return (
+    <section data-finished="">
+      <SectionHeader title="Finished film" />
+      <video className="tw:w-full tw:rounded-md" controls src={viewUrl(last)} />
+    </section>
+  );
+}
 
 export function FilmScreen() {
-  const filmId = useFilm((s) => s.id ?? '');
-  // the finished film: the file the film was last joined into
-  const finished = useFilm((s) => (typeof s.project.film.last === 'string' ? s.project.film.last : undefined));
   return (
-    <div className="tw:mx-auto tw:max-w-520 tw:p-16">
-      {finished && (
-        <section className="tw:mb-16">
-          <SectionHeader title="Finished film" />
-          <video className="tw:w-full tw:rounded-md" controls src={fileSrc(filmId, finished)} />
-        </section>
-      )}
-      <LinkedAssets at={AT} className="tw:mb-16" />
-      <NotesPanel at={AT} label="Notes" />
-    </div>
+    <LevelSheet
+      flow={<FlowPanel />}
+      left={
+        <>
+          <Format />
+          <LinkedAssets at={AT} />
+          <Finished />
+        </>
+      }
+      right={<NotesPanel at={AT} label="Role" />}
+    />
   );
 }

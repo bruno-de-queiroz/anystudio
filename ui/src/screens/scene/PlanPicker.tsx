@@ -6,7 +6,6 @@ import { fileSrc, upload } from '../../api/files';
 export interface PlanPickerProps extends DataProps {
   open: boolean;
   filmId: string;
-  /** Pictures already in the film that can be a floor plan. */
   choices: string[];
   current?: string;
   onPick: (file: string) => void;
@@ -15,7 +14,6 @@ export interface PlanPickerProps extends DataProps {
 
 const nameOf = (file: string) => file.split('/').at(-1) ?? file;
 
-/** The pictures of the film, or one uploaded, as a floor plan. */
 export function PlanPicker({ open, filmId, choices, current, onPick, onClose, ...rest }: PlanPickerProps) {
   const uploadFile = async (files: File[]) => {
     const file = files[0];

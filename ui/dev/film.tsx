@@ -1,39 +1,35 @@
-/* A dev page for the film and one scene, with made-up data. Not built into app/. */
-import '../../app/app.css';
 import '../src/styles.css';
-import { useEffect, type ReactNode } from 'react';
+import mono from '../../app/fonts/commit-mono-latin-300-normal.woff2';
+import bold from '../../app/fonts/commit-mono-latin-700-normal.woff2';
+import inter from '../../app/fonts/inter-latin-wght-normal.woff2';
 import { createRoot } from 'react-dom/client';
-import { Toaster } from '../src/components';
-import { FilmScreen } from '../src/screens/film';
-import { SceneScreen } from '../src/screens/scene';
-import { fakeBackend } from '../src/state/fake';
-import { Providers, useFilm, useFilmActions } from '../src/state';
+import { collect, upload } from '../src/api';
+import { todoPrompts, todoStage } from '../src/make/tools';
+import { createAppRouter } from '../src/routes';
 import { DEMO_FILM } from '../src/screens/film/sample';
+import { App, createQueryClient } from '../src/shell/App';
+import { Layout } from '../src/shell/Layout';
+import { createFinish } from '../src/state';
+import { fakeBackend } from '../src/state/fake';
 
-const FILM = 'night-shift';
+for (const [family, url, weight] of [
+  ['Commit Mono', mono, '400'],
+  ['Commit Mono', bold, '700'],
+  ['Inter', inter, '100 900'],
+] as const)
+  document.fonts.add(new FontFace(family, `url(${url})`, { weight }));
 
-/** Opens the film once; its screens show when it is in. */
-function Opened({ children }: { children: ReactNode }) {
-  const film = useFilmActions();
-  const open = useFilm((s) => s.id === FILM);
-  useEffect(() => void film.open(FILM), [film]);
-  return open ? children : null;
-}
+const real = window.fetch;
+window.fetch = async (input, init) =>
+  String(input).endsWith('/anystudio/projects') ? Response.json([{ id: 'night-shift', name: 'Night shift', changed: 0 }]) : real(input, init);
 
-const backend = fakeBackend({ [FILM]: DEMO_FILM() });
-
-createRoot(document.getElementById('root')!).render(
-  <Providers backend={backend} finish={() => undefined} start={{ film: FILM, scene: 1 }}>
-    <Opened>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, padding: 16, height: '100vh' }}>
-        <div style={{ overflowY: 'auto' }}>
-          <FilmScreen />
-        </div>
-        <div style={{ overflowY: 'auto' }}>
-          <SceneScreen scene={1} />
-        </div>
-      </div>
-    </Opened>
-    <Toaster />
-  </Providers>,
+createRoot(document.getElementById('app')!).render(
+  <App
+    router={createAppRouter(Layout)}
+    backend={fakeBackend({ 'night-shift': DEMO_FILM() })}
+    finish={createFinish({ collect, upload, stage: todoStage, look: () => {} })}
+    queries={createQueryClient()}
+    prompts={todoPrompts}
+    stage={todoStage}
+  />,
 );

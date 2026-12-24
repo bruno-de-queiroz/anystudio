@@ -13,7 +13,6 @@ let root: Root;
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
 
-/* the store and the actions leave the tree here, for the tests to call them */
 /* oxlint-disable react/globals */
 function Hands() {
   film = useFilmActions();
@@ -25,7 +24,6 @@ function Hands() {
 const draws: Record<string, number> = {};
 const onRender = (id: string) => void (draws[id] = (draws[id] ?? 0) + 1);
 
-/** The textarea of one note, changed as a person types into it. */
 function typeNote(key: string, text: string) {
   const el = document.querySelector<HTMLTextAreaElement>(`textarea[data-n="${key}"]`)!;
   const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
@@ -80,12 +78,26 @@ describe('the whole film', () => {
         </Providers>,
       ),
     );
-    // the mount draws both once; only typing is counted from here
     for (const k of Object.keys(draws)) delete draws[k];
     typeNote('story', 'A nurse');
     typeNote('story', 'A nurse finds');
     expect(draws.links ?? 0).toBe(0);
     expect(draws.notes).toBeGreaterThan(0);
+  });
+
+  it('the finished film is the file it was last joined into', () => {
+    expect(document.querySelector('video')).toBeNull();
+    act(() => film.editFilm({ last: { filename: 'film.mp4', subfolder: 'x', type: 'output', q: 'Draft', seconds: 9 } }));
+    expect(document.querySelector('video')?.getAttribute('src')).toContain('film.mp4');
+  });
+
+  it('a new format keeps drawings on the same place of the picture', () => {
+    const marks = [{ id: 'm', c: 'red', s: [[[0.25, 0.5]]] }];
+    act(() => film.editFrame(1, { dws: [{ id: 'd', img: 'a.png', marks }] }));
+    act(() => film.editFilm({ format: '4:3' }));
+    const drawn = store.get().project.frames[0]!.dws as { marks: { s: number[][][] }[] }[];
+    expect(drawn[0]!.marks[0]!.s[0]![0]![0]).toBeCloseTo(0.5 - (0.25 * 0.984375) / 0.75);
+    expect(drawn[0]!.marks[0]!.s[0]![0]![1]).toBeCloseTo(0.5);
   });
 
   it('a reference is listed by its kind with its state', () => {

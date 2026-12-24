@@ -11,24 +11,17 @@ const TIPS: Record<Place['level'], string> = {
 
 export interface NotesPanelProps extends DataProps {
   at: Place;
-  /** The Tabs look: column at the top of a sheet, side beside a frame. */
   look?: 'column' | 'side';
   label: string;
-  /** Shown beside the roles, e.g. the clip of a frame, with what it shows. */
   extra?: { tabs: Tab[]; content: Record<string, ReactNode> };
-  /** What the director shows instead of the director's note fields. */
   director?: ReactNode;
-  /** Under the tabs, for the tab that is open. */
   preview?: (tab: string) => ReactNode;
-  /** Under the content. */
   footer?: ReactNode;
-  /** Open tab, when the caller keeps it. */
   tab?: string;
   onTab?: (tab: string) => void;
   className?: string;
 }
 
-/** The notes of the four roles and what else is beside them. One panel for the film, a scene and a frame. */
 export function NotesPanel({ at, look = 'column', label, extra, director, preview, footer, tab, onTab, className, ...rest }: NotesPanelProps) {
   const [own, setOwn] = useState('director');
   const open = tab ?? own;
@@ -38,7 +31,7 @@ export function NotesPanel({ at, look = 'column', label, extra, director, previe
   return (
     <section className={className} {...rest}>
       <Tabs
-        look={look}
+        look={look === 'column' ? 'sheet' : look}
         label={label}
         value={open}
         onChange={choose}
@@ -58,7 +51,7 @@ export function NotesPanel({ at, look = 'column', label, extra, director, previe
                 {TIPS[at.level]}
                 {role === 'director' ? ' These notes guide the other roles and are not sent to H3.' : ''}
               </small>
-              <NoteFields at={at} role={role} />
+              <NoteFields at={at} role={role} className={look === 'column' ? 'tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-12' : undefined} />
             </>
           )}
         </>

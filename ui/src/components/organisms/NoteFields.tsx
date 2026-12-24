@@ -4,7 +4,6 @@ import { holderOf, inheritedNote, NOTE_LIMIT, noteOf, ROLES, withNote, type Plac
 import { NoteField } from '../molecules';
 import { useFilm, useFilmActions, useFilmStore } from '../../state';
 
-/** One note: it reads its own text and what it follows, and writes as the field is typed. Other notes do not draw. */
 const NoteRow = memo(function NoteRow({ at, role, field, label }: { at: Place; role: RoleId; field: string; label: string }) {
   const film = useFilmActions();
   const store = useFilmStore();
@@ -23,6 +22,7 @@ const NoteRow = memo(function NoteRow({ at, role, field, label }: { at: Place; r
   return (
     <NoteField
       name={field}
+      script={field === 'head'}
       label={label}
       value={value}
       limit={NOTE_LIMIT[at.level]}
@@ -34,10 +34,9 @@ const NoteRow = memo(function NoteRow({ at, role, field, label }: { at: Place; r
   );
 });
 
-/** The notes of one department for a film, a scene or a frame: the fields the roles table gives for its level. */
-export function NoteFields({ at, role, ...rest }: { at: Place; role: RoleId } & DataProps) {
+export function NoteFields({ at, role, className, ...rest }: { at: Place; role: RoleId; className?: string } & DataProps) {
   return (
-    <div {...rest}>
+    <div className={className} {...rest}>
       {ROLES[role][at.level].map(([field, label]) => (
         <NoteRow key={field} at={at} role={role} field={field} label={label} />
       ))}

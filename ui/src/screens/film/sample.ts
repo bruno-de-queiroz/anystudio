@@ -1,4 +1,3 @@
-/* A made-up film for the dev page and the tests: pictures are drawn in the page, the names are Mara, Flat and Lamp. */
 import type { Project } from '../../model';
 
 const picture = (fill: string, label: string) =>
@@ -10,7 +9,6 @@ const PLAN = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="#e8e2d0"/><rect x="20" y="20" width="360" height="220" fill="none" stroke="#333" stroke-width="10"/><rect x="200" y="20" width="10" height="110" fill="#333"/></svg>',
 )}`;
 
-/** Eight joints of one figure at a place: only the two that the map reads matter. */
 const figure = (x: number, z: number) => Array.from({ length: 8 }, (_, i) => [x, 1 - i * 0.1, z]);
 const view = (id: string, i: string) => ({ id, n: '', i });
 

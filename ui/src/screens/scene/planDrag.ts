@@ -7,11 +7,9 @@ export interface DragContext {
   svg: SVGSVGElement;
   pose: PlanPose;
   view: PlanView;
-  /** The plan at the moment it is grabbed; its transform is restored before the end is stored. */
   commit: (pose: PlanPose) => void;
 }
 
-/** Starts a drag when the pointer is on a handle of the plan. Other places do nothing. */
 export function beginPlanDrag(e: ReactPointerEvent<SVGElement>, ctx: DragContext): void {
   const handle = handleOf((e.target as SVGElement).dataset.pl);
   if (!handle || e.button) return;
@@ -28,7 +26,6 @@ export function beginPlanDrag(e: ReactPointerEvent<SVGElement>, ctx: DragContext
 
   const move = (ev: PointerEvent) => {
     last = { ...origin, ...dragPlan(handle, origin, start, at(ev.clientX, ev.clientY)) };
-    // the size keeps the drawn picture and scales it, so the plan itself is not drawn again
     group.setAttribute('transform', planTransform(last, ctx.view, last.w / origin.w));
   };
   const end = () => {
