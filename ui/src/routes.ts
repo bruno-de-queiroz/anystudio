@@ -33,6 +33,9 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: AppRouter;
   }
+  interface HistoryState {
+    shut?: boolean;
+  }
 }
 
 export function useGo() {

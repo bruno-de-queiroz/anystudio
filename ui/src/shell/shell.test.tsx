@@ -81,10 +81,15 @@ describe('the shell', () => {
 
   it('closes the sheet until something is opened, also the same', async () => {
     await start('/frame/2');
+    const open = () => act(() => router.navigate({ to: '/frame/$frame', params: { frame: 2 } }));
     await until(() => expect(title()).toBe('Frame 2'));
     await click('[data-a=shut]');
     expect($('[data-panel]')).toBeNull();
-    await go('/frame/2');
+    await open();
+    expect(title()).toBe('Frame 2');
+    await click('[data-a=shut]');
+    expect($('[data-panel]')).toBeNull();
+    await open();
     expect(title()).toBe('Frame 2');
   });
 

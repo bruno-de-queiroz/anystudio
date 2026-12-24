@@ -1,5 +1,5 @@
-import { useRouterState } from '@tanstack/react-router';
-import { memo, useState, type PointerEvent } from 'react';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { memo, type PointerEvent } from 'react';
 import { noteOf } from '../model';
 import { cx, IconButton } from '../components';
 import { useGo } from '../routes';
@@ -62,11 +62,11 @@ function resize(e: PointerEvent<HTMLDivElement>) {
 export const Panel = memo(({ full, onFull }: { full: boolean; onFull: () => void }) => {
   const scene = useSelection((s) => s.scene);
   const frame = useSelection((s) => s.frame);
-  const visit = useRouterState({ select: (s) => s.location.state.__TSR_key });
-  const [closedAt, setClosedAt] = useState<string>();
-  if (visit === closedAt) return null;
+  const shut = useRouterState({ select: (s) => s.location.state.shut });
+  const navigate = useNavigate();
+  if (shut) return null;
   const close = () => {
-    setClosedAt(visit);
+    void navigate({ to: '.', state: { shut: true }, replace: true });
     if (full) onFull();
   };
   return (
