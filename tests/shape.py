@@ -35,5 +35,3 @@ def same(new, old, have_end=None):
             reached.add(name)
             todo += [v for v in g[name]["inputs"].values() if isinstance(v, list)]
     assert reached == set(g), "no part is left over"
-
-
