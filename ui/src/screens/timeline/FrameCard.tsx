@@ -1,9 +1,9 @@
 /** One frame in the timeline. A row: it gets only its id and reads its own frame, so one change draws one card. */
 import { useNavigate } from '@tanstack/react-router';
-import { memo, useRef, type DragEvent } from 'react';
-import { Badge, Button, cx, IconButton, ProgressBar, Thumb } from '../../components';
+import { memo, type DragEvent } from 'react';
+import { Badge, Button, cx, IconButton, JobProgress, Thumb } from '../../components';
 import { fileUrl } from '../../api';
-import { outdatedFrames, resolvedAt, saysJob, shallow, useFilm, useFilmActions, useFilmStore, useFrame, useFrameJob, useProgress, useSelection } from '../../state';
+import { outdatedFrames, resolvedAt, saysJob, shallow, useFilm, useFilmActions, useFilmStore, useFrame, useFrameJob, useSelection } from '../../state';
 import { carry, carrying, useAsk } from './shared';
 import { landing } from './flow';
 
@@ -19,8 +19,6 @@ export const FrameCard = memo(function FrameCard({ id }: { id: number }) {
   const store = useFilmStore();
   const ask = useAsk();
   const go = useNavigate();
-  const bar = useRef<HTMLSpanElement>(null);
-  useProgress(job?.uid, bar);
   if (!frame) return null;
 
   const dur = Number(frame.dur) || 0;
@@ -73,7 +71,7 @@ export const FrameCard = memo(function FrameCard({ id }: { id: number }) {
         </span>
         <span className="tw:relative tw:mt-6 tw:block tw:aspect-video tw:overflow-hidden tw:rounded-sm">
           <Thumb image={picture} className="tw:size-full" />
-          <span ref={bar}>{job && <ProgressBar says={saysJob(job)} progress={0} />}</span>
+          {job && <JobProgress uid={job.uid} says={saysJob(job)} />}
         </span>
         <span className="tw:mt-6 tw:block tw:truncate tw:text-xs">{names.join(', ')}</span>
         <span className="tw:mt-2 tw:block tw:truncate tw:text-xs tw:opacity-80">{String(frame.ask ?? '')}</span>

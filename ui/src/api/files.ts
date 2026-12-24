@@ -25,3 +25,7 @@ export async function makeFolder(film: string, folder: string): Promise<void> {
 export async function deleteFiles(film: string, files: string[]): Promise<void> {
   await call(`${at('files', film)}/delete`, { body: { files } });
 }
+
+/** What an <img> can show: a picture that is still in the browser as it is, else the film's file. */
+export const fileSrc = (film: string, path: string | undefined) =>
+  !path ? '' : /^(blob|data):/.test(path) ? path : fileUrl(film, path);

@@ -6,7 +6,9 @@ import {
   filmSaysText, flowSaysText, frameSpans, transitionLabel,
   type Curve, type Frame as FlowFrame, type FilmData, type JoinTo, type Transition,
 } from '../../lib/flow';
+import { rendered, type Clip } from '../../lib/prompts/clip';
 import type { Project } from '../../model';
+import { clipView } from '../clip/state';
 
 const films = new WeakMap<Project, FilmData>();
 
@@ -19,7 +21,8 @@ const field = <T>(o: object | undefined, key: string): T | undefined => (o as Re
 export function filmOf(p: Project): FilmData {
   let film = films.get(p);
   if (!film) {
-    const byId = new Map(p.frames.map((f) => [f.id, f] as const));
+    const view = clipView(p);
+    const renders = Object.keys(view.film.renders).length > 0;
     film = {
       frames: p.frames.map((f) => ({ id: f.id, sc: f.sc, dur: durOf(f) })),
       scenes: p.scenes.map((s) => ({
@@ -28,9 +31,10 @@ export function filmOf(p: Project): FilmData {
         pace: field<Curve>(s, 'pace'),
         speed: field<Curve>(s, 'speed'),
       })),
-      joins: Object.fromEntries(p.frames.flatMap((f) => (field<JoinTo>(f, 'join') ? [[f.id, field<JoinTo>(f, 'join')!] as const] : []))),
-      // a clip is kept on the frame it starts at; rendered() is the file of that clip
-      rendered: (clip) => field<string>(byId.get(clip[0]?.id ?? -1), 'clip'),
+      // the joins of the film, by frame id: the shell keeps them in trans
+      joins: (field<Record<number, JoinTo>>(p, 'trans') ?? {}) as FilmData['joins'],
+      // a clip is rendered when the clip texts find its file among the renders
+      rendered: (clip) => (renders ? rendered(view, clip as unknown as Clip) : undefined),
     };
     films.set(p, film);
   }

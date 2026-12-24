@@ -18,11 +18,11 @@ Previews, drafts and final clips are all made by one ComfyUI node, **AnyStudio C
 | `quality` | draft, final | draft: the speed LoRA with 4 steps. final: all steps |
 | `loras` | text (JSON) | as in the picture node: on or off, strength |
 | `keyframes` | text (JSON) | the second of each `key` picture |
-| `key1` ... `key9` | IMAGE, optional | |
+| `key1` ... `key16` | IMAGE, optional | |
 | `image1` ... `image9` | IMAGE, optional | references |
 | `sound1` ... `sound3` | AUDIO, optional | references |
 | `video1` ... `video3` | VIDEO, optional | earlier clips to follow, with their seconds in `videos` |
-| `part1` ... `part9` | VIDEO, optional | finished parts to lay in, with their second in `parts` |
+| `part1` ... `part16` | VIDEO, optional | finished parts to lay in, with their second in `parts` |
 | `faces`, `face1` ... `face6` | text (JSON), IMAGE | step 3, as in the picture node |
 
 Outputs: `VIDEO`, and its `IMAGE` frames and `AUDIO` for other workflows. Saving is left to Save Video.

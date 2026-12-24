@@ -2,7 +2,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { history, queuedIds } from './comfy';
 import { filmContents, listFilms, loadFilm } from './films';
-import { listModels } from './models';
+import { listLoras, listModels } from './models';
 
 export const filmsQuery = () => queryOptions({ queryKey: ['films'], queryFn: listFilms });
 
@@ -19,3 +19,5 @@ export const historyQuery = (id: string) =>
   queryOptions({ queryKey: ['history', id], queryFn: () => history(id), refetchInterval: (q) => (q.state.data ? false : 1000) });
 
 export const queueQuery = () => queryOptions({ queryKey: ['queue'], queryFn: queuedIds });
+
+export const lorasQuery = () => queryOptions({ queryKey: ['loras'], queryFn: listLoras, staleTime: Infinity });

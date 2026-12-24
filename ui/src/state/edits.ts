@@ -2,7 +2,7 @@
 import { move } from '../lib/shared';
 import { changeHolder, updateAsset, updateState, updateView } from '../model';
 import type { AssetFields, Frame, Id, Place, Project, Scene, StateFields, View } from '../model';
-import { tidyFlow, type Curve, type JoinTo, type Transition } from '../lib/flow';
+import { tidyFlow, type Curve } from '../lib/flow';
 
 /** The object with the fields set; undefined takes a field away. The same object when nothing differs. */
 export function patch<T extends object>(o: T, fields: Partial<T>): T {
@@ -139,13 +139,4 @@ export function editFlow(
       ? p.frames.map((f) => (f.sc === sc ? { ...f, dur: lengths[i++] ?? f.dur } : f))
       : p.frames,
   };
-}
-
-/** A scene's film effect and a frame's join, as chooseTransition gives them. undefined keeps the old one. */
-export function setTransition(p: Project, frame: number, change: { scene?: Transition | null; join?: JoinTo | null }): Project {
-  const f = p.frames.find((x) => x.id === frame);
-  if (!f) return p;
-  const scenes = change.scene === undefined ? p.scenes : p.scenes.map((s) => (s.id === f.sc ? (patch(s, { out: change.scene ?? undefined }) as Scene) : s));
-  const frames = change.join === undefined ? p.frames : p.frames.map((x) => (x.id === frame ? patch(x, { join: change.join ?? undefined }) as Frame : x));
-  return { ...p, scenes, frames };
 }

@@ -12,7 +12,7 @@ export interface Flyout {
 export interface PictureStageProps extends DataProps {
   image?: string;
   alt?: string;
-  /** A canvas, when there is no image. */
+  /** A canvas, or what lies on the image. */
   children?: ReactNode;
   /** A short line at the bottom left. */
   note?: string;
@@ -31,7 +31,8 @@ export function PictureStage({ image, alt = '', children, note, corner, flyout, 
   return (
     <div className={cx('tw:mx-auto tw:block', className ?? 'tw:w-full')} {...rest}>
       <span className="tw:relative tw:block tw:aspect-(--ar,1.75) tw:overflow-hidden tw:rounded-md tw:bg-picture tw:[&>canvas]:absolute tw:[&>canvas]:inset-0 tw:[&>canvas]:size-full">
-        {image ? <img className="tw:absolute tw:inset-0 tw:size-full tw:object-cover" src={image} alt={alt} /> : children}
+        {image ? <img className="tw:absolute tw:inset-0 tw:size-full tw:object-cover" src={image} alt={alt} /> : null}
+        {children}
         {note ? <span className={cx('tw:absolute tw:bottom-8 tw:rounded-sm tw:bg-shade-strong tw:px-8 tw:py-2 tw:text-xs', flyout ? 'tw:left-50' : 'tw:left-10')}>{note}</span> : null}
         {corner ? <span className="tw:absolute tw:top-8 tw:right-8 tw:z-1 tw:flex tw:gap-6">{corner}</span> : null}
         {flyout && (

@@ -1,7 +1,7 @@
 /** The open film: one store, named actions, undo and saving. */
 import * as model from '../model';
 import type { AssetFields, Frame, Id, Place, Project, StateFields, View } from '../model';
-import type { Curve, TransitionChange } from '../lib/flow';
+import type { Curve } from '../lib/flow';
 import type { Backend } from './backend';
 import * as edits from './edits';
 import { createHistory } from './history';
@@ -143,8 +143,6 @@ export function createFilm(backend: Backend) {
       return id;
     },
     removeScene: (id: number) => change('Delete scene', (p) => edits.removeScene(p, id)),
-    /** A film effect after a scene, or an H3 join after a frame: one step. */
-    setTransition: (frame: number, t: TransitionChange) => change('Edit transition', (p) => edits.setTransition(p, frame, t)),
     /** The curves and frame lengths of a scene; `merge` makes a run of key presses one step. */
     editFlow: (scene: number, curves: { pace?: Curve; speed?: Curve }, lengths?: number[], o?: ChangeOptions) =>
       change('Edit flow', (p) => edits.editFlow(p, scene, curves, lengths), o),
@@ -159,6 +157,16 @@ export function createFilm(backend: Backend) {
       if (id !== null) await load(id);
     },
     flush: saver.flush,
+    /** Stops saving, so that a film can be deleted. `release` takes it back when that fails. */
+    hold: saver.hold,
+    release: saver.release,
+    /** Forgets the open film: nothing is open. */
+    close() {
+      opening++;
+      history.clear();
+      saver.start(null, 0, emptyProject());
+      store.set({ id: null, project: emptyProject(), undo: undefined, redo: undefined });
+    },
   };
   return { store, actions };
 }

@@ -2,16 +2,18 @@
 /** The clip panel of one frame: what it offers, what it makes, and how a clip is deleted. */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClientProvider, queryOptions } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, queryOptions } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../AppProviders';
 import type { Make } from '../../make';
 import { MakeProvider } from '../../make';
 import { deleteFiles } from '../../api';
 import { fakeBackend } from '../../state/fake';
 import { Providers, useFilmActions, useFilmStore, type FilmActions } from '../../state';
 import { testFilm } from '../../state/test-film';
-import { ClipPanel } from './index';
+import { ClipScreen } from './index';
+import { clipView } from './state';
+import { clipOf, keyOf, pvKey } from '../../lib/prompts/clip';
+import type { Project } from '../../model';
 
 vi.mock('../../api', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../api')>();
@@ -23,6 +25,7 @@ vi.mock('../../api', async (importOriginal) => {
   };
 });
 
+/* oxlint-disable react/globals */
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
 function Hands() {
@@ -30,12 +33,12 @@ function Hands() {
   store = useFilmStore();
   return null;
 }
+/* oxlint-enable react/globals */
 
-const make = { clip: vi.fn(async () => undefined) } as unknown as Make;
+const make = { clip: vi.fn(async () => undefined), preview: vi.fn(async () => undefined), stop: vi.fn(async () => undefined) } as unknown as Make;
 let root: Root;
 let box: HTMLElement;
 
-const frame = () => store.get().project.frames.find((f) => f.id === 1);
 const buttonWith = (text: string) => [...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
 
 beforeEach(async () => {
@@ -43,8 +46,12 @@ beforeEach(async () => {
   localStorage.clear();
   vi.mocked(deleteFiles).mockClear();
   const data = testFilm();
-  // frame 1 has a clip and a preview
-  data.frames[0] = { ...data.frames[0]!, clip: 'clips/clip-1.mp4', pv: 'clips/preview-1.mp4' };
+  data.frames = data.frames.map((f) => ({ ...f, cam: { yaw: 0, pitch: 0, dist: 3, lens: 35 } })) as typeof data.frames;
+  // frame 1 has a preview and a clip, kept as renders under the keys the clip texts give
+  const view = clipView(data as unknown as Project);
+  const one = view.frames[0]!;
+  const clip = clipOf(view, one)!;
+  data.film = { ...data.film, renders: { [keyOf(view, clip)]: 'clips/clip-1.mp4', [pvKey(view, one)]: 'clips/preview-1.mp4' } } as typeof data.film;
   box = document.createElement('div');
   document.body.append(box);
   root = createRoot(box);
@@ -52,9 +59,9 @@ beforeEach(async () => {
     root.render(
       <Providers backend={fakeBackend({ one: data })} finish={() => undefined}>
         <Hands />
-        <QueryClientProvider client={createQueryClient()}>
+        <QueryClientProvider client={new QueryClient()}>
           <MakeProvider value={make}>
-            <ClipPanel frame={1} />
+            <ClipScreen frame={1} />
           </MakeProvider>
         </QueryClientProvider>
       </Providers>,
@@ -69,21 +76,17 @@ afterEach(async () => {
 });
 
 describe('the clip panel', () => {
-  it('shows the clip of the frame and the make form', async () => {
-    expect(box.querySelector('video')).not.toBeNull();
-    expect(buttonWith('Make clip')).toBeDefined();
-  });
-
-  it('switches to the preview of the frame', async () => {
-    await act(async () => buttonWith('Preview')?.click());
+  it('plays the preview of the frame and offers the make form', async () => {
     expect(box.querySelector('video')?.getAttribute('src')).toContain('preview-1.mp4');
+    expect(buttonWith('Preview again')).toBeDefined();
+    expect(buttonWith('Make clip')).toBeDefined();
   });
 
   it('asks before it deletes a clip, then removes it from the film and the folder', async () => {
     await act(async () => box.querySelector<HTMLButtonElement>('button[aria-label="Delete clip"]')?.click());
     expect(document.body.textContent).toContain('Delete this clip?');
     await act(async () => document.body.querySelector<HTMLButtonElement>('[data-answer="yes"]')?.click());
-    expect(frame()?.clip).toBeUndefined();
-    expect(deleteFiles).toHaveBeenCalledWith('one', ['clips/clip-1.mp4']);
+    expect(Object.values(store.get().project.film.renders ?? {})).not.toContain('clips/preview-1.mp4');
+    expect(deleteFiles).toHaveBeenCalledWith('one', ['clips/preview-1.mp4']);
   });
 });

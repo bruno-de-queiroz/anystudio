@@ -2,14 +2,15 @@
 /** The timeline on a film of 100 frames: what it shows, what it asks, and how often a card draws. */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { createMemoryHistory } from '@tanstack/react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppProviders, createQueryClient } from '../../AppProviders';
+import { Toaster } from '../../components';
 import { createAppRouter } from '../../routes';
 import type { Project } from '../../model';
 import { fakeBackend } from '../../state/fake';
 import { Providers, useFilmActions, useFilmStore, useSelectionActions, type FilmActions } from '../../state';
-import { Timeline } from './index';
+import { TimelineScreen } from './index';
 
 const hoisted = vi.hoisted(() => ({ draws: new Map<number, number>() }));
 
@@ -43,6 +44,7 @@ const longFilm = (): Project & { rev: number } => ({
   nextId: 200,
 });
 
+/* oxlint-disable react/globals */
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
 let selection: ReturnType<typeof useSelectionActions>;
@@ -54,6 +56,7 @@ function Hands() {
   selection = useSelectionActions();
   return null;
 }
+/* oxlint-enable react/globals */
 
 let root: Root;
 let box: HTMLElement;
@@ -71,15 +74,15 @@ beforeEach(async () => {
   box = document.createElement('div');
   document.body.append(box);
   root = createRoot(box);
-  router = createAppRouter(
-    { film: Timeline, scene: () => null, frame: () => null },
-    createMemoryHistory({ initialEntries: ['/'] }),
-  );
+  router = createAppRouter(() => <TimelineScreen />, createMemoryHistory({ initialEntries: ['/'] }));
   await act(async () =>
     root.render(
       <Providers backend={server} finish={() => undefined}>
         <Hands />
-        <AppProviders router={router} queries={createQueryClient()} />
+        <QueryClientProvider client={new QueryClient()}>
+          <RouterProvider router={router} />
+          <Toaster />
+        </QueryClientProvider>
       </Providers>,
     ),
   );

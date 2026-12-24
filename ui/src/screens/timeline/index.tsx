@@ -1,18 +1,17 @@
-/** The timeline of the film: every scene with its frames, pacing and transitions. It takes no props: what is open comes from the state. */
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { AddTile, Button, ConfirmDialog, IconButton, toaster } from '../../components';
+import { AddTile, Button, ConfirmDialog, IconButton, toaster, TransitionDialog } from '../../components';
 import { shallow, useFilm, useFilmActions, useFilmStore, useSelection } from '../../state';
 import { filmText } from './flow';
 import { SceneBlock } from './SceneBlock';
 import { AskContext, type Asking } from './shared';
-import { TransitionDialog } from './TransitionDialog';
 
 const ZOOM_STEP = 1.25;
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 
-export function Timeline() {
+/** The whole film: scenes, frames, pacing and transitions. Takes no props; what is open comes from the state. */
+export function TimelineScreen() {
   const ids = useFilm((s) => s.project.scenes.map((x) => x.id), shallow);
   const counts = useFilm((s) => `${s.project.scenes.length} scenes, ${s.project.frames.length} frames, ${filmText(s.project)}`);
   const selected = useSelection((s) => s.frame);

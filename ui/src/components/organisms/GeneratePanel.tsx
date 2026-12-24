@@ -1,4 +1,5 @@
 import { useForm } from '@tanstack/react-form';
+import type { ReactNode } from 'react';
 import { Button, IconButton, Popover, ProgressBar, Select, type DataProps } from '../atoms';
 import { CheckField, LoraList, MegapixelSelect, ModelSelect, SeedField, StrengthField, type LoraLine } from '../molecules';
 import { knobsFor, LAYOUTS, NO_FIGURES, type KnobType, type Layout } from '../../model/knobs';
@@ -46,18 +47,24 @@ export interface GeneratePanelProps extends DataProps {
   loraInfo?: Record<string, Pick<LoraLine, 'label' | 'role' | 'own' | 'gone'>>;
   loraChoices?: string[];
   seedTip?: string;
+  /** A switch that only this screen has, before the button. */
+  extra?: ReactNode;
 }
 
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
 /** The one place to make a picture or a clip: its settings, the button and the progress, in one row. */
 export function GeneratePanel(p: GeneratePanelProps) {
-  const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, ...rest } = p;
+  const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, ...rest } = p;
   const form = useForm({
     defaultValues: values,
     onSubmit: ({ value }) => onGenerate(value),
-    listeners: { onChange: ({ formApi }) => onChange?.(formApi.state.values) },
   });
+  // the form's own listener only hears fields, and these are set without one
+  const set = <K extends keyof GenerateValues & string>(key: K, value: GenerateValues[K]) => {
+    form.setFieldValue(key, value as never);
+    onChange?.(form.state.values);
+  };
   const posed = models.filter((m) => m.poses).map((m) => m.id);
 
   return (
@@ -78,29 +85,29 @@ export function GeneratePanel(p: GeneratePanelProps) {
           // only what needs the figures narrows the choice of models
           const needs = knobs.figures && (figures || v.layout === 'turntable');
           const loras = v.loras[v.model] ?? [];
-          const setLoras = (next: LoraSetting[]) => form.setFieldValue('loras', { ...v.loras, [v.model]: next });
+          const setLoras = (next: LoraSetting[]) => set('loras', { ...v.loras, [v.model]: next });
           return (
             <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:justify-center tw:gap-x-10 tw:gap-y-8">
               <ModelSelect
                 models={models}
                 value={v.model}
                 only={needs ? posed : undefined}
-                onChange={(id) => form.setFieldValue('model', id)}
+                onChange={(id) => set('model', id)}
                 className="tw:w-auto! tw:flex-[1_1_auto]"
               />
               <MegapixelSelect
                 model={v.model}
                 size={size}
                 value={v.mp}
-                onChange={(mp) => form.setFieldValue('mp', mp)}
+                onChange={(mp) => set('mp', mp)}
                 className="tw:w-auto! tw:flex-[1_1_auto]"
                 data-mp=""
               />
               <SeedField
                 value={v.seed}
                 tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
-                onChange={(seed) => form.setFieldValue('seed', seed)}
-                onRoll={() => form.setFieldValue('seed', newSeed())}
+                onChange={(seed) => set('seed', seed)}
+                onRoll={() => set('seed', newSeed())}
                 data-seed=""
               />
               {knobs.layout && (
@@ -109,7 +116,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   className="tw:w-auto! tw:flex-none"
                   data-layout=""
                   value={v.layout}
-                  onChange={(l) => form.setFieldValue('layout', l as Layout)}
+                  onChange={(l) => set('layout', l as Layout)}
                   options={LAYOUTS.map((l) => {
                     // a turntable of a character is painted over figures
                     const off = l === 'turntable' && knobsFor(type, l).figures && !model?.poses;
@@ -123,7 +130,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   label="Lifelike"
                   title={type === 'Prop' ? 'Scratches, worn edges and dust' : 'Loose hairs, pores and small marks'}
                   checked={v.lifelike}
-                  onChange={(on) => form.setFieldValue('lifelike', on)}
+                  onChange={(on) => set('lifelike', on)}
                   data-creal=""
                 />
               )}
@@ -133,7 +140,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   label="Enhance faces"
                   title="Paints small faces again after the picture is made, about 4 seconds for each."
                   checked={v.faces}
-                  onChange={(on) => form.setFieldValue('faces', on)}
+                  onChange={(on) => set('faces', on)}
                   data-faces=""
                 />
               )}
@@ -147,7 +154,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   trigger={<IconButton icon="layers" label="Advanced" data-advanced="" />}
                 >
                   {knobs.control && (
-                    <StrengthField value={v.control} onChange={(c) => form.setFieldValue('control', c)} reason={noPoses} data-control="" />
+                    <StrengthField value={v.control} onChange={(c) => set('control', c)} reason={noPoses} data-control="" />
                   )}
                   <LoraList
                     loras={loras.map((l) => ({ ...loraInfo[l.name], ...l }))}
@@ -159,6 +166,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   />
                 </Popover>
               )}
+              {extra}
               <Button type="submit" variant="go" icon="spark" className="tw:flex-none tw:whitespace-nowrap" disabled={disabled || !!busy} data-a="gen">
                 {label}
               </Button>
