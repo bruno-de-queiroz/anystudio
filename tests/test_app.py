@@ -1455,13 +1455,13 @@ def test_making_a_view_is_one_column_and_the_asset_has_two(studio):
     tops = [box(q)["y"] for q in (".mkr [data-pm]", ".mkr [data-mp]", ".mkr label.sd", ".mkr [data-creal]", ".mkr [data-a=sheetC]")]
     assert tops == sorted(tops), "the same order as in a frame"
 
-    # Save is only there when something has changed, in the middle
+    # Save is only there when something has changed, at the top right, and nothing moves when it appears
     save = page.locator("[data-a=saveC]")
     assert save.is_hidden()
     was = page.input_value("[data-ck=wear]")
     page.fill("[data-ck=wear]", "Blue pyjamas")
     b, dlg = save.bounding_box(), box("#dlg")
-    assert abs(b["x"] + b["width"] / 2 - dlg["x"] - dlg["width"] / 2) < 12 and page.evaluate("document.activeElement.dataset.ck") == "wear"
+    assert dlg["x"] + dlg["width"] - b["x"] - b["width"] < 24 and b["y"] - dlg["y"] < 24 and box(".edt .vb") == see and page.evaluate("document.activeElement.dataset.ck") == "wear"
     page.fill("[data-ck=wear]", was)
     assert save.is_hidden(), "written back"
     page.click("[data-a=sheetC]")
