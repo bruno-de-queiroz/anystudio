@@ -1017,7 +1017,7 @@ def test_a_face_sheet_and_a_sheet_of_all_angles(studio, comfy):
         page.click("[data-a=vNew]")
         page.click(f"[data-a=vWord][data-n='{name}']")
         assert page.input_value("[data-ck=vn]") == name and page.locator("[data-mp]").input_value() == "2"
-        assert "in one sheet." in page.locator(".mkr").inner_text()
+        assert page.locator("[data-cturn] option:checked").inner_text() == {"All angles": "Turntable"}.get(name, "Grid") and not page.locator(".mkr small").count()
         assert page.locator("[data-pm]").first.input_value() == "qwen", "the model that keeps skin and hair real"
         page.click("[data-a=sheetC]")
         page.wait_for_function("C && !C.busy && !jobs.length")
@@ -1374,25 +1374,27 @@ def test_a_turntable_is_a_place_of_the_camera(studio, comfy):
     page = posing_page(studio)
     page.evaluate("newView('Mara')")
     turn, tab = page.locator("[data-cturn]"), page.locator("[data-a=eyeTab][data-t=cam]")
-    assert not turn.is_checked() and page.locator(".mkr label:has([data-creal]) + label:has([data-cturn])").count(), "beside Lifelike"
-    left, right = (page.locator(f".mkr label:has([{q}])").bounding_box() for q in ("data-creal", "data-cturn"))
-    assert left["y"] == right["y"] and abs(right["x"] - left["x"] - left["width"] - 10) < 1
+    assert turn.input_value() == "" and page.locator(".mkr [data-cturn] + label:has([data-creal])").count(), "above Lifelike"
+    assert turn.locator("option").all_inner_texts() == ["Single", "Turntable", "Grid"]
     tab.click()
     page.evaluate("C.eye.stage.who['@me'].ps = 'run'")
     seen = {}
     for name, kind, many in (("Face close-ups", "face", 8), ("All angles", "body", 6)):
         page.click(f'.edt .chips [data-n="{name}"]')
-        assert turn.is_checked() and tab.is_visible() and page.locator("canvas[data-six]").count() and page.locator("[data-pm]").is_visible()
+        assert turn.input_value() == kind and tab.is_visible() and page.locator("canvas[data-six]").count() and page.locator("[data-pm]").is_visible()
         assert page.evaluate("[C.tab, C.multi, turnOf(C), dollsOf(C, 1344, 768).length, C.eye.stage.who['@me'].ps]") == ["cam", kind, kind, many, "run"], "only the camera moves"
         seen[kind] = page.evaluate("[C.eye.cam.lens, C.eye.cam.dist]")
     assert seen["face"][0] > seen["body"][0] and seen["face"][1] < seen["body"][1]
-    # a closer camera makes portraits out of the six views
-    page.evaluate("Object.assign(C.eye.cam, {lens: 85, dist: 2.4, ty: 1.5})")
-    assert page.evaluate("turnOf(C)") == "face"
-    turn.uncheck()
+    # the select does the same, and one picture keeps the camera
+    eye = lambda: page.evaluate("[C.eye.cam.lens, C.eye.cam.dist]")
+    turn.select_option(label="Grid")
+    assert eye() == seen["face"] and page.input_value("[data-ck=vn]") == "Face close-ups" and page.evaluate("C.eye.stage.who['@me'].ps") == "run"
+    turn.select_option(label="Single")
+    assert eye() == seen["face"] and page.input_value("[data-ck=vn]") == "The face"
     assert not page.evaluate("C.multi || turnOf(C)") and not page.locator("canvas[data-six]").count()
-    turn.check()
-    assert page.evaluate("C.multi") == "face"
+    turn.select_option(label="Turntable")
+    assert eye() == seen["body"] and page.locator("canvas[data-six]").count()
+    turn.select_option(label="Grid")
     page.click("[data-a=sheetC]")
     page.wait_for_function("C.made?.eye && !C.busy")
     assert "Eight portraits of the very same person" in str(comfy.jobs)
