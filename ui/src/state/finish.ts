@@ -22,7 +22,7 @@ export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
-export type AskJob = { kind: 'where' | 'pose'; f: number; says: string };
+export type AskJob = { kind: 'where' | 'pose'; f: number | 'place'; says: string };
 
 export type JobSpec = PictureJob | SheetJob | PlaceJob | RoomJob | ClipJob | LastJob | LookJob | AskJob;
 

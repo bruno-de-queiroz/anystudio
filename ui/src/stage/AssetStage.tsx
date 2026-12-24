@@ -19,11 +19,12 @@ export interface AssetStageProps {
   controlNet?: boolean;
   ref?: Ref<StageHandle>;
   onLook?: (look: Camera | null) => void;
+  onUndo?: () => void | boolean;
 }
 
 export const turnOf = (layout: Layout): TurnMode => (layout === 'turntable' ? 'body' : layout === 'grid' ? 'face' : '');
 
-export const AssetStage = memo(function AssetStage({ value, onChange, layout, height, view, busy, controlNet = false, ref, onLook }: AssetStageProps) {
+export const AssetStage = memo(function AssetStage({ value, onChange, layout, height, view, busy, controlNet = false, ref, onLook, onUndo }: AssetStageProps) {
   const faces = layout === 'grid';
   const scene = useMemo(() => studioScene({ height, made: value, view, faces }), [height, value, view, faces]);
   const layers = useMemo<Layers>(() => ({ texture: true, controlNet }), [controlNet]);
@@ -44,6 +45,7 @@ export const AssetStage = memo(function AssetStage({ value, onChange, layout, he
       onFigures={(who) => change({ who: who[ME]! })}
       onCamera={(cam) => change({ cam })}
       onLook={onLook}
+      onUndo={onUndo}
     />
   );
 });

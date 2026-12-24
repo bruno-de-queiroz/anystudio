@@ -90,3 +90,28 @@ def test_a_frame_shows_another_state(studio, pack):
     page.locator("[data-type=Character]").get_by_role("combobox").first.click()
     page.get_by_role("option").nth(1).click()
     until(page, lambda: any(link["a"] == mara and link.get("s") for link in frame_of(pack, id)["links"]), "the frame has no state")
+
+
+def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
+    page, id = studio.open_next(*placed(), "#/")
+    page.click("[data-a=quality]")
+    page.get_by_role("option", name="Final").click()
+    saved(page, pack, id)
+    mara = next(a["id"] for a in stored(pack, id)["assets"] if a["n"] == "Mara")
+    page.evaluate(f"location.hash = '#/asset/{mara}'")
+    page.locator("[role=dialog] [data-a=editA]").first.click()
+    page.get_by_role("tab", name="Camera").last.click()
+    pose = page.get_by_label("Pose", exact=True)
+    pose.fill("Sit")
+    page.get_by_role("button", name="Set pose").click()
+    page.get_by_label("Turn right").click()
+    undo = page.get_by_label("Undo the last change to a figure (Ctrl+Z)")
+    undo.click()
+    assert pose.input_value() == "Sit"
+    undo.click()
+    assert pose.input_value() == "Stand" and not undo.count()
+    pose.fill("Leaning on a wall")
+    page.get_by_role("button", name="Set pose").click()
+    page.get_by_role("button", name="Try again").wait_for()
+    page.locator("[data-place=editor] [data-a=gen]").click()
+    until(page, lambda: comfy.made("picture"), "no sheet")

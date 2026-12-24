@@ -20,7 +20,7 @@ export const stageResources = (): Resources => (shared ??= retainResources());
 
 export const srcIn = (api: StageApi, film: Id) => (file: string) => api.fileSrc(film, file);
 
-export const busyWith = (jobs: JobActions, frame: number, kinds: string[]) =>
+export const busyWith = (jobs: JobActions, frame: number | string, kinds: string[]) =>
   jobs.list().some((j) => j.f === frame && kinds.includes(j.kind));
 
 export const png = (canvas: HTMLCanvasElement) =>

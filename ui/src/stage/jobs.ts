@@ -1,4 +1,4 @@
-import { castOf, emptyView, facing, floorNear, freeSpot, hash, hiddenBy, inOrder, legsHidden, onFloor, plateKey, type Resources, type StageScene, type Who } from '../lib/stage';
+import { castOf, emptyView, facing, floorNear, freeSpot, hash, hiddenBy, inOrder, legsHidden, onFloor, plateKey, type Resources, type StageFigure, type StageScene, type Who } from '../lib/stage';
 import { newCanvas, context2d } from '../lib/stage/canvas';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
 import { formatSize, megapixels, sizeAt, type Project, type Resolved } from '../model';
@@ -160,29 +160,33 @@ export async function nameSpots(ctx: StageContext, frame: number, place: string,
 
 const POSE_NAMES = new Map(Object.entries(POSE_LIBRARY).map(([key, pose]) => [pose.name.toLowerCase(), key]));
 
+export type PoseContext = Pick<StageContext, 'id' | 'api' | 'jobs'>;
+
+export async function poseFrom(ctx: PoseContext, owner: number | 'place', figure: StageFigure, text: string, again = false): Promise<StageFigure | undefined> {
+  const words = text.trim().replace(/\s+/g, ' ');
+  if (!words) return undefined;
+  const { j, say, ...rest } = figure;
+  const ready = POSE_NAMES.get(words.toLowerCase());
+  if (ready) return { ...rest, ps: ready, ph: 1 };
+  if ((j && say === words && !again) || busyWith(ctx.jobs, owner, ['pose'])) return undefined;
+  const body = { text: dot(words), seed: again ? roll() : hash(words) % 2 ** 31 };
+  const spec = { kind: 'pose' as const, f: owner, says: 'Working out the pose' };
+  const joints = await ctx.jobs.start(spec, () => ctx.api.poseGraph(ctx.id, body));
+  if (!joints) throw new Error('This pose could not be read. Describe it in other words.');
+  return { ...rest, j: ownJoints(joints as Joints), say: words, ps: 'say', ph: 1 };
+}
+
 export async function setPose(ctx: StageContext, frame: number, asset: string, text: string, again = false): Promise<boolean> {
   const figure = stageFrame(ctx.project(), frame)?.stage?.who[asset];
-  const words = text.trim().replace(/\s+/g, ' ');
-  if (!figure || !words) return false;
-  const wear = (pose: Partial<Who[string]>, name: string) =>
-    ctx.film.change(name, (p) => {
-      const who = stageFrame(p, frame)?.stage?.who;
-      if (!who?.[asset]) return p;
-      const { j: _j, say: _say, ...rest } = who[asset];
-      return setFrame(p, frame, figureFields(p, frame, { ...who, [asset]: { ...rest, ...pose, ph: 1 } }));
-    });
-  const ready = POSE_NAMES.get(words.toLowerCase());
-  if (ready) {
-    wear({ ps: ready }, 'Pose');
-    return true;
-  }
-  if ((figure.j && figure.say === words && !again) || busyWith(ctx.jobs, frame, ['pose'])) return false;
-  const body = { text: dot(words), seed: again ? roll() : hash(words) % 2 ** 31 };
-  const spec = { kind: 'pose' as const, f: frame, says: 'Working out the pose' };
-  const joints = await ctx.jobs.start(spec, () => ctx.api.poseGraph(ctx.id, body));
-  if (stageFrame(ctx.project(), frame)?.stage?.who[asset]?.h !== figure.h) return false;
-  if (!joints) throw new Error('This pose could not be read. Describe it in other words.');
-  wear({ j: ownJoints(joints as Joints), say: words, ps: 'say' }, 'Pose');
+  const posed = figure && (await poseFrom(ctx, frame, figure, text, again));
+  if (!posed || stageFrame(ctx.project(), frame)?.stage?.who[asset]?.h !== figure.h) return false;
+  const { j, say, ps, ph } = posed;
+  ctx.film.change('Pose', (p) => {
+    const who = stageFrame(p, frame)?.stage?.who;
+    if (!who?.[asset]) return p;
+    const { j: _j, say: _say, ...rest } = who[asset];
+    return setFrame(p, frame, figureFields(p, frame, { ...who, [asset]: { ...rest, ps, ph, ...(j && { j, say }) } }));
+  });
   return true;
 }
 

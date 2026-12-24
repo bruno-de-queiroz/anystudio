@@ -1,9 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { CameraPanel, ProgressBar } from '../../../components';
+import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, type CameraStageProps } from '../../../components';
 import { studioHome, studioScene, ME, type Camera, type StageFigure } from '../../../lib/stage';
 import type { Id, Layout } from '../../../model';
-import { saysJob, useFileSrc, useFilm, useFilmStore, useJobActions, useJobs, useOverlayActions } from '../../../state';
-import { AssetStage, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
+import { saysJob, useFileSrc, useFilm, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
+import { AssetStage, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
 import { roomOf, sceneOf } from '../../../stage/scene';
 import { message } from '../changes';
 
@@ -13,6 +13,8 @@ export interface Pose {
   i?: string;
 }
 
+const UNDO_STEPS = 100;
+const STUDIO_RATIO = 1.75;
 const LAYERS = { texture: true, controlNet: false };
 
 interface Props {
@@ -37,9 +39,52 @@ function Person({ layout, height, view, pose, onPose, busy }: Props) {
   const start = useMemo(() => studioScene({ height, view, faces }), [height, view, faces]);
   const value = useMemo<AssetPose | undefined>(() => (pose?.who ? { cam: pose.cam, who: pose.who } : undefined), [pose]);
   const shown = value ?? { cam: start.camera, who: start.who[ME]! };
+  const latest = useRef(shown);
+  useEffect(() => void (latest.current = shown));
+  const [steps, setSteps] = useState<StageFigure[]>([]);
+  const job = useJobs((list) => list.find((j) => j.kind === 'pose' && j.f === 'place'));
+  const jobs = useJobActions();
+  const store = useFilmStore();
+  const { fail } = useOverlayActions();
+  const blocked = busy || !!job;
+
+  const change = (next: AssetPose) => {
+    const was = latest.current.who;
+    if (JSON.stringify(was) !== JSON.stringify(next.who)) setSteps((list) => [...list, was].slice(-UNDO_STEPS));
+    onPose(next);
+  };
+  const undo = () => {
+    const was = steps.at(-1);
+    if (!was) return false;
+    if (blocked) return;
+    setSteps(steps.slice(0, -1));
+    onPose({ ...latest.current, who: was });
+  };
+  const describe = async (words: string, again?: boolean) => {
+    const who = await poseFrom({ id: store.get().id!, api: serverApi, jobs }, 'place', shown.who, words, again);
+    if (who) change({ ...latest.current, who: { ...who, h: latest.current.who.h, t: latest.current.who.t } });
+  };
   return (
-    <Framed home={home} camera={shown.cam} onLens={(lens) => onPose({ ...shown, cam: { ...shown.cam, lens } })} busy={busy}>
-      {(ref, onLook) => <AssetStage ref={ref} onLook={onLook} value={value} onChange={onPose} layout={layout} height={height} view={view} busy={busy} />}
+    <Framed
+      ratio={STUDIO_RATIO}
+      home={home}
+      camera={shown.cam}
+      onLens={(lens) => onPose({ ...shown, cam: { ...shown.cam, lens } })}
+      busy={blocked}
+      job={job}
+      corner={steps.length > 0 && <IconButton icon="undo" look="over" label="Undo the last change to a figure (Ctrl+Z)" disabled={blocked} onClick={undo} data-a="dollBack" />}
+      controls={
+        <PoseControls
+          figure={shown.who}
+          label="Pose"
+          busy={blocked}
+          onPose={(words, again) => void describe(words, again).catch((e: unknown) => fail(message(e)))}
+          onTurn={(degrees) => change({ ...shown, who: { ...shown.who, t: ((shown.who.t ?? 0) + degrees + 360) % 360, hand: 1 } })}
+          hint="Describe any pose in your own words, or drag the yellow points: the one on the face turns the head. Drag the view to look around, scroll to move closer."
+        />
+      }
+    >
+      {(ref, onLook) => <AssetStage ref={ref} onLook={onLook} onUndo={undo} value={value} onChange={change} layout={layout} height={height} view={view} busy={blocked} />}
     </Framed>
   );
 }
@@ -81,31 +126,35 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   );
 }
 
-interface FramedProps {
+interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'> {
   home: Camera;
   camera: Camera;
   onLens: (mm: number) => void;
   busy: boolean;
+  job?: Job;
   children: (ref: Ref<StageHandle>, onLook: (look: Camera | null) => void) => ReactNode;
 }
 
-function Framed({ home, camera, onLens, busy, children }: FramedProps) {
+function Framed({ home, camera, onLens, busy, job, children, ...stage }: FramedProps) {
   const ref = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
   return (
-    <div className="tw:flex tw:flex-wrap tw:items-start tw:gap-12" data-stage="">
-      <div className="tw:max-w-[calc(46vh*1.75)] tw:min-w-0 tw:flex-1">{children(ref, (look) => setLooking(!!look))}</div>
-      <div className="tw:w-252">
-        <CameraPanel
-          lens={camera.lens}
-          onLens={onLens}
-          busy={busy}
-          looking={looking}
-          onBack={() => ref.current?.lookBack()}
-          onPut={() => ref.current?.putCamera()}
-          onReset={() => ref.current?.resetCamera(home)}
-        />
-      </div>
-    </div>
+    <CameraStage
+      {...stage}
+      maxHeight="46vh"
+      busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
+      panel={{
+        lens: camera.lens,
+        onLens,
+        busy,
+        looking,
+        onBack: () => ref.current?.lookBack(),
+        onPut: () => ref.current?.putCamera(),
+        onReset: () => ref.current?.resetCamera(home),
+      }}
+      data-stage=""
+    >
+      {children(ref, (look) => setLooking(!!look))}
+    </CameraStage>
   );
 }

@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Button, CameraPanel, IconButton, JobProgress, PictureStage } from '../../components';
+import { Button, CameraStage, IconButton, JobProgress } from '../../components';
 import { createStore, saysJob, shallow, useFilm, useFilmActions, useFrameJob, useResolved, useStoreValue } from '../../state';
 import { useEditFrame, useF } from './data';
 import { FigureControls } from './FigureControls';
@@ -45,52 +45,43 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
   );
 
   return (
-    <div className="tw:@container">
-      <div className="tw:grid tw:gap-12 tw:@min-[641px]:grid-cols-[minmax(0,1fr)_252px] tw:@min-[641px]:grid-rows-[auto_1fr] tw:@min-[641px]:items-start">
-        <PictureStage
-          className="tw:w-full"
-          busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
-          corner={
-            (canUndo || again) && (
-              <>
-                {canUndo && <IconButton icon="undo" look="over" label="Undo the last change to a figure (Ctrl+Z)" disabled={busy || !commands} onClick={() => commands?.undo()} data-a="dollBack" />}
-                {again && (
-                  <IconButton
-                    icon="again"
-                    look="over"
-                    label={staged ? 'Find other places and poses for everybody' : 'Read the camera and the people from the picture again'}
-                    disabled={busy || !commands}
-                    onClick={() => commands?.findAgain()}
-                    data-a="whereAgain"
-                  />
-                )}
-              </>
-            )
-          }
-          flyout={figures ? { icon: 'layers', label: 'Who is in the view', open: who, onToggle: () => setWho((o) => !o), content: <Who id={id} staged={staged} busy={busy} commands={commands} /> } : undefined}
-        >
-          <StageSlotProvider value={slot}>{stage}</StageSlotProvider>
-        </PictureStage>
-        <div className="tw:@min-[641px]:row-span-2">
-          <CameraPanel
-            lens={lens}
-            onLens={setLens}
-            busy={busy}
-            texture={staged ? { on: !bare, onChange: (on) => film.editFilm({ bare: on ? undefined : true }) } : undefined}
-            controlNet={staged ? { on: net, onChange: setNet } : undefined}
-            onRegeneratePlace={ownPlace ? () => commands?.regeneratePlace() : undefined}
-            looking={looking}
-            onBack={() => commands?.back()}
-            onPut={() => commands?.put()}
-            onReset={() => commands?.reset()}
-            data-knobs=""
-          >
-            {figures ? <FigureControls id={id} busy={busy} commands={commands} /> : undefined}
-          </CameraPanel>
-        </div>
-        {children}
-      </div>
-    </div>
+    <CameraStage
+      busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
+      corner={
+        (canUndo || again) && (
+          <>
+            {canUndo && <IconButton icon="undo" look="over" label="Undo the last change to a figure (Ctrl+Z)" disabled={busy || !commands} onClick={() => commands?.undo()} data-a="dollBack" />}
+            {again && (
+              <IconButton
+                icon="again"
+                look="over"
+                label={staged ? 'Find other places and poses for everybody' : 'Read the camera and the people from the picture again'}
+                disabled={busy || !commands}
+                onClick={() => commands?.findAgain()}
+                data-a="whereAgain"
+              />
+            )}
+          </>
+        )
+      }
+      flyout={figures ? { icon: 'layers', label: 'Who is in the view', open: who, onToggle: () => setWho((o) => !o), content: <Who id={id} staged={staged} busy={busy} commands={commands} /> } : undefined}
+      panel={{
+        lens,
+        onLens: setLens,
+        busy,
+        texture: staged ? { on: !bare, onChange: (on) => film.editFilm({ bare: on ? undefined : true }) } : undefined,
+        controlNet: staged ? { on: net, onChange: setNet } : undefined,
+        onRegeneratePlace: ownPlace ? () => commands?.regeneratePlace() : undefined,
+        looking,
+        onBack: () => commands?.back(),
+        onPut: () => commands?.put(),
+        onReset: () => commands?.reset(),
+      }}
+      controls={figures ? <FigureControls id={id} busy={busy} commands={commands} /> : undefined}
+      below={children}
+    >
+      <StageSlotProvider value={slot}>{stage}</StageSlotProvider>
+    </CameraStage>
   );
 });
 
