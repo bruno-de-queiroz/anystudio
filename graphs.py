@@ -380,8 +380,9 @@ FACES = ("picture", "picture_fast", "picture_clip", "picture_vae", "body")
 def faces(g, who, question, seed):
     """Paints the small faces of a finished picture again. g: the workflow that makes the picture. who: [(name, what they are, picture of the face)].
     Each face is a run of its own on a big square: several in one run mix, and take longer. Who is not found, turned away or big already costs nothing."""
-    last = g["save"]["inputs"]["images"]
+    made, last = g["save"]["inputs"]["images"], ["face_from", 0]
     new = {
+        "face_from": node("SplitImageWithAlpha", image=made),  # Qwen's pictures have a fourth channel, which the body model refuses
         "face_clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
         "face_ask": {"class_type": "TextGenerateV2", "inputs": {"clip": ["face_clip", 0], "prompt": question, "max_length": 500, "sampling_mode": "off", "images.image1": last}},
         "face_boxes": node("AnyStudioBoxes", image=last, answer=["face_ask", 0]),

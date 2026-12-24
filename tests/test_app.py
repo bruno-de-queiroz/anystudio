@@ -1544,10 +1544,15 @@ def test_the_place_from_a_camera_can_be_painted_again(studio, comfy):
     page, _ = studio.open(data, {**files, "backgrounds/flat.png": made.png(size=(1344, 768))})
     in_place(page)
     page.evaluate("fi(1).cam = {...staged(fi(1)).room.cam}; draw()")
-    assert not page.locator(".plt").count(), "the picture of the place is used as it is"
+    assert not page.locator("[data-a=plateAgain]").count(), "the picture of the place is used as it is"
     page.evaluate("fi(1).cam.yaw += 20; camDone(fi(1))")
     page.click("[data-a=plateAgain]")
-    page.locator("[data-a=plateBig]").wait_for()
+    page.wait_for_function("fi(1).stage.plate && !jobs.length")
+    assert page.locator(".cv1 [data-a=plateAgain]").count() == 1 and "will be invented" not in page.locator("#insp").inner_text()
+    page.set_viewport_size({"width": 1400, "height": 700})
+    reach = """() => {const c = document.querySelector('.colm'), b = document.querySelector('#gg'), o = []; for (const y of [0, 9999]) {c.scrollTop = y; const r = b.getBoundingClientRect(), k = c.getBoundingClientRect();
+        o.push(r.top >= k.top && r.bottom <= k.bottom && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))} return [c.scrollHeight > c.clientHeight, ...o]}"""
+    assert page.evaluate(reach) == [True] * 3, "Generate picture is in reach without scrolling"
     first, sig = page.evaluate("[fi(1).stage.plate, picSig(fi(1))]")
     assert "r" not in first
     page.click("[data-a=plateAgain]")
@@ -1557,8 +1562,6 @@ def test_the_place_from_a_camera_can_be_painted_again(studio, comfy):
     assert page.evaluate("picSig(fi(1))") != sig, "the picture of the frame is out of date"
     page.click("[data-a=undel]")
     assert page.evaluate("[fi(1).stage.plate, picSig(fi(1))]") == [first, sig]
-    page.click("[data-a=plateBig]")
-    page.locator("dialog .pbig, .pbig").first.wait_for()
 
 
 def test_another_frame_as_a_reference(studio, comfy):
@@ -1648,7 +1651,7 @@ def test_everybody_is_painted_apart_in_their_pose(studio, comfy):
     assert "Mara kneels on the floor" in text and "faces the right edge" in text and "Mara is cooking. The lamp glows." in text and "exactly one person" in text
     assert picture["image3"]["inputs"]["image"].endswith("props/lamp.png"), "a thing that the sentence names"
     last = picture["text_blend"]["inputs"]["prompt"]
-    assert picture["face_ask"]["inputs"]["images.image1"] == ["settle", 0] and "Mara, " in last and "kneels on the floor" in last and "soft shadows" in last
+    assert picture["face_ask"]["inputs"]["images.image1"] == ["face_from", 0] and picture["face_from"]["inputs"]["image"] == ["settle", 0] and "Mara, " in last and "kneels on the floor" in last and "soft shadows" in last
     assert "pose comes only from the mannequin" in text and "decide what is in front" in text
     assert not any(w in text + last for w in ("furniture", "window", "chest", "hides")), "the model judges the place by itself"
     assert page.evaluate("!isOld(fi(1)) && !!staged(fi(1))"), "the picture does not change the stage it was made on"
