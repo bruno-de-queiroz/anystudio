@@ -39,6 +39,7 @@ export const ICONS = {
   scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8',
   pose: 'M12 3a2 2 0 1 0 .01 0M12 7.500v7M6 10h12M12 14.500l-4 6.500M12 14.500l4 6.500',
   spark: 'M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z',
+  note: 'M5 3h14v12l-6 6H5zM13 21v-6h6M8.5 8h7M8.5 12h4',
   pencil: 'M4 20l1-5L16 4l4 4L9 19z',
   plus: 'M12 5v14M5 12h14',
   back: 'M19 12H5M11 6l-6 6 6 6',

@@ -12,6 +12,7 @@ export * from './NumberField';
 export * from './NumberSlider';
 export * from './PictureStrip';
 export * from './PictureRow';
+export * from './NoteButton';
 export * from './ReferenceItem';
 export * from './SectionHeader';
 export * from './SeedField';

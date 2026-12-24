@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Badge, cx, IconButton, Thumb, type DataProps, type IconName } from '../atoms';
+import { NoteButton, type NoteButtonProps } from './NoteButton';
 
 export interface TileInfo {
   id: string;
@@ -17,12 +18,13 @@ export interface AssetTileProps extends DataProps {
   title?: string;
   onPick?: () => void;
   corner?: { icon: IconName; label: string; tip?: string; onClick: () => void; props?: DataProps };
+  note?: NoteButtonProps;
   props?: ButtonHTMLAttributes<HTMLButtonElement> & DataProps;
   children?: ReactNode;
   className?: string;
 }
 
-export function AssetTile({ asset, on, disabled, title, onPick, corner, props, children, className, ...rest }: AssetTileProps) {
+export function AssetTile({ asset, on, disabled, title, onPick, corner, note, props, children, className, ...rest }: AssetTileProps) {
   const line = 'tw:block tw:overflow-hidden tw:text-xs tw:text-ellipsis tw:whitespace-nowrap tw:in-data-[slot=section]:leading-[1.3] tw:in-data-[slot=section]:wrap-break-word tw:in-data-[slot=section]:whitespace-normal';
   return (
     <div className={cx('tw:group tw:relative tw:min-w-0', className)} {...rest}>
@@ -44,6 +46,13 @@ export function AssetTile({ asset, on, disabled, title, onPick, corner, props, c
           </small>
         ))}
       </button>
+      {note && (
+        <div className="tw:pointer-events-none tw:absolute tw:inset-x-0 tw:top-0 tw:flex tw:aspect-16/10 tw:items-end tw:justify-end tw:p-3" data-thumb="">
+          <span className="tw:pointer-events-auto">
+            <NoteButton {...note} />
+          </span>
+        </div>
+      )}
       {children}
       {corner && (
         <IconButton

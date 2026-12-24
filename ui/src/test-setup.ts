@@ -3,3 +3,5 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+if (globalThis.Element) Element.prototype.scrollTo ??= () => {};

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { AddTile, AssetGrid, AssetTile, SectionHeader, Select, TextArea } from '../../../components';
+import { AddTile, AssetGrid, AssetTile, SectionHeader, Select } from '../../../components';
 import { MAX_REFERENCES } from '../../../model';
 import { useFiles } from '../../library/files';
 import type { Pic } from './draft';
@@ -38,19 +38,19 @@ export const References = memo(({ pics, onChange, onAdd, adding, placeholder, di
             disabled={disabled}
             onPick={() => k && onChange([p, ...pics.filter((x) => x !== p)])}
             corner={{ icon: 'x', label: `Take out picture ${k + 1}`, tip: 'Take out', onClick: () => onChange(pics.filter((x) => x !== p)) }}
+            note={
+              p.as === 'plan'
+                ? undefined
+                : {
+                    label: `How to use picture ${k + 1}`,
+                    value: p.use,
+                    onChange: (use) => onChange(pics.map((x) => (x === p ? { ...p, use } : x))),
+                    placeholder,
+                    disabled,
+                    props: { 'data-cu': k },
+                  }
+            }
           >
-            {p.as !== 'plan' && (
-              <TextArea
-                className="tw:mt-6 tw:text-sm"
-                aria-label={`How to use picture ${k + 1}`}
-                maxLength={200}
-                placeholder={placeholder}
-                disabled={disabled}
-                value={p.use}
-                onChange={(e) => onChange(pics.map((x) => (x === p ? { ...p, use: e.target.value } : x)))}
-                data-cu={k}
-              />
-            )}
             {onKind && (
               <Select
                 small

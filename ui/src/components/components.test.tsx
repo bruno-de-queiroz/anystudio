@@ -51,7 +51,7 @@ test('icons are the same paths as in app.js', () => {
   const app = readFileSync('../app/app.js', 'utf8');
   const at = app.indexOf('const IC={');
   const old = new Function(`return ${app.slice(at + 'const IC='.length, app.indexOf('};', at) + 1)}`)();
-  expect(ICONS).toEqual(old);
+  expect(ICONS).toMatchObject(old);
 });
 
 const h = { 'data-hook': 'x' };

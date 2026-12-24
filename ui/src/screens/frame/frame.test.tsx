@@ -125,7 +125,9 @@ describe('frame screen', () => {
   it('leaves out what is inherited and keeps the note of the frame', async () => {
     await click('[aria-label="Take Ink out of this frame"]');
     expect(frame().skip).toEqual(['ink']);
-    await type(q('[data-how="mara"]'), 'only the face');
+    await click('[data-how="mara"]');
+    await type(q('textarea[aria-label^="How to use Mara"]'), 'only the face');
+    expect(q('[data-how="mara"]').dataset.noted).toBe('');
     expect(frame().links[0]!.how).toBe('only the face');
   });
 
