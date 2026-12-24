@@ -45,15 +45,15 @@ class Comfy:
         return [g for g in self.jobs if {"picture": "SaveImage", "clip": "SaveVideo", "scene": "AnyStudioFound"}[kind] in [n["class_type"] for n in g.values()]]
 
     def inside(self, graph):
-        """The workflow as ComfyUI runs it: with every AnyStudio Picture node replaced by the parts it builds."""
+        """The workflow as ComfyUI runs it: with every AnyStudio Picture and Clip node replaced by the parts it builds."""
         out, ends = dict(graph), {}
         for name, part in graph.items():
-            if part["class_type"] == "AnyStudioPicture":
+            if part["class_type"] in ("AnyStudioPicture", "AnyStudioClip"):
                 del out[name]
-                built = sys.modules["anystudio"].AnyStudioPicture().make(name, **part["inputs"])
+                built = getattr(sys.modules["anystudio"], part["class_type"])().make(name, **part["inputs"])
                 out |= built["expand"]
-                ends[name] = built["result"][0]
-        link = lambda v: ends[v[0]] if isinstance(v, list) and len(v) == 2 and v[0] in ends else v
+                ends[name] = built["result"]
+        link = lambda v: ends[v[0]][v[1]] if isinstance(v, list) and len(v) == 2 and v[0] in ends else v
         return {name: {**part, "inputs": {k: link(v) for k, v in part["inputs"].items()}} for name, part in out.items()}
 
     def run(self, id, graph):
@@ -79,7 +79,8 @@ class Comfy:
                     with open(full, "wb") as f:
                         f.write(made.png(color))
                 else:
-                    made.clip(full, graph["text"]["inputs"]["length"] / 24, color)
+                    seconds = next(n["inputs"]["length"] for n in self.inside(graph).values() if "ToVideo" in n["class_type"]) / 24
+                    made.clip(full, seconds, color)
                 outputs[name] = {"images": [{"filename": file, "subfolder": folder, "type": "output"}]}
             if kind == "AnyStudioSaid":
                 pack = sys.modules["anystudio"]

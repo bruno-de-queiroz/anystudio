@@ -10,7 +10,7 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
-from . import faces, film, graphs, look, paste, pipeline, sheet, skeleton, track
+from . import clips, faces, film, graphs, look, parts, paste, pipeline, sheet, skeleton, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -185,15 +185,6 @@ async def loras(request):
     return web.json_response({"files": sorted(folder_paths.get_filename_list("loras")), "models": {m: pipeline.loras(m, have) for m in pipeline.PAINTERS}})
 
 
-async def sharp(graph, b, project):
-    """The small faces of the clip are painted again when the app asks for it and the models are there."""
-    who = [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:pipeline.FACES]
-    if not who or not all(graphs.MODELS[m] in installed() for m in graphs.CLIP_FACES):
-        return graph
-    pictures = await asyncio.to_thread(references, project, [i for _, _, i in who])
-    return graphs.clip_faces(graph, [(n, what, i) for (n, what, _), i in zip(who, pictures)], faces.question([(n, what) for n, what, _ in who]), float(b["seconds"]), int(b["seed"]))
-
-
 @routes.post("/anystudio/picture/{id}")
 @api
 async def picture(request):
@@ -279,16 +270,47 @@ async def pose(request):
 @routes.post("/anystudio/clip/{id}")
 @api
 async def clip(request):
+    """Every clip: the knobs of the AnyStudio Clip node, with files of the film where the node has inputs for pictures, sounds and clips.
+    fast: a draft. Previews (pins) have their faces already, so they get none. The request is as the app has always sent it."""
     project, b = request.match_info["id"], await request.json()
-    keys, videos, pins = b["keyframes"], b.get("videos", []), b.get("pins", [])
-    names = loadable(project, [k["image"] for k in keys])
-    graph = graphs.clip(str(b["prompt"]), [(n, float(k["at"])) for n, k in zip(names, keys)], await asyncio.to_thread(references, project, b["refs"]),
-                        loadable(project, b["sounds"]), float(b["seconds"]), int(b["width"]), int(b["height"]), int(b["seed"]),
-                        f"storyboard/{project}/{stamp()}-clip", videos=[(n, float(v["seconds"])) for n, v in zip(loadable(project, [v["file"] for v in videos]), videos)],
-                        pins=[(n, float(p["at"])) for n, p in zip(loadable(project, [p["file"] for p in pins]), pins)],
-                        fast=bool(b.get("fast")) and graphs.MODELS["h3_refs_fast"] in folder_paths.get_filename_list("loras"))
+    keys, videos, pins = b["keyframes"], b.get("videos", [])[:clips.VIDEOS], b.get("pins", [])[:clips.PARTS]
+    if len(keys) > clips.KEYS:
+        raise Refused(f"A clip takes at most {clips.KEYS} pictures in it")
+    given = b.get("loras") or ""
+    knobs = {"model": "h3", "prompt": str(b["prompt"]), "seconds": float(b["seconds"]), "width": int(b["width"]), "height": int(b["height"]), "seed": int(b["seed"]),
+             "quality": "draft" if b.get("fast") else "final", "loras": given if isinstance(given, str) else json.dumps(given)}
+    try:
+        parts.read_loras(knobs["loras"])
+    except ValueError as e:
+        raise Refused(str(e)) from None
+    graph = {}
+
+    def load(name, kind, field, file):
+        graph[name] = graphs.node(kind, **{field: file})
+        knobs[name] = [name, 0]
+
+    for i, file in enumerate(loadable(project, [k["image"] for k in keys]), 1):
+        load(f"key{i}", "LoadImage", "image", file)
+    knobs["keyframes"] = json.dumps([{"key": i, "at": float(k["at"])} for i, k in enumerate(keys, 1)])
+    for i, file in enumerate(await asyncio.to_thread(references, project, b["refs"][:clips.IMAGES]), 1):
+        load(f"image{i}", "LoadImage", "image", file)
+    for i, file in enumerate(loadable(project, b["sounds"][:clips.SOUNDS]), 1):
+        load(f"sound{i}", "LoadAudio", "audio", file)
+    for i, v in enumerate(videos, 1):
+        load(f"video{i}", "LoadVideo", "file", loadable(project, [v["file"]])[0])
+    knobs["videos"] = json.dumps([{"video": i, "seconds": float(v["seconds"])} for i, v in enumerate(videos, 1)])
+    for i, p in enumerate(pins, 1):
+        load(f"part{i}", "LoadVideo", "file", loadable(project, [p["file"]])[0])
+    knobs["parts"] = json.dumps([{"part": i, "at": float(p["at"])} for i, p in enumerate(pins, 1)])
     # clips laid in from before have their faces already
-    return web.json_response(graph if pins else await sharp(graph, b, project))
+    who = [] if pins else [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:parts.FACES]
+    if who and all(parts.MODELS[m] in installed() for m in clips.CLIP_FACES):
+        for k, file in enumerate(await asyncio.to_thread(references, project, [i for _, _, i in who]), 1):
+            load(f"face{k}", "LoadImage", "image", file)
+        knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
+    graph["clip"] = graphs.node("AnyStudioClip", **knobs)
+    graph["save"] = graphs.node("SaveVideo", video=["clip", 0], filename_prefix=f"storyboard/{project}/{stamp()}-clip", format="mp4", codec="h264")
+    return web.json_response(graph)
 
 
 @routes.post("/anystudio/extract/{id}")
@@ -442,6 +464,54 @@ class AnyStudioPicture:
         return {"result": (result,), "expand": graph}
 
 
+class AnyStudioClip:
+    """Every clip of the app. It builds its own workflow from the knobs, see clips.py and docs/CLIP.md."""
+    CATEGORY = "video/AnyStudio"
+    DESCRIPTION = "Makes a clip with a local video model, from a text, pictures pinned in it, sounds and earlier clips, and paints the small faces again."
+    FUNCTION = "make"
+    RETURN_TYPES = ("VIDEO", "IMAGE", "AUDIO")
+    RETURN_NAMES = ("video", "frames", "audio")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        link = lambda kind, tip="": (kind, {"rawLink": True, "tooltip": tip})  # a link, not the pixels, goes into the workflow inside
+        text = lambda tip: ("STRING", {"default": "", "multiline": True, "tooltip": tip})
+        size = lambda n: ("INT", {"default": n, "min": 64, "max": 4096, "step": 16})
+        return {
+            "required": {"model": (list(clips.CLIP_MODELS), {"tooltip": "MiniMax H3"}), "prompt": text("What happens in the clip"),
+                         "seconds": ("FLOAT", {"default": 3.0, "min": .1, "max": clips.MAXIMUM, "step": .1}), "width": size(672), "height": size(384),
+                         "seed": ("INT", {"default": 0, "min": 0, "max": 2 ** 64 - 1}),
+                         "quality": (list(clips.QUALITY), {"tooltip": "draft: the speed LoRA, in 4 steps. final: all the steps"}),
+                         "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
+                         "keyframes": text('[{"key": 1, "at": 0}]: each picture key1 to key16 is pinned in the clip at its second')},
+            "optional": {**{f"key{i}": link("IMAGE", "A picture pinned in the clip") for i in range(1, clips.KEYS + 1)},
+                         **{f"image{i}": link("IMAGE", "A reference, in the order in which the text names them") for i in range(1, clips.IMAGES + 1)},
+                         **{f"sound{i}": link("AUDIO", "A sound the clip follows") for i in range(1, clips.SOUNDS + 1)},
+                         "videos": text('[{"video": 1, "seconds": 2.0}]: the earlier clips video1 to video3 are followed for that many seconds'),
+                         **{f"video{i}": link("VIDEO", "An earlier clip to follow") for i in range(1, clips.VIDEOS + 1)},
+                         "parts": text('[{"part": 1, "at": 2.0}]: the finished parts part1 to part16 are laid in from that second'),
+                         **{f"part{i}": link("VIDEO", "A finished part to lay in") for i in range(1, clips.PARTS + 1)},
+                         "faces": text('[{"name": "Mara", "what": "woman", "face": 1}]: small faces are painted again from the pictures face1 to face6'),
+                         **{f"face{i}": link("IMAGE", "The face of somebody in faces") for i in range(1, parts.FACES + 1)}},
+            "hidden": {"unique_id": "UNIQUE_ID"},
+        }
+
+    @classmethod
+    def IS_CHANGED(cls, **knobs):
+        return json.dumps(sorted(installed()))  # a file that was added or removed changes the workflow inside
+
+    def make(self, unique_id, **knobs):
+        def links(prefix, count):
+            return {i: parts.Outside(knobs[f"{prefix}{i}"]) for i in range(1, count + 1) if knobs.get(f"{prefix}{i}")}
+        g, result = clips.build(model=knobs["model"], prompt=knobs["prompt"], seconds=knobs["seconds"], width=knobs["width"], height=knobs["height"], seed=knobs["seed"],
+                                quality=knobs["quality"], loras=knobs.get("loras", ""), keyframes=knobs.get("keyframes", ""), keys=links("key", clips.KEYS),
+                                images=[v for _, v in sorted(links("image", clips.IMAGES).items())], sounds=[v for _, v in sorted(links("sound", clips.SOUNDS).items())],
+                                videos=knobs.get("videos", ""), clips=links("video", clips.VIDEOS), parts=knobs.get("parts", ""), laid=links("part", clips.PARTS),
+                                faces_text=knobs.get("faces", ""), face_images=links("face", parts.FACES), have=installed())
+        graph, outputs = pipeline.expand(g, result, f"{unique_id}.")
+        return {"result": outputs, "expand": graph}
+
+
 class AnyStudioBoxes:
     """Used by Extract: the people in the vision model's answer, as boxes for the pose model."""
     CATEGORY = "video/AnyStudio/parts"
@@ -552,7 +622,7 @@ class AnyStudioMoments:
 
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"images": ("IMAGE",), "count": ("INT", {"default": 4, "min": 1, "max": graphs.MOMENTS})}}
+        return {"required": {"images": ("IMAGE",), "count": ("INT", {"default": 4, "min": 1, "max": clips.MOMENTS})}}
 
     def pick(self, images, count):
         h, w = (max(1, n // 24) for n in images.shape[1:3])
@@ -570,7 +640,7 @@ class AnyStudioWay:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"images": ("IMAGE",), "seen": ("STRING", {"forceInput": True}), "names": ("STRING", {"default": "[]"})},
-                "optional": {f"answer{i}": ("STRING", {"forceInput": True}) for i in range(graphs.MOMENTS)}}
+                "optional": {f"answer{i}": ("STRING", {"forceInput": True}) for i in range(clips.MOMENTS)}}
 
     def way(self, images, seen, names, **answers):
         found = track.boxes(json.loads(seen), [look.read(answers[f"answer{i}"]) for i in range(len(answers))], json.loads(names))
@@ -634,12 +704,12 @@ class AnyStudioSkeleton:
         return (torch.from_numpy(skeleton.film(people, width, height)),)
 
 
-NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound,
+NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound,
                        "AnyStudioSaid": AnyStudioSaid, "AnyStudioSkeleton": AnyStudioSkeleton, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
-    part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture")  # people see the two nodes that are for them
-NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioBoxes": "AnyStudio people boxes",
+    part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip")  # people see the three nodes that are for them
+NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
                               "AnyStudioFound": "AnyStudio found items", "AnyStudioSaid": "AnyStudio answer", "AnyStudioSkeleton": "AnyStudio poses for a ControlNet",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",
