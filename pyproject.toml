@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-anystudio"
-version = "0.3.0"
+version = "0.4.0"
 description = "Storyboard-first film making inside ComfyUI, with local models only: 3D cameras read from your pictures, floor plans, transitions, pacing curves and MiniMax H3 clips."
 readme = "README.md"
 license = { file = "LICENSE" }
