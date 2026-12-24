@@ -19,11 +19,19 @@ export interface Call {
 
 const WRONG = 'The answer of the server could not be read';
 
-/** The text of the server's error: ours is {error}, ComfyUI's {error: {message}}. */
+interface Refusal {
+  error?: string | { message?: string };
+  /** ComfyUI says here which part of a graph it did not take. */
+  node_errors?: Record<string, { errors?: { message?: string; details?: string }[] }>;
+}
+
+/** The server's error in plain words. This and ApiError are the one place for them: what is shown is error.message. */
 async function reason(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: string | { message?: string } } | null;
+  const body = (await response.json().catch(() => null)) as Refusal | null;
+  const part = Object.values(body?.node_errors ?? {})[0]?.errors?.[0];
+  if (part) return `ComfyUI refused the job: ${part.message}. ${part.details ?? ''}`.trim();
   const error = body?.error;
-  return (typeof error === 'string' ? error : error?.message) || `The server said ${response.status}`;
+  return (typeof error === 'string' ? error : error?.message) || `ComfyUI answered with error ${response.status}`;
 }
 
 export async function call(url: string, { body, method = body === undefined ? 'GET' : 'POST' }: Call = {}): Promise<Response> {
@@ -36,7 +44,7 @@ export async function call(url: string, { body, method = body === undefined ? 'G
       headers: raw ? {} : { 'Content-Type': 'application/json' },
     });
   } catch {
-    throw new ApiError('ComfyUI is not answering');
+    throw new ApiError('ComfyUI is not answering. Check that it is running.');
   }
   if (!response.ok) throw new ApiError(await reason(response), response.status);
   return response;

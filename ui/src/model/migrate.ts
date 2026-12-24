@@ -30,7 +30,7 @@ export function migrate(input: unknown): Project {
   oldAssets.forEach((a, k) => byName.has(a.n) || byName.set(a.n, made[k]!));
 
   const film = toHolder(d.film ?? {}, byName);
-  const scenes = (d.scenes ?? []).map((s: Loose) => toHolder(s, byName) as Scene);
+  const scenes = (d.scenes ?? []).map((s: Loose) => toHolder(s, byName, true) as Scene);
   const frames = (d.frames ?? []).map((f: Loose) => toHolder(rekeyFrame(f, byName), byName) as Frame);
   let project: Project = {
     ...d,
@@ -167,7 +167,8 @@ function rekeyFrame(f: Loose, byName: Map<string, Asset>): Loose {
   return f;
 }
 
-function toHolder(h: Loose, byName: Map<string, Asset>): Holder {
+/** setFirst: a scene names its set before everything else, a frame after its own people and things. */
+function toHolder(h: Loose, byName: Map<string, Asset>, setFirst = false): Holder {
   const linked: Link[] = [];
   const add = (asset: Asset) => {
     if (!linked.some((l) => l.a === asset.id)) linked.push({ a: asset.id, s: asset.states[0]!.id });
@@ -192,7 +193,7 @@ function toHolder(h: Loose, byName: Map<string, Asset>): Holder {
     const firstBg = linked.findIndex((l) =>
       [...byName.values()].some((a) => a.id === l.a && a.t === 'Background'),
     );
-    linked.splice(firstBg < 0 ? linked.length : firstBg, 0, { a: set.id, s: set.states[0]!.id });
+    linked.splice(setFirst ? 0 : firstBg < 0 ? linked.length : firstBg, 0, { a: set.id, s: set.states[0]!.id });
     delete h.d.art.set;
   }
 

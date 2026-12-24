@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { createAppRouter } from './routes';
 
 const at = async (path: string) => {
-  const router = createAppRouter({}, createMemoryHistory({ initialEntries: [path] }));
+  const router = createAppRouter(undefined, createMemoryHistory({ initialEntries: [path] }));
   await router.load();
   const match = router.state.matches.at(-1)!;
   return [match.routeId, match.params];

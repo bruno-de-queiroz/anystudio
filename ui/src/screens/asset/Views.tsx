@@ -1,6 +1,6 @@
 /** The pictures of one state: the chosen one large, its facts above, the views and versions below. */
 import { memo, useState } from 'react';
-import { Button, Fact, PictureStrip, UploadButton, ZoomPicture } from '../../components';
+import { Button, Fact, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
 import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
@@ -74,7 +74,7 @@ export const Views = memo(({ id, state, busy, onEdit }: Props) => {
       {asset.t === 'Sound' ? (
         <audio controls className="tw:w-full" src={files.src(view?.i)} />
       ) : (
-        <ZoomPicture className="tw:flex-1" src={files.src(view?.i)} alt={view ? `${asset.n}, ${name}` : asset.n} empty="No picture in this state yet." busy={busy && <Making says={busy} />} />
+        <ZoomImage className="tw:flex-1" src={files.src(view?.i)} alt={view ? `${asset.n}, ${name}` : asset.n} empty="No picture in this state yet." busy={busy && <Making says={busy} />} />
       )}
       {asset.t !== 'Sound' && (
         <PictureStrip

@@ -95,7 +95,7 @@ beforeEach(async () => {
   root = createRoot(box);
   await act(async () =>
     root.render(
-      <Providers backend={server} finish={(job, _entry, f) => f.addPicture(Number(job.f), { file: 'new.png' })}>
+      <Providers backend={server} finish={(job, _entry, { film }) => film.addPicture(Number(job.f), { file: 'new.png' })}>
         <Hands />
         <Timeline />
         <Tile />

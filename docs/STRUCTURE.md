@@ -47,7 +47,7 @@ TypeScript and React in `ui/`, built by Vite into `app/ui.js` and `app/ui.css`. 
 | Package | Job |
 |---|---|
 | `@ui-sdk/react`, `@ui-sdk/core` | behaviour and accessibility of the atoms and molecules: dialog, menu, select, tabs, slider, tooltip. We give them the looks |
-| `tailwindcss` | the looks. The colours, sizes and spacing of `app.css` are its theme. Its reset stays off as long as old screens are on the page |
+| `tailwindcss` | the looks. The colours, sizes and spacing of `app.css` are its theme. Its reset stays off; the few element rules are in `ui/src/base.css` |
 | `@tanstack/react-query` | what comes from the server: films, models, LoRAs, running jobs |
 | `@tanstack/react-router` | which film, scene, frame or asset is open. It uses the part after `#`, because ComfyUI serves the page as a plain file |
 | `@tanstack/react-form` | the forms: asset, state, generate |
@@ -70,4 +70,4 @@ The open film itself is one store with undo, not a query: the app owns it and sa
 
 Every rule, text, number and look has one place. Before writing something new, look for it in `model/`, `lib/` and `components/`. When a second place needs it, move it there and use it in both.
 
-The new app has its own page, `app/next.html`, beside the old one. The old page stays as it is until the new one can do everything; then the new page becomes `index.html` and the old scripts are deleted. Until then the new page is tried on copies of films only, because it saves format 2, which the old page can't read. The first time a film is saved in format 2, the old file is kept as `project-v1.json`.
+`app/index.html` is the new app. `app/old.html` is the old one, kept only as a reference until every screen is there; then it and its scripts are deleted. The new app saves format 2, which the old one can't read, so the first time a film is saved in format 2 the old file is kept as `project-v1.json`.

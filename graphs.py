@@ -1,21 +1,9 @@
 """The ComfyUI workflows the storyboard runs, and the settings of each picture model. Plain dictionaries in API format, local models only.
 How a picture is put together is in pipeline.py."""
-import json
 import math
 import re
 
 from .parts import MODELS, node
-
-FPS = 24
-
-
-def h3_length(seconds):
-    """H3 only makes 17k + 5 frames. Round up; the film trims the extra."""
-    n = max(5, round(seconds * FPS))
-    while n % 17 != 5:
-        n += 1
-    return n
-
 
 def _named(prompt, form):
     return re.sub(r"<image(\d+)>", lambda m: form(int(m[1])), prompt)
@@ -168,57 +156,6 @@ def faces(g, who, question, seed):
     return g
 
 
-CLIP_FACES = ("picture_clip", "body", "h3_refs", "h3_refs_fast", "h3_clip", "h3_vae", "h3_audio_vae")
-MOMENTS = 24  # the most frames of a clip in which the people are named
-
-
-def clip_faces(g, who, question, seconds, seed):
-    """Paints the small faces of a finished clip again. g: the workflow that makes the clip. who: [(name, what they are, picture of the face)].
-    H3 paints a square that follows the head. It starts from the clip with three quarters of noise: with more it invents another scene, with less the broken face stays."""
-    last, n = g["video"]["inputs"]["images"], h3_length(seconds)
-    count = min(MOMENTS, max(3, math.ceil(seconds * 2)) + 1)
-    new = {
-        "face_when": node("AnyStudioMoments", images=last, count=count),
-        "face_clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
-        "face_way": node("AnyStudioWay", images=last, seen=["face_when", 1], names=json.dumps([name for name, _, _ in who])),
-        "face_body": node("SAM3DBody_Loader", model_file=MODELS["body"]),
-        "face_pose": node("SAM3DBody_Predict", sam3d_body_model=["face_body", 0], image=["face_way", 0], bboxes=["face_way", 1], run_hand_refinement=False, fov=0.0, batch_size=16),
-        "face_unet": node("UNETLoader", unet_name=MODELS["h3_refs"], weight_dtype="default"),
-        "face_fast": node("LoraLoaderModelOnly", model=["face_unet", 0], lora_name=MODELS["h3_refs_fast"], strength_model=1.0),
-        "face_model": node("ModelAttentionBackend", model=["face_fast", 0], attention="comfy kitchen attention"),
-        "face_noise": node("RandomNoise", noise_seed=seed),
-        "face_sampler": node("KSamplerSelect", sampler_name="euler"),
-        "face_sigmas": node("ManualSigmas", sigmas="0.75, 0.5625, 0.375, 0.1875, 0"),
-    }
-    for i in range(count):
-        new[f"face_look{i}"] = node("ImageFromBatch", image=["face_when", 0], batch_index=i, length=1)
-        new[f"face_ask{i}"] = {"class_type": "TextGenerateV2", "inputs": {"clip": ["face_clip", 0], "prompt": question, "max_length": 500, "sampling_mode": "off", "images.image1": [f"face_look{i}", 0]}}
-        new["face_way"]["inputs"][f"answer{i}"] = [f"face_ask{i}", 0]
-    for k, (name, what, picture_of) in enumerate(who, 1):
-        text = (f"subject_definitions:\n<Subject 1> A {what}. <Picture 1> is a reference of the face.\n\n"
-                "summary:\n[reference generation] One continuous close shot follows <Subject 1>.\n\n"
-                "retention_analysis:\n<Subject 1> keeps exactly the face, age, hair and skin of <Picture 1>.\n\n"
-                "detailed_description:\n[Shot 1] The camera follows the head of <Subject 1>, who moves naturally. The face is sharp and natural, with clear eyes, nose and mouth. "
-                "The art style, light, clothes and place stay as they are. Nobody else is there and there is no text.\n\n"
-                "overall_soundscape:\nQuiet room tone.\n\nnon_diegetic_music:\nN/A")
-        new |= {
-            f"face{k}_part": node("AnyStudioFollow", images=last, seen=["face_when", 1], found=["face_way", 2], pose=["face_pose", 0], name=name),
-            f"face{k}_like": node("LoadImage", image=picture_of),
-            f"face{k}_text": node("MiniMaxH3ReferenceToVideo", audio_vae=["avae", 0], ref_image_size="match", clip=["clip", 0], vae=["vae", 0], prompt=text, width=640, height=640, length=n),
-            f"face{k}_start": node("VAEEncode", pixels=[f"face{k}_part", 0], vae=["vae", 0]),
-            f"face{k}_split": node("LTXVSeparateAVLatent", av_latent=[f"face{k}_text", 1]),
-            f"face{k}_join": node("LTXVConcatAVLatent", video_latent=[f"face{k}_start", 0], audio_latent=[f"face{k}_split", 1]),
-            f"face{k}_guider": node("BasicGuider", model=["face_model", 0], conditioning=[f"face{k}_text", 0]),
-            f"face{k}_sample": node("SamplerCustomAdvanced", noise=["face_noise", 0], guider=[f"face{k}_guider", 0], sampler=["face_sampler", 0], sigmas=["face_sigmas", 0], latent_image=[f"face{k}_join", 0]),
-            f"face{k}_frames": node("VAEDecode", samples=[f"face{k}_sample", 0], vae=["vae", 0]),
-            f"face{k}": node("AnyStudioFaces", images=[f"face{k - 1}", 0] if k > 1 else last, way=[f"face{k}_part", 1], painted=[f"face{k}_frames", 0]),
-        }
-        new[f"face{k}_text"]["inputs"]["ref_images.ref_image_0"] = [f"face{k}_like", 0]
-    g.update(new)
-    g["video"]["inputs"]["images"] = [f"face{len(who)}", 0]
-    return g
-
-
 def pose(text, seed):
     """A pose in words becomes joints: a picture of somebody in that pose, and the 3D body model reads it."""
     prompt = (f"Full-body photo of one person alone in an empty light grey studio with a plain floor. The pose: {text} The whole body from head to feet is in the picture with room around it, "
@@ -263,75 +200,4 @@ def extract(question, images, seed=None):
     for i, name in enumerate(images[1:], 2):
         g[f"known{i}"] = node("LoadImage", image=name)
         g["ask"]["inputs"][f"images.image{i}"] = [f"known{i}", 0]
-    return g
-
-
-def clip(prompt, keyframes, refs, sounds, seconds, width, height, seed, prefix, steps=20, videos=(), pins=(), fast=False):
-    """fast: a draft, in 4 steps with a lora. A draft has the size of the final: in small clips H3 melts, loses and doubles people.
-    keyframes: [(image, second)]. videos: [(file, seconds)], earlier clips to follow. pins: [(file, second)], earlier clips laid in from that second. With references the ref2va model is used and frames are pinned as guides."""
-    length = h3_length(seconds)
-    use_refs = bool(refs or sounds or videos)
-    g = {
-        "unet": node("UNETLoader", unet_name=MODELS["h3_refs" if use_refs else "h3_frames"], weight_dtype="default"),
-        "model": node("ModelAttentionBackend", model=["unet", 0], attention="comfy kitchen attention"),
-        "clip": node("CLIPLoader", clip_name=MODELS["h3_clip"], type="minimax", device="default"),
-        "vae": node("VAELoader", vae_name=MODELS["h3_vae"]),
-        "avae": node("VAELoader", vae_name=MODELS["h3_audio_vae"]),
-        "noise": node("RandomNoise", noise_seed=seed),
-        "sampler": node("KSamplerSelect", sampler_name="res_multistep"),
-        "sigmas": node("BasicScheduler", model=["model", 0], scheduler="simple", steps=steps, denoise=1),
-    }
-    common = dict(clip=["clip", 0], vae=["vae", 0], prompt=prompt, width=width, height=height, length=length)
-    rest = list(keyframes)
-    if use_refs:
-        g["text"] = node("MiniMaxH3ReferenceToVideo", audio_vae=["avae", 0], ref_image_size="match" if fast else "max", **common)  # max: the faces of a sheet stay big, for some seconds more
-        for i, name in enumerate(refs[:9]):
-            g[f"ref{i}"] = node("LoadImage", image=name)
-            g["text"]["inputs"][f"ref_images.ref_image_{i}"] = [f"ref{i}", 0]
-        # whole, with the extra frames H3 made: a video cut shorter than its part lets a reference picture show up at the end
-        for i, (name, part) in enumerate(videos[:3]):
-            g[f"vid{i}"] = node("LoadVideo", file=name)
-            g[f"vid{i}_all"] = node("GetVideoComponents", video=[f"vid{i}", 0])
-            g[f"vid{i}_part"] = node("ImageFromBatch", image=[f"vid{i}_all", 0], batch_index=0, length=h3_length(part))
-            g["text"]["inputs"][f"ref_videos.ref_video_{i}"] = [f"vid{i}_part", 0]
-        for i, name in enumerate(sounds[:3]):
-            g[f"snd{i}"] = node("LoadAudio", audio=name)
-            g["text"]["inputs"][f"ref_audios.ref_audio_{i}"] = [f"snd{i}", 0]
-    else:
-        g["text"] = node("MiniMaxH3ImageToVideo", **common)
-        if rest and rest[0][1] == 0:
-            g["first"] = node("LoadImage", image=rest.pop(0)[0])
-            g["text"]["inputs"]["first_frame"] = ["first", 0]
-    if fast:
-        g["fast"] = node("LoraLoaderModelOnly", model=["unet", 0], lora_name=MODELS["h3_refs_fast"], strength_model=1.0)
-        g["model"]["inputs"]["model"] = ["fast", 0]
-        g["sampler"]["inputs"]["sampler_name"] = "euler"
-        g["sigmas"]["inputs"]["steps"] = 4
-    cond = ["text", 0]
-    for i, (name, second) in enumerate(rest):
-        g[f"key{i}"] = node("LoadImage", image=name)
-        g[f"pin{i}"] = node("MiniMaxH3AddGuide", positive=cond, vae=["vae", 0], latent=["text", 1], image=[f"key{i}", 0],
-                            frame_idx=min(length - 1, round(second * FPS)))
-        cond = [f"pin{i}", 0]
-    # each up to the next pinned thing, in the lengths H3 can pin (17k + 5); it fills the few frames between by itself
-    marks = sorted(min(length, round(s * FPS)) for _, s in [*keyframes, *pins])
-    for i, (name, second) in enumerate(pins):
-        start = round(second * FPS)
-        room = min([m for m in marks if m > start], default=length) - start
-        if room < 5:
-            continue
-        n = (room - 5) // 17 * 17 + 5
-        g[f"clip{i}"] = node("LoadVideo", file=name)
-        g[f"clip{i}_all"] = node("GetVideoComponents", video=[f"clip{i}", 0])
-        g[f"clip{i}_part"] = node("ImageFromBatch", image=[f"clip{i}_all", 0], batch_index=0, length=n)
-        g[f"clip{i}_sound"] = node("TrimAudioDuration", audio=[f"clip{i}_all", 1], start_index=0, duration=n / FPS)
-        g[f"lay{i}"] = node("MiniMaxH3AddGuide", positive=cond, vae=["vae", 0], audio_vae=["avae", 0], latent=["text", 1],
-                            image=[f"clip{i}_part", 0], audio=[f"clip{i}_sound", 0], frame_idx=start)
-        cond = [f"lay{i}", 0]
-    g["guider"] = node("BasicGuider", model=["model", 0], conditioning=cond)
-    g["sample"] = node("SamplerCustomAdvanced", noise=["noise", 0], guider=["guider", 0], sampler=["sampler", 0], sigmas=["sigmas", 0], latent_image=["text", 1])
-    g["frames"] = node("VAEDecode", samples=["sample", 0], vae=["vae", 0])
-    g["sound"] = node("VAEDecodeAudio", samples=["sample", 0], vae=["avae", 0])
-    g["video"] = node("CreateVideo", images=["frames", 0], audio=["sound", 0], fps=FPS)
-    g["save"] = node("SaveVideo", video=["video", 0], filename_prefix=prefix, format="mp4", codec="h264")
     return g

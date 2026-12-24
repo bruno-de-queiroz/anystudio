@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Button, cx, IconButton, type DataProps } from '../atoms';
 
-export interface ZoomPictureProps extends DataProps {
+export interface ZoomImageProps extends DataProps {
   src?: string;
   alt: string;
   /** What shows when there is no picture. */
@@ -17,7 +17,7 @@ const MOST = 8;
  * A large picture: wheel zooms at the pointer, drag moves, double-click and 0 fit, + and - zoom.
  * The view is written to the element's style, so looking closer draws nothing.
  */
-export function ZoomPicture({ src, alt, empty, busy, className, ...rest }: ZoomPictureProps) {
+export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomImageProps) {
   const box = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
@@ -62,7 +62,7 @@ export function ZoomPicture({ src, alt, empty, busy, className, ...rest }: ZoomP
   };
 
   return (
-    <div className={cx('tw:flex tw:min-h-180 tw:flex-col', className)} {...rest}>
+    <div className={cx('tw:flex tw:min-h-180 tw:flex-col', className ?? 'tw:flex-1')} {...rest}>
       <div
         ref={box}
         className="tw:relative tw:grid tw:min-h-0 tw:flex-1 tw:touch-none tw:place-items-center tw:overflow-hidden tw:rounded-md tw:bg-picture"

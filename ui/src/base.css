@@ -1,0 +1,60 @@
+/*
+ * The element rules the new page needs, taken over from app.css. In a layer, so that every utility wins over them.
+ */
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tw-color-edge) transparent;
+  }
+  body {
+    margin: 0;
+    height: 100vh;
+    background: var(--tw-color-bg);
+    color: var(--tw-color-ink);
+    font: 14px/1.45 var(--tw-font-sans);
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    background: none;
+    cursor: pointer;
+  }
+  input,
+  textarea {
+    caret-color: var(--tw-color-acc);
+  }
+  small {
+    font-size: 12px;
+  }
+  ::selection {
+    background: var(--tw-color-acc);
+    color: var(--tw-color-on);
+  }
+  ::placeholder {
+    color: var(--tw-color-placeholder);
+    opacity: 1;
+  }
+  :focus-visible {
+    outline: 2px solid var(--tw-color-acc);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}

@@ -1,6 +1,5 @@
 """The inside of the AnyStudio Picture node, as a plain workflow with fixed ids. See docs/PICTURE.md.
 Nothing here touches ComfyUI. A picture that goes in is a link, [node id, output]; `have` is the set of model and LoRA files that are there."""
-import json
 import re
 from typing import NamedTuple
 

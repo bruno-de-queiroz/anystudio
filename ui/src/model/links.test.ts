@@ -16,8 +16,8 @@ describe('links', () => {
   test('own first, then the scene, then the film; skip hides what comes from above', () => {
     const p = base();
     expect(show(p, { level: 'film' })).toEqual(['Ink:film']);
-    expect(show(p, s1)).toEqual(['Lamp:scene', 'Flat:scene', 'Ink:film']);
-    expect(show(p, f1)).toEqual(['Mara:frame', 'Lamp:scene', 'Flat:scene']);
+    expect(show(p, s1)).toEqual(['Flat:scene', 'Lamp:scene', 'Ink:film']);
+    expect(show(p, f1)).toEqual(['Mara:frame', 'Flat:scene', 'Lamp:scene']);
     expect(show(p, f2)).toEqual(['Mara:frame', 'Yard:frame', 'Ink:film']);
   });
 
@@ -70,7 +70,7 @@ describe('links', () => {
     p = setState(added.project, f1, lamp, added.id);
     const r = resolve(p, f1).find((x) => x.asset.id === lamp)!;
     expect([r.state.n, r.look, r.wide, r.from]).toEqual(['Broken', 'Bent brass', 0.5, 'frame']);
-    expect(resolve(p, s1)[0]!.look).toBe('Brass');
+    expect(resolve(p, s1).find((x) => x.asset.id === lamp)!.look).toBe('Brass');
     expect(framesUsing(p, lamp).map((f) => f.id)).toEqual([1]);
     expect(framesUsing(p, lamp, added.id).map((f) => f.id)).toEqual([1]);
     expect(framesUsing(p, id(p, 'Mara')).map((f) => f.id)).toEqual([1, 2]);

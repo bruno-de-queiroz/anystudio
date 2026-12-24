@@ -1,6 +1,6 @@
 /** The large picture of the editor, or the camera in the 3D view, where the app gives one. */
 import { useState, type ReactNode } from 'react';
-import { CameraPanel, Tabs, ZoomPicture, type CameraPanelProps } from '../../../components';
+import { CameraPanel, Tabs, ZoomImage, type CameraPanelProps } from '../../../components';
 
 const VIEWS = [
   { id: 'picture', label: 'Picture', icon: 'image' as const },
@@ -21,7 +21,7 @@ interface Props {
 export function EditorStage({ src, alt, empty, busy, stage, camera }: Props) {
   const [view, setView] = useState('picture');
   const [lens, setLens] = useState(35);
-  const picture = <ZoomPicture className="tw:h-[46vh]" src={src} alt={alt} empty={empty} busy={busy} />;
+  const picture = <ZoomImage className="tw:h-[46vh]" src={src} alt={alt} empty={empty} busy={busy} />;
   if (!stage) return picture;
   return (
     <div>

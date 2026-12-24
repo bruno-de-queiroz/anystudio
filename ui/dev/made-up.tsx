@@ -114,11 +114,12 @@ export function MadeUp({ children, server = fakeBackend({ one: madeUp() }), wait
   const queries = useMemo(() => {
     const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     q.setQueryData(['models'], [{ id: 'qwen', name: 'Qwen Image 2.1', posed: true }, { id: 'pimage', name: 'P-Image', posed: false }]);
+    q.setQueryData(['loras'], { files: ['speed.safetensors'], models: { qwen: [{ name: 'speed.safetensors', role: 'speed', strength: 1, there: true }] } });
     return q;
   }, []);
   return (
     <QueryClientProvider client={queries}>
-      <Providers backend={server} finish={() => {}} storage={{ getItem: () => null, setItem: () => {} }}>
+      <Providers backend={server} finish={() => {}} storage={{ getItem: () => null, setItem: () => {}, removeItem: () => {} }}>
         <FilesProvider value={fakeFiles}>
           <FakeMake wait={wait}>{children}</FakeMake>
         </FilesProvider>
