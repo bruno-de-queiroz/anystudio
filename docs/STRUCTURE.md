@@ -23,11 +23,38 @@ The types are in `ui/src/model/types.ts`. That file and this page change togethe
 
 ## The interface
 
-TypeScript and React in `ui/`, built by Vite into `app/ui.js`. The built file is in the repository, because ComfyUI users install without Node. The app has its own page, so nothing depends on the interface of ComfyUI.
+TypeScript and React in `ui/`, built by Vite into `app/ui.js` and `app/ui.css`. The built files are in the repository, because ComfyUI users install without Node. The app has its own page, so nothing depends on the interface of ComfyUI.
 
 - `model/`: plain functions on the data, no React and no DOM. All reading of links and states goes through here.
-- `components/`: the shared parts. A screen never builds its own button, field, tile, dialog, tab, picker or menu. When two screens need the same thing, it moves here.
-- `screens/`: put components together.
+- `api/`: talks to our own routes. Every answer is checked with zod.
+- `components/`: the shared parts, in three sizes. A screen never builds its own button, field, tile, dialog, tab, picker or menu.
+- `screens/`: put organisms together for one route.
+
+### Atoms, molecules, organisms
+
+| Folder | What it is | Knows about | Examples |
+|---|---|---|---|
+| `components/atoms` | one control or sign, can't be split in a useful way | nothing | Button, Icon, Input, Select, Checkbox, Slider, Badge, ProgressBar |
+| `components/molecules` | a few atoms that do one job together | plain values | Field, SeedField, ModelSelect, LoraList, StateSelect, AssetTile, ReferenceItem, VersionStrip, Segmented |
+| `components/organisms` | a whole part of a screen | the model types of the app | GeneratePanel, AssetGrid, AssetPicker, ReferenceList, PictureStage, CameraPanel, AssetDialog |
+
+- Imports go one way: organisms use molecules and atoms, molecules use atoms, atoms use only the packages. The linter checks it.
+- Only screens and organism containers load data or know the route. Everything below gets props and gives events back.
+- One file for each component. A look that is needed twice is a variant of the component, not a copy of its classes.
+
+### Packages
+
+| Package | Job |
+|---|---|
+| `@ui-sdk/react`, `@ui-sdk/core` | behaviour and accessibility of the atoms and molecules: dialog, menu, select, tabs, slider, tooltip. We give them the looks |
+| `tailwindcss` | the looks. The colours, sizes and spacing of `app.css` are its theme. Its reset stays off as long as old screens are on the page |
+| `@tanstack/react-query` | what comes from the server: films, models, LoRAs, running jobs |
+| `@tanstack/react-router` | which film, scene, frame or asset is open. It uses the part after `#`, because ComfyUI serves the page as a plain file |
+| `@tanstack/react-form` | the forms: asset, state, generate |
+| `zod` | checks film files and answers of the server, and gives the TypeScript types |
+| `oxlint` | the linter |
+
+The open film itself is one store with undo, not a query: the app owns it and saves it.
 
 The old scripts in `app/` are replaced screen by screen. After each step the app works and all tests pass:
 
