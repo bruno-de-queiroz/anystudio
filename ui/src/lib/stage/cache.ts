@@ -1,4 +1,3 @@
-/* A cache with a limit: pictures and meshes are large. The one unused longest goes first */
 export class Cache<V> {
   private readonly items = new Map<string, V>();
   constructor(

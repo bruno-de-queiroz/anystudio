@@ -1,5 +1,3 @@
-/* Going to the camera of a frame brings its stage up to what the frame links to: the shape of its place is
-   read once, somebody new comes in, and everybody has the height of their asset. None of it is a step back */
 import { useEffect } from 'react';
 import type { Resolved } from '../model';
 import { useOverlayActions } from '../state';
@@ -8,7 +6,6 @@ import { arrange, syncHeights } from './edits';
 import { readPlace } from './jobs';
 import { backgroundOf, roomOf } from './scene';
 
-/* pictures whose shape could not be read: they are a plain room until the page is loaded again */
 const unreadable = new Set<string>();
 
 const NO_SHAPE =

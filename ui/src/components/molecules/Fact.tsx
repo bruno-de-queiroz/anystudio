@@ -5,7 +5,6 @@ export interface FactProps extends DataProps {
   value?: string;
 }
 
-/** A fact to read, where Edit would show a field. */
 export function Fact({ label, value, ...rest }: FactProps) {
   return (
     <div {...rest}>

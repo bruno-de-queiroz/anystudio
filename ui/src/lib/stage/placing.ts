@@ -1,14 +1,11 @@
-/* Free spots on the floor, and putting somebody there. Each function returns new data */
 import { jointsOf, lensOf, placeFigure, type Figure } from '../poses';
 import type { Camera, ScenePlace, Stander, StageScene, Who } from './types';
 
-/* degrees a figure at x, z turns to, to face the camera */
 export function facing(cam: Camera, x: number, z: number): number {
   const e = lensOf(cam, 16, 9).eye;
   return Math.round(((Math.atan2(e[0] - x, e[2] - z) * 180) / Math.PI + 360) % 360);
 }
 
-/* free floor closest to a point of the picture of the place. Left and right count more: that is what the vision model is good at */
 export function floorNear(place: ScenePlace, u: number, v: number, taken: [number, number][] = []): [number, number] | null {
   const G = place.geo;
   const w = G.w + 1;
@@ -35,14 +32,12 @@ export function floorNear(place: ScenePlace, u: number, v: number, taken: [numbe
   return at;
 }
 
-/* the k-th spot for somebody new */
 export function freeSpot(place: ScenePlace | null, who: Who, k: number): [number, number] {
   const taken = Object.values(who).map((p): [number, number] => [p.x, p.z]);
   const spot = place && floorNear(place, 0.5 + [0, -0.17, 0.17, -0.3, 0.3, -0.08][k % 6]!, 0.8 - 0.04 * (k % 3), taken);
   return spot || [((k % 3) - 1) * 0.7, 0];
 }
 
-/* somebody new comes in on free floor, facing the camera. height: in metres, from the asset */
 export function putOn(scene: Pick<StageScene, 'place' | 'camera' | 'who'>, name: string, height: number): Who {
   const [x, z] = freeSpot(scene.place, scene.who, Object.keys(scene.who).length);
   const figure = { x: +x.toFixed(2), z: +z.toFixed(2), y: 0, t: facing(scene.camera, x, z), h: height };
@@ -73,7 +68,6 @@ export function takeOut(who: Who, out: Record<string, number>, name: string): { 
   return { who: rest, out: { ...out, [name]: 1 } };
 }
 
-/* in a plain room, what you set in the view is what the blocks for the picture model show: everybody's joints in the room */
 export function flatFigures(who: Who): { n: string; k: number; j: number[][] }[] {
   return Object.entries(who).map(([n, p]) => ({
     n,

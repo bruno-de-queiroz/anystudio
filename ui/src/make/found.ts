@@ -1,13 +1,10 @@
-/** Assets and camera from a frame's picture: reading it, and taking over what was ticked. extract and useFound of engine.js. */
 import { addAsset, CATEGORY, link, resolve, slug, unlink, type AssetType, type Frame, type Project } from '../model';
 import type { ReadScene } from '../state';
 import type { MoreDeps } from './more';
 
 const WHAT: Record<string, string> = { Character: 'person', Background: 'place', Prop: 'object' };
-/** A place without its people, so they are not copied into every new picture. */
 const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
 
-/** The library folder of a new asset, inside the film's folder. */
 export const newFolder = (type: AssetType, name: string) => `${slug(CATEGORY[type])}/${slug(name)}`;
 
 interface Item {
@@ -41,7 +38,6 @@ export function createFound(deps: MoreDeps) {
     await jobs.start({ kind: 'look', f: frame, img }, () => api.extractGraph(id, { image: img, known, seed: 0 }));
   }
 
-  /** The picture of a new asset: cut out of the frame's, or the frame's place without its people. */
   async function pictureOf(x: Item, F: Found, frameImg: string): Promise<string> {
     const { id, project } = open();
     const dir = newFolder(x.t, x.n);

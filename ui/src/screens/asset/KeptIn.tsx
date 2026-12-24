@@ -1,4 +1,3 @@
-/** Where the asset is kept, and whether the video model gets it. */
 import { memo, useState } from 'react';
 import { CheckField, Field, Select } from '../../components';
 import { ASSET_TYPES, CATEGORY, categoryOf, folderOf, foldersOf, moveToFolder, slug, type AssetType, type Id, type Project } from '../../model';
@@ -6,7 +5,6 @@ import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../stat
 import { useFiles } from '../library/files';
 import { changeAsset, type Kept } from './changes';
 
-/** A file has a new path: every place that names it follows. */
 const renamed = (p: Project, was: string, now: string): Project =>
   JSON.parse(JSON.stringify(p).replaceAll(JSON.stringify(was), JSON.stringify(now))) as Project;
 

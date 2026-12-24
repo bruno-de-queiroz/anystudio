@@ -4,7 +4,6 @@ import type { DataProps } from './data';
 
 export interface TooltipProps extends DataProps {
   text: string;
-  /** One element that can take a ref and the handlers. */
   children: ReactElement;
 }
 

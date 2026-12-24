@@ -1,11 +1,8 @@
-/* A room in plain blocks and flat greys, or in the mean colours of a picture: behind the holes of a shape that was
-   seen from one side only, and as the place when there is none. The same picture is sent to the picture model */
 import { lensOf, limbs, type Joints, type Vec3 } from '../poses';
 import { layer } from './canvas';
 import { GREY, limbColour, shade } from './colours';
 import type { Camera, PlainGeo, ScenePlace, StageScene, Tone } from './types';
 
-/* the standard set: walls of 8 by 10.5 m with one window */
 const STANDARD: PlainGeo = {
   box: { a: 0, x: [-400, 500], z: [-400, 650], h: 320 },
   blocks: [['window', -400, -400, 60, 280, -280, 80]],
@@ -13,13 +10,11 @@ const STANDARD: PlainGeo = {
 
 type Face = [boolean, Vec3[], number];
 
-/** Somebody blocked into a room: joints in the room and size k. */
 export interface Blocked {
   j: number[][];
   k?: number;
 }
 
-/* geo with a box is that room; else set says whether there are walls, or only a floor with lines */
 export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, geo: PlainGeo | null, figures: Blocked[] = []): void {
   if (geo) set = false;
   const g = canvas.getContext('2d')!;
@@ -70,7 +65,6 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
     const [z0, z1] = room.z;
     const h = room.h;
     const seen = [E[2] > z0, E[0] < x1, E[2] < z1, E[0] > x0];
-    /* a camera outside the room: the walls beside it reach to behind it, so no edge of the room is in the picture */
     const m = 200;
     const X0 = seen[3] ? x0 : E[0] - m;
     const X1 = seen[1] ? x1 : E[0] + m;
@@ -116,7 +110,6 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
         poly([q(a, l), q(b, l), q(b, top), q(a, top)], colour, line);
       if (kind !== 'window') pane(u0, u1, y0, y1, GREY[kind], GREY.bar);
       else {
-        /* a frame with two by two panes, so it reads as a window and not as a white board */
         const bar = Math.min(9, (u1 - u0) * 0.06, (y1 - y0) * 0.06);
         const uc = (u0 + u1) / 2;
         const yc = (y0 + y1) / 2;
@@ -156,7 +149,6 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
   g.lineWidth = 1;
 }
 
-/* the colours behind a real place: those of the clay, or the mean colours of the picture */
 export function toneOf(place: ScenePlace, bare: boolean): Tone {
   const [floor, wall, top] = (place.geo.box?.c || ['8a8a8a', 'a0a0a0', '909090']).map((c) => '#' + c) as [string, string, string];
   return bare

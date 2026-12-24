@@ -1,4 +1,3 @@
-/** Which film the page shows: opening one at the start and from the list, and deleting one. */
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { deleteFilm, filmsQuery } from '../api';
@@ -6,12 +5,10 @@ import type { Id } from '../model';
 import type { AppRouter } from '../routes';
 import { createStore, useFilmActions, useFilmStore, useOverlayActions, useRemoveFilm, useStoreValue } from '../state';
 
-/** The key of the old page, so that both open the film used last. */
 export const LAST_FILM = 'storyboard.film';
 
 export interface ShellState {
   loading: boolean;
-  /** Why no film could be opened. */
   error?: string;
 }
 
@@ -31,7 +28,6 @@ function useShell(router: AppRouter) {
 
   const actions = useMemo(() => {
     const fail = (e: unknown) => {
-      // with a film on screen the message is enough
       if (filmStore.get().id !== null) overlay.fail(e);
       store.set({ loading: false, error: e instanceof Error ? e.message : String(e) });
     };
@@ -57,9 +53,7 @@ function useShell(router: AppRouter) {
     }
     return {
       start,
-      /** Throws when it can't be opened, so that the list can say why. */
       async open(id: Id) {
-        // the scene or frame on screen belongs to the other film
         await router.navigate({ to: '/' });
         await load(id);
       },
@@ -80,7 +74,6 @@ function useShell(router: AppRouter) {
 }
 
 const Context = createContext<ReturnType<typeof useShell> | null>(null);
-
 
 export function ShellProvider({ router, children }: { router: AppRouter; children: ReactNode }) {
   const { store, actions } = useShell(router);

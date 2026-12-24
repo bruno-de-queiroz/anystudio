@@ -1,4 +1,3 @@
-/** An asset as a tile. */
 import type { TileInfo } from '../../components';
 import type { Asset } from '../../model';
 

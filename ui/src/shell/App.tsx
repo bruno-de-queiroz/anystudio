@@ -19,7 +19,6 @@ interface Props {
   storage?: Storage;
 }
 
-/** What every screen stands on: the shared state, the server's data, the route and the messages. */
 export function App({ router, queries, backend, finish, prompts, stage, storage }: Props) {
   return (
     <Providers backend={backend} finish={finish} storage={storage}>

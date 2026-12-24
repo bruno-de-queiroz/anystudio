@@ -1,4 +1,3 @@
-/* The stage context of the open film, the same object as long as the film is */
 import { useMemo } from 'react';
 import { useFilm, useFilmActions, useFilmStore, useJobActions } from '../state';
 import { serverApi, stageResources, type StageApi, type StageContext } from './context';

@@ -6,14 +6,11 @@ export interface SeedFieldProps extends DataProps {
   value: number;
   onChange: (seed: number) => void;
   onRoll: () => void;
-  /** What the seed does here; follows "Seed. " in the tooltip. */
   tip: string;
 }
 
-/** The number that paints a picture, and a button that rolls a new one. */
 export function SeedField({ value, onChange, onRoll, tip, ...rest }: SeedFieldProps) {
   const [typed, setTyped] = useState<string | null>(null);
-  // taken when the field is left or Enter is pressed; anything that is no seed is dropped
   const take = () => {
     if (typed === null) return;
     const n = Math.round(Number(typed));

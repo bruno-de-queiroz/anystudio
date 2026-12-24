@@ -9,7 +9,6 @@ export interface Tab {
   id: string;
   label: string;
   icon?: IconName;
-  /** data-* hooks. */
   props?: DataProps;
 }
 
@@ -18,7 +17,6 @@ export interface TabsProps extends DataProps {
   tabs: Tab[];
   value: string;
   onChange: (id: string) => void;
-  /** column: at the top of a sheet column. sheet: stretched over a column of the film or a scene. side: the roles beside a frame. plain: inside a dialog. */
   look?: 'column' | 'sheet' | 'side' | 'plain';
   children?: ReactNode;
 }

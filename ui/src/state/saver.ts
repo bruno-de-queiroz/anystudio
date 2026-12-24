@@ -1,4 +1,3 @@
-/** Debounced saving, one save at a time, guarded by the revision. */
 import type { Id, Project } from '../model';
 import type { Backend } from './backend';
 
@@ -28,7 +27,6 @@ export function createSaver(backend: Backend, current: () => Project, status: (s
     clearTimeout(timer);
     if (blocked) return Promise.resolve();
     if (!dirty()) {
-      // undo can bring back what is saved
       if (film !== null) status('saved');
       return Promise.resolve();
     }
@@ -67,15 +65,12 @@ export function createSaver(backend: Backend, current: () => Project, status: (s
       status('unsaved');
       later(SAVE_DELAY);
     },
-    /** Writes all there is to write. False when it could not. */
     async settle(): Promise<boolean> {
       await flying;
-      // edits made while a save was under way need one more
       do await flush();
       while (!blocked && !failing && dirty());
       return blocked || !dirty();
     },
-    /** Nothing is written from here on, and what was on its way has arrived. For deleting the film. */
     async hold() {
       blocked = true;
       clearTimeout(timer);
@@ -87,7 +82,6 @@ export function createSaver(backend: Backend, current: () => Project, status: (s
       blocked = false;
       if (dirty()) this.touched();
     },
-    /** A film just read from the server. */
     start(id: Id | null, revision: number, project: Project) {
       clearTimeout(timer);
       film = id;

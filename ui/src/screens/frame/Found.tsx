@@ -1,4 +1,3 @@
-/* What was found in the picture: assets to keep, and the camera. */
 import { memo } from 'react';
 import { Button, Checkbox, Input, Select } from '../../components';
 import { cameraWords } from '../../model';
@@ -9,7 +8,6 @@ import { useMore } from './more';
 const TYPES = ['Character', 'Background', 'Prop'];
 const PLURAL: Record<string, string> = { Character: 'Characters', Background: 'Backgrounds', Prop: 'Props' };
 
-/** Where the found things are, drawn over the picture. */
 export const FoundBoxes = memo(function FoundBoxes({ id, img }: { id: number; img: string }) {
   const found = useF(id, (f) => f.found);
   if (!found || found.img !== img) return null;

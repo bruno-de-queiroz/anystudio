@@ -10,7 +10,6 @@ import { roundTenth, sumSeconds } from './math';
 import { clipFilmSeconds } from './timing';
 import type { FilmData, Frame, JoinTo, Scene, Transition } from './types';
 
-/* the film effects a scene can end with, and their labels */
 export const FX_NAMES: Record<string, string> = {
   dissolve: 'Dissolve',
   black: 'Fade through black',
@@ -18,17 +17,14 @@ export const FX_NAMES: Record<string, string> = {
   wipe: 'Wipe',
 };
 
-/* the choices of the transition dialog. The empty kind is a hard cut */
 export const FX_CHOICES: [string, string][] = [['', 'Hard cut'], ...Object.entries(FX_NAMES)];
 
-/* the film effect a frame ends its scene with. Null when the frame has a join, is not last in its scene, or the effect is unknown */
 export function filmEffectAfter(film: FilmData, f: Frame): Transition | null {
   if (!isLastOfScene(film, f) || joinOf(film, f)) return null;
   const out = sceneOf(film, f.sc)?.out;
   return out && FX_NAMES[out.k] ? out : null;
 }
 
-/* the seconds a film effect takes. It is never longer than half of either clip it joins */
 export function filmEffectSeconds(film: FilmData, f: Frame): number {
   const x = filmEffectAfter(film, f);
   if (!x) return 0;
@@ -42,7 +38,6 @@ export function filmEffectSeconds(film: FilmData, f: Frame): number {
   );
 }
 
-/* what goes from this frame into the next scene, as the list shows it */
 export function transitionLabel(film: FilmData, f: Frame): string {
   const text = joinOf(film, f)?.text;
   if (text) return text;
@@ -50,24 +45,19 @@ export function transitionLabel(film: FilmData, f: Frame): string {
   return x ? `${FX_NAMES[x.k]}, ${roundTenth(x.len)} s` : 'Hard cut';
 }
 
-/* true when the frame goes on into the next scene with a join or a film effect */
 export const isJoined = (film: FilmData, f: Frame): boolean =>
   !!joinOf(film, f) || !!filmEffectAfter(film, f);
 
-/* the number of a scene in the film, from 1 */
 export const sceneNumber = (film: FilmData, scene: Scene): number => film.scenes.indexOf(scene) + 1;
 
-/* the number of the scene after this frame's scene, or 0 when the frame does not end its scene */
 export function nextSceneNumber(film: FilmData, f: Frame): number {
   if (!isLastOfScene(film, f)) return 0;
   const next = film.frames[film.frames.indexOf(f) + 1];
   return film.scenes.findIndex((s) => s.id === next.sc) + 1;
 }
 
-/* a Length field as seconds. Anything that is not a number counts as the default */
 export const parseSeconds = (value: string | number): number => Number(value) || DEFAULT_TRANSITION_SECONDS;
 
-/* what the transition dialog saves. undefined keeps the old value, null removes it */
 export interface TransitionChange {
   scene?: Transition | null;
   join?: JoinTo | null;
@@ -77,7 +67,6 @@ export type TransitionChoice =
   | { mode: 'fx'; kind: string; len: string | number }
   | { mode: 'h3'; text: string; len: string | number };
 
-/* a film effect is kept within its limits. An empty kind is a hard cut and removes it */
 export function chooseTransition(choice: TransitionChoice): TransitionChange {
   const len = parseSeconds(choice.len);
   if (choice.mode === 'fx') {
@@ -86,13 +75,11 @@ export function chooseTransition(choice: TransitionChoice): TransitionChange {
       join: null,
     };
   }
-  /* an empty text keeps the scene's film effect and only drops the join */
   const text = choice.text.trim();
   if (!text) return { join: null };
   return { scene: null, join: { text, len: Math.max(MIN_TRANSITION_SECONDS, len) } };
 }
 
-/* the two clips a transition spans, for the dialog. A join keeps the clip of the frame; a cut adds the clip of the next frame */
 export interface JoinSpan {
   fromScene: number;
   toScene: number;
@@ -120,7 +107,6 @@ export function joinSpan(film: FilmData, f: Frame): JoinSpan {
   };
 }
 
-/* the film with a transition saved on one frame: its join and the film effect of its scene. Undefined parts stay as they are */
 export function applyTransition(film: FilmData, frameId: number, choice: TransitionChoice): FilmData {
   const f = film.frames.find((x) => x.id === frameId);
   if (!f) return film;

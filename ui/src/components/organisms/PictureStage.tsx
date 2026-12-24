@@ -12,21 +12,14 @@ export interface Flyout {
 export interface PictureStageProps extends DataProps {
   image?: string;
   alt?: string;
-  /** A canvas, or what lies on the image. */
   children?: ReactNode;
-  /** A short line at the bottom left. */
   note?: string;
-  /** Buttons in the top right corner. */
   corner?: ReactNode;
-  /** A button at the bottom left that opens a list. */
   flyout?: Flyout;
-  /** A ProgressBar. */
   busy?: ReactNode;
-  /** Its width where it stands; the height follows from --ar. */
   className?: string;
 }
 
-/** A picture or a canvas with what lies on it. */
 export function PictureStage({ image, alt = '', children, note, corner, flyout, busy, className, ...rest }: PictureStageProps) {
   return (
     <div className={cx('tw:mx-auto tw:block', className ?? 'tw:w-full')} {...rest}>

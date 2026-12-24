@@ -1,4 +1,3 @@
-/* What the buttons around the camera view do to a frame */
 import { putOn } from '../lib/stage';
 import type { Id } from '../model';
 import type { StageCommands } from '../screens/frame/stage-slot';
@@ -17,13 +16,11 @@ export interface CommandContext {
   store: ReadStore<FilmState>;
   dolls: ReturnType<typeof dollsFor>;
   view: () => StageHandle | null;
-  /** The empty place from the camera, as Make does it. */
   paint: (frame: number) => Promise<void>;
   toast: (toast: Omit<Toast, 'id'>) => void;
   fail: (error: unknown) => void;
 }
 
-/** The figures of one step back, with the heights the assets had. */
 export function stepBack({ ctx, frame, dolls }: CommandContext) {
   const assets = new Set(ctx.project().assets.map((a) => a.id));
   const got = dolls.back((id) => assets.has(id));
@@ -59,7 +56,6 @@ export function frameCommands(c: CommandContext): StageCommands {
     }
   }
 
-  /* a second painting is another try, so the one before can come back */
   async function regenerate() {
     if (busyWith(ctx.jobs, frame, ['pic', 'place', 'where', 'pose', 'room'])) return;
     const before = now().stage?.plate;

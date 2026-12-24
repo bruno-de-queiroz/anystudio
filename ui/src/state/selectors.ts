@@ -1,4 +1,3 @@
-/** Values worked out from a project, kept per project object: the same input gives the same result. */
 import { framesUsing, resolve, type Frame, type Id, type Place, type Project, type Resolved } from '../model';
 
 function perProject<T>(make: (p: Project, key: string) => T) {
@@ -19,7 +18,6 @@ const placeOf = (key: string): Place => {
 
 const resolved = perProject((p, key) => {
   const at = placeOf(key);
-  // a frame or scene that was just deleted can still be asked for
   const there = at.level === 'film' || (at.level === 'frame' ? p.frames : p.scenes).some((h) => h.id === at.id);
   return there ? resolve(p, at) : [];
 });
@@ -53,15 +51,12 @@ const using = perProject((p, key) => {
 });
 export const framesUsingState = (p: Project, asset: Id, state?: Id): Frame[] => using(p, `${asset} ${state ?? ''}`);
 
-/** What a frame's picture was made from, when the ported prompt code can say it. */
 export type Signature = (p: Project, frame: Frame) => string;
 
-/** As isOld in engine.js: a made picture is compared by signature, any other one by its mark. */
 export function isOutdated(p: Project, frame: Frame, signature?: Signature): boolean {
   const img = frame.img as string | undefined;
   if (!img) return false;
   const made = (frame.made as Record<string, string> | undefined)?.[img];
-  // the old app kept the signature as a number
   return made && signature ? String(made) !== signature(p, frame) : !!frame.old;
 }
 

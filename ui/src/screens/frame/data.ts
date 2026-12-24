@@ -1,4 +1,3 @@
-/* The fields of a frame that this screen reads, and how to read them without drawing for the others. */
 import { useCallback } from 'react';
 import type { Camera } from '../../lib/poses';
 import type { Frame, Project, RoleId } from '../../model';
@@ -7,7 +6,6 @@ import { useFilm, useFilmActions, useFilmStore, type Equal } from '../../state';
 export interface Mark {
   id: string;
   c: string;
-  /** Strokes of points, each 0 to 1 across and down the picture. */
   s: [number, number][][];
   note: string;
 }
@@ -42,7 +40,6 @@ export interface FoundItem {
   t: string;
   n: string;
   keep?: boolean;
-  /** x, y, width, height, each 0 to 1. */
   b: [number, number, number, number];
 }
 
@@ -77,14 +74,12 @@ export type FrameData = Frame & {
 
 export const frameOf = (p: Project, id: number) => p.frames.find((f) => f.id === id) as FrameData | undefined;
 
-/** One thing of the frame. Lists and objects count as the same when what is in them is. */
 export const useF = <T,>(id: number, pick: (f: FrameData) => T, equal?: Equal<T>): T | undefined =>
   useFilm((s) => {
     const f = frameOf(s.project, id);
     return f && pick(f);
   }, equal as Equal<T | undefined>);
 
-/** Changes fields of the frame, worked out from how it is now. */
 export function useEditFrame(id: number) {
   const film = useFilmActions();
   const store = useFilmStore();

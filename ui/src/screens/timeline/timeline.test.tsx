@@ -24,7 +24,6 @@ vi.mock('../../state', async (importOriginal) => {
   };
 });
 
-
 const longFilm = (): Project & { rev: number } => ({
   v: 2,
   rev: 1,

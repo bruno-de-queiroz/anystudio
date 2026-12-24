@@ -1,4 +1,3 @@
-/** What "Add reference" opens: a file, a new asset that comes back as a reference, or a picture of the film. */
 import { memo } from 'react';
 import { AssetPicker, Button, IconButton, UploadButton, type TileInfo } from '../../../components';
 import { MADE, type MadeType } from '../../../model';

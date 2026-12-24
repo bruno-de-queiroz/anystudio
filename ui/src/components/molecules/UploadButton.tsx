@@ -7,7 +7,6 @@ export interface UploadButtonProps extends DataProps {
   multiple?: boolean;
   disabled?: boolean;
   icon?: IconName;
-  /** button: a plain button. segment: in a segmented row. tile: the dashed tile. */
   look?: 'button' | 'segment' | 'tile';
 }
 

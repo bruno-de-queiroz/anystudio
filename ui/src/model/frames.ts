@@ -1,6 +1,5 @@
 import type { Frame, Project } from './project';
 
-/** A frame goes with its joins (its own and the one into it) and the references other frames had to it. */
 export function removeFrame(p: Project, id: number): Project {
   const at = p.frames.findIndex((f) => f.id === id);
   if (at < 0) return p;

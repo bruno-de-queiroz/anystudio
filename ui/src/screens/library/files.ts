@@ -1,4 +1,3 @@
-/** The files of the open film. The app's own server calls unless a test or a demo gives others. */
 import { createContext, useContext, useMemo } from 'react';
 import * as api from '../../api';
 import { useFilm } from '../../state';
@@ -29,7 +28,6 @@ export function useFiles() {
     () => ({
       src: (path: string | undefined) => (path ? files.url(film, path) : undefined),
       upload: (folder: string, file: File, name = file.name) => files.upload(film, folder, file, name),
-      /** Says what went wrong, if anything. */
       remove: async (list: string[]) => {
         if (!list.length) return '';
         try {

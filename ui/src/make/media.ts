@@ -1,5 +1,3 @@
-/** What the browser does with pictures and clips: cut a part out, take a frame of a video. */
-
 function loaded(url: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = url;
@@ -16,9 +14,7 @@ function blobOf(draw: CanvasImageSource, x: number, y: number, width: number, he
 
 export interface Media {
   size(url: string): Promise<[number, number]>;
-  /** `box` is x, y, width, height, each 0 to 1; a little around it is kept. */
   crop(url: string, box: [number, number, number, number]): Promise<Blob>;
-  /** The picture of a video at this second, or its last one. */
   frameAt(url: string, seconds: number): Promise<Blob>;
 }
 

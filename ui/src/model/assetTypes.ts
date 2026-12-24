@@ -1,4 +1,3 @@
-/** What the interface says about each type of asset, the same texts as in app.js. */
 import type { AssetType, State, View, Asset } from './types';
 
 export const ASSET_TYPES: AssetType[] = ['Character', 'Background', 'Prop', 'Style', 'Light', 'Sound', 'Map', 'Other'];
@@ -14,7 +13,6 @@ export const CATEGORY: Record<AssetType, string> = {
   Other: 'Other',
 };
 
-/** The types a picture model can make; the others only have an upload. */
 export type MadeType = 'Character' | 'Prop' | 'Background';
 
 export interface TypeTexts {
@@ -23,12 +21,10 @@ export interface TypeTexts {
   again: string;
   busy: string;
   hint?: string;
-  /** What a state can change in words: clothes, or light and weather. A prop has none. */
   wear?: string;
   description: string;
   shows: string;
   use: string;
-  /** Chips for what a further view shows: name, words, multi. */
   views: [string, string, View['multi']?][];
 }
 
@@ -88,20 +84,17 @@ export const MADE: Record<MadeType, TypeTexts> = {
 
 export const madeType = (t: AssetType): MadeType | undefined => (t in MADE ? (t as MadeType) : undefined);
 
-/** Sizes of the form: centimetres and kilograms. */
 export const DIMENSIONS: Partial<Record<AssetType, ('cm' | 'w' | 'kg')[]>> = {
   Character: ['cm', 'kg'],
   Prop: ['cm', 'w', 'kg'],
 };
 
-/** A state holds at most this many views. */
 export const MAX_VIEWS = 4;
 export const MAX_REFERENCES = 6;
 
 export const isPropSheet = (t: AssetType, v: View | undefined) =>
   t === 'Prop' && !!(v?.made as { sheet?: unknown } | undefined)?.sheet;
 
-/** What a view is called when it has no name. */
 export function viewName(asset: Pick<Asset, 't'>, state: Pick<State, 'views'>, index: number): string {
   const v = state.views[index];
   if (v?.n) return v.n;

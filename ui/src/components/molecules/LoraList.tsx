@@ -3,32 +3,24 @@ import { NumberSlider } from './NumberSlider';
 import { STRENGTH } from '../../model/knobs';
 
 export interface LoraLine {
-  /** The file. */
   name: string;
   on: boolean;
   strength: number;
-  /** What to call it, when the file name says little. */
   label?: string;
-  /** speed: fewer steps. Without it the model takes all of them. */
   role?: 'speed';
-  /** Added by the user, so it can be taken out. */
   own?: boolean;
-  /** Its file is no longer there. */
   gone?: boolean;
 }
 
 export interface LoraListProps extends DataProps {
   loras: LoraLine[];
-  /** Files that can be added. */
   choices: string[];
   onChange: (name: string, change: { on?: boolean; strength?: number }) => void;
   onAdd: (name: string) => void;
   onRemove: (name: string) => void;
-  /** What gets slower without the speed LoRA. */
   makes?: 'picture' | 'clip';
 }
 
-/** The LoRAs of a model: on or off, how strong, and the user's own. */
 export function LoraList({ loras, choices, onChange, onAdd, onRemove, makes = 'picture', ...rest }: LoraListProps) {
   const free = choices.filter((c) => !loras.some((l) => l.name === c));
   return (
@@ -46,7 +38,6 @@ export function LoraList({ loras, choices, onChange, onAdd, onRemove, makes = 'p
               {l.own ? (
                 <IconButton icon="x" label={`Remove ${name}`} onClick={() => onRemove(l.name)} />
               ) : (
-                // keeps the sliders in line
                 <span className="tw:w-34 tw:flex-none" />
               )}
             </div>

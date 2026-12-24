@@ -1,5 +1,3 @@
-/* What costs time: pictures, shapes, cut-outs and meshes. Each is made once for its inputs, kept up to a limit,
-   and whoever draws is told when something has arrived */
 import { Cache } from './cache';
 import { context2d, newCanvas } from './canvas';
 import { cutOuts } from './cutouts';
@@ -7,7 +5,6 @@ import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { decodeShape, type Shape } from './shape';
 import type { Camera, ScenePlace, StageScene } from './types';
 
-/* null: on the way. false: it could not be made */
 type Slot<T> = T | null | false;
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
@@ -66,12 +63,10 @@ export class Resources {
     return this.later(this.shapes, url, () => loadShape(url)) || null;
   }
 
-  /** The pieces of a sheet; row: a prop sheet. */
   cutOuts(url: string, row = false): HTMLCanvasElement[] | null {
     return this.later(this.cuts, `${row ? 'row ' : ''}${url}`, async () => cutOuts(await loadImage(url), row)) || null;
   }
 
-  /** The same, once they are cut. Empty when the picture could not be read. */
   async cutOutsLoaded(url: string, row = false): Promise<HTMLCanvasElement[]> {
     this.cutOuts(url, row);
     while (this.pending.size) await Promise.all(this.pending);
@@ -89,7 +84,6 @@ export class Resources {
     return this.meshes.set(key, this.renderer.mesh(place, shape, picture, bare));
   }
 
-  /** The place from a camera. false while it is not loaded yet. */
   drawMesh(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { bare?: boolean } = {}): boolean {
     const m = this.mesh(place, !!how.bare);
     if (!m) return false;
@@ -97,7 +91,6 @@ export class Resources {
     return true;
   }
 
-  /* everything a picture of the scene needs */
   private touch(scene: StageScene): void {
     if (scene.place) {
       this.picture(scene.place.url);
@@ -110,7 +103,6 @@ export class Resources {
     }
   }
 
-  /** Waits until a scene can be drawn in full, for the pictures that go to a model. */
   async ready(scene: StageScene): Promise<void> {
     this.touch(scene);
     while (this.pending.size) await Promise.all(this.pending);
@@ -124,7 +116,6 @@ export class Resources {
   }
 }
 
-/* all views of the page share pictures and one WebGL context */
 let shared: Resources | null = null;
 let users = 0;
 
@@ -133,7 +124,6 @@ export function retainResources(): Resources {
   return (shared ??= new Resources());
 }
 
-/* the pictures stay for the next view; the graphics memory goes back */
 export function releaseResources(): void {
   if (users > 0 && --users === 0) shared?.dispose();
 }

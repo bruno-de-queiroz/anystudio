@@ -7,7 +7,6 @@ export interface SectionHeaderProps extends Omit<HTMLAttributes<HTMLDivElement>,
   children?: ReactNode;
 }
 
-/** A label row with its button or count on the right. */
 export function SectionHeader({ title, htmlFor, className, children, ...rest }: SectionHeaderProps) {
   return (
     <div className={cx('tw:mb-4 tw:flex tw:items-baseline tw:justify-between tw:text-sm tw:text-dim', className)} {...rest}>

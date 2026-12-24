@@ -3,7 +3,6 @@ import { megapixels, sizeAt } from '../../model/sizes';
 
 export interface MegapixelSelectProps extends DataProps {
   model: string;
-  /** The picture's size at one megapixel. */
   size: [number, number];
   value: number;
   onChange: (mp: number) => void;

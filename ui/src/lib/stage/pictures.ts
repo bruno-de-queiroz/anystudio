@@ -1,5 +1,3 @@
-/* The pictures that go to the picture node: the poses as drawn skeletons, the spots where something new belongs,
-   and the empty place from the camera. Sizes are given by whoever asks */
 import { drawSkeleton, jointsOf, lensOf, placeFigure, skeletonOf, JOINT, type SkeletonCanvas, type SkeletonFigure } from '../poses';
 import type { Size } from '../shared';
 import { atHome } from './camera';
@@ -10,7 +8,6 @@ import type { Resources } from './resources';
 import { drawOne, type Spot } from './spots';
 import type { StageScene } from './types';
 
-/* 18 points per person in the picture, without those that the place hides */
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
   return skeletonOf(
     scene.camera,
@@ -27,7 +24,6 @@ export function drawLines(g: CanvasRenderingContext2D, figures: SkeletonFigure[]
   drawSkeleton(g as SkeletonCanvas, figures, thickness);
 }
 
-/* the skeletons, and for the reference also the things, as big as they are in the picture */
 export function poseMap(scene: StageScene, res: Resources, cast: Cast, W: number, H: number, things = false): HTMLCanvasElement {
   const [v, g] = layer(W, H);
   g.fillStyle = '#000';
@@ -49,7 +45,6 @@ export function spotsMask(scene: StageScene, res: Resources, cast: Cast, W: numb
     x.strokeStyle = x.fillStyle = '#fff';
     if (q.body) {
       const J = jointsOf(q.p).map(placeFigure(q.p));
-      /* room for a skirt between the legs */
       const skirt = (
         [
           [JOINT.rightKnee, JOINT.leftKnee],
@@ -83,14 +78,12 @@ export function spotsMask(scene: StageScene, res: Resources, cast: Cast, W: numb
   return out;
 }
 
-/** The place from the camera with grey holes, without anybody. */
 export function emptyView(scene: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const v = newCanvas(W, H);
   if (!drawStage(v, scene, res, { empty: true })) throw new Error('The place could not be drawn from this camera.');
   return v;
 }
 
-/* The ControlNet look: the same lines as they are sent, over the dimmed place or alone */
 export function drawPoseView(canvas: HTMLCanvasElement, scene: StageScene, res: Resources, texture = true, alone = false): void {
   const W = (canvas.width = scene.format.width);
   const H = (canvas.height = scene.format.height);
@@ -111,7 +104,6 @@ export function drawPoseView(canvas: HTMLCanvasElement, scene: StageScene, res: 
   drawLines(g, skeletonIn(scene, res, castOf(scene, res, W, H).P, W, H), lineWidthOf(W, H));
 }
 
-/* the poses over the camera view, instead of the figures */
 export function drawPoseOver(canvas: HTMLCanvasElement, scene: StageScene, res: Resources, texture: boolean): void {
   const v = newCanvas(1, 1);
   drawPoseView(v, scene, res, texture);
@@ -120,14 +112,12 @@ export function drawPoseOver(canvas: HTMLCanvasElement, scene: StageScene, res: 
 
 export interface NodePictures {
   poses: HTMLCanvasElement;
-  /** The poses and the things; the same as poses when there are no things. */
   map: HTMLCanvasElement;
   spots: HTMLCanvasElement;
   joints: SkeletonFigure[];
   cast: Cast;
 }
 
-/** Everything the picture node gets from the scene, once all of it is loaded. */
 export async function nodePictures(scene: StageScene, res: Resources, size: Size): Promise<NodePictures> {
   await res.ready(scene);
   const { width: W, height: H } = size;
@@ -142,7 +132,6 @@ export async function nodePictures(scene: StageScene, res: Resources, size: Size
   };
 }
 
-/* one person, seen once: a single view on grey. A sheet with several views makes models paint the person several times */
 export function onePicture(cut: HTMLCanvasElement, flip: boolean): HTMLCanvasElement {
   const k = 760 / cut.height;
   const [v, g] = layer(Math.round(cut.width * k) + 120, 880);

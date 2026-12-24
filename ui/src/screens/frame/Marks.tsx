@@ -2,7 +2,6 @@ import { memo } from 'react';
 import type { Mark } from './data';
 import { INK, path } from './ink';
 
-/** The lines of a drawing over its picture. */
 export const Marks = memo(function Marks({ marks, on, aspect }: { marks: Mark[]; on?: string; aspect: number }) {
   const h = Math.sqrt(14400 / aspect);
   const w = h * aspect;

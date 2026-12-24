@@ -1,7 +1,5 @@
-/** Changes of a film that the asset page needs beside the model's own. */
 import { filesIn, framesUsing, type Asset, type Id, type Project } from '../../model';
 
-/** An asset as it was before the last save of its fields, kept in the file beside the model's own fields. */
 export type Kept = Asset & { before?: Asset; team?: boolean };
 
 export const changeAsset = (p: Project, id: Id, change: (a: Kept) => Kept): Project => ({
@@ -25,13 +23,11 @@ export function undoLast(p: Project, id: Id): Project {
   });
 }
 
-/** Their pictures show what the asset was, for changes that are not marked by themselves. */
 export function outdate(p: Project, asset: Id, state?: Id): Project {
   const used = new Set(framesUsing(p, asset, state).map((f) => f.id));
   return { ...p, frames: p.frames.map((f) => (used.has(f.id) && f.img ? { ...f, old: true } : f)) };
 }
 
-/** The last change can't come back when one of its files is gone. */
 export const forgetFile = (p: Project, id: Id, files: string[]): Project =>
   changeAsset(p, id, (a) => {
     if (!a.before || !filesIn(a.before).some((f) => files.includes(f))) return a;

@@ -1,10 +1,8 @@
-/* A camera in words, as words() in app.js says it. */
 import type { Camera } from '../lib/poses';
 
 const SIDES = ['front view', 'front-right quarter view', 'right side view', 'back-right quarter view', 'back view',
   'back-left quarter view', 'left side view', 'front-left quarter view'];
 
-/** `aspect` is the film's width over its height. */
 export function cameraWords(c: Camera, aspect = 16 / 9): string {
   const zoom = (c.lens / c.dist / 5.35 - 1) / 0.0875;
   const side = SIDES[Math.floor(((((c.yaw % 360) + 360) % 360) + 22.5) / 45) % 8]!;

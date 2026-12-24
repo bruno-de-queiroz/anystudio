@@ -1,4 +1,3 @@
-/** The former versions of one state: use one, or delete it for good. */
 import { memo, useState } from 'react';
 import { ConfirmDialog, VersionStrip } from '../../components';
 import { deleteVersion, filesIn, keepVersion, restoreVersion, unusedFiles, type Id, type State } from '../../model';
@@ -6,7 +5,6 @@ import { useAsset, useFilmActions, useFilmStore, useJobs, useOverlayActions } fr
 import { useFiles } from '../library/files';
 import { BUSY, forgetFile, outdate } from './changes';
 
-/** The kept versions, with the state as it is now when it is not one of them yet. The main file tells which is which. */
 function listOf(state: State) {
   const images = (state.vers ?? []).map((v) => v.views[0]?.i ?? '');
   const now = state.views[0]?.i;

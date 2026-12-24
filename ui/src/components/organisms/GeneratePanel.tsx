@@ -9,7 +9,6 @@ import { newSeed } from '../../model/seed';
 export interface GenerateModel {
   id: string;
   name: string;
-  /** It can follow the figures with a ControlNet. */
   poses?: boolean;
 }
 
@@ -20,34 +19,25 @@ export interface GenerateValues {
   layout: Layout;
   lifelike: boolean;
   faces: boolean;
-  /** ControlNet strength, 0 to 2. */
   control: number;
-  /** Each model keeps its own list. */
   loras: Record<string, LoraSetting[]>;
 }
 
 export interface GeneratePanelProps extends DataProps {
   type: KnobType;
   models: GenerateModel[];
-  /** The picture's size at one megapixel. */
   size: [number, number];
-  /** What it starts with. Give the panel a new key for another frame or asset. */
   values: GenerateValues;
   onChange?: (values: GenerateValues) => void;
   onGenerate: (values: GenerateValues) => void;
-  /** "Generate picture". */
   label: string;
   disabled?: boolean;
-  /** A short line under the row. */
   hint?: string;
   busy?: { says: string; progress: number };
-  /** Figures stand in the picture: only models that follow them can paint it. */
   figures?: boolean;
-  /** What is known about the LoRA files, by name. */
   loraInfo?: Record<string, Pick<LoraLine, 'label' | 'role' | 'own' | 'gone'>>;
   loraChoices?: string[];
   seedTip?: string;
-  /** A switch that only this screen has, before the button. */
   extra?: ReactNode;
   quality?: { value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
   inline?: boolean;
@@ -57,7 +47,6 @@ export interface GeneratePanelProps extends DataProps {
 
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
-/** The one place to make a picture or a clip: its settings, the button and the progress, in one row. */
 export function GeneratePanel(p: GeneratePanelProps) {
   const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
@@ -89,7 +78,6 @@ export function GeneratePanel(p: GeneratePanelProps) {
           const knobs = knobsFor(type, v.layout);
           const model = models.find((m) => m.id === v.model);
           const noPoses = model?.poses ? undefined : NO_FIGURES;
-          // only what needs the figures narrows the choice of models
           const needs = knobs.figures && (figures || v.layout === 'turntable');
           const loras = v.loras[v.model] ?? [];
           const setLoras = (next: LoraSetting[]) => set('loras', { ...v.loras, [v.model]: next });
@@ -136,7 +124,6 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   value={v.layout}
                   onChange={(l) => set('layout', l as Layout)}
                   options={LAYOUTS.map((l) => {
-                    // a turntable of a character is painted over figures
                     const off = l === 'turntable' && knobsFor(type, l).figures && !model?.poses;
                     return { value: l, label: LAYOUT_NAMES[l], disabled: off, title: off ? NO_FIGURES : undefined };
                   })}

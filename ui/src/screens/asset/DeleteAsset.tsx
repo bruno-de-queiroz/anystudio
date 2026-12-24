@@ -1,4 +1,3 @@
-/** The question before an asset goes, with all its views and versions. */
 import { ConfirmDialog } from '../../components';
 import { filesIn, framesUsing, removeAsset, unusedFiles, type Id } from '../../model';
 import { useAsset, useFilm, useFilmActions, useFilmStore, useJobs, useOverlayActions } from '../../state';
@@ -25,7 +24,6 @@ export function DeleteAsset({ id, onClose, onDeleted }: { id: Id; onClose: () =>
   async function remove() {
     if (busy) return;
     const name = asset!.n;
-    // for good: no undo brings it back, because its files are deleted
     film.result((p) => removeAsset(outdate(p, id), id));
     onClose();
     onDeleted?.();

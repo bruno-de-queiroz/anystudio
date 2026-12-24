@@ -11,7 +11,6 @@ export interface NumberSliderProps extends DataProps {
   disabled?: boolean;
 }
 
-/** A slider with its number; both set the same value. */
 export function NumberSlider({ label, value, onChange, min, max, step, disabled, ...rest }: NumberSliderProps) {
   const [typed, setTyped] = useState<string | null>(null);
   return (

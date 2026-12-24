@@ -7,7 +7,6 @@ const failed = ({ error }: ErrorComponentProps) => (
   </p>
 );
 
-/** Around each screen: when one fails, the others and the header go on. */
 export function Place({ of, children }: { of: string | number; children: ReactNode }) {
   return (
     <CatchBoundary getResetKey={() => of} errorComponent={failed}>

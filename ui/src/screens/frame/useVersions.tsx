@@ -1,4 +1,3 @@
-/* Using and deleting the versions of a frame's picture. Deleted files can't come back, so no undo holds them. */
 import { useCallback, useState } from 'react';
 import { deleteFiles } from '../../api/files';
 import { ConfirmDialog } from '../../components';
@@ -15,7 +14,6 @@ export function useVersions(id: number) {
   const edit = useEditFrame(id);
   const { toast, fail } = useOverlayActions();
   const making = useJobs((jobs) => jobs.some((j) => j.kind !== 'look'));
-  /** The files that wait for the answer. */
   const [doomed, setDoomed] = useState<string[] | null>(null);
 
   const use = useCallback((i: string) => edit((f) => ({ img: i, v: versionsOf(f).indexOf(i), old: false })), [edit]);

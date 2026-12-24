@@ -3,7 +3,6 @@ import { clamp, type Size } from '../shared';
 /* Shape steps on a 0/1 mask. A box slides over each line of pixels: grow keeps a pixel when the box
    touches any 1, shrink keeps it only when the box is all 1. Pixels past the edge repeat the edge. */
 
-/** Slide one box along one line of `length` pixels, writing into `out`. */
 function slideLine(
   source: Uint8Array,
   out: Uint8Array,
@@ -26,7 +25,6 @@ function slideLine(
   }
 }
 
-/** Grow or shrink a mask with a box of boxWidth x boxHeight. Runs across rows, then down columns. */
 export function boxFilter(
   mask: Uint8Array,
   size: Size,
@@ -48,13 +46,11 @@ export function boxFilter(
   return out;
 }
 
-/** Shrink then grow: removes thin specks and keeps the shape of wider parts. */
 export function openMask(mask: Uint8Array, size: Size, boxWidth: number, boxHeight: number): Uint8Array {
   const shrunk = boxFilter(mask, size, boxWidth, boxHeight, false);
   return boxFilter(shrunk, size, boxWidth, boxHeight, true);
 }
 
-/** Grow then shrink: fills small gaps and holes. */
 export function closeMask(mask: Uint8Array, size: Size, boxWidth: number, boxHeight: number): Uint8Array {
   const grown = boxFilter(mask, size, boxWidth, boxHeight, true);
   return boxFilter(grown, size, boxWidth, boxHeight, false);

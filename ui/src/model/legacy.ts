@@ -1,4 +1,3 @@
-/** One state of an asset in the shape of format 1, so that the old scripts can read it during the move. */
 import type { OldAsset, OldView, OldWords } from './old';
 import type { Asset, State, Version, View } from './types';
 
@@ -7,7 +6,6 @@ const tidy = <T extends object>(o: T): T =>
 
 const oldView = ({ id: _id, ...v }: View): OldView => v;
 
-/** Views back into the flat fields: the first one is the asset's own picture. */
 function pictures(t: string, views: View[]): OldWords {
   const [main, ...rest] = views;
   return tidy({

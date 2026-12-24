@@ -1,4 +1,3 @@
-/** The app: app/index.html loads the build of this as ui.js. */
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { collect, upload } from './api';

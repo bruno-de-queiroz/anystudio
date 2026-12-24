@@ -5,7 +5,6 @@ import { StateSelect, type StateChoice } from './StateSelect';
 export interface Reference extends TileInfo {
   states?: StateChoice[];
   stateId?: string;
-  /** How to use it here; hint is what counts when this is empty. */
   how?: string;
   hint?: string;
   fixed?: boolean;
@@ -21,7 +20,6 @@ export interface ReferenceItemProps extends DataProps {
   plain?: boolean;
 }
 
-/** One asset in a frame, with its state and its note. */
 export function ReferenceItem({ item: r, onOpen, onRemove, onState, onHow, plain, ...rest }: ReferenceItemProps) {
   return (
     <AssetTile

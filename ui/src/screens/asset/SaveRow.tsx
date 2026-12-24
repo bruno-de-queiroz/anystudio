@@ -1,9 +1,7 @@
-/** Save and Discard while something is changed, else the way back from the last save. */
 import { Button } from '../../components';
 
 interface Props {
   changed: boolean;
-  /** The change shows in the pictures. */
   again: boolean;
   busy: boolean;
   error: string;

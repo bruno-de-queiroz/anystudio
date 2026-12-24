@@ -1,4 +1,3 @@
-/* Other frames as a reference for the picture of this one. */
 import { memo, useState } from 'react';
 import { AssetPicker, ReferenceList } from '../../components';
 import { shallow, useFileSrc, useFilm, useSelectionActions } from '../../state';
@@ -11,7 +10,6 @@ export const LikeFrames = memo(function LikeFrames({ id }: { id: number }) {
   const src = useFileSrc();
   const like = useF(id, (f) => f.like, shallow) ?? none;
   const how = useF(id, (f) => f.how, shallow);
-  // "number id picture" per frame: a text, so that typing elsewhere draws nothing
   const frames = useFilm(
     (s) => (s.project.frames as FrameData[]).map((f, k) => `${k + 1}\n${f.id}\n${f.img ?? ''}`),
     shallow,

@@ -1,4 +1,3 @@
-/** What lib/prompts/clip and lib/flow say about a film's clips, for Make, the header and the frame screen. */
 import { flowData, type GenerateValues } from '../components/organisms';
 import { clipSummaries, flowKey, pluralize } from '../lib/flow';
 import {
@@ -55,7 +54,6 @@ export function clipInfo(project: Project, frame: number): ClipInfo {
   };
 }
 
-/** What tells whether the joined film is still the film. */
 export const filmKey = (p: ClipProject) => clipsOf(p).map((c) => gridKey(p, c)).join() + flowKey(flowData(p), hash);
 
 function filmRequest(project: Project) {

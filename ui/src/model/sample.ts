@@ -1,4 +1,3 @@
-/** A made-up film in format 1 for the tests. */
 export const oldFilm = () => ({
   v: 1,
   name: 'Sample',

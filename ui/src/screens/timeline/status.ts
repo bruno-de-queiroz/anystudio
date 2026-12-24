@@ -7,7 +7,6 @@ import { clipView } from '../clip/state';
 
 export type Tone = 'ok' | 'old' | '';
 
-// Writing a clip's prompt is costly, so it is kept until something that goes into it is another object.
 const limits = new WeakMap<object, { deps: unknown[]; word: string }>();
 
 function overLimit(p: ClipProject, clip: Clip): string {
@@ -22,7 +21,6 @@ function overLimit(p: ClipProject, clip: Clip): string {
       if (sent.img.length > IMAGES_MAX || sent.snd.length > SOUNDS_MAX) word = 'Too many references';
       else if (clipSpec(p, clip, { quality: p.film.q }).prompt.length > PROMPT_MAX) word = 'Prompt too long';
     } catch {
-      // a frame without a camera has no text yet
     }
   }
   limits.set(clip[0]!, { deps, word });

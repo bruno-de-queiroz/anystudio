@@ -1,4 +1,3 @@
-/** From one clip into the next frame: its last picture, painted again, then taken over. goOn, tryLast, reLast and useLast of engine.js. */
 import {
   baseOf,
   heldKey,
@@ -15,7 +14,6 @@ import { addPicture } from '../state/edits';
 import { asClips, frameAndClip } from './clips';
 import type { MoreDeps } from './more';
 
-/** The text between two frames when H3 goes on without a cut. */
 const GO = 'Continues without a cut';
 
 interface Next {
@@ -38,7 +36,6 @@ interface End {
 const RESTORE =
   'Restore <image1> as a sharp, finished picture. Keep everything exactly where it is: the same camera and framing, the same place, the same light and colours, the same art style, and every person in the same position, size, pose, gaze and expression. Remove blur, noise, smearing and compression marks, and repair unclear faces, hands and edges. Add nothing new.';
 
-/** The sheets of the frame's characters, to repair faces from. */
 function sheets(p: Project, frame: number) {
   return resolve(p, { level: 'frame', id: frame })
     .filter((r) => r.asset.t === 'Character' && r.views[0]?.i)
@@ -50,7 +47,6 @@ export function createNext(deps: MoreDeps) {
   const open = () => ({ id: store.get().id!, project: store.get().project });
   const frameAt = (p: Project, id: number) => p.frames.find((f) => f.id === id) as (Frame & { next?: Next; end?: End }) | undefined;
 
-  /** The clip that ends on this frame: its own preview first, else the clip that is rendered. */
   function source(project: Project, frame: number) {
     const p = asClips(project);
     const { f, clip } = frameAndClip(p, frame);
@@ -101,7 +97,6 @@ export function createNext(deps: MoreDeps) {
     await tryLast(frame);
   }
 
-  /** Changes the picture two frames already share. */
   async function changeEnd(frame: number) {
     const { project } = open();
     const at = frameAt(project, frame);
@@ -109,7 +104,6 @@ export function createNext(deps: MoreDeps) {
     if (!e || at.next) return;
     let raw = e.raw;
     if (!raw) {
-      // the clip that was made before the end picture
       const without = { ...project, frames: project.frames.map((x) => (x.id === frame ? { ...x, end: undefined } : x)) };
       const from = source(without, frame);
       if (!from) throw new Error('The clip this picture came from is gone. Remove the end picture and continue from the clip again.');
@@ -118,7 +112,6 @@ export function createNext(deps: MoreDeps) {
     film.editFrame(frame, { next: { raw, L: [{ i: e.i }], i: e.i, sheet: false, fmt: project.film.format as string, seed: e.seed, pt: e.pt } });
   }
 
-  /** The frames after the change: the end picture of this one, and the first picture of the next. */
   function ended(p: Project, frame: number, x: Next, newId: number): Project {
     const at = p.frames.findIndex((f) => f.id === frame);
     const f = p.frames[at]!;
@@ -149,7 +142,6 @@ export function createNext(deps: MoreDeps) {
     frames[at] = { ...f, end, next: undefined };
     frames.splice(at + 1, 0, added);
     let out: Project = addPicture({ ...p, frames, trans }, newId, { file: x.i, fmt: x.fmt });
-    // one H3 run is 15 seconds at most: past that the two only meet on the picture
     if (tooLong(frameAndClip(asClips(out), frame).clip)) {
       const { [frame]: _cut, ...rest } = trans;
       out = { ...out, trans: rest };
@@ -157,7 +149,6 @@ export function createNext(deps: MoreDeps) {
     return out;
   }
 
-  /** The 3D scene of a frame that got another picture follows it. */
   async function look(frame: number, img: string) {
     const { id } = open();
     await jobs.start({ kind: 'look', f: frame, img, auto: true }, () => api.extractGraph(id, { image: img, known: [], seed: 0 }));

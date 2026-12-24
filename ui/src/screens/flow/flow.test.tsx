@@ -13,7 +13,6 @@ import { momentAt, rangeOf } from './moment';
 import { spansOf } from '../timeline/flow';
 import { FlowPanel } from './index';
 
-
 const twoScenes = (): Project & { rev: number } => ({
   v: 2,
   rev: 1,

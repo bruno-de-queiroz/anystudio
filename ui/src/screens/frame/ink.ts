@@ -1,4 +1,3 @@
-/* The geometry of the drawings on a picture. Points are 0 to 1 across and down. */
 import type { Drawing, Mark } from './data';
 
 export const INK: Record<string, string> = { red: '#ff5b4a', yellow: '#ffd23f', green: '#4fd37a', blue: '#4db5ff', white: '#ffffff' };
@@ -14,7 +13,6 @@ export function box(m: Mark): [number, number, number, number] {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/** A smooth path through the points. */
 export function path(q: Point[]): string {
   if (q.length < 3) return `M${q.map((p) => p.join(' ')).join('L')}`;
   let d = `M${q[0]!.join(' ')}`;
@@ -25,7 +23,6 @@ export function path(q: Point[]): string {
   return `${d}L${q.at(-1)!.join(' ')}`;
 }
 
-/** Stands in for reading a drawing that was left without a note. */
 export function guess(m: Mark): string {
   const first = m.s[0]!;
   const [a, b] = [first[0]!, first.at(-1)!];
@@ -36,14 +33,12 @@ export function guess(m: Mark): string {
   return `Movement ${Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'to the left' : 'to the right') : dy < 0 ? 'away from camera' : 'toward camera'}`;
 }
 
-/** What the models are told about all drawings. */
 export const says = (drawings: Drawing[]) =>
   drawings
     .flatMap((d) => d.marks)
     .map((m) => (m.note || guess(m)).trim().replace(/[.\s]*$/, '.'))
     .join(' ');
 
-/** The drawing near this point. `aspect` is width over height. */
 export function hit(marks: Mark[], p: Point, aspect: number): Mark | null {
   let best: Mark | null = null;
   let near = 0.028;

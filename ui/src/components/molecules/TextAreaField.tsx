@@ -7,7 +7,6 @@ export interface TextAreaFieldProps extends Omit<TextAreaProps, 'onChange' | 'va
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** Shows how much of maxLength is used. */
   counter?: boolean;
   note?: string;
   action?: ReactNode;

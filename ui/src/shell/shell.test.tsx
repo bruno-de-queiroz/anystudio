@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** The page on a server in memory, with screens of the test in the places. */
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { todoPrompts, type Prompts } from '../make/tools';
@@ -8,7 +7,6 @@ import { $, click, go, name, press, router, server, settle, start, stored, text,
 
 const draws = vi.hoisted(() => ({}) as Record<string, number>);
 
-// each draw of a part, or of anything inside it, is counted
 vi.mock('./Header', async (load) => {
   const { createElement, memo, Profiler } = await import('react');
   const module = await load<typeof import('./Header')>();
@@ -148,7 +146,6 @@ describe('the shell', () => {
     await click('[data-a=openFilm][data-id=one]');
     await until(() => expect(name()).toBe('One'));
 
-    // while something is being made it is refused
     await click('[data-a=films]');
     await click('[data-a=delFilm][data-id=one]');
     expect(text()).toContain('Something is still being made for this film.');
@@ -185,7 +182,6 @@ describe('the shell', () => {
     await until(() => expect(name()).toBe('One'));
     delete draws.timeline;
     await type('[data-typed]', 'S');
-    // the first letter may draw the header: Undo becomes possible
     delete draws.header;
     await type('[data-typed]', 'Sh');
     await type('[data-typed]', 'She');

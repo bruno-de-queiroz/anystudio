@@ -1,4 +1,3 @@
-/** A made-up film in format 2 for the tests: two frames use the kitchen by day, one by night. */
 import type { Project } from '../model';
 
 const view = (id: string, i: string) => ({ id, n: '', i });

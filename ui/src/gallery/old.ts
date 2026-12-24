@@ -1,4 +1,3 @@
-/* The markup of app/app.js, as it stands today. */
 import { ICONS, type IconName } from '../components';
 
 export const ic = (n: IconName) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;

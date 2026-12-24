@@ -102,7 +102,6 @@ describe('frame screen', () => {
     expect(await since(() => type(field, 'A'))).toEqual({});
     expect(await since(() => type(field, 'Ab'))).toEqual({});
     expect(frame().ask).toBe('Ab');
-    // the counters do count
     expect((await since(() => act(async () => void film.editFrame(1, { img: undefined })))).PictureStage).toBeGreaterThan(0);
     await act(async () => void film.undo());
     await act(async () => void film.undo());

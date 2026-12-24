@@ -1,7 +1,3 @@
-/**
- * What happens with the result of each kind of job, as watchJob in engine.js. A screen starts a job with
- * `jobs.start(spec, graph)`; the specs below say what a kind needs to finish. `start` resolves to what is noted here.
- */
 import type { collect, MadeFilm, upload } from '../api';
 import type { Frame, Id, Project } from '../model';
 import type { HistoryEntry } from './backend';
@@ -11,31 +7,21 @@ import type { Finish, FinishContext } from './JobsProvider';
 import { patch } from './edits';
 import { resolvedAt } from './selectors';
 
-/** A picture for a frame. Resolves to its file. */
 export type PictureJob = {
   kind: 'pic';
   f: number;
-  /** The signature of what it was made from, the format and the seed. */
   sig?: string;
   fmt?: string;
   seed?: number;
   gk?: string;
-  /** It was painted over the figures, so the 3D scene already fits. */
   keep?: boolean;
 };
-/** A picture of an asset: a sheet or a view. Resolves to the file; the screen that asked adds it. */
 export type SheetJob = { kind: 'sheet'; dir: string; file?: string };
-/** The 3D scene of an empty place, kept on the state when `img` is still its main view. Resolves to the scene. */
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
-/** A place finished from the camera of a frame. Resolves to the file. */
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
-/** A preview (`pv`) or a clip. Resolves to the file. */
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
-/** The end picture of a clip painted again. Resolves to the file. */
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
-/** A scene read from a frame's picture. `auto`: it updates the 3D scene instead of asking what to keep. */
 export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
-/** Where everybody stands (resolves to the answer's text) and a pose from words (resolves to its joints). */
 export type AskJob = { kind: 'where' | 'pose'; f: number; says: string };
 
 export type JobSpec = PictureJob | SheetJob | PlaceJob | RoomJob | ClipJob | LastJob | LookJob | AskJob;
@@ -54,11 +40,8 @@ export interface ReadScene {
   [key: string]: unknown;
 }
 
-/** What needs the 3D stage, which is written apart. */
 export interface StageTools {
-  /** The project with the frame's camera and figures taken from the scene, as applyScene in engine.js. */
   applyScene(project: Project, frame: number, scene: ReadScene): Project;
-  /** Starts a 'look' job with `auto`, when the frame's picture was not read yet, as readScene. */
   readScene(frame: number, context: FinishContext): void;
 }
 export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {} };
@@ -67,37 +50,31 @@ export interface FinishDeps {
   collect: typeof collect;
   upload: typeof upload;
   stage: StageTools;
-  /** Shows a frame, for the button of a message. */
   look: (frame: number) => void;
 }
 
 const frameOf = (p: Project, id: unknown): Frame | undefined => p.frames.find((f) => f.id === id);
 
-/** The same project when the frame is not there or nothing differs. */
 function editFrame(p: Project, id: unknown, edit: (f: Frame) => Partial<Frame>): Project {
   const frames = p.frames.map((f) => (f.id === id ? patch(f, edit(f)) : f));
   return frames.every((f, i) => f === p.frames[i]) ? p : { ...p, frames };
 }
 
-/** The first answer of a node of ours. */
 const said = (entry: HistoryEntry, node: 'found' | 'said'): string | undefined =>
   (entry.outputs[node] as { storyboard?: string[] } | undefined)?.storyboard?.[0];
 
 const base64 = (data: string) => new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' });
 
-/** A short name from the content, so the same shape is stored once. */
 function nameOf(text: string) {
   let h = 0;
   for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
 
-/** Takes a joined film in, so that Watch film and the download have it. */
 export function keepFilm(film: FilmActions, made: MadeFilm, key: string, q: string) {
   film.result((p) => ({ ...p, film: { ...p.film, last: { ...made, key, q } } }));
 }
 
-/** The folder and name a finished file goes to. */
 function target(job: Job): [string, string] {
   switch (job.kind) {
     case 'room':
@@ -153,7 +130,6 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     return undefined;
   }
 
-  /** The result of a job that made a file. */
   function took(job: Job, file: string, context: FinishContext) {
     const { film, project, toast } = context;
     const id = job.f as number;

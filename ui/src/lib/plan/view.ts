@@ -1,18 +1,12 @@
 import type { Point, Size } from '../shared';
 import { MAP_MARGIN_M, MARKER_HALF_M } from './constants';
 
-/* Scale between the map and the scene: metres on the floor and map units on the screen. */
-
 export interface PlanView {
-  /** Map units per metre. */
   readonly scale: number;
-  /** A metre point on the floor, to a point on the map. */
   toMap(x: number, z: number): Point;
-  /** A point on the map, back to metres on the floor. */
   toMetres(a: number, b: number): Point;
 }
 
-/** The four corners of a small square around each marker point. */
 function markerCorners(markers: readonly Point[]): Point[] {
   return markers.flatMap(([x, z]): Point[] => [
     [x - MARKER_HALF_M, z - MARKER_HALF_M],
@@ -20,7 +14,6 @@ function markerCorners(markers: readonly Point[]): Point[] {
   ]);
 }
 
-/** Fit the fixed area and the markers, with a margin, into the map size. Everything stays visible. */
 export function fitPlanView(fixed: readonly Point[], markers: readonly Point[], size: Size): PlanView {
   const points = [...fixed, ...markerCorners(markers)];
   const xs = points.map((p) => p[0]);

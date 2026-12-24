@@ -7,7 +7,6 @@ export interface AddTileProps extends Omit<ButtonHTMLAttributes<HTMLButtonElemen
   onClick: () => void;
 }
 
-/** The dashed button that adds one more. With no text it is a plus. */
 export function AddTile({ label, children, onClick, ...rest }: AddTileProps) {
   return (
     <div>

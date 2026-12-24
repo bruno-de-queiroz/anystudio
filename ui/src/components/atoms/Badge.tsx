@@ -3,7 +3,6 @@ import { cx } from './cx';
 import type { DataProps } from './data';
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement>, DataProps {
-  /** acc: "In". old: something to look after. */
   tone?: 'acc' | 'old';
 }
 

@@ -1,4 +1,3 @@
-/* The 3D stage: the scene as data, its drawing, its gestures and the pictures for the picture node. No React */
 export * from './types';
 export { hash } from './hash';
 export { viewSize, aspectOf, homeCam, atHome, plateKey, orbit, slide, zoom, aimAt } from './camera';

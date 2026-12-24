@@ -1,4 +1,3 @@
-/* The text of the picture. It draws itself only: nothing around it reads the words. */
 import { memo, useMemo, useState } from 'react';
 import { Button, TextAreaField } from '../../components';
 import { useMake } from '../../make';
@@ -8,11 +7,9 @@ import { useEditFrame, useF } from './data';
 const ASK_LIMIT = 500;
 const sentence = (t: string) => t.trim().replace(/[.\s]*$/, '.');
 
-/** Read only while it is open. */
 const Received = ({ id }: { id: number }) => {
   const make = useMake();
   const project = useFilm((s) => s.project);
-  // the app words it from the film as it is now
   const words = useMemo(() => (project ? make.words({ frame: id }) : ''), [make, project, id]);
   return <div className="tw:mt-8 tw:mb-0 tw:text-sm tw:whitespace-pre-wrap tw:text-dim">{words}</div>;
 };

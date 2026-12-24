@@ -6,7 +6,6 @@ export function rangeOf(spans: FrameSpan[], scene?: number) {
   const own = scene === undefined ? spans : spans.filter((x) => x.f.sc === scene);
   const last = own.at(-1);
   if (!last) return { begin: 0, end: 0 };
-  // half of a fade belongs to the scene it leaves
   const fade = last.x && !laps(last.x.k) ? last.n / 2 : 0;
   return { begin: own[0]!.a, end: Math.min(spans.at(-1)!.b, last.b + fade) };
 }

@@ -31,8 +31,6 @@ import {
   type PlanHandle,
 } from './index';
 
-/* The new code must give the same results as the old app/plan.js, on the same made-up scenes. */
-
 interface SampleFrame {
   readonly id: string;
   readonly sc: number;
@@ -76,10 +74,8 @@ interface OldPlan {
 
 const old = JSON.parse(readFileSync(new URL('./old-results.json', import.meta.url), 'utf8')) as OldPlan;
 
-/** One decimal place, as the old SVG text is written. */
 const oneDecimal = (value: number): string => value.toFixed(1);
 
-/** Turns a point list into the path text the old code wrote for a camera wedge. */
 function wedgeText(points: readonly [Point, Point, Point]): string {
   const [apex, left, right] = points;
   const pair = (p: Point) => `${oneDecimal(p[0])} ${oneDecimal(p[1])}`;
@@ -190,7 +186,6 @@ describe('dragging a plan matches the old code', () => {
       const start = screenToMetres(gesture.start[0], gesture.start[1], gesture.box, mapSize, view);
       const now = screenToMetres(gesture.end[0], gesture.end[1], gesture.box, mapSize, view);
       const patch = dragPlan(c.input.gesture, origin, start, now);
-      /* +0 turns a minus zero into zero: the recording stores it as 0 */
       expect({
         x: (patch.x ?? origin.x) + 0,
         y: (patch.y ?? origin.y) + 0,

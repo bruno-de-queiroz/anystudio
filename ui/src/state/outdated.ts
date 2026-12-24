@@ -1,8 +1,6 @@
-/** After any change, marks the pictures that no longer fit. One rule: what the models get about a frame differs. */
 import type { Frame, Holder, Project } from '../model';
 import { resolvedAt } from './selectors';
 
-/** What the models get from the assets of a frame. Names and state notes are not part of it. */
 function fromAssets(p: Project, id: number): string {
   return JSON.stringify(
     resolvedAt(p, { level: 'frame', id })
@@ -16,7 +14,6 @@ type Notes = Record<string, unknown> | undefined;
 
 const holders = (p: Project, f: Frame): (Holder | undefined)[] => [f, p.scenes.find((s) => s.id === f.sc), p.film];
 
-/** The frame's camera and the art and photography notes above and in it, as changed() in app.js marks them. */
 function fromNotes(p: Project, f: Frame): string {
   const [frame, scene, film] = holders(p, f);
   const notes = [frame, scene].map((h) => h?.d as Notes);
@@ -34,7 +31,6 @@ function untouched(a: Project, f: Frame, b: Project, g: Frame): boolean {
 
 export interface Marked {
   project: Project;
-  /** The frames with a picture that this change put out of date. */
   outdated: number[];
 }
 
@@ -50,7 +46,6 @@ export function markOutdated(before: Project, after: Project): Marked {
     if (!assets && fromNotes(before, old) === fromNotes(after, frame)) return frame;
     outdated.push(frame.id);
     const made = { ...(frame.made as Record<string, string> | undefined) };
-    // the signature may not see every change of an asset, so it is forgotten, as setVersion does
     if (assets) delete made[img];
     return { ...frame, old: true, ...(frame.made ? { made } : {}) };
   });

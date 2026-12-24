@@ -1,4 +1,3 @@
-/** What is its own in one state: name, clothes or light, note, and a look and size of its own when switched on. */
 import { useForm } from '@tanstack/react-form';
 import { memo, useState } from 'react';
 import { SectionHeader, Switch, TextAreaField, TextField } from '../../components';
@@ -12,7 +11,6 @@ import { keepAll, useRegenerate, type Work } from './useRegenerate';
 const ownOf = (s: State) => !!(s.look || s.tall || s.wide || s.kg);
 const formOf = (s: State) => ({ n: s.n, wear: s.wear ?? '', note: (s.note as string | undefined) ?? '', own: ownOf(s), look: s.look ?? '', size: sizeForm(s) });
 
-/** What the form stands for: with the switch off, nothing of its own. */
 function fieldsOf(t: Asset['t'], v: ReturnType<typeof formOf>) {
   return {
     n: v.n.trim(),

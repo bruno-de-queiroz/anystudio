@@ -1,7 +1,5 @@
-/* Colours of the figures and of the plain room. They hold no textures: a picture model reads them too */
 import { SHADE_FACTOR, type ShadeName } from '../poses';
 
-/** A colour made lighter (t > 1, towards white) or darker. */
 export const shade = (c: string, t: number): string =>
   '#' +
   [1, 3, 5]
@@ -13,7 +11,6 @@ export const shade = (c: string, t: number): string =>
     })
     .join('');
 
-/* One grey for each figure, by its place in the cast, with a word for the prompt */
 export const FIGURE_COLOURS: [string, string][] = [
   ['plain grey', '#9b9ca1'],
   ['brownish grey', '#a08a78'],
@@ -40,7 +37,5 @@ export const GREY = {
 
 export const GRIP_FILL = '#e6ff4d';
 export const DARK = '#17181b';
-/* a prop without a picture yet */
 export const PLAIN_PROP = '#9b9ca1';
-/* behind the holes of the bare shape, and under everything else */
 export const EMPTY = '#78797d';

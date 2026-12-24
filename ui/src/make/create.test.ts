@@ -1,4 +1,3 @@
-/** The order of the calls, on a server in memory and with made-up prompts. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GenerateValues } from '../components/organisms';
 import { createFilm } from '../state/film';
@@ -36,7 +35,6 @@ async function setup(over: Partial<Prompts> = {}) {
     ...over,
   };
   const { make, running } = createMake({ film: film.actions, store: film.store, jobs: jobs.actions, prompts, stage: todoStage, api, toast, fail, watch: () => {} });
-  /** Lets every job that is queued end, until the work is done. */
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));

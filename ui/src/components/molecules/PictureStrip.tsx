@@ -9,23 +9,16 @@ export interface StripItem {
 
 export interface PictureStripProps extends DataProps {
   title: string;
-  /** Beside the title: "2 of 4". */
   note?: string;
   items: StripItem[];
-  /** The one that is chosen. */
   current: number;
   onPick: (index: number) => void;
-  /** The name of the picture's button. */
   pickName: (index: number) => string;
-  /** The chosen one can't be pressed again. */
   lockCurrent?: boolean;
-  /** The small button on a picture; no one where it gives nothing. */
   remove?: (index: number) => { icon: IconName; label: string; run: () => void } | undefined;
-  /** After the pictures: the tile that adds one. */
   children?: ReactNode;
 }
 
-/** Small pictures in a row, one of them chosen. */
 export function PictureStrip({ title, note, items, current, onPick, pickName, lockCurrent, remove, children, ...rest }: PictureStripProps) {
   return (
     <div className="tw:mb-10" {...rest}>

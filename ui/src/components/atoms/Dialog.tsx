@@ -6,12 +6,9 @@ import { dialogClass, dialogTitleClass } from './dialogClass';
 
 export interface DialogProps extends DataProps {
   open: boolean;
-  /** Escape. */
   onClose: () => void;
-  /** The heading; a dialog with its own header gives label instead. */
   title?: string;
   label?: string;
-  /** wide: the asset page. view: nearly the whole window. */
   size?: 'big' | 'view' | 'full';
   children: ReactNode;
 }

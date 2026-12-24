@@ -1,8 +1,6 @@
-/* From which side the camera sees somebody. Plain facts, no words */
 import { jointsOf, lensOf, headOf, placeFigure, sub, JOINT, type Vec3 } from '../poses';
 import type { Camera, StageFigure } from './types';
 
-/* degrees from where a figure faces to where the eye is, -180 to 180. Positive: the eye is to its left */
 export function seenFrom(eye: Vec3, p: StageFigure): number {
   const d = ((Math.atan2(eye[0] - p.x, eye[2] - p.z) * 180) / Math.PI - (p.t || 0)) % 360;
   return ((d + 540) % 360) - 180;

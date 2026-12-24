@@ -1,4 +1,3 @@
-/* The camera tab of a frame: the 3D view, connected to the film. Every gesture is one step back */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Camera, Layers, Who } from '../lib/stage';
 import { useMake } from '../make';
@@ -14,7 +13,6 @@ import { useArrange } from './useArrange';
 import { useFrameScene, useOwnPlace } from './useFrameScene';
 import { useStageContext } from './useStageContext';
 
-/** `api`: the server, or a fake one in tests and on the dev page. */
 export const FrameStage = memo(function FrameStage({ api }: { api?: StageApi }) {
   const { frame, busy, controlNet, report, provide } = useStageSlot();
   return <Frame key={frame} frame={frame} busy={busy} controlNet={controlNet} report={report} provide={provide} api={api} />;
@@ -51,7 +49,6 @@ const Frame = memo(function Frame({ frame, busy, controlNet, report, provide, ap
       onCamera: (cam: Camera) =>
         ctx.film.change('Move camera', (p) => {
           const f = stageFrame(p, frame)!;
-          // in a plain room the blocks are what was set in the view
           const figures = f.stage ? figureFields(p, frame, f.stage.who) : {};
           return setFrame(p, frame, { ...figures, cam, ...(f.img && { old: true }) });
         }),
@@ -64,7 +61,6 @@ const Frame = memo(function Frame({ frame, busy, controlNet, report, provide, ap
     };
   }, [ctx, frame, fail]);
 
-  // after every drawing: what can be taken back changes with the figures
   useEffect(() => report({ looking, staged: !!room, ownPlace, canUndo: dolls.canUndo() }));
 
   return (

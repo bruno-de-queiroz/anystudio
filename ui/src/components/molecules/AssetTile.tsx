@@ -7,28 +7,22 @@ export interface TileInfo {
   image?: string;
   sheet?: boolean;
   sound?: boolean;
-  /** Small dim lines under the name. */
   notes?: string[];
 }
 
 export interface AssetTileProps extends DataProps {
   asset: TileInfo;
-  /** In use: a mark "In" and a line around the picture. */
   on?: boolean;
   disabled?: boolean;
   title?: string;
   onPick?: () => void;
-  /** The small button in the corner. */
   corner?: { icon: IconName; label: string; tip?: string; onClick: () => void; props?: DataProps };
-  /** On the tile's button. */
   props?: ButtonHTMLAttributes<HTMLButtonElement> & DataProps;
-  /** Fields under the tile: how to use it, the state. */
   children?: ReactNode;
   className?: string;
 }
 
 export function AssetTile({ asset, on, disabled, title, onPick, corner, props, children, className, ...rest }: AssetTileProps) {
-  // a long name takes a second line where the tiles stand in a section
   const line = 'tw:block tw:overflow-hidden tw:text-xs tw:text-ellipsis tw:whitespace-nowrap tw:in-data-[slot=section]:leading-[1.3] tw:in-data-[slot=section]:wrap-break-word tw:in-data-[slot=section]:whitespace-normal';
   return (
     <div className={cx('tw:group tw:relative tw:min-w-0', className)} {...rest}>

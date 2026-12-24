@@ -1,4 +1,3 @@
-/** Height, width and weight as the forms keep them: centimetres and kilograms. */
 import { NumberField } from '../../components';
 import { DIMENSIONS, type AssetType, type Size } from '../../model';
 
@@ -20,7 +19,6 @@ export const sizeForm = ({ tall, wide, kg }: Size): SizeValues => ({
   kg: kg || '',
 });
 
-/** Back into metres. A type without a field keeps none, and an empty field takes the value away. */
 export function sizeOf(type: AssetType, v: SizeValues): Size {
   const has = (k: 'cm' | 'w' | 'kg') => !!DIMENSIONS[type]?.includes(k) && Number(v[k]) > 0;
   return {
@@ -34,7 +32,6 @@ interface Props {
   type: AssetType;
   value: SizeValues;
   onChange: (value: SizeValues) => void;
-  /** What counts while a field is empty. */
   hints?: SizeValues;
   disabled?: boolean;
 }

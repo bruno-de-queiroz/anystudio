@@ -2,14 +2,11 @@ import type { Point } from '../shared';
 import { LABEL_REACH_M, LABEL_ROW_M, PERSON_JOINTS, SAME_PERSON_M } from './constants';
 import type { Joints } from './types';
 
-/* People on the map: where each one stands, and which frames they are in. */
-
 export interface PlacedPerson {
   readonly name: string;
   readonly at: Point;
 }
 
-/** One frame on the map: its number (0 when it is not in the film), its camera, its aim and its people. */
 export interface PlacedFrame {
   readonly number: number;
   readonly camera: Point;
@@ -17,13 +14,11 @@ export interface PlacedFrame {
   readonly people: readonly PlacedPerson[];
 }
 
-/** A dot on the map for a person who stands in one or more frames. */
 export interface MapPerson extends PlacedPerson {
   readonly frames: readonly number[];
   readonly label: string;
 }
 
-/** Where a figure stands: the middle of its two joints, in metres (x and z). */
 export function personSpot(joints: Joints): Point {
   const [a, b] = PERSON_JOINTS;
   return [(joints[a][0] + joints[b][0]) / 2, (joints[a][2] + joints[b][2]) / 2];
@@ -35,7 +30,6 @@ interface Group {
   readonly frames: number[];
 }
 
-/** The label of a person: the name, and the frame numbers when the name shows more than once. */
 function labelOf(group: Group, groups: readonly Group[]): string {
   const sameName = groups.filter((other) => other.name === group.name).length;
   if (group.name && sameName > 1 && group.frames.length) {
@@ -44,7 +38,6 @@ function labelOf(group: Group, groups: readonly Group[]): string {
   return group.name;
 }
 
-/** One dot per person who stays in place, and one for each other place where a frame has them. */
 export function groupPeople(frames: readonly PlacedFrame[]): MapPerson[] {
   const groups: Group[] = [];
   for (const frame of frames) {
@@ -64,7 +57,6 @@ export function groupPeople(frames: readonly PlacedFrame[]): MapPerson[] {
   return groups.map((group) => ({ ...group, label: labelOf(group, groups) }));
 }
 
-/** Is the label of this person put on the left? Yes when another person stands just to its right. */
 export function isLabelOnLeft(people: readonly MapPerson[], index: number): boolean {
   const me = people[index];
   return people.some(

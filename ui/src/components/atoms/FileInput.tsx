@@ -5,7 +5,6 @@ export interface FileInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   onFiles: (files: File[]) => void;
 }
 
-/** The browser's own file input; hidden behind the label that holds it. */
 export function FileInput({ onFiles, ...rest }: FileInputProps) {
   return (
     <input
@@ -13,7 +12,6 @@ export function FileInput({ onFiles, ...rest }: FileInputProps) {
       className="tw:absolute tw:size-1 tw:opacity-0"
       onChange={(e) => {
         const files = [...(e.target.files ?? [])];
-        // the same file can be chosen again
         e.target.value = '';
         if (files.length) onFiles(files);
       }}

@@ -38,7 +38,6 @@ export const FrameCard = memo(function FrameCard({ id, role }: { id: number; rol
 
   useEffect(() => {
     if (!selected) return;
-    // the sheet may only now be opening and taking height from the timeline
     const t = setTimeout(() => card.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
     return () => clearTimeout(t);
   }, [selected]);

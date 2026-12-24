@@ -1,4 +1,3 @@
-/* A short number for a text: names files and tells whether something changed. Same as the old app */
 export function hash(s: string): number {
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;

@@ -1,4 +1,3 @@
-/* How a frame goes to the next one, as trn() in app.js and trnScene() in flow.js. */
 import { useState } from 'react';
 import { applyTransition, FX_CHOICES, joinSpan, MAX_FX_SECONDS, MIN_TRANSITION_SECONDS, nextSceneNumber, type FilmData, type Joins } from '../../lib/flow';
 import type { Project } from '../../model';
@@ -6,11 +5,9 @@ import { useFilm, useFilmActions } from '../../state/FilmProvider';
 import { Button, Dialog, TextArea } from '../atoms';
 import { Field, NumberField, Segmented } from '../molecules';
 
-/** The longest clip H3 makes at once. */
 const MAX_CLIP_SECONDS = 15;
 const GO = 'Continues without a cut';
 const IDEAS = [GO, 'Dissolve', 'Match cut on movement', 'Whip pan', 'Ink bleed', 'Camera moves around her', 'Fade through black'];
-/* between scenes, a dissolve and a fade are film effects */
 const SCENE_IDEAS = IDEAS.filter((x) => x !== 'Dissolve' && x !== 'Fade through black');
 
 export const flowData = (p: Project): FilmData => ({

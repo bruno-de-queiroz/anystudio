@@ -1,4 +1,3 @@
-/* The one panel that has the frame's picture made. Its settings count for the whole film and are kept in it. */
 import { useQuery } from '@tanstack/react-query';
 import { memo, useMemo } from 'react';
 import { lorasQuery, modelsQuery } from '../../api/queries';
@@ -26,7 +25,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
     return !!f && isOutdated(s.project, f);
   });
   const posed = useF(id, (f) => Object.keys(f.stage?.who ?? {}).length > 0);
-  // blocks that can stay as they are: of an extracted picture, or moved by hand
   const blocks = useF(id, (f) => !!(f.geo || f.stage?.mine));
   const free = useF(id, (f) => !!f.free);
   const edit = useEditFrame(id);
@@ -55,7 +53,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
 
   return (
     <GeneratePanel
-      // what comes later from the server starts the panel again
       key={`${!!loras}`}
       type="Frame"
       models={list}

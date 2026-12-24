@@ -1,4 +1,3 @@
-/* Dragging the floor plan on the map. The pointer moves write the group's transform straight to the DOM; React draws the plan again only at the end, as one step. */
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { dragPlan, handleOf, screenToMetres, type PlanPose, type PlanView } from '../../lib/plan';
 import { planTransform, MAP_SIZE } from './planGeometry';
@@ -32,7 +31,6 @@ export function beginPlanDrag(e: ReactPointerEvent<SVGElement>, ctx: DragContext
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
-    // React's last drawing is the base: put it back before the store says what changed
     group.setAttribute('transform', base);
     if (last !== origin) ctx.commit(last);
   };

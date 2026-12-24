@@ -1,22 +1,18 @@
-/* A pose in words, and the arms of a pose in words. A picture model takes a bent grey arm for a thing when nobody says so */
 import { clamp } from '../shared';
 import type { JointName, Joints, Vec3 } from './types';
 import { JOINT } from './types';
 import { dot, len, midpoint, sub, unit } from './vectors';
 import { headAxes } from './human';
 
-/* An arm counts as straight below this angle at the elbow (degrees). An arm that points down this far is not said at all */
 const STRAIGHT_ARM_DEG = 35;
 const ARM_POINTS_DOWN = 0.88;
 
-/* Heights of the hands as shares of the figure's height above the hips */
 const ABOVE_HEAD = 1.45;
 const FACE_LEVEL = 1.12;
 const CHIN_LEVEL = 0.95;
 const CHEST_LEVEL = 0.62;
 const BELLY_LEVEL = 0.25;
 
-/* Words for how the body is held: lying, sitting on the floor, kneeling, crouching, sitting, bending, standing on one leg */
 export function poseWords(J: Joints): string {
   const hipY = (J[JOINT.rightHip][1] + J[JOINT.leftHip][1]) / 2;
   const kneeY = (J[JOINT.rightKnee][1] + J[JOINT.leftKnee][1]) / 2;
@@ -45,7 +41,6 @@ function describeBody(J: Joints, hipY: number, kneeY: number, footY: number, lea
   return 'stands';
 }
 
-/* Where a hand is, in words, by its height above the hips (in shares of the figure's height H) */
 function heightWords(v: number, H: number): string {
   if (v > ABOVE_HEAD * H) return 'above the head';
   if (v > FACE_LEVEL * H) return 'at the height of the face';
@@ -55,7 +50,6 @@ function heightWords(v: number, H: number): string {
   return 'at the height of the hips';
 }
 
-/* What the two arms of a pose set by hand do, in words. on(joint) gives the name of an arm by its hand */
 export function armWords(J: Joints, on: (hand: JointName) => string): string {
   const { up, forward, left } = headAxes(J);
   const hipCentre = midpoint(J[JOINT.rightHip], J[JOINT.leftHip]);
@@ -91,12 +85,10 @@ export function armWords(J: Joints, on: (hand: JointName) => string): string {
   ].filter(Boolean).join(', and ');
 }
 
-/* The joints as the person's own measures: the centre is at the hips, the figure is 1.36 m tall, and it is lifted a little */
 const OWN_HEIGHT = 1.36;
 const OWN_LIFT = 0.08;
 const DIGIT = 3;
 
-/* Turns the joints of a read picture into the figure's own measures, so the same figure can be used again */
 export function ownJoints(j: Joints): Joints {
   const turn = Math.atan2(j[JOINT.rightShoulder][2] - j[JOINT.leftShoulder][2], j[JOINT.leftShoulder][0] - j[JOINT.rightShoulder][0]);
   const s = Math.sin(-turn);

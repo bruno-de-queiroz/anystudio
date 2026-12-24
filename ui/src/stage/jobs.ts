@@ -1,5 +1,3 @@
-/* What needs a model: reading the shape of a place, finding where people stand and what is around them,
-   a pose from words and the empty place from a moved camera. Nothing is asked again when it is known */
 import { castOf, emptyView, facing, floorNear, freeSpot, hash, hiddenBy, inOrder, legsHidden, onFloor, plateKey, type Resources, type StageScene, type Who } from '../lib/stage';
 import { newCanvas, context2d } from '../lib/stage/canvas';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
@@ -11,10 +9,8 @@ import {
 } from './scene';
 import { dot, kindOf, listIn, markPeople, plain, spotWords } from './words';
 
-/** The number of another try. */
 export const roll = () => 1 + Math.floor(Math.random() * (2 ** 31 - 1));
 
-/** Reads the 3D shape of a background's picture, unless the state has it. */
 export async function readPlace(ctx: StageContext, frame: number, background: Resolved): Promise<Room | undefined> {
   const known = roomOf(background.state);
   if (known) return known;
@@ -25,7 +21,6 @@ export async function readPlace(ctx: StageContext, frame: number, background: Re
   return room as Room | undefined;
 }
 
-/** The people the vision model may still place: nobody who was set by hand, posed or placed before. */
 function toPlace(p: Project, frame: number) {
   const who = stageFrame(p, frame)?.stage?.who ?? {};
   return stageResolved(p, frame).filter((r) => {
@@ -34,7 +29,6 @@ function toPlace(p: Project, frame: number) {
   });
 }
 
-/** Where the answer puts everybody who was asked about. */
 export function placeSaid(room: Room, who: Who, asked: string[], names: (id: string) => string, answer: string): Who {
   const list = listIn(answer);
   const out: Who = { ...who };
@@ -60,10 +54,6 @@ export function placeSaid(room: Room, who: Who, asked: string[], names: (id: str
 
 const stepOf = (frame: number, seed: number | undefined) => `where:${frame}:${seed}`;
 
-/**
- * Other places and poses for everybody, or for the chosen one, in one undo step. Gives that step;
- * undefined when nothing was found, and then all is as before.
- */
 export async function whereAgain(ctx: StageContext, frame: number): Promise<number | undefined> {
   const p = ctx.project();
   const f = stageFrame(p, frame);
@@ -95,10 +85,6 @@ export async function whereAgain(ctx: StageContext, frame: number): Promise<numb
   throw new Error('No other places to stand were found. Try again, or drag the people.');
 }
 
-/**
- * The vision model reads the text and says about where each new person stands, and in which pose.
- * `again`: asked for by a button, so it is one step back. False when nobody could be placed.
- */
 export async function standWhere(ctx: StageContext, frame: number, o: { seed?: number; again?: boolean } = {}): Promise<boolean> {
   const p = ctx.project();
   const f = stageFrame(p, frame);
@@ -125,7 +111,6 @@ export async function standWhere(ctx: StageContext, frame: number, o: { seed?: n
   if (!asked.length) return false;
   const names = (id: string) => people.find((r) => r.asset.id === id)!.asset.n;
   const placed = placeSaid(room, now.who, asked, names, answer);
-  // going there by itself changes nothing in a picture that is up to date
   if (o.again) ctx.film.change('Find other places', (q) => setFrame(q, frame, figureFields(q, frame, placed)), { merge: stepOf(frame, o.seed) });
   else ctx.film.result((q) => (stageFrame(q, frame)?.stage ? setFrame(q, frame, { stage: { ...stageFrame(q, frame)!.stage!, who: placed } }) : q));
   return listIn(answer).length > 0;
@@ -140,7 +125,6 @@ export function spotKey(p: Project, scene: StageScene, res: Resources, W: number
   ])));
 }
 
-/** What is around each person in the picture of the place, for the positions they have now. */
 export async function nameSpots(ctx: StageContext, frame: number, place: string, W: number, H: number): Promise<void> {
   const p = ctx.project();
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
@@ -176,7 +160,6 @@ export async function nameSpots(ctx: StageContext, frame: number, place: string,
 
 const POSE_NAMES = new Map(Object.entries(POSE_LIBRARY).map(([key, pose]) => [pose.name.toLowerCase(), key]));
 
-/** A pose in words. A name of the list is ready; anything else is painted and read back as joints. */
 export async function setPose(ctx: StageContext, frame: number, asset: string, text: string, again = false): Promise<boolean> {
   const figure = stageFrame(ctx.project(), frame)?.stage?.who[asset];
   const words = text.trim().replace(/\s+/g, ' ');
@@ -203,10 +186,8 @@ export async function setPose(ctx: StageContext, frame: number, asset: string, t
   return true;
 }
 
-/** The text of the request that finishes an empty place, from the prompts. */
 export type PlaceText = (project: Project, frame: number) => string;
 
-/** The request that finishes the place from the camera of a frame. It uploads the view with its holes. */
 export async function plateRequest(ctx: Omit<StageContext, 'jobs' | 'film'>, frame: number, placeText: PlaceText) {
   const p = ctx.project();
   const f = stageFrame(p, frame);
@@ -224,7 +205,6 @@ export async function plateRequest(ctx: Omit<StageContext, 'jobs' | 'film'>, fra
   return { body, key, ...(had ? { r: seed } : {}) };
 }
 
-/** Paints the empty place and gives its file; undefined when the job was stopped. */
 export async function paintPlate(ctx: StageContext, frame: number, placeText: PlaceText): Promise<string | undefined> {
   const { body, key, r } = await plateRequest(ctx, frame, placeText);
   const spec = { kind: 'room' as const, f: frame, key, r, says: 'Finishing the place from this camera' };

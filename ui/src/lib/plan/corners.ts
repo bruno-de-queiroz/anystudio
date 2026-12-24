@@ -1,9 +1,6 @@
 import type { Point } from '../shared';
 import type { PlacedPlan } from './types';
 
-/* The four corners of a floor plan picture on the map, turned and moved as it is set. */
-
-/** Corners in the order: top left, top right, bottom right, bottom left (before turning). */
 const UNIT_CORNERS: readonly Point[] = [
   [-1, -1],
   [1, -1],

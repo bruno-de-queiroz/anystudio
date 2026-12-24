@@ -1,10 +1,8 @@
-/* The light of the place on a cut-out, so its colours do not look strange there */
 import { context2d, layer, newCanvas } from './canvas';
 
 export type Rgb = [number, number, number] | number[];
 export const WHITE: Rgb = [255, 255, 255];
 
-/* in halves: at once, a big picture made very small becomes speckles */
 export function smaller(c: HTMLCanvasElement, h: number): HTMLCanvasElement {
   while (c.height > 2 * h && c.height > 8 && c.width > 8) {
     const [v, g] = layer(Math.ceil(c.width / 2), Math.ceil(c.height / 2));

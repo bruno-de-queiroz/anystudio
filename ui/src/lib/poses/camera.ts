@@ -1,15 +1,10 @@
-/* Where a camera is in the place and how a point of the place lands on the picture */
 import type { Camera, Vec3 } from './types';
 import { dot, normalise, sub } from './vectors';
 
-/* The camera looks at a point this high above the floor, unless it is told another */
 const DEFAULT_TARGET_HEIGHT = 0.95;
-/* A camera moves up and down a little less than it moves sideways */
 const PITCH_HEIGHT_FACTOR = 0.75;
-/* The picture is 20.25 cm high and 36 cm wide for a lens of 1, as on a 16 by 9 frame */
 const FRAME_HEIGHT_CM = 20.25;
 const FRAME_WIDTH_CM = 36;
-/* A ray that hits the floor further than this does not count */
 const MAX_FLOOR_DISTANCE = 40;
 
 export interface Lens {

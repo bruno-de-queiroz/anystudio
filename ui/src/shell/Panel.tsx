@@ -58,7 +58,6 @@ function resize(e: PointerEvent<HTMLDivElement>) {
 export const Panel = memo(({ full, onFull }: { full: boolean; onFull: () => void }) => {
   const scene = useSelection((s) => s.scene);
   const frame = useSelection((s) => s.frame);
-  // closed until something is opened again, also the same thing
   const visit = useRouterState({ select: (s) => s.location.state.__TSR_key });
   const [closedAt, setClosedAt] = useState<string>();
   if (visit === closedAt) return null;

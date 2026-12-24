@@ -1,11 +1,6 @@
-/** All reading and changing of links goes through here. The rules are in docs/STRUCTURE.md. */
 import { assetById, chain, changeHolder, type Frame, type Holder, type Place, type Project } from './project';
 import type { Id, Link, Resolved } from './types';
 
-/**
- * The assets a place uses, its own first. The nearest link wins, a holder's `skip` hides what
- * comes from above it, and only one background is left.
- */
 export function resolve(p: Project, at: Place): Resolved[] {
   const levels = chain(p, at);
   const here = levels[0]![1];
@@ -48,7 +43,6 @@ function need(p: Project, assetId: Id, stateId?: Id) {
   return { asset, state };
 }
 
-/** The holder with one how-to-use note set or taken away. */
 function withHow(h: Holder, assetId: Id, how: string | undefined): Holder {
   const map = { ...h.how };
   if (how) map[assetId] = how;
@@ -58,7 +52,6 @@ function withHow(h: Holder, assetId: Id, how: string | undefined): Holder {
   return out;
 }
 
-/** The place's own link to this state, made or changed. For a background it replaces the other own one. */
 export function withLink(p: Project, at: Place, assetId: Id, stateId?: Id): Project {
   const { asset, state } = need(p, assetId, stateId);
   return changeHolder(p, at, (h) => {
@@ -74,31 +67,26 @@ export function withLink(p: Project, at: Place, assetId: Id, stateId?: Id): Proj
   });
 }
 
-/** Puts an asset into the film, a scene or a frame. Without a state: the one it has here, else the default. */
 export function link(p: Project, at: Place, assetId: Id, stateId?: Id): Project {
   const now = resolve(p, at).find((r) => r.asset.id === assetId);
   return withLink(p, at, assetId, stateId ?? now?.state.id);
 }
 
-/** Takes out the place's own link. An asset that only comes from above is left out with `skip`. */
 export function unlink(p: Project, at: Place, assetId: Id): Project {
   const own = chain(p, at)[0]![1].links.find((l) => l.a === assetId);
   if (own)
     return changeHolder(p, at, (h) => {
       const out = { ...h, links: h.links.filter((l) => l.a !== assetId) };
-      // the note is kept, for when the asset comes back
       return own.how ? withHow(out, assetId, own.how) : out;
     });
   if (!resolve(p, at).some((r) => r.asset.id === assetId)) return p;
   return changeHolder(p, at, (h) => ({ ...h, skip: [...(h.skip ?? []), assetId] }));
 }
 
-/** Another state here. An inherited asset gets its own link, which wins. */
 export function setState(p: Project, at: Place, assetId: Id, stateId: Id): Project {
   return withLink(p, at, assetId, stateId);
 }
 
-/** How to use an asset here; empty takes the note away. */
 export function setHow(p: Project, at: Place, assetId: Id, how: string): Project {
   return changeHolder(p, at, (h) => {
     const own = h.links.find((l) => l.a === assetId);
@@ -108,7 +96,6 @@ export function setHow(p: Project, at: Place, assetId: Id, how: string): Project
   });
 }
 
-/** The frames that show an asset, in one state or in any. */
 export function framesUsing(p: Project, assetId: Id, stateId?: Id): Frame[] {
   return p.frames.filter((f) =>
     resolve(p, { level: 'frame', id: f.id }).some(

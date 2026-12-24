@@ -1,7 +1,6 @@
 import { steadyCurve } from './curve';
 import type { Curve } from './types';
 
-/* the presets as the buttons show them, in their order. Values are curve points: x along the scene, y in doublings */
 export const FLOW_PRESET_NAMES = ['Steady', 'Build up', 'Calm down', 'Peak', 'Pause'] as const;
 export type FlowPresetName = (typeof FLOW_PRESET_NAMES)[number];
 
@@ -27,5 +26,4 @@ const PRESETS: Record<FlowPresetName, () => Curve> = {
   ],
 };
 
-/* a fresh copy of a preset, so the caller can edit it */
 export const presetCurve = (name: FlowPresetName): Curve => PRESETS[name]();

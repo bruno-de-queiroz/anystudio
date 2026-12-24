@@ -3,16 +3,13 @@ import type { DataProps } from './data';
 
 export interface ThumbProps extends DataProps {
   image?: string;
-  /** A character sheet: its first face shows. */
   sheet?: boolean;
-  /** A sound shows a wave. */
   sound?: boolean;
   className?: string;
 }
 
 const BOX = 'tw:block tw:aspect-16/10 tw:overflow-hidden tw:rounded-md tw:bg-(color:--thumb,var(--tw-color-field))';
 
-/** The small picture of an asset. */
 export function Thumb({ image, sheet, sound, className, ...rest }: ThumbProps) {
   if (sound)
     return (

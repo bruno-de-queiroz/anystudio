@@ -1,4 +1,3 @@
-/** Passes the one message of the overlay on to the Toaster. */
 import { useEffect } from 'react';
 import { toaster } from '../components';
 import { useOverlay, useOverlayActions } from '../state';

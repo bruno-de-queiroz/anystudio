@@ -1,4 +1,3 @@
-/* The picked figure: its pose, which way it faces, how tall it is and how high it stands. */
 import { useId, useState } from 'react';
 import { Button, IconButton, Input, NumberField } from '../../components';
 import { POSE_LIBRARY, poseOf, tallOf } from '../../lib/poses';
@@ -17,7 +16,6 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
   const film = useFilmActions();
   const shown = !!person && !!asset;
 
-  // a change of a figure makes the picture out of date
   const stand = (fields: Partial<Standing> | null) =>
     edit((f) => {
       const who = { ...f.stage!.who };

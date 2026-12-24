@@ -8,7 +8,6 @@ export interface SwitchProps extends DataProps {
   'aria-label': string;
 }
 
-/** On or off. */
 export function Switch({ checked, onChange, ...rest }: SwitchProps) {
   return (
     <Base

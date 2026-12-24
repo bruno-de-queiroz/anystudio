@@ -1,10 +1,8 @@
-/** The changes the model has no function for: plain fields, order, and a new picture. */
 import { move } from '../lib/shared';
 import { changeHolder, formatSize, updateAsset, updateState, updateView } from '../model';
 import type { AssetFields, Frame, Id, Place, Project, Scene, StateFields, View } from '../model';
 import { tidyFlow, type Curve } from '../lib/flow';
 
-/** The object with the fields set; undefined takes a field away. The same object when nothing differs. */
 export function patch<T extends object>(o: T, fields: Partial<T>): T {
   const entries = Object.entries(fields);
   const had = o as Record<string, unknown>;
@@ -16,7 +14,6 @@ export function patch<T extends object>(o: T, fields: Partial<T>): T {
   return out as T;
 }
 
-// a new format crops the same pictures: the points of a drawing move so it stays on the same spot of the picture
 function cropped(frames: Frame[], from: unknown, to: string): Frame[] {
   const shown = (format: unknown) => {
     const [w, h] = formatSize(format);
@@ -61,7 +58,6 @@ export const editView = (p: Project, asset: Id, state: Id, view: Id, fields: Par
     ? p
     : updateView(p, asset, state, view, fields);
 
-/** A frame or scene to another place in its list; a frame can also change its scene. */
 export function reorder(p: Project, list: 'frames' | 'scenes', id: number, to: number, scene?: number): Project {
   const items: { id: number }[] = p[list];
   const from = items.findIndex((x) => x.id === id);
@@ -80,7 +76,6 @@ export interface Picture {
   gk?: string;
 }
 
-/** A picture that a job made: the newest version of its frame, and up to date. As newPic in app.js. */
 export function addPicture(p: Project, frame: number, pic: Picture): Project {
   const { file, sig, seed, fmt, gk } = pic;
   return {
@@ -106,10 +101,8 @@ export function addPicture(p: Project, frame: number, pic: Picture): Project {
   };
 }
 
-/** The fields that belong to one picture: a copy of a frame has none of them. */
 const PICTURE_FIELDS = ['img', 'vers', 'v', 'old', 'made', 'pf', 'seeds', 'gk', 'clip', 'takes', 'pv'];
 
-/** A new frame in a scene, before index `at` of the film. Given a frame, it is a copy without its pictures. */
 export function addFrame(p: Project, sc: number, at: number, from?: Frame): { project: Project; id: number } {
   const id = p.nextId;
   const base: Record<string, unknown> = from
@@ -125,7 +118,6 @@ export function removeFrame(p: Project, id: number): Project {
   return p.frames.some((f) => f.id === id) ? { ...p, frames: p.frames.filter((f) => f.id !== id) } : p;
 }
 
-/** A new scene before index `at`. Its frames come after it; a film keeps at least one scene. */
 export function addScene(p: Project, at: number): { project: Project; id: number } {
   const id = p.nextId;
   const scenes = [...p.scenes];
@@ -133,16 +125,11 @@ export function addScene(p: Project, at: number): { project: Project; id: number
   return { project: { ...p, scenes, nextId: id + 1 }, id };
 }
 
-/** A scene and all its frames. */
 export function removeScene(p: Project, id: number): Project {
   if (p.scenes.length < 2) return p;
   return { ...p, scenes: p.scenes.filter((s) => s.id !== id), frames: p.frames.filter((f) => f.sc !== id) };
 }
 
-/**
- * A scene's pacing and speed curves, and the lengths of its frames in order. A flat curve of two points is
- * dropped, as the old flow did. Lengths are given only when the pacing changed them.
- */
 export function editFlow(
   p: Project,
   sc: number,

@@ -1,4 +1,3 @@
-/* The third column: the notes of the four roles, and the clip. The panel is the one of the film and the scenes. */
 import { memo, useState } from 'react';
 import { Button, NumberField, TextAreaField } from '../../components';
 import { NotesPanel } from '../../components/organisms';
