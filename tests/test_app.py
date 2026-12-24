@@ -58,10 +58,15 @@ def test_what_another_window_wrote_is_kept(studio, pack):
     theirs = stored(pack, id) | {"name": "Theirs"}
     pack.store.save(id, theirs)
     pick(page, "quality", "Final")
-    page.wait_for_selector("[data-a=reload]")
+    page.click("[data-dialog=confirm] [data-answer=no]")
     assert stored(pack, id)["name"] == "Theirs" and stored(pack, id)["film"]["q"] == "Draft"
     page.click("[data-a=reload]")
     page.wait_for_function("() => document.querySelector('[data-a=films]').textContent === 'Theirs'")
+    pack.store.save(id, stored(pack, id) | {"name": "Again"})
+    pick(page, "quality", "Final")
+    page.click("[data-dialog=confirm] [data-answer=yes]")
+    page.wait_for_selector("[data-dialog=confirm]", state="detached")
+    assert stored(pack, id)["name"] == "Theirs" and stored(pack, id)["film"]["q"] == "Final"
 
 
 def test_lists_makes_and_deletes_films(studio, pack):

@@ -119,8 +119,9 @@ describe('the shell', () => {
     await until(() => expect(name()).toBe('One'));
     server.films.one = { ...server.films.one, rev: 9, name: 'Theirs' };
     await type('[data-typed]', 'mine');
-    await until(() => expect(text()).toContain('Changed in another window'));
+    await until(() => expect(text()).toContain('Your changes are not being saved'));
     expect(server.films.one.name).toBe('Theirs');
+    await click('[data-dialog=confirm] [data-answer=no]');
     await click('[data-a=reload]');
     await until(() => expect(name()).toBe('Theirs'));
     expect($<HTMLTextAreaElement>('[data-typed]').value).toBe('');

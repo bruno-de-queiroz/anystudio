@@ -144,6 +144,7 @@ export function createFilm(backend: Backend) {
       const { id } = store.get();
       if (id !== null) await load(id);
     },
+    keepMine: saver.overwrite,
     flush: saver.flush,
     async saved(): Promise<boolean> {
       await saver.settle();

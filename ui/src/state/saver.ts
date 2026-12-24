@@ -82,6 +82,14 @@ export function createSaver(backend: Backend, current: () => Project, status: (s
       blocked = false;
       if (dirty()) this.touched();
     },
+    /** Saves over what another window wrote. */
+    async overwrite() {
+      rev = ((await backend.load(film!)) as { rev?: number }).rev ?? 0;
+      blocked = false;
+      failing = false;
+      await flush();
+      if (failing) throw new Error('The film could not be saved. Try again.');
+    },
     start(id: Id | null, revision: number, project: Project) {
       clearTimeout(timer);
       film = id;

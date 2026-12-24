@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { MadeFilm } from '../api';
 import { Player } from '../screens/flow';
 import { Button, flowData, IconButton, Select } from '../components';
@@ -40,14 +40,36 @@ const Totals = memo(() => {
 
 const SaveState = memo(() => {
   const status = useFilm((s) => (s.status === 'retrying' || s.status === 'conflict' ? s.status : null));
-  const { reload } = useFilmActions();
-  const { fail } = useOverlayActions();
+  const { reload, keepMine } = useFilmActions();
+  const { fail, open } = useOverlayActions();
+  useEffect(() => {
+    if (!status) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [status]);
+  useEffect(() => {
+    if (status !== 'conflict') return;
+    open('confirm', {
+      title: 'Your changes are not being saved',
+      action: 'Keep my version',
+      cancel: 'Decide later',
+      lines: [
+        'This film was also changed in another window. Nothing you do here is saved until you choose a version.',
+        'Keep my version saves this window over the other one. To take the other one, choose Load that version at the top.',
+      ],
+      run: keepMine,
+    });
+  }, [status, open, keepMine]);
   return (
-    <span className="tw:flex tw:items-center tw:gap-8 tw:text-sm" role="status" data-saved={status ?? ''}>
+    <span className="tw:flex tw:items-center tw:gap-8 tw:text-sm tw:text-bad" role="status" data-saved={status ?? ''}>
       {status === 'retrying' && 'Not saved yet. Trying again.'}
       {status === 'conflict' && (
         <>
-          Changed in another window
+          Not saved: changed in another window
+          <Button small variant="go" onClick={() => keepMine().catch(fail)} data-a="keepMine">
+            Keep my version
+          </Button>
           <Button small onClick={() => reload().catch(fail)} data-a="reload">
             Load that version
           </Button>

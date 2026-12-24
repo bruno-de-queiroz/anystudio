@@ -191,6 +191,19 @@ describe('saving', () => {
     expect(store.get().status).toBe('saved');
   });
 
+  it('saves over the other version when asked, and saves on after it', async () => {
+    const { actions, backend, store } = await open();
+    backend.films.one.rev = 7;
+    actions.editFrame(1, { ask: 'mine' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(store.get().status).toBe('conflict');
+    await actions.keepMine();
+    expect([store.get().status, backend.films.one.frames[0].ask]).toEqual(['saved', 'mine']);
+    actions.editFrame(1, { ask: 'more' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(backend.films.one.frames[0].ask).toBe('more');
+  });
+
   it('writes before it opens another film, and at once on flush', async () => {
     const { actions, backend } = await open();
     actions.editFrame(1, { ask: 'a' });
