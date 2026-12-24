@@ -3,7 +3,7 @@
  * The app gives what it has; a button whose function is missing does not show.
  */
 import { createContext, useContext } from 'react';
-import type { AssetType, Id, Project } from '../../model';
+import type { Project } from '../../model';
 
 export interface ClipInfo {
   /** The files that are made, inside the film's folder. */
@@ -25,8 +25,6 @@ export interface FrameMore {
   changeEnd?(frame: number): Promise<void>;
   nextTry?(frame: number): Promise<void>;
   nextUse?(frame: number): Promise<void>;
-  newAsset?(type: AssetType, added: (asset: Id) => void): void;
-  library?(type: AssetType, added: (asset: Id) => void): void;
 }
 
 const Context = createContext<FrameMore>({});

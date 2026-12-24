@@ -8,8 +8,8 @@ export interface Reference extends TileInfo {
   /** How to use it here; hint is what counts when this is empty. */
   how?: string;
   hint?: string;
-  /** An inherited background can't be taken out. */
   fixed?: boolean;
+  wide?: boolean;
 }
 
 export interface ReferenceItemProps extends DataProps {
@@ -18,16 +18,18 @@ export interface ReferenceItemProps extends DataProps {
   onRemove: () => void;
   onState?: (stateId: string) => void;
   onHow?: (how: string) => void;
+  plain?: boolean;
 }
 
 /** One asset in a frame, with its state and its note. */
-export function ReferenceItem({ item: r, onOpen, onRemove, onState, onHow, ...rest }: ReferenceItemProps) {
+export function ReferenceItem({ item: r, onOpen, onRemove, onState, onHow, plain, ...rest }: ReferenceItemProps) {
   return (
     <AssetTile
       asset={r}
       title="Look closer"
       onPick={onOpen}
-      corner={r.fixed ? undefined : { icon: 'x', label: `Take ${r.name} out of this frame`, tip: 'Take out', onClick: onRemove }}
+      corner={r.fixed ? undefined : { icon: 'x', label: plain ? `Remove ${r.name}` : `Take ${r.name} out of this frame`, tip: plain ? 'Remove' : 'Take out', onClick: onRemove }}
+      className={r.wide ? 'tw:col-span-2 tw:[&_[data-thumb]]:aspect-[16/8.4]' : undefined}
       {...rest}
     >
       {onState && r.states && r.states.length > 1 && (

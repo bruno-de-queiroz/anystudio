@@ -1,35 +1,25 @@
-/* What a film, a scene or a frame uses, by type. Each entry is a state of an asset; the nearest link wins. One section for all three. */
 import { memo, useState, type ReactNode } from 'react';
-import type { DataProps } from '../atoms';
-import { holderOf, type AssetType, type Id, type Place, type Project, type Resolved } from '../../model';
-import { resolvedAt, shallow, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
+import { cx, type DataProps } from '../atoms';
+import { holderOf, type AssetType, type Place, type Project, type Resolved } from '../../model';
+import { resolvedAt, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
 import { AssetPicker } from './AssetPicker';
 import { ReferenceList } from './ReferenceList';
 import type { Reference, TileInfo } from '../molecules';
 
 const KINDS: [AssetType, string][] = [
   ['Character', 'Characters'], ['Background', 'Backgrounds'], ['Prop', 'Props'], ['Light', 'Light'],
-  ['Style', 'Styles'], ['Sound', 'Sound'], ['Map', 'Maps'], ['Other', 'Other'],
+  ['Style', 'Styles'], ['Sound', 'Sounds'], ['Map', 'Maps'], ['Other', 'Other'],
 ];
-/* what the picture model takes, so only these have a note about how to use them */
 const NOTED: AssetType[] = ['Character', 'Background', 'Prop', 'Light', 'Style'];
+const NEW: AssetType[] = ['Character', 'Background', 'Prop'];
 const NAMES: Record<Place['level'], string> = { film: 'Film', scene: 'Scene', frame: 'Frame' };
-
-export interface LinkedAction {
-  label: string;
-  onClick: () => void;
-}
 
 export interface LinkedAssetsProps extends DataProps {
   at: Place;
-  /** Shown above a kind, e.g. the like-frames of a frame. */
   before?: (type: AssetType) => ReactNode;
-  /** More ways to add an asset of a kind, e.g. a new one or the library; `added` gets the one that is chosen. */
-  actions?: (type: AssetType, added: (asset: Id, state?: Id) => void) => LinkedAction[];
   className?: string;
 }
 
-/** The place that the one given inherits from: a scene the film, a frame its scene. */
 function parentOf(p: Project, at: Place): Place | undefined {
   if (at.level === 'film') return undefined;
   if (at.level === 'scene') return { level: 'film' };
@@ -45,42 +35,47 @@ const tile = (r: Pick<Resolved, 'asset' | 'views'>, src: (i: string | undefined)
   sound: r.asset.t === 'Sound',
 });
 
-export const LinkedAssets = memo(function LinkedAssets({ at, before, actions, className, ...rest }: LinkedAssetsProps) {
+export const LinkedAssets = memo(function LinkedAssets({ at, before, className, ...rest }: LinkedAssetsProps) {
+  const tiles = at.level !== 'frame';
   return (
-    <div className={className} {...rest}>
-      {KINDS.map(([type, title]) => (
-        <div key={type}>
-          {before?.(type)}
-          <Group at={at} type={type} title={at.level === 'scene' && type === 'Background' ? 'Set' : title} actions={actions} />
-        </div>
-      ))}
+    <div className={cx(tiles && 'tw:grid tw:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] tw:items-start tw:gap-x-20', className)} {...rest}>
+      {KINDS.map(([type, title]) =>
+        before ? (
+          <div key={type}>
+            {before(type)}
+            <Group at={at} type={type} title={title} />
+          </div>
+        ) : (
+          <Group key={type} at={at} type={type} title={title} />
+        ),
+      )}
     </div>
   );
 });
 
-const Group = memo(function Group({ at, type, title, actions }: { at: Place; type: AssetType; title: string; actions?: LinkedAssetsProps['actions'] }) {
+const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetType; title: string }) {
   const src = useFileSrc();
   const film = useFilmActions();
   const { openAsset } = useSelectionActions();
   const refs = useResolved(at).filter((r) => r.asset.t === type);
-  // a frame gives each link its own note; what comes from above stands behind it, dim
   const own = useFilm((s) => {
     const h = holderOf(s.project, at);
     return Object.fromEntries(refs.map((r) => [r.asset.id, h?.links.find((l) => l.a === r.asset.id)?.how ?? h?.how?.[r.asset.id] ?? '']));
   }, shallow);
   const [adding, setAdding] = useState(false);
   if (type === 'Other' && !refs.length) return null;
-  const hows = at.level === 'frame' && NOTED.includes(type);
+  const tiles = at.level !== 'frame';
+  const hows = !tiles && NOTED.includes(type);
 
   const items: Reference[] = refs.map((r) => ({
     ...tile(r, src),
-    notes: [...(r.from === at.level ? [] : [`From ${NAMES[r.from].toLowerCase()}`]), ...(r.views.length > 1 ? [`${r.views.length} views`] : [])],
+    notes: [...(r.from === at.level ? [] : [`From ${NAMES[r.from].toLowerCase()}`]), ...(!tiles && r.views.length > 1 ? [`${r.views.length} views`] : [])],
     states: r.asset.states,
     stateId: r.state.id,
     how: own[r.asset.id],
     hint: own[r.asset.id] ? '' : r.how,
-    // the place behind an inherited background would be empty
-    fixed: type === 'Background' && r.from !== at.level,
+    fixed: r.from !== at.level && (tiles || type === 'Background'),
+    wide: tiles && type === 'Character',
   }));
   return (
     <ReferenceList
@@ -88,7 +83,8 @@ const Group = memo(function Group({ at, type, title, actions }: { at: Place; typ
       items={items}
       adding={adding}
       onToggleAdd={() => setAdding((a) => !a)}
-      picker={<Picker at={at} type={type} done={() => setAdding(false)} extra={actions?.(type, (a, s) => { film.link(at, a, s); setAdding(false); })} />}
+      picker={<Picker at={at} type={type} done={() => setAdding(false)} />}
+      look={tiles ? 'tiles' : 'list'}
       onOpen={(a) => openAsset(a, refs.find((r) => r.asset.id === a)?.state.id)}
       onRemove={(a) => film.unlink(at, a)}
       onState={(a, s) => film.setState(at, a, s)}
@@ -98,15 +94,14 @@ const Group = memo(function Group({ at, type, title, actions }: { at: Place; typ
   );
 });
 
-/** First the asset, then its state when it has more than one. */
-function Picker({ at, type, done, extra }: { at: Place; type: AssetType; done: () => void; extra?: { label: string; onClick: () => void }[] }) {
+function Picker({ at, type, done }: { at: Place; type: AssetType; done: () => void }) {
+  const more = useAssetMore();
   const src = useFileSrc();
   const film = useFilmActions();
   const assets = useFilm((s) => {
     const used = new Set(resolvedAt(s.project, at).map((r) => r.asset.id));
     return s.project.assets.filter((a) => a.t === type && !used.has(a.id));
   }, shallow);
-  // which of them the place above would give, and from where
   const above = useFilm((s) => {
     const parent = parentOf(s.project, at);
     if (!parent) return {};
@@ -118,6 +113,10 @@ function Picker({ at, type, done, extra }: { at: Place; type: AssetType; done: (
     film.link(at, a, state);
     done();
   };
+  const extra = [
+    ...(NEW.includes(type) && more.newAsset ? [{ label: `New ${type.toLowerCase()}`, onClick: () => more.newAsset!(type, add) }] : []),
+    ...(more.library ? [{ label: 'Library or file', onClick: () => more.library!(type, add) }] : []),
+  ];
   if (asset)
     return (
       <AssetPicker

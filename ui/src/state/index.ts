@@ -19,3 +19,4 @@ export { Providers } from './Providers';
 export * from './finish';
 export { useRemoveFilm } from './removeFilm';
 export { clientId, serverBackend } from './server';
+export * from './AssetMore';
