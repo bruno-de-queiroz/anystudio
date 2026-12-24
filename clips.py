@@ -5,7 +5,7 @@ import json
 import math
 
 from . import faces
-from .parts import FACES, FPS, MODELS, SPEED, Lora, applied, chain, needs, node, read_faces, read_loras, speed_lora
+from .parts import FPS, MODELS, SPEED, Lora, applied, chain, needs, node, read_faces, read_loras, speed_lora
 
 CLIP_MODELS = {"h3": "MiniMax H3"}  # the models a clip can be made with. More can come later
 QUALITY = ("draft", "final")
