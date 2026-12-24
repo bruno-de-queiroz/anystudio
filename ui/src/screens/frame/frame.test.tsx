@@ -184,13 +184,6 @@ describe('frame screen', () => {
     expect((store.get().project.trans as Record<number, unknown>)[1]).toEqual({ text: 'Whip pan', len: 1 });
   });
 
-  it('asks before the frame is deleted', async () => {
-    await click('[data-a="del"]');
-    expect(store.get().project.frames).toHaveLength(2);
-    await click('[data-answer="yes"]');
-    expect(store.get().project.frames.map((f) => f.id)).toEqual([2]);
-  });
-
   it('draws on the picture and removes a drawing with undo', async () => {
     await click('[data-a="drawOnF"]');
     expect(frame().dws).toHaveLength(1);

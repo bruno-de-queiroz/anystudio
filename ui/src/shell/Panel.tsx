@@ -1,14 +1,15 @@
-/** The sheet under the timeline: the film, a scene or a frame. */
-import { memo, type PointerEvent } from 'react';
+import { useRouterState } from '@tanstack/react-router';
+import { memo, useState, type PointerEvent } from 'react';
+import { noteOf } from '../model';
 import { cx, IconButton } from '../components';
 import { useGo } from '../routes';
 import { FilmScreen } from '../screens/film';
 import { FrameScreen } from '../screens/frame';
 import { SceneScreen } from '../screens/scene';
 import { useFilm, useSelection } from '../state';
+import { PanelDelete } from './PanelDelete';
 import { Place } from './Place';
 
-/** "Frame 3", with the frames before and after it. */
 const Title = memo(({ scene, frame }: { scene?: number; frame?: number }) => {
   const go = useGo();
   const n = useFilm((s) =>
@@ -16,11 +17,18 @@ const Title = memo(({ scene, frame }: { scene?: number; frame?: number }) => {
   );
   const before = useFilm((s) => s.project.frames[s.project.frames.findIndex((f) => f.id === frame) - 1]?.id);
   const after = useFilm((s) => (frame === undefined ? undefined : s.project.frames[s.project.frames.findIndex((f) => f.id === frame) + 1]?.id));
+  const heading = useFilm((s) => {
+    const of = frame !== undefined ? s.project.frames.find((f) => f.id === frame)?.sc : scene;
+    return noteOf(s.project.scenes.find((x) => x.id === of), 'director', 'head');
+  });
   return (
     <>
       <h2 className="tw:m-0 tw:text-lg tw:font-bold tw:whitespace-nowrap" data-title="">
         {frame !== undefined ? `Frame ${n}` : scene !== undefined ? `Scene ${n}` : 'Whole film'}
       </h2>
+      <span className="tw:min-w-0 tw:truncate tw:font-mono tw:text-sm tw:text-dim" data-heading="">
+        {heading}
+      </span>
       <span className="tw:flex-1" />
       {frame !== undefined && (
         <>
@@ -28,11 +36,11 @@ const Title = memo(({ scene, frame }: { scene?: number; frame?: number }) => {
           <IconButton icon="right" label="Next frame" disabled={after === undefined} onClick={() => go.frame(after!)} data-a="next" />
         </>
       )}
+      <PanelDelete key={frame ?? `s${scene}`} scene={frame === undefined ? scene : undefined} frame={frame} />
     </>
   );
 });
 
-/** Dragging the top edge sets the height. It does not go through React. */
 function resize(e: PointerEvent<HTMLDivElement>) {
   const panel = e.currentTarget.parentElement!;
   const bottom = panel.getBoundingClientRect().bottom;
@@ -49,6 +57,14 @@ function resize(e: PointerEvent<HTMLDivElement>) {
 export const Panel = memo(({ full, onFull }: { full: boolean; onFull: () => void }) => {
   const scene = useSelection((s) => s.scene);
   const frame = useSelection((s) => s.frame);
+  // closed until something is opened again, also the same thing
+  const visit = useRouterState({ select: (s) => s.location.state.__TSR_key });
+  const [closedAt, setClosedAt] = useState<string>();
+  if (visit === closedAt) return null;
+  const close = () => {
+    setClosedAt(visit);
+    if (full) onFull();
+  };
   return (
     <section
       aria-label="Details"
@@ -58,12 +74,12 @@ export const Panel = memo(({ full, onFull }: { full: boolean; onFull: () => void
       )}
       data-panel=""
     >
-      {!full && <div className="tw:grid tw:h-14 tw:flex-none tw:cursor-ns-resize tw:touch-none tw:place-items-center tw:before:h-4 tw:before:w-44 tw:before:rounded-full tw:before:bg-edge tw:before:content-['']" title="Drag to resize" onPointerDown={resize} />}
+      <div className="tw:grid tw:h-14 tw:flex-none tw:cursor-ns-resize tw:touch-none tw:place-items-center tw:before:h-4 tw:before:w-44 tw:before:rounded-full tw:before:bg-edge tw:before:content-['']" title="Drag to resize" onPointerDown={resize} />
       <div className="tw:flex tw:items-center tw:gap-10 tw:border-b tw:border-line tw:px-16 tw:pb-10">
         <Title scene={scene} frame={frame} />
         <IconButton icon={full ? 'min' : 'max'} label={full ? 'Smaller' : 'Full height'} onClick={onFull} data-a="maxi" />
+        <IconButton icon="x" label="Close" onClick={close} data-a="shut" />
       </div>
-      {/* a screen with columns gives each of them its own tw:overflow-auto */}
       <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-auto" data-column="sheet">
         <Place of={frame !== undefined ? `frame ${frame}` : (scene ?? 'film')}>
           {frame !== undefined ? <FrameScreen id={frame} /> : scene !== undefined ? <SceneScreen scene={scene} /> : <FilmScreen />}
