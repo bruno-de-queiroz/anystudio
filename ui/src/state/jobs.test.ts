@@ -43,11 +43,12 @@ describe('jobs', () => {
     void jobs.actions.start({ kind: 'pic', f: 1, n: 2 }, () => ({}));
     await tick(0);
     const step = (value: number, node: string) => backend.emit({ type: 'progress', id: 'p1', value, max: 10, node });
-    step(5, 'sample_1');
-    step(9, 'load');
-    step(2, 'sample_0');
+    step(5, '12.sample_1');
+    step(9, '12.load');
+    expect(saysJob(first())).toBe('Generating picture');
+    step(2, '12.sample_0');
     expect(jobs.progress.get(first().uid)).toBe(0.75);
-    step(10, 'sample_1');
+    step(10, '12.sample_1');
     expect(saysJob(first())).toBe('Finishing');
   });
 

@@ -8,6 +8,7 @@ export interface Job {
   key?: string;
   pv?: boolean;
   on?: boolean;
+  going?: boolean;
   finishing?: boolean;
   n?: number;
   says?: string;
@@ -23,7 +24,7 @@ export function jobOf(jobs: Job[], frame: number, clip?: 'pv' | 'film', clipStar
   );
 }
 
-const SHOWN = ['uid', 'kind', 'pv', 'on', 'finishing', 'says', 'auto'];
+const SHOWN = ['uid', 'kind', 'pv', 'on', 'going', 'finishing', 'says', 'auto'];
 
 export const sameShown = (a: Job | undefined, b: Job | undefined) => a === b || (!!a && !!b && SHOWN.every((k) => a[k] === b[k]));
 
@@ -36,6 +37,7 @@ export function saysJob(j: Job): string {
     last: 'Rebuilding the last picture',
   };
   const what = j.says ?? words[j.kind] ?? (j.pv ? 'Making the preview' : 'Rendering clip');
+  if (j.going) return what;
   return what + (j.on ? ', starting' : ', waiting');
 }
 

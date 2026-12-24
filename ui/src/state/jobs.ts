@@ -82,10 +82,11 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     if (!job) return;
     if (!job.on) change(job.uid, { on: true });
     const { value = 0, max = 0, node = '' } = e;
-    if (e.type !== 'progress' || max <= 1 || (job.kind !== 'look' && !/^sample/.test(node))) return;
+    if (e.type !== 'progress' || max <= 1 || (job.kind !== 'look' && !/(^|\.)sample/.test(node))) return;
     const n = job.kind === 'look' ? 1 : job.n || 1;
     const part = n > 1 ? Number(/_(\d+)$/.exec(node)?.[1] ?? 0) : 0;
     progress.set(job.uid, (part + value / max) / n);
+    if (!job.going) change(job.uid, { going: true });
     if (progress.get(job.uid) >= 1 && !job.finishing) change(job.uid, { finishing: true });
   }
 
