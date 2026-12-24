@@ -243,3 +243,18 @@ def test_the_node_is_only_the_inside(cl, have):
     g, result = new(cl, have, keys=[("a.png", 0)])
     assert not any(n["class_type"].startswith("Save") for n in g.values()), "saving is outside"
     assert all(isinstance(r, list) for r in result) and len(result) == 3
+
+
+def test_the_node_expands_into_its_own_parts(pack):
+    """What the node gives ComfyUI: its parts with ids that start with its id, the links from outside as they are, and the ids the same for another seed."""
+    knobs = dict(model="h3", prompt="x", seconds=3.0, width=672, height=384, seed=1, quality="final", keyframes='[{"key": 1, "at": 0}]', key1=["1", 0],
+                 image1=["2", 0], sound1=["3", 0], video1=["4", 0], videos='[{"video": 1, "seconds": 2.0}]', part1=["5", 0], parts='[{"part": 1, "at": 1.0}]',
+                 faces='[{"name": "Mara", "what": "woman", "face": 1}]', face1=["6", 0])
+    out = pack.AnyStudioClip().make(unique_id="7", **knobs)
+    g, (video, frames, sound) = out["expand"], out["result"]
+    assert all(k.startswith("7.") for k in g) and video[0] in g and frames[0] in g and sound[0] in g
+    outside = {v[0] for n in g.values() for v in n["inputs"].values() if isinstance(v, list) and v[0] not in g}
+    assert outside == {"1", "2", "3", "4", "5", "6"}, "the pictures, sounds and clips keep their ids"
+    assert not broken({**g, **{k: {"class_type": "LoadImage", "inputs": {}} for k in outside}})
+    other = pack.AnyStudioClip().make(unique_id="7", **{**knobs, "seed": 2, "prompt": "something else"})["expand"]
+    assert list(other) == list(g), "the ids stay, so ComfyUI keeps the models"
