@@ -1,80 +1,30 @@
-/** The data of a film, format 2. See docs/STRUCTURE.md for the rules. */
-export type Id = string;
-export type AssetType = 'Character' | 'Background' | 'Prop' | 'Style' | 'Light' | 'Sound' | 'Map' | 'Other';
-export type Level = 'film' | 'scene' | 'frame';
+/** The data of a film, format 2, as types. The fields and what they mean are in schema.ts. */
+import type { z } from 'zod';
+import type * as s from './schema';
+
+export type Id = z.infer<typeof s.idSchema>;
+export type AssetType = z.infer<typeof s.assetTypeSchema>;
+export type Level = z.infer<typeof s.levelSchema>;
 
 /** How a picture was made: enough to make it again. */
-export interface Recipe {
-  prompt?: string;
-  seed?: number;
-  pm?: string;
-  mp?: number;
-  pics?: { i: string; use: string }[];
-  [key: string]: unknown;
-}
+export type Recipe = z.infer<typeof s.recipeSchema>;
 
 /** Sizes in metres and kilograms. */
-export interface Size {
-  tall?: number;
-  wide?: number;
-  kg?: number;
-}
+export type Size = Pick<State, 'tall' | 'wide' | 'kg'>;
 
 /** One picture of a state. */
-export interface View {
-  id: Id;
-  /** "All angles", "Face close-ups". Empty for a plain first picture. */
-  n: string;
-  /** The file, inside the film's folder. */
-  i: string;
-  /** Six views of the body, eight portraits, or one picture. */
-  multi?: 'body' | 'face' | '';
-  /** The user's words for what this view shows. */
-  say?: string;
-  made?: Recipe;
-}
+export type View = z.infer<typeof s.viewSchema>;
 
 /** A former set of views and words of a state. */
-export interface Version {
-  look?: string;
-  wear?: string;
-  views: View[];
-}
+export type Version = z.infer<typeof s.versionSchema>;
 
 /** How an asset is at one time. look and size only when they differ from the asset. */
-export interface State extends Size {
-  id: Id;
-  n: string;
-  /** Clothes of a character, light and weather of a place. */
-  wear?: string;
-  note?: string;
-  look?: string;
-  /** The first one is the main view. */
-  views: View[];
-  vers?: Version[];
-  /** The 3D scene read from the main view of a place. */
-  room?: { i: string; [key: string]: unknown };
-}
+export type State = z.infer<typeof s.stateSchema>;
 
-export interface Asset extends Size {
-  id: Id;
-  t: AssetType;
-  /** Unique in the film. */
-  n: string;
-  look?: string;
-  /** How to use it, for every frame. */
-  how?: string;
-  /** Never empty. The first one is the default. */
-  states: State[];
-}
+export type Asset = z.infer<typeof s.assetSchema>;
 
 /** The film, a scene or a frame uses a state of an asset. */
-export interface Link {
-  a: Id;
-  s: Id;
-  /** How to use it here. */
-  how?: string;
-}
+export type Link = z.infer<typeof s.linkSchema>;
 
 /** An asset as one frame sees it: the state's own values, and the asset's where the state has none. */
 export interface Resolved extends Size {

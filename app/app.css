@@ -1,7 +1,8 @@
 @font-face{font-family:'Commit Mono';font-weight:400;src:url(fonts/commit-mono-latin-300-normal.woff2) format('woff2')}
 @font-face{font-family:'Commit Mono';font-weight:700;src:url(fonts/commit-mono-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:100 900;src:url(fonts/inter-latin-wght-normal.woff2) format('woff2')}
-:root{color-scheme:dark;--bg:#171718;--panel:#202121;--field:#262729;--line:#3c3d42;--edge:#5a5b63;--ink:#f3f3f3;--dim:#a6a6a8;--acc:#f2ff59;--acc2:#f8ffa3;--on:#1b1d05;--tint:#34371d;--old:#e9b45f;--bad:#ff8a5c;--ok:#7fbf8e;--mono:"Commit Mono",ui-monospace,Consolas,monospace}
+/* the values are in the theme of ui/ and come with ui.css */
+:root{color-scheme:dark;--bg:var(--tw-color-bg);--panel:var(--tw-color-panel);--field:var(--tw-color-field);--line:var(--tw-color-line);--edge:var(--tw-color-edge);--ink:var(--tw-color-ink);--dim:var(--tw-color-dim);--acc:var(--tw-color-acc);--acc2:var(--tw-color-acc2);--on:var(--tw-color-on);--tint:var(--tw-color-tint);--old:var(--tw-color-old);--bad:var(--tw-color-bad);--ok:var(--tw-color-ok);--mono:var(--tw-font-mono)}
 ::selection{background:var(--acc);color:var(--on)}*{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}input,textarea{caret-color:var(--acc)}::placeholder{color:#97979b;opacity:1}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
 button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
