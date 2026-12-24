@@ -3,26 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { memo, useMemo } from 'react';
 import { lorasQuery, modelsQuery } from '../../api/queries';
 import { CheckField, GeneratePanel, type GenerateValues } from '../../components';
+import { pictureSettings } from '../../lib/prompts/settings';
 import { useMake } from '../../make';
-import { formatSize, type Project } from '../../model';
+import { formatSize } from '../../model';
 import { isOutdated, useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
 import { frameOf, useEditFrame, useF } from './data';
-
-const SEED = 21;
-
-function settings(p: Project, loras: GenerateValues['loras']): GenerateValues {
-  const film = p.film as { pm?: string; fmp?: number; seed?: number; noFaces?: boolean; control?: number; loras?: GenerateValues['loras'] };
-  return {
-    model: film.pm ?? 'qwen',
-    mp: Number(film.fmp) || 2,
-    seed: film.seed ?? SEED,
-    layout: 'single',
-    lifelike: false,
-    faces: !film.noFaces,
-    control: film.control ?? 1,
-    loras: { ...loras, ...film.loras },
-  };
-}
 
 export const Generate = memo(function Generate({ id }: { id: number }) {
   const make = useMake();
@@ -57,7 +42,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       Object.values(loras?.models ?? {}).flat().map((l) => [l.name, { role: l.role === 'speed' ? ('speed' as const) : undefined, gone: !here.has(l.name) }]),
     );
   }, [loras]);
-  const values = useMemo(() => settings(store.get().project, usual), [store, usual]);
+  const values = useMemo(() => pictureSettings(store.get().project, usual), [store, usual]);
   const size = useMemo(() => formatSize(format), [format]);
 
   const keep = (v: GenerateValues) =>

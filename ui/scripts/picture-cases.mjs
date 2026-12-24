@@ -256,8 +256,9 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       const offered = callIn(ctx, `(() => { const f = fi(__args.id); return { posed: dollPms(f), h3: h3Poses(f), inPlace: !!(stageBg(f) && staged(f)), characters: standers(f).filter((x) => x.t == 'Character').length, figures: standers(f).some((x) => x.t == 'Character') } })()`, { id: f.id });
       callIn(ctx, SCENE, { scene: s, id: f.id, moved, HIDDEN });
       const text = callIn(ctx, `(() => { const f = fi(__args.id), L = castOf(f); const t = L.S.length ? frameText(f, L) : stageText(f); return { text: t.text, names: t.im.map((x) => x.n) } })()`, { id: f.id });
+      const signed = callIn(ctx, `(() => { const f = fi(__args.id); return { sig: picSig(f), who: JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(f.stage.who).map(([n, { x, y, z, t, h }]) => [n, { x, y, z, t, h }])))) }; })()`, { id: f.id });
       const run = `(async () => { const f = fi(__args.id), g = await stagePic(f, { fmt: film.format, mp: frameMp(), seed: seedNow() }); __sent.push(JSON.parse(JSON.stringify(g ?? null))); })()`;
-      place.cases.push({ film: k, frame: f.id, models, facts: s.facts, offered, ...text, run: callIn(ctx, run, { id: f.id }), ctx });
+      place.cases.push({ film: k, frame: f.id, models, facts: s.facts, offered, ...text, ...signed, run: callIn(ctx, run, { id: f.id }), ctx });
     }
   }
 
@@ -289,7 +290,7 @@ export function record({ makeContext, load, callIn, rnd, pick, chance, round, ra
       const got = callIn(
         ctx,
         `(() => { const f = fi(__args.id), q = picReq(f), L = figList(f), hold = { fmt: film.format, mp: frameMp(), seed: seedNow() };
-           return { text: q.text, names: q.im.map((x) => x.n), figures: Array.isArray(L) ? L.map((x) => x.n) : [], otherBlocks: f.geo.blocks.length > 0,
+           return { text: q.text, sig: picSig(f), names: q.im.map((x) => x.n), figures: Array.isArray(L) ? L.map((x) => x.n) : [], otherBlocks: f.geo.blocks.length > 0,
              body: { images: q.im.map((x) => x.i), ...sizeOf(hold), model: pmOf(), seed: hold.seed, faces: picFaces(f) } } })()`,
         { id: f.id },
       );

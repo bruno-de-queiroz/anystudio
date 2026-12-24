@@ -16,6 +16,7 @@ import {
   frameRequest,
   frameWay,
   h3Fits,
+  pictureSignature,
   remakeForms,
   viewOf,
   type FilmFacts,
@@ -40,12 +41,14 @@ interface PlaceCase {
   text: string;
   names: string[];
   body: Body;
+  sig: number;
+  who: Record<string, object>;
 }
 type OldForm = MakeInput & { view?: string; seed: number };
 interface Recorded {
   place: { films: OldFilm[]; cases: PlaceCase[] };
   plates: { format: string; place: string; body: Body }[];
-  blocked: { films: OldFilm[]; cases: { film: number; frame: number; text: string; names: string[]; body: Body }[] };
+  blocked: { films: OldFilm[]; cases: { film: number; frame: number; text: string; names: string[]; body: Body; sig: number }[] };
   assets: { films: OldFilm[]; cases: { film: number; asset: string; c: OldForm; extra: Partial<Shot>; bodies: Body[] }[] };
   remakes: { films: OldFilm[]; cases: { film: number; asset: string; bodies: Body[] }[] };
 }
@@ -90,6 +93,15 @@ describe('frames in a real place', () => {
     const shown = c.text + (c.names.length ? '\n\n' + c.names.map((n, i) => `<image${i + 1}>  ${n}`).join('\n') : '');
     expect(frameAsk(f, stage)).toBe(shown);
     expect(frameRequest(f, filmOf(old.place.films[c.film]!), stage)).toEqual(sent(withIds(p, c.body)));
+  });
+
+  it('gives the old signature, so that old pictures stay up to date', () => {
+    for (const [, c] of cases) {
+      const p = projects[c.film]!;
+      const who = Object.fromEntries(Object.entries(c.who).map(([n, at]) => [idOf(p, n), at]));
+      const placed = { ...p, frames: p.frames.map((f) => (f.id === c.frame ? { ...f, stage: { ...(f.stage as object), who } } : f)) };
+      expect(pictureSignature(placed, c.frame)).toBe(c.sig);
+    }
   });
 
   it('offers the models the old app offered', () => {
@@ -137,6 +149,7 @@ describe('frames over a blocked room', () => {
     expect(q.text).toBe(c.text);
     expect(q.images.map((x) => x.n)).toEqual(c.names);
     expect(frameRequest(f, filmOf(old.blocked.films[c.film]!))).toEqual(sent(withIds(p, { ...c.body, prompt: c.text })));
+    expect(pictureSignature(p, c.frame)).toBe(c.sig);
   });
 });
 

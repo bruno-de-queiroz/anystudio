@@ -4,6 +4,7 @@
  * frame, or the model paints both.
  */
 import { assetById, type Frame, type Project } from '../../../model/project';
+import type { Asset } from '../../../model/types';
 import { tallOf } from '../shared';
 import type { BlockedFacts, PictureSource } from './types';
 
@@ -21,7 +22,7 @@ const height = (f: Figure): number => {
 };
 
 /** The figures of the frame's people, under their ids. Children go to children; spare figures are the biggest ones. */
-function paired(p: Project, frame: Frame, people: PictureSource[]): Figure[] {
+export function paired(p: Project, frame: Frame, people: PictureSource[]): Figure[] {
   const figs = (frame.figs as Figure[] | undefined) ?? [];
   const isPerson = (n: string) => people.some((a) => a.id === n);
   const mine = figs.filter((x) => isPerson(x.n) || !assetById(p, x.n));
@@ -36,21 +37,31 @@ function paired(p: Project, frame: Frame, people: PictureSource[]): Figure[] {
 /** Degrees a figure is turned, from the line of its shoulders. */
 const turnOfFigure = (j: number[][]): number => (Math.atan2(j[2]![2]! - j[5]![2]!, j[5]![0]! - j[2]![0]!) * 180) / Math.PI;
 
+/** A background whose picture was read as a 3D place. */
+const isReal = (asset: Asset | undefined): boolean => !!asset?.states.some((s) => !!s.room && (s.room as { i?: string }).i === s.views[0]?.i);
+
+/** The real place the frame stands in: the one its 3D stage names, if that picture has a 3D shape. */
+export function realPlace(p: Project, frame: Frame): Asset | undefined {
+  const named = (frame.stage as { n?: string } | undefined)?.n;
+  const asset = named ? assetById(p, named) : undefined;
+  return isReal(asset) ? asset : undefined;
+}
+
 /** Whether the frame is painted over a block model instead of a real place. */
-function isBlocked(p: Project, frame: Frame, background: PictureSource | undefined): boolean {
+export function isBlocked(p: Project, frame: Frame, assets: PictureSource[]): boolean {
   if (frame.geo) return true;
+  const background = assets.find((a) => a.t === 'Background');
   const asset = background && assetById(p, background.id);
   /* older films mark a background that was made as a 3D room */
   if ((asset as { d3?: unknown } | undefined)?.d3) return true;
-  const real = !!asset && asset.states.some((s) => !!s.room && (s.room as { i?: string }).i === s.views[0]?.i);
-  return !real && !!(frame.stage as { mine?: unknown } | undefined)?.mine ;
+  return !realPlace(p, frame) && !!(frame.stage as { mine?: unknown } | undefined)?.mine;
 }
 
 export function figureFacts(p: Project, frame: Frame, assets: PictureSource[]): { turns: Record<string, number>; blocked?: BlockedFacts } {
   const people = assets.filter((a) => a.t === 'Character');
   const figs = paired(p, frame, people);
   const turns = Object.fromEntries(figs.flatMap((x) => (x.j && x.j.length > 5 ? [[x.n, turnOfFigure(x.j)]] : [])));
-  if (!isBlocked(p, frame, assets.find((a) => a.t === 'Background'))) return { turns };
+  if (!isBlocked(p, frame, assets)) return { turns };
   const geo = frame.geo as { blocks?: unknown[] } | undefined;
   return {
     turns,

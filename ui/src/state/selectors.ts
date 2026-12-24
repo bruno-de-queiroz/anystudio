@@ -61,7 +61,8 @@ export function isOutdated(p: Project, frame: Frame, signature?: Signature): boo
   const img = frame.img as string | undefined;
   if (!img) return false;
   const made = (frame.made as Record<string, string> | undefined)?.[img];
-  return made && signature ? made !== signature(p, frame) : !!frame.old;
+  // the old app kept the signature as a number
+  return made && signature ? String(made) !== signature(p, frame) : !!frame.old;
 }
 
 const marks = new WeakMap<Signature, ReturnType<typeof perProject<ReadonlySet<number>>>>();

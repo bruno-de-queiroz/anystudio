@@ -82,7 +82,7 @@ describe('frame pictures', () => {
   it('gives the same signature', () => {
     for (const c of cases) {
       const p = migrated[c.film]!;
-      const sig = pictureSignature(frameInput(p, frameIdOf(p, c.frame)), filmFacts(c.film).format);
+      const sig = pictureSignature(p, frameIdOf(p, c.frame));
       expect(sig).toBe(c.sig);
     }
   });
@@ -157,10 +157,6 @@ export const DIFFERENCES: { what: string; why: string }[] = [
     why: 'format 2 picks a state, not a file; a view that is not a state is not picked',
   },
   {
-    what: 'the signature of a frame with a 3D set',
-    why: 'the figures, blocks and plate of the set are not yet part of pictureSignature',
-  },
-  {
     what: 'the placeholder of a picture to make first',
     why: 'the old placeholder is named by the asset name; the new one by its id. The test maps the old name to the id',
   },
@@ -203,9 +199,8 @@ describe('signature', () => {
     const c = recorded.frames[0]!;
     const p = migrated[c.film]!;
     const id = frameIdOf(p, c.frame);
-    const format = filmFacts(c.film).format;
-    const f = frameInput(p, id);
-    expect(pictureSignature(f, format)).toBe(pictureSignature(frameInput(p, id), format));
-    expect(pictureSignature({ ...f, cam: { ...f.cam, yaw: f.cam.yaw + 10 } }, format)).not.toBe(pictureSignature(f, format));
+    const turned = { ...p, frames: p.frames.map((f) => (f.id === id ? { ...f, cam: { ...(f.cam as { yaw: number }), yaw: 123 } } : f)) };
+    expect(pictureSignature(p, id)).toBe(pictureSignature(structuredClone(p), id));
+    expect(pictureSignature(turned, id)).not.toBe(pictureSignature(p, id));
   });
 });
