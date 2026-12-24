@@ -1,0 +1,51 @@
+import { useState } from 'react';
+import { IconButton } from './IconButton';
+
+export const isSeed = (n: number) => Number.isInteger(n) && n >= 0 && n <= 999999;
+
+export interface SeedFieldProps {
+  value: number;
+  onChange: (seed: number) => void;
+  onRoll: () => void;
+  /** What the seed does here; follows "Seed. " in the tooltip. */
+  tip: string;
+  data?: Record<`data-${string}`, string>;
+}
+
+/** The number that paints a picture, and a button that rolls a new one. */
+export function SeedField({ value, onChange, onRoll, tip, data }: SeedFieldProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  // taken when the field is left or Enter is pressed; anything that is no seed is dropped
+  const take = () => {
+    if (typed === null) return;
+    const n = Math.round(Number(typed));
+    if (typed !== '' && isSeed(n) && n !== value) onChange(n);
+    setTyped(null);
+  };
+  return (
+    <span className="row sd">
+      <label className="row sd" title={`Seed. ${tip}`}>
+        <input
+          type="number"
+          aria-label="Seed"
+          min={0}
+          max={999999}
+          step={1}
+          value={typed ?? value}
+          onChange={(e) => setTyped(e.target.value)}
+          onBlur={take}
+          onKeyDown={(e) => e.key === 'Enter' && take()}
+          {...data}
+        />
+      </label>
+      <IconButton
+        icon="dice"
+        label="New seed"
+        onClick={() => {
+          setTyped(null);
+          onRoll();
+        }}
+      />
+    </span>
+  );
+}
