@@ -3,7 +3,6 @@ import { AddTile, Button, Fact, PictureStrip, UploadButton, ZoomImage } from '..
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
 import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
-import { MadeFrom } from './MadeFrom';
 import { Making } from './Making';
 import { Versions } from './Versions';
 
@@ -106,7 +105,6 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
         </div>
       )}
       <Versions asset={id} state={state} view={shown} />
-      <MadeFrom pics={view?.made?.pics?.map((p) => ({ i: p.i, name: p.use, note: p.as === 'look' ? 'Only colours and materials' : undefined }))} />
     </div>
   );
 });

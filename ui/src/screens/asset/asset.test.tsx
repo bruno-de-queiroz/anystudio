@@ -159,7 +159,7 @@ describe('asset page', () => {
     expect(shown()).toHaveLength(2);
   });
 
-  it('shows the references of the version in use, on the page and in the editor', async () => {
+  it('shows the references of the version in use in the editor', async () => {
     await page();
     const pics = (i: string) => ({ pics: [{ i, use: 'The face' }] });
     await act(async () => void film.change('Remake', (p) => {
@@ -168,12 +168,7 @@ describe('asset page', () => {
     }));
     await click('[data-strip] [aria-label="Show view 2"]');
     const shown = (q: string) => [...document.querySelectorAll<HTMLElement>(`${q} img, ${q} [data-thumb][style]`)].map((e) => decodeURIComponent(e.outerHTML).match(/photo-\d/)?.[0]);
-    expect(shown('[data-made-from]')).toEqual(['photo-2']);
     await click('[data-versions] [aria-label="Use version 2"]');
-    expect(shown('[data-made-from]')).toEqual(['photo-1']);
-    await click('[data-made-from] button');
-    expect(shown('[data-dialog=reference]')).toEqual(['photo-1']);
-    await click('[data-dialog=reference] [aria-label=Close]');
     await click('[data-a=editA]');
     expect(shown('[data-refs]')).toEqual(['photo-1']);
     await click('[data-place=editor] [data-versions] [aria-label="Use version 3"]');

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Dialog, IconButton, ZoomImage } from '../../components';
 import { unusedFiles, versionsOf } from '../../model';
 import { shallow, useFileSrc, useFilmStore } from '../../state';
-import { MadeFrom } from '../asset/MadeFrom';
+import { MadeFrom } from './MadeFrom';
 import { useF } from './data';
 import { useVersions } from './useVersions';
 
