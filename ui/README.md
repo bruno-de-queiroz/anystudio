@@ -23,7 +23,7 @@ npm run gallery   # then open /gallery.html: every component, some beside the ol
 
 ## Looks
 
-`src/theme.css` is the one place for colours and sizes; `app/app.css` points at its variables. Tailwind runs without its reset, every class starts with `tw:` so it can't meet an old class name, and one unit of spacing is one pixel.
+`src/theme.css` is the one place for colours and sizes of the app (`app/app.css` is for the old page alone). Tailwind runs without its reset, every class starts with `tw:` so it can't meet an old class name, and one unit of spacing is one pixel.
 
 Two utilities for the same property don't win in the order they are written. A component's look is complete in itself; who changes it from outside marks the class with `!` at its end (`tw:p-6!`).
 
