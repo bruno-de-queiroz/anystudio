@@ -322,7 +322,7 @@ def test_the_node_has_the_inputs_of_the_design(pack, comfy):
     comfy.models = [*pack.graphs.MODELS.values(), "new.safetensors"]
     assert pack.AnyStudioPicture.IS_CHANGED() != before, "a LoRA that is added is used"
     shown = [name for name, part in pack.NODE_CLASS_MAPPINGS.items() if not part.DEV_ONLY]
-    assert shown == ["AnyStudio", "AnyStudioPicture"]
+    assert shown == ["AnyStudio", "AnyStudioPicture", "AnyStudioClip"]
 
 
 COMFY = os.environ.get("ANYSTUDIO_COMFYUI", os.path.dirname(os.path.dirname(os.path.dirname(HERE))))

@@ -153,11 +153,14 @@ def test_a_clip(call, new_film, comfy):
     ask = {"prompt": "x", "keyframes": [{"image": "frames/a.png", "at": 0}], "refs": ["characters/mara/mara.png"], "sounds": ["sounds/a.wav"], "seconds": 3,
            "width": 672, "height": 384, "seed": 1, "videos": [{"file": "clips/p.mp4", "seconds": 2}], "pins": [{"file": "clips/p.mp4", "at": 1}]}
     status, g = call(f"/anystudio/clip/{id}", ask)
-    assert status == 200 and {"key0", "ref0", "snd0", "vid0", "lay0"} <= set(g)
+    assert status == 200 and {"key1", "image1", "sound1", "video1", "part1", "clip", "save"} <= set(g)
+    assert g["clip"]["inputs"]["part1"] == ["part1", 0] and g["clip"]["inputs"]["key1"] == ["key1", 0], "the node gets the pictures as links"
+    assert g["save"]["inputs"]["video"] == ["clip", 0] and g["save"]["class_type"] == "SaveVideo"
     assert call(f"/anystudio/clip/{id}", {**ask, "sounds": ["sounds/none.wav"]})[0] == 400
     ask["faces"] = [{"name": "Mara", "what": "woman", "image": "characters/mara/mara.png"}]
     assert "face1" not in call(f"/anystudio/clip/{id}", ask)[1], "the clips laid in have their faces already"
-    assert call(f"/anystudio/clip/{id}", {**ask, "pins": []})[1]["video"]["inputs"]["images"] == ["face1", 0]
+    g = call(f"/anystudio/clip/{id}", {**ask, "pins": []})[1]
+    assert "face1" in g and g["clip"]["inputs"]["faces"] == '[{"name": "Mara", "what": "woman", "face": 1}]'
 
 
 def test_reading_a_picture(call, new_film):
