@@ -189,7 +189,7 @@ def test_the_knobs_are_checked(cl, have):
         (dict(model="none"), "model must be"),
         (dict(seconds=16.0), "0.1 to 15"),
         (dict(keyframes="{"), "keyframes is not JSON"),
-        (dict(keyframes='[{"key": 10, "at": 0}]'), "from 1 to 9"),
+        (dict(keyframes='[{"key": 17, "at": 0}]'), "from 1 to 16"),
         (dict(keyframes='[{"key": 1, "at": -1}]'), "number of seconds"),
         (dict(keyframes='[{"key": 1, "at": 0}, {"key": 1, "at": 2}]'), "more than once"),
         (dict(keyframes='[{"key": 2, "at": 0}]'), "connect a picture or clip to key2"),
