@@ -20,6 +20,14 @@ export const recipeSchema = z.looseObject({
   pm: z.string().optional(),
   mp: z.number().optional(),
   pics: z.array(obj({ i: z.string(), use: z.string() })).optional(),
+  /** Lifelike. */
+  real: z.boolean().optional(),
+  faces: z.boolean().optional(),
+  loras: z.record(z.string(), z.array(obj({ name: z.string(), on: z.boolean(), strength: z.number() }))).optional(),
+  control: z.number().optional(),
+  layout: z.enum(['single', 'grid', 'turntable']).optional(),
+  forms: z.string().optional(),
+  camera: z.unknown().optional(),
 });
 
 /** Sizes in metres and kilograms. */

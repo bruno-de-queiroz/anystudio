@@ -32,7 +32,7 @@ A question: `useOverlayActions().open('confirm', { title, action, danger, lines,
 
 Only `useMake()` (in `make/`): no screen builds a prompt, a graph or a job. It shows its own errors.
 What only the frame screen asks for is `FrameMore` (`frame/more.ts`, made in `make/more.ts`). Its "new asset" and
-"library" open `shell/Choose.tsx`, which gives back the asset and the state.
+"library" open `shell/Choose.tsx` (the asset editor, or the assets there are), which gives back the asset and the state.
 
 ## No needless drawing
 

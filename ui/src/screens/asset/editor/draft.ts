@@ -14,9 +14,6 @@ export interface Pic {
   use: string;
 }
 
-/** What format 1 and the picture node write beside the fields of a recipe. */
-type Made = NonNullable<View['made']> & { real?: boolean; forms?: string; faces?: boolean; loras?: GenerateValues['loras'] };
-
 export function find(p: Project, t: Target) {
   const asset = p.assets.find((a) => a.id === t.asset);
   const state = asset?.states.find((s) => s.id === t.state) ?? asset?.states[0];
@@ -37,7 +34,7 @@ export function startFields(p: Project, t: Target) {
     wear: asset ? '' : (state?.wear ?? ''),
     label: view?.n ?? '',
     say: view?.say ?? '',
-    forms: (view?.made as Made | undefined)?.forms ?? '',
+    forms: view?.made?.forms ?? '',
     sheet: false,
   };
 }
@@ -57,12 +54,12 @@ export const layoutOf = (multi: View['multi']): Layout => (multi === 'body' ? 't
 
 export function startKnobs(p: Project, t: Target, type: AssetType, models: GenerateModel[]): GenerateValues {
   const { view, main } = find(p, t);
-  const made = view?.made as Made | undefined;
+  const made = view?.made;
   const film = p.film as { pm?: string; mp?: number; loras?: GenerateValues['loras'] };
   const wanted = [made?.pm, type === 'Character' ? 'qwen' : type === 'Prop' ? 'pimage' : undefined, film.pm];
   const model = wanted.find((id) => models.some((m) => m.id === id)) ?? models[0]!.id;
   // a first picture is a sheet: a turnaround of a person, a grid of a thing
-  const layout = view ? layoutOf(view.multi) : main && type === 'Character' ? 'turntable' : main && type === 'Prop' ? 'grid' : 'single';
+  const layout = view ? (made?.layout ?? layoutOf(view.multi)) : main && type === 'Character' ? 'turntable' : main && type === 'Prop' ? 'grid' : 'single';
   const big = (model === 'pimage' && type === 'Prop') || layout !== 'single' || (type === 'Character' && main);
   return {
     model,
@@ -71,7 +68,7 @@ export function startKnobs(p: Project, t: Target, type: AssetType, models: Gener
     layout,
     lifelike: made?.real ?? type !== 'Background',
     faces: made?.faces ?? true,
-    control: 1,
+    control: made?.control ?? 1,
     loras: { ...film.loras, ...made?.loras },
   };
 }

@@ -87,6 +87,18 @@ describe('make', () => {
     expect([day().views.length, day().vers![0]!.views[0]!.i, project().nextId]).toEqual([2, 'k/day.png', 11]);
   });
 
+  it('keeps one version when all views are made again, and everything the recipe needs', async () => {
+    const drafts = [{ id: 'v1', n: '', pics: [], knobs }, { id: 'v2', n: 'Back', pics: [], knobs }];
+    const { make, finish, project } = await setup({ views: () => drafts });
+    const day = () => project().assets[0]!.states[0]!;
+    await finish(make.view('kitchen', 'day', { n: 'Back', pics: [], knobs }));
+    drafts[1]!.id = day().views[1]!.id;
+    await finish(make.views('kitchen', 'day'));
+    expect(day().vers).toHaveLength(1);
+    expect(day().vers![0]!.views.map((v) => v.i)).toEqual(['k/day.png', 'sheet-props/lamp.png']);
+    expect(day().views[0]!.made).toMatchObject({ real: false, faces: false, loras: {}, control: 1, layout: 'single' });
+  });
+
   it('says what went wrong instead of failing', async () => {
     const { make, fail } = await setup(todoPrompts);
     await make.picture(1, knobs);

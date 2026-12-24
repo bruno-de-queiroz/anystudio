@@ -3,7 +3,7 @@
  * Until they are wired in, the TODO versions below stand for them: main.tsx hands them over.
  */
 import type { GenerateValues } from '../components/organisms';
-import type { Id, Project } from '../model';
+import type { Id, Project, Recipe } from '../model';
 import { todoStageTools, type StageTools } from '../state';
 import type { Make, ViewDraft } from '.';
 
@@ -27,6 +27,8 @@ export interface ViewRequest {
   body: object;
   dir: string;
   name: string;
+  /** What only the prompt knows about how it is made, such as the camera. */
+  made?: Recipe;
 }
 /** `body` goes to /anystudio/clip. `frame` is the first of the clip, `key` names what it was made from. */
 export interface ClipRequest {

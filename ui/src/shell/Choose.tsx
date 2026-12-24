@@ -1,9 +1,10 @@
-/** An asset for who asked: one of the film's, or a new one from a file. It gives back the asset and the state. */
+/** An asset for who asked: one of the film's, one from a file, or a new one in the editor. It gives it back. */
 import { useState } from 'react';
 import { upload } from '../api';
 import { AssetPicker, Dialog, TextField, UploadButton } from '../components';
-import { folderOf } from '../make/found';
+import { newFolder } from '../make/found';
 import type { Choose as Props } from '../make/more';
+import { AssetEditor } from '../screens/asset/editor/AssetEditor';
 import { addAsset, type AssetType } from '../model';
 import { useFileSrc, useFilm, useFilmActions, useFilmStore, useOverlayActions } from '../state';
 
@@ -29,7 +30,7 @@ export function Choose({ type, fresh, done, onClose }: Props & { onClose: () => 
     setBusy(true);
     try {
       const n = name.trim() || file.name.replace(/\.[^.]+$/, '');
-      const i = await upload(store.get().id!, folderOf(kind, n), file, file.name);
+      const i = await upload(store.get().id!, newFolder(kind, n), file, file.name);
       let made = '';
       film.change('Add asset', (p) => {
         const out = addAsset(p, { t: kind, n }, [{ n: '', i, ...(kind === 'Character' ? { multi: '' as const } : {}) }]);
@@ -42,12 +43,18 @@ export function Choose({ type, fresh, done, onClose }: Props & { onClose: () => 
       setBusy(false);
     }
   };
-  const title = fresh ? `New ${type.toLowerCase()}` : 'Library or file';
+  if (fresh)
+    return (
+      <Dialog open onClose={onClose} label={`New ${type.toLowerCase()}`} size="full" data-dialog="choose">
+        <AssetEditor type={kind} onBack={(made) => (made ? pick(made) : onClose())} />
+      </Dialog>
+    );
+  const title = 'Library or file';
   return (
     <Dialog open onClose={onClose} label={title} data-dialog="choose">
       <div className="tw:grid tw:gap-12">
         <b>{title}</b>
-        {!fresh && <AssetPicker assets={states} onPick={(id) => pick(...(id.split('/') as [string, string]))} />}
+        <AssetPicker assets={states} onPick={(id) => pick(...(id.split('/') as [string, string]))} />
         <TextField label="Name" value={name} maxLength={60} onChange={setName} data-new-asset="" />
         <UploadButton label="Add a file" disabled={busy} onFiles={(f) => void add(f)} data-a="newAssetFile" />
       </div>

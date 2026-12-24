@@ -1,18 +1,10 @@
 // @vitest-environment jsdom
 /** The page on a server in memory, with screens of the test in the places. */
-import { createMemoryHistory } from '@tanstack/react-router';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collect, upload } from '../api';
-import { todoPrompts, todoStage, type Prompts } from '../make/tools';
+import { describe, expect, it, vi } from 'vitest';
+import { todoPrompts, type Prompts } from '../make/tools';
 import { oldFilm } from '../model/sample';
-import { createAppRouter } from '../routes';
-import { createFinish, serverBackend } from '../state';
-import { fakeServer, type FakeServer } from '../state/fake-server';
-import { testFilm } from '../state/test-film';
-import { App, createQueryClient } from './App';
-import { Layout } from './Layout';
+import { $, click, go, name, press, router, server, settle, start, stored, text, title, type, until, usePage } from './test-page';
 
 const draws = vi.hoisted(() => ({}) as Record<string, number>);
 
@@ -47,78 +39,7 @@ vi.mock('../screens/frame', async () => {
   };
 });
 
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-
-let server: FakeServer;
-let root: Root;
-let router: ReturnType<typeof createAppRouter>;
-
-const stored = new Map<string, string>();
-const storage = {
-  getItem: (k: string) => stored.get(k) ?? null,
-  setItem: (k: string, v: string) => void stored.set(k, v),
-  removeItem: (k: string) => void stored.delete(k),
-};
-
-const $ = <T extends Element = HTMLElement>(q: string) => document.querySelector<T>(q)!;
-const text = () => document.body.textContent;
-const settle = (ms = 30) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
-/** Waits, with React drawing, until the check passes. */
-async function until(check: () => void, ms = 4000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    await settle(20);
-    try {
-      return check();
-    } catch (e) {
-      if (Date.now() > end) throw e;
-    }
-  }
-}
-async function click(q: string) {
-  await until(() => expect($(q)).not.toBeNull());
-  await act(async () => $<HTMLElement>(q).click());
-  await settle();
-}
-async function type(q: string, value: string) {
-  await until(() => expect($(q)).not.toBeNull());
-  const el = $<HTMLTextAreaElement>(q);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-}
-const press = (on: Element, key: string, shiftKey = false) =>
-  act(async () => void on.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey, bubbles: true })));
-const go = async (to: string) => {
-  await act(async () => router.history.push(to));
-  await settle();
-};
-const title = () => $('[data-title]')?.textContent;
-const name = () => $('[data-a=films]').textContent;
-
-async function start(path = '/', films: Record<string, object> = { one: { ...testFilm(), name: 'One' } }, prompts: Prompts = todoPrompts) {
-  server = fakeServer(films);
-  router = createAppRouter(Layout, createMemoryHistory({ initialEntries: [path] }));
-  const finish = createFinish({ collect, upload, stage: todoStage, look: () => {} });
-  root = createRoot(document.body.appendChild(document.createElement('div')));
-  const props = { router, finish, prompts, storage, stage: todoStage, backend: serverBackend('me'), queries: createQueryClient() };
-  await act(async () => root.render(<App {...props} />));
-  await settle();
-}
-
-beforeEach(() => {
-  stored.clear();
-  localStorage.clear();
-  history.replaceState(null, '', '/');
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  document.body.innerHTML = '';
-  vi.unstubAllGlobals();
-});
+usePage();
 
 describe('the shell', () => {
   it('opens a film in the old format and saves it as format 2', async () => {
@@ -135,10 +56,19 @@ describe('the shell', () => {
     await until(() => expect(title()).toBe('Frame 2'));
     await go('/scene/1');
     expect(title()).toBe('Scene 1');
-    for (const bad of ['/frame/99', '/frame/x', '/scene/9', '/asset/none', '/asset/kitchen/none', '/no/such/page']) {
+    for (const bad of ['/frame/99', '/frame/x', '/scene/9', '/asset/none', '/no/such/page']) {
       await go(bad);
       await until(() => expect([router.state.location.pathname, title()]).toEqual(['/', 'Whole film']));
     }
+  });
+
+  it('leaves the asset open when its state is gone', async () => {
+    await start('/frame/2');
+    await go('/asset/kitchen/night');
+    await until(() => expect($('[data-place=asset]')).not.toBeNull());
+    await go('/asset/kitchen/none');
+    await until(() => expect(router.state.location.pathname).toBe('/asset/kitchen'));
+    expect($('[data-place=asset]')).not.toBeNull();
   });
 
   it('lays the asset over the frame, and goes back to it', async () => {

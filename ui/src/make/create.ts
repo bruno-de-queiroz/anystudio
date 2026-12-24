@@ -5,7 +5,7 @@ import { newId, type Id, type Project } from '../model';
 import { createStore, keepFilm, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
 import type { Make, ViewDraft } from '.';
 import type { ClipRequest, Prompts, Stage } from './tools';
-import { putView } from './views';
+import { keepBefore, putView } from './views';
 
 export interface MakeDeps {
   film: FilmActions;
@@ -60,10 +60,10 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     await jobs.start({ kind: 'room', f: frame, key, r }, () => api.pictureGraph(film.id, body));
   }
 
-  async function view(asset: Id, state: Id, draft: ViewDraft) {
+  async function view(asset: Id, state: Id, draft: ViewDraft, keep = true) {
     const at = open();
     const off = since();
-    const { body, dir, name } = await prompts.view(at, asset, state, draft);
+    const { body, dir, name, made: more } = await prompts.view(at, asset, state, draft);
     if (off()) return;
     const file = await jobs.start({ kind: 'sheet', dir, file: name, asset, state }, () => api.pictureGraph(at.id, body));
     if (typeof file !== 'string' || store.get().id !== at.id) return;
@@ -71,8 +71,22 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     const [id] = draft.id ? [draft.id] : newId(store.get().project, 'v');
     const { knobs, pics } = draft;
     const prompt = (body as { prompt?: string }).prompt;
-    const made = { prompt, seed: knobs.seed, pm: knobs.model, mp: knobs.mp, pics };
-    film.result((p: Project) => putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n));
+    // enough to make it again: the editor starts from this
+    const made = {
+      prompt,
+      seed: knobs.seed,
+      pm: knobs.model,
+      mp: knobs.mp,
+      pics,
+      real: knobs.lifelike,
+      faces: knobs.faces,
+      loras: knobs.loras,
+      control: knobs.control,
+      layout: knobs.layout,
+      forms: draft.forms,
+      ...more,
+    };
+    film.result((p: Project) => putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n, keep));
   }
 
   async function clip(request: ClipRequest, id: Id, pv: boolean) {
@@ -134,9 +148,11 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     views: (asset, state) =>
       told(async () => {
         const off = since();
-        for (const draft of prompts.views(store.get().project, asset, state)) {
+        const drafts = prompts.views(store.get().project, asset, state);
+        if (drafts.length) film.result((p) => keepBefore(p, asset, state));
+        for (const draft of drafts) {
           if (off()) return;
-          await view(asset, state, draft);
+          await view(asset, state, draft, false);
         }
       }),
     preview: (frame) => told(async () => (again(frame, 'preview'), preview(frame))),
