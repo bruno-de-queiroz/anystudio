@@ -1,6 +1,5 @@
-/** Making or editing one view of a state, or a new asset with its first one. */
-import { memo, useState, type ReactNode } from 'react';
-import type { CameraPanelProps, GenerateValues } from '../../../components';
+import { memo, useState } from 'react';
+import type { GenerateValues } from '../../../components';
 import type { AssetType, Id } from '../../../model';
 import { useFilm, useOverlayActions } from '../../../state';
 import { useMake } from '../../../make';
@@ -10,18 +9,12 @@ import type { Target } from './draft';
 import { EditorForm } from './EditorForm';
 
 export interface AssetEditorProps {
-  /** Without it a new asset is made, of `type`. */
   asset?: Id;
   type?: AssetType;
   state?: Id;
-  /** Without it the view is new. */
   view?: Id;
-  /** The library folder a new asset goes into. */
   folder?: string;
-  /** Back; with the asset when one was made or saved. */
   onBack: (asset?: Id) => void;
-  stage?: ReactNode;
-  camera?: CameraPanelProps;
 }
 
 export const AssetEditor = memo((props: AssetEditorProps) => {
@@ -49,7 +42,6 @@ export const AssetEditor = memo((props: AssetEditorProps) => {
 
   return (
     <EditorForm
-      // a view that was just made shows its own recipe
       key={target.view ?? 'new'}
       {...props}
       type={type}

@@ -1,4 +1,3 @@
-/** The order of the calls, on a server in memory and with made-up prompts. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GenerateValues } from '../components/organisms';
 import { createFilm } from '../state/film';
@@ -36,7 +35,6 @@ async function setup(over: Partial<Prompts> = {}) {
     ...over,
   };
   const { make, running } = createMake({ film: film.actions, store: film.store, jobs: jobs.actions, prompts, stage: todoStage, api, toast, fail, watch: () => {} });
-  /** Lets every job that is queued end, until the work is done. */
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));
@@ -97,6 +95,13 @@ describe('make', () => {
     expect(day().vers).toHaveLength(1);
     expect(day().vers![0]!.views.map((v) => v.i)).toEqual(['k/day.png', 'sheet-props/lamp.png']);
     expect(day().views[0]!.made).toMatchObject({ real: false, faces: false, loras: {}, control: 1, layout: 'single' });
+  });
+
+  it('keeps the camera of the editor with the recipe', async () => {
+    const { make, finish, project } = await setup();
+    const camera = { cam: { yaw: 90, pitch: 3, dist: 3, lens: 50 } };
+    await finish(make.view('kitchen', 'day', { n: 'Side', pics: [], knobs, camera }));
+    expect(project().assets[0]!.states[0]!.views[1]!.made).toMatchObject({ camera });
   });
 
   it('says what went wrong instead of failing', async () => {

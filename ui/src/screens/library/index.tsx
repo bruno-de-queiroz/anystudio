@@ -1,6 +1,5 @@
-/** All assets of the film: browsing, adding, deleting. In a full dialog from the header's Assets button. */
 import { memo, useCallback, useState } from 'react';
-import { IconButton, type CameraPanelProps } from '../../components';
+import { IconButton } from '../../components';
 import type { Id } from '../../model';
 import { DeleteAsset } from '../asset/DeleteAsset';
 import { AssetEditor } from '../asset/editor/AssetEditor';
@@ -11,13 +10,10 @@ import { Tree, type Place } from './Tree';
 
 export interface LibraryScreenProps {
   onClose: () => void;
-  /** The 3D view of the editor of a new asset. */
-  camera?: CameraPanelProps;
 }
 
-export const LibraryScreen = memo(({ onClose, camera }: LibraryScreenProps) => {
+export const LibraryScreen = memo(({ onClose }: LibraryScreenProps) => {
   const [place, go] = useState<Place>({ cat: 'Character', dir: '' });
-  // the asset or the editor shows in place of the folders; closing it comes back to them
   const [open, setOpen] = useState<Id>();
   const [making, setMaking] = useState(false);
   const [deleting, setDeleting] = useState<Id>();
@@ -28,7 +24,6 @@ export const LibraryScreen = memo(({ onClose, camera }: LibraryScreenProps) => {
     return (
       <AssetEditor
         type={place.cat}
-        camera={camera}
         onBack={(asset) => {
           setMaking(false);
           setOpen(asset);

@@ -1,4 +1,3 @@
-/** What the two buttons of the editor do. A problem comes back as its words. */
 import type { GenerateValues } from '../../../components';
 import {
   addAsset, addView, keepVersion, MADE, updateView, type AssetType, type MadeType, type Project,
@@ -13,10 +12,10 @@ export interface Input {
   project: () => Project;
   type: AssetType;
   target: Target;
-  /** The library folder a new asset goes into. */
   folder?: string;
   fields: Fields;
   pics: Pic[];
+  camera?: unknown;
 }
 
 const labelOf = (f: Fields, main: boolean) => f.label.trim() || (main ? '' : f.say.trim().slice(0, 40) || 'View');
@@ -27,7 +26,6 @@ function checkName({ project, type, fields }: Input): string {
   return project().assets.some((a) => a.n === n) ? 'That name is already used. Choose another.' : '';
 }
 
-/** The new asset with its first state, and its picture when it is saved as it is. */
 function create({ film, type, folder, fields }: Input, views: Parameters<typeof addAsset>[2] = []): Required<Pick<Target, 'asset' | 'state'>> {
   let made = { asset: '', state: '' };
   film.change('Add asset', (p) => {
@@ -44,7 +42,6 @@ function create({ film, type, folder, fields }: Input, views: Parameters<typeof 
   return made;
 }
 
-/** Has the picture made. Gives where it is, or what stops it. */
 export function prepare(input: Input, knobs: GenerateValues): string | { target: Target; draft: ViewDraft } {
   const { type, fields, pics, project } = input;
   let { target } = input;
@@ -65,6 +62,7 @@ export function prepare(input: Input, knobs: GenerateValues): string | { target:
     forms: fields.forms.trim() || undefined,
     pics,
     knobs,
+    camera: input.camera,
   };
   return { target, draft };
 }
@@ -76,7 +74,6 @@ export async function generate(make: Make, project: () => Project, target: Targe
   return { ...target, view: target.view ?? ids().find((id) => !before.includes(id)) };
 }
 
-/** Saves without making anything. Gives the asset, or what stops it. */
 export function save(input: Input): string | { asset: string } {
   const { type, fields, pics, target, project, film } = input;
   const { state, view, main } = find(project(), target);

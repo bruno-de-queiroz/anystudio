@@ -1,7 +1,6 @@
-/** The page of an asset and the editor of its views, in a full dialog over the page. */
 import { useRouter } from '@tanstack/react-router';
-import { memo, useCallback, useState, type ReactNode } from 'react';
-import { IconButton, type CameraPanelProps } from '../../components';
+import { memo, useCallback, useState } from 'react';
+import { IconButton } from '../../components';
 import type { Id } from '../../model';
 import { useAsset, useFilm, useSelection, useSelectionActions } from '../../state';
 import { kindOf } from '../library/tile';
@@ -18,17 +17,9 @@ export interface AssetScreenProps {
   asset: Id;
   state?: Id;
   onClose: () => void;
-  /** Where the page is inside something else: closes that before a frame is opened. */
   onLeave?: () => void;
-  /** The 3D view of the editor, and what its camera panel does. */
-  stage?: ReactNode;
-  camera?: CameraPanelProps;
 }
 
-/**
- * Over the page, the address follows what is chosen. Inside the library it must not: the address would open
- * the asset a second time, on top.
- */
 function useOpen(asset: Id, onLeave?: () => void) {
   const router = useRouter({ warn: false });
   const over = useSelection((s) => s.asset === asset);
@@ -51,7 +42,7 @@ function useOpen(asset: Id, onLeave?: () => void) {
   };
 }
 
-const Page = memo(({ asset, state, onClose, onLeave, stage, camera }: AssetScreenProps) => {
+const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
   const { state: openState, frame: openFrame } = useOpen(asset, onLeave);
   const n = useAsset(asset)!.n;
   const kind = useFilm((s) => kindOf(s.project.assets.find((a) => a.id === asset)!));
@@ -62,7 +53,6 @@ const Page = memo(({ asset, state, onClose, onLeave, stage, camera }: AssetScree
     setGiven(state);
     pick(state);
   }
-  // a state that was deleted or undone gives way to the default
   const chosen = useFilm((s) => (s.project.assets.find((a) => a.id === asset)!.states.some((x) => x.id === picked) ? picked! : first));
   const [editing, edit] = useState<{ view?: Id }>();
   const [working, setWorking] = useState<string>();
@@ -85,7 +75,7 @@ const Page = memo(({ asset, state, onClose, onLeave, stage, camera }: AssetScree
   }, []);
   const onEdit = useCallback((view?: Id) => edit({ view }), []);
 
-  if (editing) return <AssetEditor asset={asset} state={chosen} view={editing.view} onBack={() => edit(undefined)} stage={stage} camera={camera} />;
+  if (editing) return <AssetEditor asset={asset} state={chosen} view={editing.view} onBack={() => edit(undefined)} />;
 
   return (
     <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:p-20" data-place="asset" data-asset={asset} data-state={chosen}>

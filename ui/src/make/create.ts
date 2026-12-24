@@ -1,4 +1,3 @@
-/** The real Make: it asks the prompts and the stage for a request, gets its graph, and follows the job. */
 import type { clipGraph, joinFilm, pictureGraph } from '../api';
 import type { GenerateValues } from '../components/organisms';
 import { newId, type Id, type Project } from '../model';
@@ -16,25 +15,21 @@ export interface MakeDeps {
   api: { pictureGraph: typeof pictureGraph; clipGraph: typeof clipGraph; joinFilm: typeof joinFilm };
   toast: (toast: Omit<Toast, 'id'>) => void;
   fail: (error: unknown) => void;
-  /** Shows the joined film. */
   watch: () => void;
 }
 
 export interface Running {
-  /** undefined while Run is not going; else what it does, "Making picture 2 of 5". */
   says?: string;
 }
 
 export function createMake({ film, store, jobs, prompts, stage, api, toast, fail, watch }: MakeDeps) {
   const running = createStore<Running>({});
-  /** Counts Stop, so that what goes step by step ends. */
   let stops = 0;
 
   const open = () => {
     const { id, project } = store.get();
     return { id: id!, project };
   };
-  /** True once Stop was pressed or another film was opened. */
   const since = () => {
     const mine = stops;
     const { id } = store.get();
@@ -71,7 +66,6 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     const [id] = draft.id ? [draft.id] : newId(store.get().project, 'v');
     const { knobs, pics } = draft;
     const prompt = (body as { prompt?: string }).prompt;
-    // enough to make it again: the editor starts from this
     const made = {
       prompt,
       seed: knobs.seed,
@@ -84,6 +78,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       control: knobs.control,
       layout: knobs.layout,
       forms: draft.forms,
+      camera: draft.camera,
       ...more,
     };
     film.result((p: Project) => putView(p, asset, state, { id, n: draft.n, say: draft.say, multi: draft.multi, i: file, made }, n, keep));
@@ -94,7 +89,6 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     if (jobs.list().some((j) => j.key === key)) return;
     await jobs.start({ kind: 'clip', f: frame, key, pv }, () => api.clipGraph(id, body));
   }
-  /** The button on a clip that is there makes another one. */
   const again = (frame: number, kind: 'preview' | 'clip') => {
     if (prompts.retake && !jobs.list().some((j) => j.kind === 'clip' && j.f === frame)) film.result((p) => prompts.retake!(p, frame, kind));
   };
@@ -107,7 +101,6 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     await clip(await prompts.clip(film, frame, knobs), film.id, false);
   };
 
-  /** Pictures that are out of date first, then previews, the changed clips, and the film, as doRun in app.js. */
   async function all(off: () => boolean, says: (text: string) => void) {
     const plan = () => prompts.plan(store.get().project);
     const each = async (what: string, frames: number[], make: (frame: number) => Promise<void>) => {
@@ -138,7 +131,6 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
     toast({ text: `${q} film ready, ${Math.round(joined.seconds)} seconds`, action: { label: 'Watch', run: watch } });
   }
 
-  /** Errors are told here, so that no screen has to. */
   const told = (work: () => Promise<void>) => work().catch(fail);
 
   const make: Make = {

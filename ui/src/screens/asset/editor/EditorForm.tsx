@@ -1,19 +1,22 @@
 import { useForm } from '@tanstack/react-form';
 import { useRef, useState } from 'react';
 import { Button, GeneratePanel, IconButton, type GenerateValues } from '../../../components';
+import { tallOf } from '../../../lib/poses';
 import { CATEGORY, diskFolder, formatOf, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type MadeType, type View } from '../../../model';
 import { useFilm, useFilmActions, useFilmStore } from '../../../state';
 import { useFiles } from '../../library/files';
+import { sizeOf } from '../sizes';
 import { message } from '../changes';
 import { Making } from '../Making';
 import { useLoras, useModels } from '../useModels';
 import { Versions } from '../Versions';
 import { type Input, save } from './actions';
 import { AssetEditor, type AssetEditorProps } from './AssetEditor';
-import { find, layoutOf, startFields, startKnobs, startPics, type Pic, type Target } from './draft';
+import { find, layoutOf, startFields, startKnobs, startPics, startPose, type Pic, type Target } from './draft';
 import { EditorStage } from './EditorStage';
 import { RefPicker } from './RefPicker';
 import { References } from './References';
+import { Studio } from './Studio';
 import { ViewFields } from './ViewFields';
 
 interface Props extends Omit<AssetEditorProps, 'type'> {
@@ -25,7 +28,7 @@ interface Props extends Omit<AssetEditorProps, 'type'> {
   onGenerate: (input: Input, knobs: GenerateValues) => void;
 }
 
-export function EditorForm({ type, target, busy, error, onError, onGenerate, folder, onBack, stage, camera }: Props) {
+export function EditorForm({ type, target, busy, error, onError, onGenerate, folder, onBack }: Props) {
   const film = useFilmActions();
   const store = useFilmStore();
   const files = useFiles();
@@ -37,7 +40,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const format = useFilm((s) => (s.project.film as { format?: string }).format);
   const [start] = useState(() => {
     const p = store.get().project;
-    return { fields: startFields(p, target), pics: startPics(p, target), knobs: startKnobs(p, target, type, models), isNew: !target.asset };
+    return { fields: startFields(p, target), pics: startPics(p, target), knobs: startKnobs(p, target, type, models), pose: startPose(p, target), isNew: !target.asset };
   });
   const { state, view, index, main } = find(store.get().project, target);
   const [pics, setPics] = useState<Pic[]>(start.pics);
@@ -45,9 +48,11 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const [adding, setAdding] = useState<MadeType>();
   const [knobs, setKnobs] = useState({ values: start.knobs, key: 0 });
   const current = useRef(start.knobs);
+  const [layout, setLayout] = useState(start.knobs.layout);
+  const [pose, setPose] = useState(start.pose);
   const form = useForm({ defaultValues: start.fields });
 
-  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics });
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics, camera: pose });
   const add = (files: string[]) => {
     setPics((now) => [...now, ...files.filter((i) => !now.some((p) => p.i === i)).map((i) => ({ i, use: '' }))].slice(0, MAX_REFERENCES));
     if (pics.length + files.length > MAX_REFERENCES) onError(`Up to ${MAX_REFERENCES} pictures. Take one out first.`);
@@ -67,6 +72,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
     form.setFieldValue('say', words);
     const values = { ...current.current, layout: layoutOf(multi) };
     current.current = values;
+    setLayout(values.layout);
     setKnobs((k) => ({ values, key: k.key + 1 }));
   };
 
@@ -76,7 +82,6 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const go = single ? (view ? 'Make it again' : 'Make view') : view ? texts.again : texts.go;
   const says = single ? 'Making the view' : texts.busy;
 
-  // a new asset made as a reference comes back here, so this page stays as it is underneath
   const sub = adding && (
     <AssetEditor
       type={adding}
@@ -118,14 +123,31 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
           </form.Subscribe>
         </div>
         <div className="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:px-20 tw:py-12">
-          <EditorStage
-            src={files.src(view?.i ?? pics[0]?.i)}
-            alt={view ? `${asset!.n}, ${name}` : 'The main reference'}
-            empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
-            busy={busy && <Making says={says} />}
-            stage={stage}
-            camera={camera}
-          />
+          <form.Subscribe selector={(s) => s.values}>
+            {(v) => (
+              <EditorStage
+                src={files.src(view?.i ?? pics[0]?.i)}
+                alt={view ? `${asset!.n}, ${name}` : 'The main reference'}
+                empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
+                busy={busy && <Making says={says} />}
+                camera={
+                  made === 'Character' || (made === 'Background' && state?.views[0]) ? (
+                    <Studio
+                      asset={target.asset}
+                      state={state?.id}
+                      character={made === 'Character'}
+                      layout={layout}
+                      height={tallOf({ tall: sizeOf(type, v.size).tall ?? asset?.tall, t: type, look: v.look || asset?.look, wear: v.wear || state?.wear })}
+                      view={v.label}
+                      pose={pose}
+                      onPose={setPose}
+                      busy={busy}
+                    />
+                  ) : undefined
+                }
+              />
+            )}
+          </form.Subscribe>
           <div className="tw:mt-16 tw:grid tw:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] tw:gap-28">
             <form.Subscribe selector={(s) => s.values}>
               {(v) => <ViewFields type={made} value={v} onChange={(k, x) => form.setFieldValue(k, x as never)} isNew={start.isNew} main={main} onChip={chip} disabled={busy} />}
@@ -161,7 +183,10 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
             values={{ ...knobs.values, loras: { ...lora.usual, ...knobs.values.loras } }}
             loraInfo={lora.info}
             loraChoices={lora.choices}
-            onChange={(values) => (current.current = values)}
+            onChange={(values) => {
+              current.current = values;
+              setLayout(values.layout);
+            }}
             onGenerate={(values) => onGenerate(input(), values)}
             label={go}
             disabled={busy}
