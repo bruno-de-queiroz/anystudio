@@ -114,7 +114,7 @@ def qwen(job, have):
     g = graphs._qwen(prompt, len(images), job.width, job.height, job.seed)
     _refs(g, "text", "images.image_{}", images)
     del g["fast"]
-    loras = applied(job.loras, have, usual("qwen", have, view=view))
+    loras = applied(job.loras, have, usual("qwen", have, view=view), foreign=() if view else (MODELS["angle"],))
     last = chain(g, loras)
     speed = speed_lora(loras)
     g["sample"]["inputs"]["steps"] = STEPS[speed[1]] if speed else FULL["qwen"]
@@ -288,12 +288,12 @@ def capabilities(model):
 
 def loras(model, have):
     """What the app lists for a model: its own LoRAs, also those that only come in with poses or a view."""
-    found, seen = [], set()
-    for when, args in (("", {}), ("view", {"view": True}), ("poses", {"poses": True})):
+    found, seen, always = [], set(), {u.file for u in usual(model, have)}
+    for when, args in (("view", {"view": True}), ("", {}), ("poses", {"poses": True})):
         if (when == "view" and not PAINTERS[model].view) or (when == "poses" and not PAINTERS[model].poses):
             continue
         for u in usual(model, have, **args):
             if u.file not in seen:
                 seen.add(u.file)
-                found.append({"name": u.file, "role": u.role, "strength": 1.0, "there": u.file in have, **({"with": when} if when else {})})
+                found.append({"name": u.file, "role": u.role, "strength": 1.0, "there": u.file in have, **({"with": when} if when and u.file not in always else {})})
     return found

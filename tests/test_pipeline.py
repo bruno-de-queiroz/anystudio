@@ -260,7 +260,7 @@ def test_p_image_has_other_loras_when_it_follows_poses(pl, pack, have):
 
 def test_what_the_app_lists_for_each_model(pl, pack, have):
     M = pack.graphs.MODELS
-    assert [(x["name"], x["role"], x.get("with")) for x in pl.loras("qwen", have)] == [(M["picture_fine"], "speed", None), (M["angle"], "view", "view")]
+    assert [(x["name"], x["role"], x.get("with")) for x in pl.loras("qwen", have)] == [(M["angle"], "view", "view"), (M["picture_fine"], "speed", None)]
     assert [x["name"] for x in pl.loras("klein", have)] == [M["klein_fast"]]
     assert [(x["role"], x.get("with")) for x in pl.loras("pimage", have)] == [("model", None), ("speed", "poses")]
     assert [x["there"] for x in pl.loras("klein", set())] == [False]
@@ -394,3 +394,11 @@ def test_comfyui_keeps_the_loaded_models_for_another_seed_and_prompt(pack, comfy
         with ThreadPoolExecutor(1) as alone:  # the browser tests leave an event loop running in this thread
             kept = alone.submit(asyncio.run, twice(cache)).result()
         assert {"7.unet", "7.fast", "7.cache", "7.clip", "7.vae", "7.size"} <= kept and not {"7.sample", "7.decode", "7.text"} & kept
+
+
+@pytest.mark.parametrize("model, inputs", [
+    ("qwen", {}), ("qwen", {"view": ["v", 0], "place": ["p", 0]}), ("qwen", {"poses": ["p", 0]}), ("klein", {}), ("pimage", {}), ("pimage", {"poses": ["p", 0]})])
+def test_naming_every_usual_lora_changes_nothing(pl, have, model, inputs):
+    named = json.dumps([{"name": x["name"], "on": True, "strength": 1} for x in pl.loras(model, have)])
+    one, other = (pl.build(model, "x", 640, 480, 1, loras=text, have=have, **inputs) for text in ("", named))
+    assert one == other
