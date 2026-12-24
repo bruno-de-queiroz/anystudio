@@ -1332,8 +1332,11 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     assert not page.locator("[data-a=eyeTab]").count()
 
 
-def test_the_window_of_an_asset_is_one_column(studio):
+def test_making_a_view_is_one_column_and_the_asset_has_two(studio):
     page = posing_page(studio)
+    page.evaluate("view('Mara')")
+    see, facts = page.locator(".asv .vb").bounding_box(), page.locator("[data-as=n]").bounding_box()
+    assert facts["x"] > see["x"] + see["width"] and facts["y"] < see["y"] + see["height"], "the asset keeps its fields beside the picture"
     page.evaluate("newView('Mara')")
     top = lambda q: page.locator(q).first.bounding_box()["y"]
     assert top(".edt .vb") < top(".edt .refs") < top("[data-ck=vn]") < top("[data-a=sheetC]")
