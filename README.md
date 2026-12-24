@@ -95,7 +95,7 @@ At least one picture model. The app lists the ones that are installed:
 
 ## Where are the nodes?
 
-The graph shows one node, on purpose. AnyStudio builds a new workflow for every picture and clip and puts it in ComfyUI's normal queue. Every picture is painted by one node, **AnyStudio Picture**, which you can also use in your own workflows: it takes a text, reference pictures and knobs, and gives a picture (see [docs/PICTURE.md](docs/PICTURE.md)). To see one, drag a picture or clip from `output/storyboard/<film>/` onto the ComfyUI canvas: it opens as the full graph that made it. The finished film comes out of the AnyStudio node, so you can connect it to other nodes.
+The graph shows one node, on purpose. AnyStudio builds a new workflow for every picture and clip and puts it in ComfyUI's normal queue. Every picture is painted by one node, **AnyStudio Picture**, which you can also use in your own workflows: it takes a text, reference pictures and knobs, and gives a picture (see [docs/PICTURE.md](docs/PICTURE.md)). To see one, drag a picture or clip from `output/storyboard/<film>/` onto the ComfyUI canvas: it opens as the workflow that made it. The finished film comes out of the AnyStudio node, so you can connect it to other nodes.
 
 ## How it works
 
