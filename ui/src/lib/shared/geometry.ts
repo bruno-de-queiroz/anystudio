@@ -5,4 +5,3 @@ export interface Size {
   readonly height: number;
 }
 
-export const FILM_WIDTH_MM = 36;

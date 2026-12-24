@@ -17,10 +17,10 @@ const holders = (p: Project, f: Frame): (Holder | undefined)[] => [f, p.scenes.f
 function fromNotes(p: Project, f: Frame): string {
   const [frame, scene, film] = holders(p, f);
   const notes = [frame, scene].map((h) => h?.d as Notes);
-  return JSON.stringify([f.cam, film?.format, film?.art, film?.photo, ...notes.map((d) => [d?.art, d?.photo])]);
+  return JSON.stringify([f.cam, film?.art, film?.photo, ...notes.map((d) => [d?.art, d?.photo])]);
 }
 
-const READ = ['links', 'how', 'd', 'art', 'photo', 'format'];
+const READ = ['links', 'how', 'd', 'art', 'photo'];
 
 /** True when nothing that is read below was touched, so that typing costs no work. */
 function untouched(a: Project, f: Frame, b: Project, g: Frame): boolean {

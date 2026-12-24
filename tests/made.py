@@ -169,25 +169,6 @@ def seen(joints, people=None):
     return {"frames": [poses]}, {"points": tensor(points[None]), "normal": tensor(normal[None]), "image": tensor(image[None]), "intrinsics": tensor(lens[None])}
 
 
-def floor_plan(path):
-    """A flat of 10 x 6 m, 100 pixels to the metre: a big room on the left with a window in the wall below, a small one on the right, a door between them."""
-    from PIL import Image, ImageDraw
-    im = Image.new("RGB", (1100, 700), "white")
-    d = ImageDraw.Draw(im)
-    d.rectangle((50, 50, 1050, 650), fill="black")
-    d.rectangle((75, 75, 1025, 625), fill="white")
-    d.rectangle((300, 625, 500, 650), fill="white")  # the window: a gap with thin lines
-    for y in (625, 637, 650):
-        d.line((300, y, 500, y), fill=(110, 110, 110), width=2)
-    d.rectangle((700, 75, 710, 625), fill="black")
-    d.rectangle((700, 300, 710, 390), fill="white")  # the door
-    for x in range(200, 290, 12):  # a word whose letters touch
-        d.rectangle((x, 300, x + 6, 330), fill="black")
-    d.rectangle((200, 313, 290, 317), fill="black")
-    d.line((100, 100, 600, 600), fill=(220, 20, 20), width=12)  # a note in red
-    d.rectangle((400, 100, 600, 200), outline=(170, 170, 170), width=2)  # a table
-    im.save(path)
-
 
 def placed():
     """Mara and a lamp in a room that has a picture, as format 1: they belong to the film, not to the frame."""

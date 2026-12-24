@@ -2,7 +2,6 @@ import { dot, tallOf } from '../shared';
 import { makeAsk, viewAsk } from './asset';
 import { isDrawn, lively } from './lifelike';
 import { MODELS, type ModelInfo } from './models';
-import { planAsk, type FurnitureFacts } from './plan-ask';
 import { emptyPlaceRequest, pictureRequest, type FilmFacts } from './request';
 import { sizeAt } from './size';
 import { megapixels } from '../../../model/sizes';
@@ -29,7 +28,6 @@ export interface AssetShot {
   seed: number;
   studio?: StudioFacts;
   moved?: MovedCamera;
-  furniture?: FurnitureFacts[];
 }
 
 export interface AssetRequests {
@@ -89,13 +87,8 @@ function posedBody(c: MakeInput, pictures: MakePicture[], studio: StudioFacts, m
   return { ask: studioAsk(c, pictures, studio), images: poseFirst ? ['@pose', ...images] : [...images, '@pose'], poseFirst, posed: true };
 }
 
-function bodyOf(c: MakeInput, pictures: MakePicture[], shot: AssetShot, model: Model, film: AssetFilm): Body {
+function bodyOf(c: MakeInput, pictures: MakePicture[], shot: AssetShot, model: Model): Body {
   const studio = studioFor(c, shot.studio);
-  if (c.t === 'Background' && !shot.moved && c.pics.some((p) => p.as === 'plan')) {
-    const others = c.pics.filter((p) => p.as !== 'plan');
-    const words = others.length ? '' : ' ' + [dot(film.world), dot(film.style)].join(' ');
-    return { ask: planAsk(c, others, shot.furniture ?? []) + words, images: ['@plan', ...others.map(lookAt)] };
-  }
   if (studio) return posedBody(c, pictures, studio, model);
   const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
   return { ask, images: pictures.map((p) => (c.t === 'Background' ? lookAt(p) : p.i)) };
@@ -127,7 +120,7 @@ export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): As
   const first = moved && emptyPlaceRequest('@view', moved.place, size, seed);
   if (moved && !moved.more) return { request: first! };
   const pictures: MakePicture[] = moved ? [{ i: '@plate', use: '' }, ...(moved.made ? [] : c.pics.slice(1))] : c.pics;
-  const body = bodyOf(c, pictures, shot, model, film);
+  const body = bodyOf(c, pictures, shot, model);
   const drawn = isDrawn(film.style, film.hasStyleAsset);
   const life = lively(c, model, film.models, drawn);
   const request = pictureRequest({

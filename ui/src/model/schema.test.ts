@@ -20,3 +20,11 @@ test('a film without what it needs is not one', () => {
   const film = migrate(oldFilm());
   expect(projectSchema.safeParse({ ...film, frames: undefined }).success).toBe(false);
 });
+
+test('a reference that was a floor plan loads as a plain picture', () => {
+  const film = migrate(oldFilm());
+  const view = film.assets[0]!.states[0]!.views[0]!;
+  view.made = { pics: [{ i: 'plan.png', use: '', as: 'plan' as never }] };
+  const read = projectSchema.parse(film).assets[0]!.states[0]!.views[0]!;
+  expect(read.made!.pics![0]!.as).toBeUndefined();
+});

@@ -34,7 +34,6 @@ export interface Scene {
   out?: Transition;
   pace?: Curve;
   speed?: Curve;
-  plan?: unknown;
   d?: { art?: { set?: string } };
 }
 

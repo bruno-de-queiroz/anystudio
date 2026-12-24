@@ -5,10 +5,6 @@ const picture = (fill: string, label: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="${fill}"/><circle cx="160" cy="80" r="40" fill="#cba"/><text x="16" y="190" font-size="20" fill="#fff">${label}</text></svg>`,
   )}`;
 
-const PLAN = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="#e8e2d0"/><rect x="20" y="20" width="360" height="220" fill="none" stroke="#333" stroke-width="10"/><rect x="200" y="20" width="10" height="110" fill="#333"/></svg>',
-)}`;
-
 const figure = (x: number, z: number) => Array.from({ length: 8 }, (_, i) => [x, 1 - i * 0.1, z]);
 const view = (id: string, i: string) => ({ id, n: '', i });
 
@@ -32,7 +28,6 @@ export const DEMO_FILM = (): Project & { rev: number } => ({
         { a: 'lamp', s: 'lamp' },
       ],
       d: { director: { head: 'INT. FLAT - DAY', purpose: 'Mara finds the letter', mood: 'Calm' }, art: { dressing: 'Plates on the table' } },
-      plan: { i: PLAN, x: 0.5, y: 1.25, w: 9, a: 0.65, r: 0 },
     },
     { id: 2, links: [{ a: 'yard', s: 'day' }], d: { director: { head: 'EXT. YARD - NIGHT' } } },
   ],

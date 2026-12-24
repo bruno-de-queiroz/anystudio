@@ -64,7 +64,7 @@ The open film itself is one store with undo, not a query: the app owns it and sa
 - Values that cost time (resolved links, prompts, flow curves) are memoized on their inputs, once, in a selector or a hook. Lists have stable ids as keys, and their rows are `memo` components that get plain values or stable callbacks.
 - `useMemo` and `useCallback` stand where a memo component or an expensive value needs them, not everywhere.
 - Progress ticks and dragging in the 3D view don't go through React: they draw on their canvas or set a CSS variable, and the store gets the result at the end.
-- Logic without a screen lives in `lib/` as pure functions: flow, plan, rooms, poses, stage.
+- Logic without a screen lives in `lib/` as pure functions: flow, poses, stage.
 
 ### No repeats
 

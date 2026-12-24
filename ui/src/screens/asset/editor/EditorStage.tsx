@@ -15,10 +15,9 @@ interface Props {
   camera?: ReactNode;
   ratio?: number;
   onCamera: (open: boolean) => void;
-  beside?: ReactNode;
 }
 
-export function EditorStage({ src, alt, empty, busy, camera, ratio, onCamera, beside }: Props) {
+export function EditorStage({ src, alt, empty, busy, camera, ratio, onCamera }: Props) {
   const [view, setView] = useState('picture');
   const shown =
     camera && view === 'camera' ? (
@@ -45,14 +44,7 @@ export function EditorStage({ src, alt, empty, busy, camera, ratio, onCamera, be
           }}
         />
       )}
-      {beside ? (
-        <div className="tw:grid tw:grid-cols-2 tw:gap-28 tw:max-[900px]:grid-cols-1">
-          <div className="tw:min-w-0">{shown}</div>
-          <div className="tw:-m-4 tw:max-h-[calc(46vh+62px)] tw:min-w-0 tw:overflow-auto tw:p-4 tw:pr-14">{beside}</div>
-        </div>
-      ) : (
-        shown
-      )}
+      {shown}
     </div>
   );
 }

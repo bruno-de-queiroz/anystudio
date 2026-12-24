@@ -86,7 +86,6 @@ export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
       remake: true,
       camera: t === 'Character' ? cameraOf(view) : undefined,
       pics: form.pics.map(({ i, use, as }) => ({ i: i === '@main' ? old : i, use, ...(as && { as }) })),
-      room: id === state.views[0]!.id ? (view.made?.room as ViewDraft['room']) : undefined,
       knobs: {
         model: assetModel(form, film),
         mp: form.mp ?? assetMegapixels(form, assetModel(form, film), film),

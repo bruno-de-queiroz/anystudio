@@ -54,6 +54,7 @@ export function Select({ options, value, onChange, placeholder, search, small, c
       </SelectTrigger>
       <SelectContent
         sideOffset={4}
+        onClick={(e) => e.preventDefault()} // or a label around the select opens it again
         className={cx(popupClass, 'tw:max-h-(--available-height) tw:min-w-(--anchor-width) tw:bg-field tw:p-4')}
       >
         {search && <SelectInput className={cx(fieldClass(true), 'tw:w-full tw:mb-4')} placeholder={search} aria-label={search} />}

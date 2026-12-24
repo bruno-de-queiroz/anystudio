@@ -17,7 +17,6 @@ interface Props {
 const KINDS = [
   { value: '', label: 'Shows the place' },
   { value: 'look', label: 'Only colours and materials' },
-  { value: 'plan', label: 'Floor plan' },
 ];
 
 export const References = memo(({ pics, onChange, onAdd, adding, placeholder, disabled, onKind }: Props) => {
@@ -40,18 +39,14 @@ export const References = memo(({ pics, onChange, onAdd, adding, placeholder, di
             disabled={disabled}
             onPick={() => k && onChange([p, ...pics.filter((x) => x !== p)])}
             corner={{ icon: 'x', label: `Take out picture ${k + 1}`, tip: 'Take out', onClick: () => onChange(pics.filter((x) => x !== p)) }}
-            note={
-              p.as === 'plan'
-                ? undefined
-                : {
-                    label: `How to use picture ${k + 1}`,
-                    value: p.use,
-                    onChange: (use) => onChange(pics.map((x) => (x === p ? { ...p, use } : x))),
-                    placeholder,
-                    disabled,
-                    props: { 'data-cu': k },
-                  }
-            }
+            note={{
+              label: `How to use picture ${k + 1}`,
+              value: p.use,
+              onChange: (use) => onChange(pics.map((x) => (x === p ? { ...p, use } : x))),
+              placeholder,
+              disabled,
+              props: { 'data-cu': k },
+            }}
           >
             {onKind && (
               <Select

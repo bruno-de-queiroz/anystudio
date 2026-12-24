@@ -13,9 +13,8 @@ import { useLoras, useModels } from '../useModels';
 import { Versions } from '../Versions';
 import { type Input, save } from './actions';
 import { AssetEditor, type AssetEditorProps } from './AssetEditor';
-import { find, keptRoom, layoutOf, planOf, startFields, startKnobs, startPics, startPose, type Pic, type Target } from './draft';
+import { find, layoutOf, startFields, startKnobs, startPics, startPose, type Pic, type Target } from './draft';
 import { EditorStage } from './EditorStage';
-import { PlanRoom } from './PlanRoom';
 import { RefPicker } from './RefPicker';
 import { References } from './References';
 import { STUDIO_RATIO } from './stage-size';
@@ -54,26 +53,22 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const [layout, setLayout] = useState(start.knobs.layout);
   const [pose, setPose] = useState(start.pose);
   const inStudio = useRef(false);
-  const [room] = useState(() => keptRoom(store.get().project, target));
   const form = useForm({ defaultValues: start.fields });
 
-  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics, camera: pose ?? (inStudio.current ? {} : undefined), room: room.get() });
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics, camera: pose ?? (inStudio.current ? {} : undefined) });
   const relayout = (next: Layout) => {
     if (next === layout) return;
     setLayout(next);
     if (next !== 'single' && pose?.who)
       setPose({ ...pose, cam: studioHome({ height: pose.who.h ?? 1.7, view: main ? undefined : form.state.values.label, faces: next === 'grid' }) });
   };
-  const plan = type === 'Background' ? planOf(pics) : undefined;
-  const setKind = (index: number, kind: NonNullable<Pic['as']>) => {
-    if (kind === 'plan') room.set(undefined);
+  const setKind = (index: number, kind: NonNullable<Pic['as']>) =>
     setPics(
       pics.map(({ as, ...p }, k) => {
-        const next = k === index ? kind : kind === 'plan' && as === 'plan' ? '' : as;
+        const next = k === index ? kind : as;
         return next ? { ...p, as: next } : p;
       }),
     );
-  };
   const add = (files: string[]) => {
     setPics((now) => [...now, ...files.filter((i) => !now.some((p) => p.i === i)).map((i) => ({ i, use: '' }))].slice(0, MAX_REFERENCES));
     if (pics.length + files.length > MAX_REFERENCES) onError(`Up to ${MAX_REFERENCES} pictures. Take one out first.`);
@@ -151,7 +146,6 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
                 empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
                 busy={busy && <Making says={says} />}
                 ratio={made === 'Background' ? undefined : STUDIO_RATIO}
-                beside={plan && <PlanRoom key={plan.i} src={files.src(plan.i)!} kept={room} format={format} busy={busy} />}
                 onCamera={(open) => (inStudio.current = open && made === 'Character')}
                 camera={
                   made === 'Character' || (made === 'Background' && state?.views[0]) ? (

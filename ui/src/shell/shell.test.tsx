@@ -138,8 +138,13 @@ describe('the shell', () => {
     await click('[data-a=films]');
     await type('[data-new-film]', 'Second film');
     await click('[data-a=createFilm]');
+    expect(text()).toContain('Choose a format for the film.');
+    expect(server.films['second-film']).toBeUndefined();
+    await click('[data-a=fmt]');
+    await click('[data-value="9:16"]');
+    await click('[data-a=createFilm]');
     await until(() => expect(name()).toBe('Second film'));
-    expect(server.films['second-film']).toMatchObject({ v: 2, frames: [] });
+    expect(server.films['second-film']).toMatchObject({ v: 2, film: { format: '9:16' }, frames: [] });
     expect($('[data-dialog=films]')).toBeNull();
 
     await click('[data-a=films]');

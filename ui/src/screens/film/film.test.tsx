@@ -129,15 +129,6 @@ describe('the whole film', () => {
     expect(document.querySelector('video')?.getAttribute('src')).toContain('film.mp4');
   });
 
-  it('a new format keeps drawings on the same place of the picture', () => {
-    const marks = [{ id: 'm', c: 'red', s: [[[0.25, 0.5]]] }];
-    act(() => film.editFrame(1, { dws: [{ id: 'd', img: 'a.png', marks }] }));
-    act(() => film.editFilm({ format: '4:3' }));
-    const drawn = store.get().project.frames[0]!.dws as { marks: { s: number[][][] }[] }[];
-    expect(drawn[0]!.marks[0]!.s[0]![0]![0]).toBeCloseTo(0.5 - (0.25 * 0.984375) / 0.75);
-    expect(drawn[0]!.marks[0]!.s[0]![0]![1]).toBeCloseTo(0.5);
-  });
-
   it('a reference is listed by its kind with its state', () => {
     const style = document.querySelector('[data-type="Style"]');
     expect(style?.textContent).toContain('Warm grain');

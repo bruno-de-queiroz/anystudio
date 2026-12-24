@@ -1,13 +1,11 @@
-import { hash } from '../lib/stage/hash';
 import { tallOf } from '../lib/prompts/shared';
 import { emptyView, homeCam, ME, plateKey, seenAs, studioScene, type Camera, type StageFigure } from '../lib/stage';
-import { asksMore, turnOf, type MakeInput, type MovedCamera, type PictureRequest, type FurnitureFacts, type StudioFacts } from '../lib/prompts/picture';
+import { asksMore, turnOf, type MakeInput, type MovedCamera, type PictureRequest, type StudioFacts } from '../lib/prompts/picture';
 import type { Shot } from '../lib/prompts/drawn';
-import { formatSize, stateById, type Id } from '../model';
+import { stateById, type Id } from '../model';
 import type { ViewDraft } from '../make';
 import { png, srcIn } from './context';
 import type { createFiller, FillContext } from './fill';
-import { blockView, furnitureOf, loadPlan, startRoom } from './plan';
 import { roomOf, sceneOf } from './scene';
 
 export interface AssetCamera {
@@ -54,28 +52,11 @@ export function createAssetShot(at: FillContext, filler: Filler, { asset, state,
     return { place: room.i, more: asksMore(form, false, stored), made: draft.pics[0]?.i !== room.i };
   }
 
-  async function onPlan(plan: string): Promise<FurnitureFacts[]> {
-    const loaded = await loadPlan(at.api.fileSrc(at.id, plan), draft.room?.m);
-    const room = draft.room ?? startRoom(loaded.plan);
-    draft.room = room;
-    const [width, height] = formatSize((at.project().film as { format?: string }).format);
-    const { canvas, seen } = blockView(loaded.plan, room, width, height);
-    const name = `rooms-${hash(JSON.stringify([plan, room, width, height]))}.png`;
-    files['@plan'] = async () => at.api.upload(at.id, 'camera', await png(canvas), name, true);
-    return furnitureOf(room, seen);
-  }
-
-  async function background(form: MakeInput, size: [number, number]): Promise<Shot> {
-    const away = camera ? await moved(form, size) : undefined;
-    if (away) return { moved: away };
-    const plan = form.pics.find((p) => p.as === 'plan');
-    return plan ? { furniture: await onPlan(plan.i) } : {};
-  }
-
   return {
     async shot(form: MakeInput, size: [number, number]): Promise<Shot> {
       if (form.t === 'Character' && (camera || (!form.view && !turnOf(form)))) return { studio: await posed(form, size) };
-      return form.t === 'Background' ? background(form, size) : {};
+      const away = form.t === 'Background' && camera ? await moved(form, size) : undefined;
+      return away ? { moved: away } : {};
     },
     fill: (request: PictureRequest) => filler.fill(at, undefined, request, noPlace, files),
   };

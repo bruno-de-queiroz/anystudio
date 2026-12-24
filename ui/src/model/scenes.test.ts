@@ -3,12 +3,11 @@ import { removeFrame } from './frames';
 import { removeScene } from './scenes';
 import type { Project } from './project';
 
-const plan = { i: 'maps/flat.png', x: 0, y: 0, w: 5, a: 0.5, r: 0 };
 const project = (): Project => ({
   v: 2,
   film: { links: [] },
   scenes: [
-    { id: 1, links: [], plan },
+    { id: 1, links: [] },
     { id: 2, links: [] },
     { id: 3, links: [] },
   ],
@@ -25,11 +24,6 @@ describe('removeScene', () => {
     const out = removeScene(project(), 2);
     expect(out.scenes.map((s) => s.id)).toEqual([1, 3]);
     expect(out.frames.map((f) => f.id)).toEqual([10]);
-  });
-
-  it('hands its floor plan to a scene of the same set that has none', () => {
-    const out = removeScene(project(), 1);
-    expect(out.scenes.find((s) => s.id === 2)?.plan).toEqual(plan);
   });
 
   it('keeps the last scene', () => {

@@ -68,11 +68,12 @@ def test_lists_makes_and_deletes_films(studio, pack):
     page, id = studio.open(film())
     page.click("[data-a=films]")
     page.fill("[data-new-film]", "A second film")
+    pick(page, "fmt", "9:16")
     page.click("[data-a=createFilm]")
     page.wait_for_function("() => document.querySelector('[data-a=films]').textContent === 'A second film'")
     new = page.evaluate("new URLSearchParams(location.search).get('film')")
     try:
-        assert stored(pack, new)["v"] == 2
+        assert stored(pack, new)["film"]["format"] == "9:16"
         page.click("[data-a=films]")
         page.click(f"[data-a=delFilm][data-id='{id}']")
         page.click("[data-dialog=confirm] [data-answer=yes]")

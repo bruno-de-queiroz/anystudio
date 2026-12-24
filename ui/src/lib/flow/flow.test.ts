@@ -277,7 +277,7 @@ describe('helpers moved out of the handlers and the drawing', () => {
       { id: 2, sc: 1, dur: 2 },
       { id: 3, sc: 2, dur: 1 },
     ],
-    scenes: [{ id: 1, d: { art: { set: 'hall' } }, plan: 'p' }, { id: 2 }],
+    scenes: [{ id: 1, d: { art: { set: 'hall' } } }, { id: 2 }],
     joins: {},
     rendered: () => undefined,
   };

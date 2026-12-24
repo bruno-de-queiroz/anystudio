@@ -1,7 +1,6 @@
 import type { GenerateModel, GenerateValues } from '../../../components';
 import { isSeed, newSeed, type AssetType, type Layout, type Project, type View } from '../../../model';
 import { cameraOf } from '../../../lib/prompts/asset-form';
-import type { FloorRoom } from '../../../lib/rooms';
 import type { ViewDraft } from '../../../make';
 import { sizeForm } from '../sizes';
 import type { Pose } from './Studio';
@@ -13,19 +12,6 @@ export interface Target {
 }
 
 export type Pic = ViewDraft['pics'][number];
-
-export const planOf = (pics: Pic[]): Pic | undefined => pics.find((p) => p.as === 'plan');
-
-export function keptRoom(p: Project, t: Target) {
-  let room = find(p, t).view?.made?.room as FloorRoom | undefined;
-  return {
-    get: () => room,
-    set: (next: FloorRoom | undefined) => {
-      room = next;
-    },
-  };
-}
-export type KeptRoom = ReturnType<typeof keptRoom>;
 
 export function find(p: Project, t: Target) {
   const asset = p.assets.find((a) => a.id === t.asset);

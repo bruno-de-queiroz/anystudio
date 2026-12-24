@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { createFilm, filmContents, filmsQuery, type FilmContents, type FilmInfo } from '../api';
-import { Button, Dialog, IconButton, TextField } from '../components';
+import { Button, Dialog, Field, IconButton, Select, TextField } from '../components';
+import { formatLabel, FORMATS } from '../model';
 import { emptyProject, useFilm, useJobs, useOverlayActions } from '../state';
 import { useShellActions } from './ShellProvider';
+
+const OPTIONS = Object.keys(FORMATS).map((value) => ({ value, label: formatLabel(value) }));
 
 const count = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
 
@@ -23,6 +26,7 @@ export function Films({ onClose }: { onClose: () => void }) {
   const overlay = useOverlayActions();
   const shell = useShellActions();
   const [name, setName] = useState('');
+  const [format, setFormat] = useState<string | null>(null);
   const [error, setError] = useState('');
   const said = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
@@ -37,8 +41,10 @@ export function Films({ onClose }: { onClose: () => void }) {
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (!format) return setError('Choose a format for the film.');
     try {
-      const { id } = await createFilm(name, emptyProject());
+      const p = emptyProject();
+      const { id } = await createFilm(name, { ...p, film: { ...p.film, format } });
       void queries.invalidateQueries({ queryKey: filmsQuery().queryKey });
       await openIt(id);
     } catch (x) {
@@ -85,6 +91,9 @@ export function Films({ onClose }: { onClose: () => void }) {
       </ul>
       <form onSubmit={create}>
         <TextField label="New film" value={name} onChange={setName} maxLength={80} placeholder="Working title" autoComplete="off" data-new-film="" />
+        <Field label="Format">
+          <Select aria-label="Format" options={OPTIONS} value={format} onChange={setFormat} placeholder="Choose a format" data-a="fmt" />
+        </Field>
         <p className="tw:text-bad" role="alert">
           {error}
         </p>

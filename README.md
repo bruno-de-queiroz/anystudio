@@ -25,7 +25,6 @@ AnyStudio makes its clips with MiniMax H3. Support for other video models is pla
 
 - **Storyboard first.** Film, scenes, frames. Each frame has a picture, a script, an action, a length and its own references. Director, art, photography and sound notes pass down from the film to the scene to the frame.
 - **A camera you can move in the picture you already have.** AnyStudio reads a frame's picture into a plain 3D scene: the people and their poses, the room, windows, doors, furniture, lens and camera. Move the camera, and the new picture is painted over exactly that view.
-- **A floor plan with every camera of the scene.** Use your own top-view drawing and place it under the cameras.
 - **Transitions made by the video model.** Describe how one frame becomes the next, or use a hard cut. Between scenes: cut, dissolve, fade, wipe, or a move made by H3.
 - **Pacing and speed as curves.** Shape one scene, or the whole film in one row.
 - **Only what changed is rendered again.** Undo an edit and the earlier clip is found again.
@@ -34,8 +33,8 @@ AnyStudio makes its clips with MiniMax H3. Support for other video models is pla
 
 | | |
 |---|---|
-| ![A frame's camera with the blocked 3D scene and small floor plan](docs/camera.webp) | ![A scene's pacing curve above its floor plan](docs/scene.webp) |
-| **Camera.** The picture as a 3D scene, with the scene's map. | **Scene.** Pacing above, floor plan and cameras below. |
+| ![A frame's camera with the blocked 3D scene](docs/camera.webp) | ![A scene's pacing curve above its notes](docs/scene.webp) |
+| **Camera.** The picture as a 3D scene, with its people as figures. | **Scene.** Pacing above, assets and notes below. |
 | ![The pacing of the whole film in one row](docs/film.webp) | ![AnyStudio filling the App view of ComfyUI](docs/comfyui.webp) |
 | **Whole film.** Every scene's curve in one row. | **In ComfyUI.** It fills the App view. |
 
@@ -48,7 +47,6 @@ AnyStudio makes its clips with MiniMax H3. Support for other video models is pla
 | Storyboard of frames | Yes | Yes | Yes | Yes (1) | As a grid of pictures |
 | Place the camera in 3D | Yes | Yes | Yes | – | Yes |
 | 3D scene read from your picture | **Yes: people, room, lens** | – (built from the script) | – | – | Yes |
-| Your own floor plan under the cameras | **Yes** | – | – | – | – |
 | Pacing | **Curves you draw, for a scene or the whole film** | – | – | Length of each shot | Length and speed ramp of each shot |
 | Longest video | Whole film, from clips of up to 15 s | Whole film | Shots, for your editing program | Long videos in one run | 12 s, up to 6 shots |
 | Writes or imports a script | No | Yes | Yes | With an optional AI (1) | – |
@@ -118,7 +116,6 @@ The graph shows one node, on purpose. AnyStudio builds a new workflow for every 
 - **A camera for backgrounds.** When you make or edit a background, or add a view of it, open **Camera** above its picture and move the camera as in a frame. **Generate** then paints the place from there. This works well up to about 40 degrees; further away the model invents what the picture never showed. For such a side, give it a photo taken from there.
 - **Another frame as a reference.** Press + at **Frames** and choose a frame that has a picture. The new picture takes its light, colours and materials from it, not its camera or poses. MiniMax H3 gets the frame cut into samples, because it copies a whole picture; the other models get the whole frame.
 - Descriptions: press the note on a reference in a frame and write how to use it there ("wears a blue raincoat"), or open the asset and write it once for all frames. The picture model and H3 both get it.
-- A background from a floor plan: add the plan to the pictures of a new background and set it to **Floor plan**. The app finds the walls, windows and doors in it and builds the rooms. Click where the camera stands and drag to where it looks, and drag over furniture to add it. The picture is painted over that view, so the place keeps its layout from every side. Photos give the look; set a photo taken in another direction to **Only colours and materials**, or it can pull its own view in. Plans with filled outer walls work best. In our trials Qwen Image kept to the plan best; the other two sometimes added a window or changed a door.
 - Open an asset to see its facts, and the frames it is used in (click one to open it). **Name**, **Height**, **Description** and **How to use it** stand on the left and count for all of it. On the right are its **states**: how it is at one time, such as a character at home and in the rain, or a kitchen by day and by night. A state has its own views, a note, the **Wardrobe** of a character or the light of a place, and a look and size of its own if you like. The plus adds one, empty or as a copy; the first is the default. When an asset has several states, choose in the list of frames, or in the frame itself, which one a frame uses. Only that state is sent to the models.
 - The fields of an asset are always open. **Save** keeps them. When the change makes the asset look different, the button says **Save and regenerate assets** and makes the views it counts for again (a picture you put in yourself stays). **Undo the last change** brings everything back. A new name goes everywhere the old one is used, and nothing has to be made again.
 - When an asset has a new version that the picture of a frame does not show yet, it has an orange outline and an info sign in that frame.
@@ -133,10 +130,8 @@ The graph shows one node, on purpose. AnyStudio builds a new workflow for every 
 - Pictures get those views in the way each model handles best: Qwen the one view that fits the camera, Klein every view as its own picture, P-Image a grid per character with place and props apart. When a picture is painted over the blocks, every model gets the one fitting view.
 - **Keep camera and blocks**, beside the picture model: on, a new picture is painted over the blocked view and the 3D scene stays as it is, so another model can be tried on the same shot. Off, the model frames the shot from the text and the scene is then read from the new picture.
 - The 3D scene is plain blocks: grey room, framed panes for windows, dark panels for doors, beige boxes for furniture, one quiet shade per person with a light front and a dark back. The picture model gets exactly that view, without any colours from the old picture. Scenes read before this have no windows, doors or furniture until you press Extract again.
-- Small map: a frame whose scene was read from its picture shows that scene from above. The scene's floor plan places such a camera by matching the bright window it saw to the window of the set; without a visible window it stays centred on the person.
 - Clip tab, Continue in a new frame: rebuilds the clip's last picture and shows it to you first. Accept it, try again (also with another model), or cancel. Accepted, it ends this frame and starts a new one. Change does the same later for a picture two frames already share. The two are joined by a transition, "Continues without a cut", unless together they are longer than 15 seconds.
 - From one scene to the next: hard cut, dissolve, fade through black or white, or wipe. These are made when the film is joined, so nothing is rendered again. "Made by H3" makes one clip of both sides instead (15 s at most).
-- Floor plan: use your own top view in the scene's drawer (click the floor plan to open it), then drag, resize and turn it until it fits the cameras. Scenes in the same place share it, and the frames' small camera maps show it. It is for you only and never sent to a model.
 - Delete a film with the bin beside it in the Films window (click the film's name). After you confirm, everything of that film is gone for good: its storyboard, all its assets, pictures and clips, and its finished films in `output/storyboard/<film>/`. Other films are not touched.
 - Delete a scene with the bin in its drawer. After you confirm, its frames, clips and previews are gone for good; assets and frame pictures stay. A film keeps at least one scene.
 - The Whole film drawer shows every scene's flow in one row. It can be edited there too.

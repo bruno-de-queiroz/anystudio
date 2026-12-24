@@ -119,7 +119,7 @@ export interface FrameInput {
 export interface MakePicture {
   i: string;
   use: string;
-  as?: 'look' | 'plan' | '';
+  as?: 'look' | '';
 }
 
 export interface MakeInput {

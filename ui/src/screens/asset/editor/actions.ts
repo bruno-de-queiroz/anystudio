@@ -7,8 +7,7 @@ import type { FilmActions } from '../../../state';
 import { poseOf } from '../../../lib/poses';
 import { cameraWords } from '../../../model';
 import { sizeOf } from '../sizes';
-import type { FloorRoom } from '../../../lib/rooms';
-import { find, multiOf, planOf, type Fields, type Pic, type Target } from './draft';
+import { find, multiOf, type Fields, type Pic, type Target } from './draft';
 import type { Pose } from './Studio';
 
 export interface Input {
@@ -20,7 +19,6 @@ export interface Input {
   fields: Fields;
   pics: Pic[];
   camera?: Partial<Pose>;
-  room?: FloorRoom;
 }
 
 const labelOf = (f: Fields, main: boolean, pose?: Partial<Pose>) =>
@@ -75,7 +73,6 @@ export function prepare(input: Input, knobs: GenerateValues): string | { target:
     pics,
     knobs,
     camera: input.camera,
-    room: planOf(pics) && input.room,
   };
   return { target, draft };
 }
@@ -90,7 +87,7 @@ export async function generate(make: Make, project: () => Project, target: Targe
 export function save(input: Input): string | { asset: string } {
   const { type, fields, pics, target, project, film } = input;
   const { state, view, main } = find(project(), target);
-  const single = pics.length === 1 && !planOf(pics) ? pics[0]!.i : undefined;
+  const single = pics.length === 1 ? pics[0]!.i : undefined;
   const n = labelOf(fields, main);
   const say = fields.say.trim() || undefined;
   const noun = MADE[type as MadeType].noun;

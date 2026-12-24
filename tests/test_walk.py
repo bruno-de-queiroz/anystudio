@@ -228,15 +228,12 @@ def test_film_scene_and_notes_in_three_columns(studio, pack, comfy):
 
     reaches_the_bottom()
     page.locator("[data-pk=scene]").first.click()
-    page.locator("[data-a=planBig]").wait_for()
+    page.wait_for_function("() => document.querySelector('[data-title]').textContent === 'Scene 1'")
     reaches_the_bottom()
     page.locator("[data-a=maxi]").click()
     page.wait_for_timeout(200)
     reaches_the_bottom()
     page.locator("[data-a=maxi]").click()
-    page.locator("[data-a=planBig]").click()
-    page.locator("[data-a=planShut]").click()
-    page.wait_for_function("() => !document.querySelector('[data-a=planShut]')")
     film.click()
     assert style.input_value() == "Warm and grainy"
     page.wait_for_timeout(1500)

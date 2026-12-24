@@ -6,7 +6,7 @@ import type { AssetShot, MakeInput, ModelInfo, PictureRequest, SceneFacts } from
 
 export type Wanted = { frame: number; knobs: GenerateValues } | { asset: Id; state: Id; draft: ViewDraft };
 
-export type Shot = Pick<AssetShot, 'studio' | 'moved' | 'furniture'>;
+export type Shot = Pick<AssetShot, 'studio' | 'moved'>;
 
 export interface Drawn {
   scene?: SceneFacts;
