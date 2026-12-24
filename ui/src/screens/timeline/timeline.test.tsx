@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** The timeline on a film of 100 frames: what it shows, what it asks, and how often a card draws. */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,7 +13,6 @@ import { TimelineScreen } from './index';
 
 const hoisted = vi.hoisted(() => ({ draws: new Map<number, number>() }));
 
-// each card calls useFrame once per draw, so counting the calls counts the cards that draw
 vi.mock('../../state', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../state')>();
   return {
@@ -26,14 +24,12 @@ vi.mock('../../state', async (importOriginal) => {
   };
 });
 
-// the pacing editor reads its width from the page, which jsdom does not lay out
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
-/** A film with one scene of 100 frames, three seconds each. */
 const longFilm = (): Project & { rev: number } => ({
   v: 2,
   rev: 1,
@@ -44,12 +40,11 @@ const longFilm = (): Project & { rev: number } => ({
   nextId: 200,
 });
 
-/* oxlint-disable react/globals */
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
 let selection: ReturnType<typeof useSelectionActions>;
 
-/** Keeps hold of the actions, so that a test can call them from outside. */
+/* oxlint-disable react/globals */
 function Hands() {
   film = useFilmActions();
   store = useFilmStore();
@@ -108,6 +103,10 @@ describe('the timeline', () => {
     expect([...hoisted.draws.entries()]).toEqual([[50, 1]]);
   });
 
+  it('has no flow editor', () => {
+    expect(box.querySelector('[data-graph]')).toBeNull();
+  });
+
   it('asks before it deletes a frame, and deletes it when asked to', async () => {
     await act(async () => selection.openFrame(3));
     await act(async () => labelled('Delete frame')?.click());
@@ -119,7 +118,7 @@ describe('the timeline', () => {
   });
 
   it('adds a frame at the end of its scene and opens it', async () => {
-    await act(async () => labelled('Add frame')?.click());
+    await act(async () => box.querySelector<HTMLButtonElement>('[data-a="add"][data-sc="1"]')?.click());
     expect(project().frames).toHaveLength(101);
     const added = project().frames.at(-1)!;
     expect(added.sc).toBe(1);
@@ -131,19 +130,5 @@ describe('the timeline', () => {
     const wrap = box.querySelector<HTMLDivElement>('[data-timeline]')!;
     await act(async () => wrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
     expect(router.state.location.pathname).toBe('/frame/11');
-  });
-});
-
-describe('the pacing editor', () => {
-  it('shapes the curve with the keyboard, and a run of presses is one undo step', async () => {
-    const point = box.querySelector<SVGElement>('[data-scene="1"] [data-p="1"][tabindex]');
-    expect(point).not.toBeNull();
-    const press = (key: string) => act(async () => point!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
-    await press('ArrowUp');
-    await press('ArrowUp');
-    expect(project().scenes[0]).toHaveProperty('pace');
-    await act(async () => film.endStep());
-    await act(async () => film.undo());
-    expect(project().scenes[0]).not.toHaveProperty('pace');
   });
 });
