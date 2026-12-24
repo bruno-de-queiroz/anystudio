@@ -306,7 +306,7 @@ def test_what_the_app_lists_for_each_model(pl, pack, have):
     ({"faces": "x"}, "not JSON"), ({"faces": "{}"}, "must be a list"), ({"faces": '[{"name": "Mara"}]'}, "what they are"),
     ({"faces": '[{"name": "Mara", "what": "woman", "face": 7}]'}, "from 1 to 6"), ({"faces": json.dumps([{"name": "a", "what": "b"}] * 7)}, "at most 6"),
     ({"faces": '[{"name": "Mara", "what": "woman", "face": 3}]'}, "connect a picture to face3"),
-    ({"lifelike": "very"}, "lifelike"), ({"layout": "round"}, "layout"), ({"view": ["v", 0]}, "needs place"), ({"images": [["a", 0]] * 11}, "at most 10"),
+    ({"lifelike": "very"}, "lifelike"), ({"layout": "round"}, "layout"), ({"view": ["v", 0]}, "needs place"), ({"images": [["a", 0]] * 17}, "at most 16"),
 ])
 def test_bad_input_says_what_is_wrong(pl, have, knobs, message):
     with pytest.raises(ValueError, match=message):
@@ -349,7 +349,7 @@ def test_the_node_expands_into_its_own_parts(pack, comfy, model):
 def test_the_node_has_the_inputs_of_the_design(pack, comfy):
     types_ = pack.AnyStudioPicture.INPUT_TYPES()
     optional = types_["optional"]
-    assert all(optional[n][1]["rawLink"] for n in [*(f"image{i}" for i in range(1, 11)), *(f"face{i}" for i in range(1, 7)), "poses", "place", "spots", "view"])
+    assert all(optional[n][1]["rawLink"] for n in [*(f"image{i}" for i in range(1, 17)), *(f"face{i}" for i in range(1, 7)), "poses", "place", "spots", "view"])
     assert types_["required"]["model"][0] == list(MODELS) and types_["hidden"] == {"unique_id": "UNIQUE_ID"}
     before = pack.AnyStudioPicture.IS_CHANGED()
     comfy.models = [*pack.graphs.MODELS.values(), "new.safetensors"]

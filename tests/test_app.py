@@ -2167,6 +2167,9 @@ def test_the_chosen_model_paints_and_the_same_job_is_not_run_again(studio, comfy
     assert len(comfy.jobs) == n and page.evaluate("[jobs.length, fi(1).vers.length]") == [0, 3]
     page.click("[data-a=genNew]")
     done(4)
+    assert page.evaluate("dollPms(fi(1))") == ["qwen", "pimage"]
+    page.evaluate("fi(1).stage.who['Lamp'] = {x: 1, z: 1, t: 0}; fi(1).chars = []; fi(1).skip = ['Mara']; null")
+    assert page.evaluate("dollPms(fi(1))") == ["qwen"], "with nobody to pose, P-Image would leave the picture to Qwen, so it is not offered"
 
 
 def test_one_pass_follows_the_skeletons_and_no_word_tells_a_pose(studio, comfy):

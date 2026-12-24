@@ -23,7 +23,7 @@ Nothing is cut out, laid in or stitched. Only step 4 puts something back: the fa
 | `model` | choice | Qwen Image 2.1, Flux 3 Klein, P-Image |
 | `prompt` | text | what to paint |
 | `width`, `height`, `seed` | number | |
-| `image1` ... `image10` | IMAGE, optional | references |
+| `image1` ... `image16` | IMAGE, optional | references |
 | `poses` | IMAGE, optional | skeletons, for the ControlNet |
 | `control` | number, 0 to 2 | strength of the ControlNet. Lower keeps closer to the references, higher to the poses |
 | `loras` | text (JSON) | `[{"name": file, "on": true, "strength": 1.0}]`, in the order in which they are applied |

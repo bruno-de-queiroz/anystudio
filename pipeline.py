@@ -8,7 +8,7 @@ from typing import Callable, NamedTuple
 from . import faces, graphs
 from .graphs import MODELS, node
 
-REFERENCES = 10  # image1 to image10, as in the design
+REFERENCES = 16  # image1 to image16: six people, props, samples and the map of a full frame
 FACES = 6
 LAYOUTS = ("single", "grid", "turntable")
 LIFELIKE = ("off", "people", "object", "place")

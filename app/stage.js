@@ -241,7 +241,9 @@ const controlled=()=>!!PM.find(m=>m.id=='qwen')?.posed;
    Without any, the chosen model gets the place and the drawn poses as references */
 const frameText=(f,L)=>posing(L)?posedText(f,L,FMT[film.format][1],FMT[film.format][2]):guidedText(f,L,!controlled());
 /* the models that can follow the figures of this frame. The others are not offered, so the name on the button row is the one that paints */
-const dollPms=f=>PM.find(m=>m.id=='qwen')?.posed&&stageBg(f)&&!noPlace[stageBg(f).i]&&standers(f).some(x=>x.t=='Character'||f.stage?.who?.[x.n])?PM.filter(m=>m.posed).map(m=>m.id):null;
+const dollPms=f=>PM.find(m=>m.id=='qwen')?.posed&&stageBg(f)&&!noPlace[stageBg(f).i]&&standers(f).some(x=>x.t=='Character'||f.stage?.who?.[x.n])?PM.filter(m=>m.posed&&(m.id!='pimage'||h3Poses(f))).map(m=>m.id):null,
+/* H3 needs somebody whose pose it can follow, and mixes up more than eight people */
+ h3Poses=f=>{const n=standers(f).filter(x=>x.t=='Character').length;return n>0&&n<9};
 /* the skeletons, and for the reference also the things, as big as they are in the picture */
 function guideMap(f,L,W,H,things){const v=newLayer(W,H),g=v.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);if(things)for(const q of[...L.big,...L.small].sort((a,b)=>b.z-a.z))g.drawImage(drawOne(q,f,W,H),0,0);netLines(g,skeletonOf(f,L.P,W,H),Math.max(2,Math.round(Math.min(W,H)/184)));return v}
 /* white where something new belongs: a little more than each body, for hair and clothes, without what the place has in front of it */

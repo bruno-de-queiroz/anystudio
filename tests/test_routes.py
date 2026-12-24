@@ -107,7 +107,7 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     assert comfy.inside(g)["picture.control"]["inputs"]["control_video"] == ["skeleton", 0]
 
     for bad, message in (({"poses": [{"to": [], "from": []}]}, "could not be read"), ({"loras": "{"}, "not JSON"), ({"layout": "round"}, "not known"),
-                         ({"lifelike": "very"}, "not known"), ({"images": [a] * 11}, "at most 10"), ({"place": "frames/none.png"}, "missing")):
+                         ({"lifelike": "very"}, "not known"), ({"images": [a] * 17}, "at most 16"), ({"place": "frames/none.png"}, "missing")):
         status, answer = call(f"/anystudio/picture/{id}", {**ask, **bad})
         assert status == 400 and message in answer["error"], bad
 
