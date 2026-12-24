@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Development only, not part of the build: the old stage and the new one side by side. See scripts/compare-stage.py -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stage: old and new</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; padding: 8px; background: #17181b; color: #f4f4f5; font: 13px sans-serif; }
+      .two { display: flex; gap: 16px; align-items: flex-start; }
+      canvas { display: block; width: 960px; }
+      canvas[data-six], .small { width: 480px; margin-top: 8px; }
+      canvas[hidden] { display: none; }
+      #react { width: 960px; }
+    </style>
+  </head>
+  <body>
+    <div class="two">
+      <div>
+        old
+        <div class="cv">
+          <canvas data-cam3="" width="960" height="540"></canvas>
+          <canvas data-six width="1344" height="768" hidden></canvas>
+        </div>
+      </div>
+      <div>
+        new
+        <canvas id="new" width="960" height="540"></canvas>
+        <canvas id="six" class="small" width="1344" height="768" hidden></canvas>
+      </div>
+    </div>
+    <div id="react"></div>
+    <script type="module" src="/scripts/stage-page.ts"></script>
+  </body>
+</html>

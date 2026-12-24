@@ -1,0 +1,140 @@
+/* The place in 3D: one WebGL canvas for all places, and one mesh for each */
+import { newCanvas, context2d } from './canvas';
+import { lensOf } from '../poses';
+import { clayLight, distances, triangles, vertices, type Shape } from './shape';
+import type { Camera, ScenePlace } from './types';
+
+const VERTEX =
+  'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying float y;void main(){vec3 d=p-e;float z=dot(d,f);q=z;y=p.y;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
+const FRAGMENT =
+  'precision mediump float;varying vec2 v;uniform sampler2D m;uniform float o;varying float q;varying float y;void main(){if(o>0.&&(q>o||y<.15))discard;gl_FragColor=texture2D(m,v);}';
+/* nearer than this is not drawn */
+const NEAR = 0.35;
+const MAX_TEXTURE = 2048;
+
+export interface Mesh {
+  vb: WebGLBuffer;
+  ib: WebGLBuffer;
+  tx: WebGLTexture;
+  n: number;
+}
+
+export interface MeshDraw {
+  /** Only what is nearer than this and no floor, on nothing: to cut it out of somebody behind it. */
+  before?: number;
+  /** Let what is behind the holes show. */
+  over?: boolean;
+}
+
+export class Renderer {
+  private readonly canvas = newCanvas(1, 1);
+  private readonly gl: WebGLRenderingContext;
+  private readonly program: WebGLProgram;
+
+  constructor() {
+    const g = this.canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
+    if (!g) throw new Error('This browser cannot draw the place in 3D.');
+    const p = g.createProgram()!;
+    for (const [type, source] of [
+      [g.VERTEX_SHADER, VERTEX],
+      [g.FRAGMENT_SHADER, FRAGMENT],
+    ] as const) {
+      const shader = g.createShader(type)!;
+      g.shaderSource(shader, source);
+      g.compileShader(shader);
+      g.attachShader(p, shader);
+    }
+    g.linkProgram(p);
+    g.useProgram(p);
+    this.gl = g;
+    this.program = p;
+  }
+
+  /** bare: the shapes only, lit like clay. */
+  mesh(place: ScenePlace, shape: Shape, picture: HTMLImageElement, bare: boolean): Mesh {
+    const g = this.gl;
+    const D = distances(shape.P, lensOf(place.cam, 16, 9).eye);
+    const { cells, index } = triangles(shape, D);
+    const V = vertices(shape, bare ? clayLight(shape, D, cells) : null);
+    const vb = g.createBuffer()!;
+    const ib = g.createBuffer()!;
+    const tx = g.createTexture()!;
+    g.bindBuffer(g.ARRAY_BUFFER, vb);
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array(V), g.STATIC_DRAW);
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, ib);
+    g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), g.STATIC_DRAW);
+    g.bindTexture(g.TEXTURE_2D, tx);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, texture(picture, bare));
+    for (const [n, v] of [
+      [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE],
+      [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE],
+      [g.TEXTURE_MIN_FILTER, g.LINEAR],
+    ] as const)
+      g.texParameteri(g.TEXTURE_2D, n, v);
+    return { vb, ib, tx, n: index.length };
+  }
+
+  draw(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
+    const { canvas: v, gl: g, program: p } = this;
+    const { before = 0, over = false } = how;
+    const L = lensOf(cam, W, H);
+    const un = (n: string) => g.getUniformLocation(p, n);
+    v.width = W;
+    v.height = H;
+    g.viewport(0, 0, W, H);
+    if (before || over) g.clearColor(0, 0, 0, 0);
+    else g.clearColor(0.47, 0.475, 0.49, 1);
+    g.uniform1f(un('o'), before);
+    g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    g.enable(g.DEPTH_TEST);
+    g.bindBuffer(g.ARRAY_BUFFER, m.vb);
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, m.ib);
+    g.bindTexture(g.TEXTURE_2D, m.tx);
+    for (const [n, size, offset] of [
+      ['p', 3, 0],
+      ['t', 2, 12],
+    ] as const) {
+      const at = g.getAttribLocation(p, n);
+      g.enableVertexAttribArray(at);
+      g.vertexAttribPointer(at, size, g.FLOAT, false, 20, offset);
+    }
+    g.uniform3fv(un('e'), L.eye);
+    g.uniform3fv(un('r'), L.right);
+    g.uniform3fv(un('u'), L.up);
+    g.uniform3fv(un('f'), L.forward);
+    g.uniform3f(un('s'), (2 * L.scale) / W, (2 * L.scale) / H, NEAR);
+    g.drawElements(g.TRIANGLES, m.n, g.UNSIGNED_SHORT, 0);
+    ctx.drawImage(v, 0, 0, W, H);
+  }
+
+  free(m: Mesh): void {
+    this.gl.deleteBuffer(m.vb);
+    this.gl.deleteBuffer(m.ib);
+    this.gl.deleteTexture(m.tx);
+  }
+
+  /** Gives the graphics memory back; a browser allows only a few of these. */
+  dispose(): void {
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
+
+/* the picture of the place, not larger than a graphics card takes; for clay a ramp of greys */
+function texture(picture: HTMLImageElement, bare: boolean): HTMLCanvasElement {
+  const s = newCanvas(128, 4);
+  if (bare) {
+    const x = context2d(s);
+    const ramp = x.createLinearGradient(0, 0, 128, 0);
+    ramp.addColorStop(0, '#2e2f33');
+    ramp.addColorStop(0.55, '#8f9095');
+    ramp.addColorStop(1, '#e4e4e6');
+    x.fillStyle = ramp;
+    x.fillRect(0, 0, 128, 4);
+  } else {
+    const k = Math.min(1, MAX_TEXTURE / Math.max(picture.naturalWidth, picture.naturalHeight));
+    s.width = picture.naturalWidth * k;
+    s.height = picture.naturalHeight * k;
+    context2d(s).drawImage(picture, 0, 0, s.width, s.height);
+  }
+  return s;
+}
