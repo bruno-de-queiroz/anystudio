@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBackend } from './fake';
+import { jobOf, saysJob } from './job';
+import { createJobs } from './jobs';
+
+function memory() {
+  const map = new Map<string, string>();
+  return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+}
+
+function setup(storage = memory()) {
+  const backend = fakeBackend();
+  const finish = vi.fn(async () => 'done');
+  const failed = vi.fn();
+  const jobs = createJobs({ backend, storage, finish, failed });
+  jobs.listen();
+  jobs.openFilm('one');
+  const first = () => jobs.store.get().jobs[0]!;
+  return { backend, finish, failed, jobs, storage, first };
+}
+
+const tick = (ms = 1000) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe('jobs', () => {
+  it('follows a job until it is done', async () => {
+    const { backend, jobs, storage, first } = setup();
+    const result = jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));
+    expect(saysJob(first())).toBe('Generating picture, waiting');
+    await tick(0);
+    expect(storage.map.get('storyboard.jobs.one')).toContain('"p1"');
+    backend.finish('p1');
+    await tick();
+    expect(await result).toBe('done');
+    expect(jobs.store.get().jobs).toEqual([]);
+    expect(storage.map.get('storyboard.jobs.one')).toBe('[]');
+  });
+
+  it('counts progress of the sampler parts without going back', async () => {
+    const { backend, jobs, first } = setup();
+    void jobs.actions.start({ kind: 'pic', f: 1, n: 2 }, () => ({}));
+    await tick(0);
+    const step = (value: number, node: string) => backend.emit({ type: 'progress', id: 'p1', value, max: 10, node });
+    step(5, 'sample_1');
+    step(9, 'load');
+    step(2, 'sample_0');
+    expect(jobs.progress.get(first().uid)).toBe(0.75);
+    step(10, 'sample_1');
+    expect(saysJob(first())).toBe('Finishing');
+  });
+
+  it('says why a job failed, and nothing when it was interrupted', async () => {
+    const { backend, jobs } = setup();
+    const bad = expect(jobs.actions.start({ kind: 'clip', f: 1 }, () => ({}))).rejects.toThrow(
+      'The clip could not be made. Out of memory',
+    );
+    const quiet = jobs.actions.start({ kind: 'pic', f: 2 }, () => ({}));
+    await tick(0);
+    backend.finish('p1', 'error', 'Out of memory\nat line 1');
+    backend.finish('p2', 'error');
+    await tick();
+    await bad;
+    expect(await quiet).toBeUndefined();
+  });
+
+  it('gives a job up after four looks without it', async () => {
+    const { backend, jobs } = setup();
+    const result = expect(jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}))).rejects.toThrow('no longer has');
+    await tick(0);
+    backend.queued = [];
+    await tick(3000);
+    expect(jobs.store.get().jobs).toHaveLength(1);
+    await tick();
+    await result;
+    expect(jobs.store.get().jobs).toEqual([]);
+  });
+
+  it('keeps following while the server does not answer', async () => {
+    const { backend, jobs, finish } = setup();
+    const history = backend.history;
+    void jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));
+    await tick(0);
+    backend.history = async () => Promise.reject(new Error('offline'));
+    await tick(10000);
+    backend.history = history;
+    backend.finish('p1');
+    await tick();
+    expect(finish).toHaveBeenCalledOnce();
+  });
+
+  it('stops jobs and cancels them, also one that is still being built', async () => {
+    const { backend, jobs, finish } = setup();
+    void jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));
+    await tick(0);
+    let build!: (g: object) => void;
+    void jobs.actions.start({ kind: 'pic', f: 2 }, () => new Promise((r) => (build = r)));
+    await jobs.actions.stopAll();
+    build({});
+    await tick(2000);
+    expect(backend.cancelled).toEqual(['p1', 'p2']);
+    expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('takes up the stored jobs of a film, but no sheets', async () => {
+    const storage = memory();
+    const one = setup(storage);
+    void one.jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));
+    void one.jobs.actions.start({ kind: 'sheet', f: 0 }, () => ({}));
+    await tick(0);
+    one.jobs.close();
+    const two = setup(storage);
+    expect(two.jobs.store.get().jobs.map((j) => j.kind)).toEqual(['pic']);
+    two.backend.finish('p1');
+    await tick();
+    expect(two.finish).toHaveBeenCalledOnce();
+    expect(one.finish).not.toHaveBeenCalled();
+  });
+
+  it('picks the job a frame shows, as jobOf did', () => {
+    const list = [
+      { uid: 'a', kind: 'clip' as const, f: 1 },
+      { uid: 'b', kind: 'pic' as const, f: 2 },
+    ];
+    expect(jobOf(list, 2)?.uid).toBe('b');
+    expect(jobOf(list, 2, 'film', 1)?.uid).toBe('a');
+    expect(jobOf(list, 2, 'pv', 1)).toBeUndefined();
+  });
+});
