@@ -1,5 +1,5 @@
 /** Inside FilmProvider and OverlayProvider: jobs belong to the open film and report their errors as toasts. */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
 import type { Backend, HistoryEntry } from './backend';
 import type { Equal } from './equal';
 import type { FilmActions } from './film';
@@ -33,6 +33,7 @@ function only(film: FilmActions, id: string | null, now: () => string | null): F
 interface Props {
   backend: Backend;
   storage?: Storage;
+  /** Taken once, when the page starts. */
   finish: Finish;
   children: ReactNode;
 }
@@ -41,14 +42,12 @@ export function JobsProvider({ backend, storage, finish, children }: Props) {
   const film = useFilmActions();
   const filmStore = useFilmStore();
   const { fail } = useOverlayActions();
-  const latest = useRef(finish);
-  latest.current = finish;
   const [jobs] = useState(() =>
     createJobs({
       backend,
       storage,
       failed: fail,
-      finish: (job, entry) => latest.current(job, entry, only(film, filmStore.get().id, () => filmStore.get().id)),
+      finish: (job, entry) => finish(job, entry, only(film, filmStore.get().id, () => filmStore.get().id)),
     }),
   );
   useEffect(() => {

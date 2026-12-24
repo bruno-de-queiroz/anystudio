@@ -70,11 +70,4 @@ The open film itself is one store with undo, not a query: the app owns it and sa
 
 Every rule, text, number and look has one place. Before writing something new, look for it in `model/`, `lib/` and `components/`. When a second place needs it, move it there and use it in both.
 
-The old scripts in `app/` are replaced screen by screen. After each step the app works and all tests pass:
-
-1. Tools, model with the move from the old file format, shared components.
-2. Library, asset page and asset editor, with states.
-3. Frame: references with their state, picture, generate row.
-4. Camera: view and floating panel, the same component for frames and assets.
-5. Film, scenes, timeline, clips.
-6. Engine and 3D stage as typed modules. The old scripts are gone.
+The new app has its own page, `app/next.html`, beside the old one. The old page stays as it is until the new one can do everything; then the new page becomes `index.html` and the old scripts are deleted. Until then the new page is tried on copies of films only, because it saves format 2, which the old page can't read. The first time a film is saved in format 2, the old file is kept as `project-v1.json`.
