@@ -8,7 +8,7 @@ from typing import Callable, NamedTuple
 from . import faces, graphs
 from .graphs import MODELS, node
 
-REFERENCES = 16  # as many as Qwen reads
+REFERENCES = 10  # image1 to image10, as in the design
 FACES = 6
 LAYOUTS = ("single", "grid", "turntable")
 LIFELIKE = ("off", "people", "object", "place")

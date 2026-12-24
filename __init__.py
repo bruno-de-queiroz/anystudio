@@ -423,7 +423,7 @@ class AnyStudioPicture:
                          "faces": text('[{"name": "Mara", "what": "woman", "face": 1}]: small faces are painted again from the pictures face1 to face6'),
                          **{f"face{i}": link("The face of somebody in faces") for i in range(1, pipeline.FACES + 1)},
                          "drawn": ("BOOLEAN", {"default": False, "tooltip": "The picture is drawn or painted, so lifelike keeps its art style"}),
-                         "drawn_pose": ("BOOLEAN", {"default": False, "tooltip": "The last reference is a drawn skeleton as big as the picture (Flux 3 Klein)"})},
+                         "drawn_pose": ("BOOLEAN", {"default": False, "tooltip": "A reference is a drawn skeleton as big as the picture (Flux 3 Klein)"})},
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
 
