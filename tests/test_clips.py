@@ -258,3 +258,30 @@ def test_the_node_expands_into_its_own_parts(pack):
     assert not broken({**g, **{k: {"class_type": "LoadImage", "inputs": {}} for k in outside}})
     other = pack.AnyStudioClip().make(unique_id="7", **{**knobs, "seed": 2, "prompt": "something else"})["expand"]
     assert list(other) == list(g), "the ids stay, so ComfyUI keeps the models"
+
+
+def test_the_progress_bar_goes_with_the_clock(pack, comfy):
+    """The times of a real preview: 126 seconds, 3 seconds long, with three faces. The bar may be ahead or behind, but not far."""
+    knobs = dict(model="h3", prompt="x", seconds=3.0, width=1376, height=736, seed=1, quality="draft", image1=["1", 0], face1=["2", 0],
+                 faces=json.dumps([{"name": n, "what": "woman", "face": 1} for n in ("Mara", "Ana", "Eva")]))
+    out = pack.AnyStudioClip().make(unique_id="7", **knobs)
+    (kind, told, client), = comfy.told
+    assert (kind, told["prompt_id"], client) == ("anystudio.steps", "job", "me")
+    steps = told["steps"]
+    assert set(steps) <= set(out["expand"])
+    clock = {"text": 15, "sample": 41, "frames": 47, "face_ask0": 50, "face_ask6": 58, "face_pose": 64, "face1_text": 68, "face1_sample": 81, "face1": 91,
+             "face2_sample": 104, "face2": 108, "face3_sample": 119, "face3": 126}
+    done, order = 0, iter(steps_in_order(steps))
+    for name, second in clock.items():
+        for step in order:
+            done += steps[step]
+            if step == f"7.{name}":
+                break
+        assert abs(done / sum(steps.values()) - second / 126) < .1, f"{name}: {done / sum(steps.values()):.0%} at {second / 126:.0%}"
+
+
+def steps_in_order(steps):
+    """As ComfyUI ran them: the clip, the questions, the pose, then face after face."""
+    parts = ["text", "sample", "frames", *(f"face_ask{i}" for i in range(7)), "face_pose", *(f"face{k}{p}" for k in (1, 2, 3) for p in ("_text", "_start", "_sample", "_frames", ""))]
+    assert sorted(f"7.{p}" for p in parts) == sorted(steps)
+    return [f"7.{p}" for p in parts]

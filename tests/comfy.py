@@ -35,7 +35,7 @@ class Comfy:
         self.reset()
 
     def reset(self):
-        self.jobs, self.history, self.waiting, self.stopped, self.fail, self.hold, self.models = [], {}, [], [], "", False, None
+        self.jobs, self.history, self.waiting, self.stopped, self.fail, self.hold, self.models, self.told = [], {}, [], [], "", False, None, []
 
     def get_history(self, prompt_id):
         return {prompt_id: self.history[prompt_id]} if prompt_id in self.history else {}
@@ -105,8 +105,10 @@ def stand_ins():
         vars(sys.modules[name]).update(parts)
 
     module("folder_paths", get_input_directory=lambda: INPUT, get_output_directory=lambda: OUTPUT, get_filename_list=names)
-    server = types.SimpleNamespace(instance=types.SimpleNamespace(routes=web.RouteTableDef(), prompt_queue=comfy))
+    server = types.SimpleNamespace(instance=types.SimpleNamespace(routes=web.RouteTableDef(), prompt_queue=comfy, send_sync=lambda *message: comfy.told.append(message)))
     module("server", PromptServer=server)
+    module("comfy_execution")
+    module("comfy_execution.progress", get_progress_state=lambda: types.SimpleNamespace(prompt_id="job", client_id="me"))
     module("nodes", NODE_CLASS_MAPPINGS=dict.fromkeys(["TextEncodeQwenImage21", "Flux3PDDLoader", "PH3ImageConditioning"]))
     module("comfy_api")
     module("comfy_api.latest", InputImpl=types.SimpleNamespace(VideoFromFile=lambda path: ("video", path)))

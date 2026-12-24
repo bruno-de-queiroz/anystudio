@@ -402,3 +402,10 @@ def test_naming_every_usual_lora_changes_nothing(pl, have, model, inputs):
     named = json.dumps([{"name": x["name"], "on": True, "strength": 1} for x in pl.loras(model, have)])
     one, other = (pl.build(model, "x", 640, 480, 1, loras=text, have=have, **inputs) for text in ("", named))
     assert one == other
+
+
+def test_every_way_to_paint_says_its_steps(pack, comfy):
+    for knobs in ({}, {"model": "klein"}, {"model": "pimage"}, EVERYTHING):
+        steps = (node(pack, **knobs), comfy.told[-1][1]["steps"])[1]
+        assert "7.sample" in steps and all(seconds > 0 for seconds in steps.values())
+    assert {"7.finish_sample", "7.face1_sample"} <= set(steps)

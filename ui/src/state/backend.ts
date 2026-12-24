@@ -6,8 +6,12 @@ export interface HistoryEntry {
 }
 
 export interface ProgressEvent {
-  type: 'execution_start' | 'progress';
+  type: 'execution_start' | 'progress' | 'progress_state' | 'anystudio.steps';
   id: string;
+  /** The seconds that each step takes, about. */
+  steps?: Record<string, number>;
+  /** Every step that was started. */
+  nodes?: Record<string, { value: number; max: number; state: string }>;
   value?: number;
   max?: number;
   node?: string;

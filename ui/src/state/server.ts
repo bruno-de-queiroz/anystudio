@@ -22,8 +22,8 @@ export function serverBackend(client: string = clientId()): Backend {
   const listeners = new Set<(e: ProgressEvent) => void>();
   let close: (() => void) | undefined;
   const heard = ({ type, data }: api.SocketMessage) => {
-    const { prompt_id: id, value, max, node } = data;
-    listeners.forEach((l) => l({ type, id, value, max, node: node ?? undefined }));
+    const { prompt_id: id, value, max, node, nodes, steps } = data;
+    listeners.forEach((l) => l({ type, id, value, max, node: node ?? undefined, nodes, steps }));
   };
 
   return {

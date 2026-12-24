@@ -65,6 +65,39 @@ def expand(g, result, prefix):
     return {prefix + k: {**n, "inputs": {i: at(v) for i, v in n["inputs"].items()}} for k, n in g.items()}, out
 
 
+# about how many seconds a step takes, for the progress bar. What is not here takes hardly any
+SECONDS = {"TextEncodeQwenImage21": 1, "CLIPTextEncode": 1, "TextGenerateV2": 1.7, "SAM3DBody_Predict": 1, "VAEDecode": .5, "VAEEncode": .5, "MiniMaxH3AddGuide": 1, "AnyStudioFaces": 3}
+# and for a million pixels of all its frames together, when it is a clip
+CLIP_SECONDS = {"MiniMaxH3ReferenceToVideo": .2, "MiniMaxH3ImageToVideo": .2, "SAM3DBody_Predict": .07, "VAEDecode": .07, "VAEEncode": .07}
+
+
+def costs(g):
+    """{id: seconds} of the parts that take time. A clip takes longer the bigger and longer it is, a picture is always about the same."""
+    def near(name, kinds):
+        """The inputs of the nearest part of one of these kinds that this part is made from."""
+        todo, seen = [name], set()
+        for at in todo:
+            if at in seen or at not in g:
+                continue
+            seen.add(at)
+            if g[at]["class_type"] in kinds:
+                return g[at]["inputs"]
+            todo += [v[0] for v in g[at]["inputs"].values() if isinstance(v, list)]
+        return {}
+
+    out = {}
+    for name, n in g.items():
+        kind, video = n["class_type"], near(name, ("MiniMaxH3ReferenceToVideo", "MiniMaxH3ImageToVideo"))
+        size = video["width"] * video["height"] * video["length"] / 1e6 if video else 0
+        if kind in ("KSampler", "SamplerCustomAdvanced"):
+            at = near(name, ("KSampler", "BasicScheduler", "ManualSigmas", "Flux3PDDLoader"))
+            count = int(at["steps"]) if "steps" in at else at["sigmas"].count(",")
+            out[name] = count * max(1, size ** 1.5 * .01)  # a big clip takes more than its share
+        elif kind in SECONDS or kind in CLIP_SECONDS:
+            out[name] = max(SECONDS.get(kind, 0), size * CLIP_SECONDS.get(kind, 0))
+    return out
+
+
 def read_loras(text):
     """[(file, on, strength)] from the JSON of the knob. The same for every node that has LoRAs."""
     like = 'It looks like [{"name": "file.safetensors", "on": true, "strength": 1.0}]'

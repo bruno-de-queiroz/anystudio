@@ -8,6 +8,7 @@ import re
 
 import folder_paths
 from aiohttp import web
+from comfy_execution.progress import get_progress_state
 from server import PromptServer
 
 from . import clips, faces, film, graphs, look, parts, paste, pipeline, sheet, skeleton, track
@@ -461,7 +462,14 @@ class AnyStudioPicture:
         pictures = {i: link(f"face{i}") for i in range(1, pipeline.FACES + 1)}
         rest = {k: v for k, v in knobs.items() if not re.fullmatch(r"(image|face)\d+", k)}
         graph, result = pipeline.expand(*pipeline.build(**rest, images=images, face_images=pictures, have=installed()), f"{unique_id}.")
+        announce(graph)
         return {"result": (result,), "expand": graph}
+
+
+def announce(graph):
+    """Tells the app which parts are coming and how long each takes, so that its progress bar covers them all."""
+    run = get_progress_state()
+    PromptServer.instance.send_sync("anystudio.steps", {"prompt_id": run.prompt_id, "steps": parts.costs(graph)}, run.client_id)
 
 
 class AnyStudioClip:
@@ -509,6 +517,7 @@ class AnyStudioClip:
                                 videos=knobs.get("videos", ""), clips=links("video", clips.VIDEOS), parts=knobs.get("parts", ""), laid=links("part", clips.PARTS),
                                 faces_text=knobs.get("faces", ""), face_images=links("face", parts.FACES), have=installed())
         graph, outputs = pipeline.expand(g, result, f"{unique_id}.")
+        announce(graph)
         return {"result": outputs, "expand": graph}
 
 

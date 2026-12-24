@@ -26,6 +26,8 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   let film: Id | null = null;
   let era = 0;
   let count = 0;
+  /** The steps can be told before the page knows the id of its job. */
+  let early: ProgressEvent | undefined;
 
   const list = () => store.get().jobs;
   const find = (uid: string) => list().find((j) => j.uid === uid);
@@ -78,20 +80,33 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     }
   }
 
+  /** How much of a job is done, from 0 to 1. Only AnyStudio's own nodes say their steps; of others the sampler counts. */
+  function shareOf(job: Job, { type, value = 0, max = 0, node = '', nodes }: ProgressEvent): number {
+    if (job.steps) {
+      if (!nodes) return 0;
+      const all = Object.entries(job.steps);
+      const done = ([id, seconds]: [string, number]) => {
+        const n = nodes[id];
+        return !n ? 0 : n.state === 'finished' ? seconds : (seconds * n.value) / Math.max(1, n.max);
+      };
+      return all.reduce((sum, x) => sum + done(x), 0) / all.reduce((sum, [, seconds]) => sum + seconds, 0);
+    }
+    return type === 'progress' && max > 1 && (job.kind === 'look' || /(^|\.)sample/.test(node)) ? value / max : 0;
+  }
+
   function progressed(e: ProgressEvent) {
+    if (e.type === 'anystudio.steps') early = e;
     const job = list().find((j) => j.id === e.id);
     if (!job) return;
-    if (!job.on) {
-      change(job.uid, { on: true });
+    if (!job.on || e.steps) {
+      change(job.uid, { on: true, ...(e.steps && { steps: e.steps }) });
       keep();
     }
-    const { value = 0, max = 0, node = '' } = e;
-    if (e.type !== 'progress' || max <= 1 || (job.kind !== 'look' && !/(^|\.)sample/.test(node))) return;
-    const n = job.kind === 'look' ? 1 : job.n || 1;
-    const part = n > 1 ? Number(/_(\d+)$/.exec(node)?.[1] ?? 0) : 0;
-    progress.set(job.uid, (part + value / max) / n);
+    const share = shareOf(job, e);
+    if (share <= progress.get(job.uid)) return;
+    progress.set(job.uid, share);
     if (!job.going) change(job.uid, { going: true });
-    if (progress.get(job.uid) >= 1 && !job.finishing) change(job.uid, { finishing: true });
+    if (share > 0.999 && !job.finishing) change(job.uid, { finishing: true });
     keep();
   }
 
@@ -114,7 +129,7 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
           await backend.cancel([prompt]);
           return undefined;
         }
-        change(uid, { id: prompt });
+        change(uid, { id: prompt, steps: early?.id === prompt ? early.steps : undefined });
         keep();
         return await follow(uid, prompt);
       } catch (e) {

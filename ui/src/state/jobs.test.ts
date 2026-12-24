@@ -38,18 +38,34 @@ describe('jobs', () => {
     expect(storage.map.get('storyboard.jobs.one')).toBe('[]');
   });
 
-  it('counts progress of the sampler parts without going back', async () => {
+  it('counts every step that the node says is coming, without going back', async () => {
     const { backend, jobs, first } = setup();
-    void jobs.actions.start({ kind: 'pic', f: 1, n: 2 }, () => ({}));
+    void jobs.actions.start({ kind: 'clip', f: 1 }, () => ({}));
     await tick(0);
-    const step = (value: number, node: string) => backend.emit({ type: 'progress', id: 'p1', value, max: 10, node });
-    step(5, '12.sample_1');
-    step(9, '12.load');
-    expect(saysJob(first())).toBe('Generating picture');
-    step(2, '12.sample_0');
-    expect(jobs.progress.get(first().uid)).toBe(0.75);
-    step(10, '12.sample_1');
+    const now = () => jobs.progress.get(first().uid);
+    const done = { value: 1, max: 1, state: 'finished' };
+    const state = (nodes: Record<string, { value: number; max: number; state: string }>) => backend.emit({ type: 'progress_state', id: 'p1', nodes });
+    backend.emit({ type: 'anystudio.steps', id: 'p1', steps: { '7.text': 10, '7.sample': 40, '7.face1_sample': 50 } });
+    state({ '7.text': done, '7.sample': { value: 2, max: 4, state: 'running' } });
+    expect([saysJob(first()), now()]).toEqual(['Rendering clip', 0.3]);
+    backend.emit({ type: 'progress', id: 'p1', value: 4, max: 4, node: '7.sample' });
+    state({ '7.sample': done });
+    expect(now()).toBe(0.4);
+    state({ '7.text': done, '7.sample': done, '7.face1_sample': done });
     expect(saysJob(first())).toBe('Finishing');
+  });
+
+  it('knows the steps that were told before the job had its id, and counts the sampler of other jobs', async () => {
+    const { backend, jobs, first } = setup();
+    backend.emit({ type: 'anystudio.steps', id: 'p1', steps: { a: 1 } });
+    void jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));
+    await tick(0);
+    expect(first().steps).toEqual({ a: 1 });
+    void jobs.actions.start({ kind: 'pic', f: 2 }, () => ({}));
+    await tick(0);
+    backend.emit({ type: 'progress', id: 'p2', value: 9, max: 10, node: '12.load' });
+    backend.emit({ type: 'progress', id: 'p2', value: 2, max: 10, node: '12.sample' });
+    expect(jobs.progress.get(jobs.store.get().jobs[1]!.uid)).toBe(0.2);
   });
 
   it('says why a job failed, and nothing when it was interrupted', async () => {

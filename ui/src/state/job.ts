@@ -10,7 +10,7 @@ export interface Job {
   on?: boolean;
   going?: boolean;
   finishing?: boolean;
-  n?: number;
+  steps?: Record<string, number>;
   says?: string;
   [key: string]: unknown;
 }

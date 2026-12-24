@@ -3,12 +3,14 @@ import { z } from 'zod';
 export const RECONNECT_DELAY = 2000;
 
 const message = z.looseObject({
-  type: z.enum(['execution_start', 'progress']),
+  type: z.enum(['execution_start', 'progress', 'progress_state', 'anystudio.steps']),
   data: z.looseObject({
     prompt_id: z.string(),
     value: z.number().optional(),
     max: z.number().optional(),
     node: z.string().nullish(),
+    nodes: z.record(z.string(), z.looseObject({ value: z.number(), max: z.number(), state: z.string() })).optional(),
+    steps: z.record(z.string(), z.number()).optional(),
   }),
 });
 export type SocketMessage = z.infer<typeof message>;
