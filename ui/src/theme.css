@@ -1,0 +1,70 @@
+/*
+ * The one place for the colours and sizes of the app. app/app.css points at these variables (they come out as
+ * --tw-color-bg and so on), so old and new screens always agree. The app has one theme, a dark one.
+ */
+@theme static {
+  --color-*: initial;
+  --color-bg: #171718;
+  --color-panel: #202121;
+  --color-field: #262729;
+  --color-line: #3c3d42;
+  --color-edge: #5a5b63;
+  --color-ink: #f3f3f3;
+  --color-dim: #a6a6a8;
+  --color-acc: #f2ff59;
+  --color-acc2: #f8ffa3;
+  --color-on: #1b1d05;
+  --color-tint: #34371d;
+  --color-old: #e9b45f;
+  --color-bad: #ff8a5c;
+  --color-ok: #7fbf8e;
+  --color-white: #fff;
+  --color-placeholder: #97979b;
+  /* an empty tick box, as the browser draws it */
+  --color-tick: #3b3b3b;
+  --color-tick-edge: #858585;
+  /* the ground of a picture, and what lies over a picture */
+  --color-picture: #111;
+  --color-over: #17181bd9;
+  --color-shade: #000a;
+  --color-shade-soft: #000b;
+  --color-shade-strong: #000c;
+  --color-hover: #ffffff12;
+  --color-track: #ffffff2e;
+
+  --font-*: initial;
+  --font-sans: Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Commit Mono', ui-monospace, Consolas, monospace;
+
+  /* sizes are counted in pixels: p-6 is 6px */
+  --spacing: 1px;
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+
+  --radius-*: initial;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-float: 0 8px 28px #000a;
+  --shadow-panel: 0 6px 20px #0006;
+
+  --animate-idle: idle 1.4s ease-in-out infinite alternate;
+
+  @keyframes idle {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(257%);
+    }
+  }
+}

@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
+// the list below is of pairs, not of siblings
+/* oxlint-disable react/jsx-key */
 import { readFileSync } from 'node:fs';
 import { act, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
-  Button, ConfirmDialog, ICONS, MegapixelSelect, ModelSelect, NumberField, ReferenceList, SeedField, Segmented,
-  StateSelect, Tabs, TextArea, Toast, UploadButton, VersionStrip, sizeAt,
+  AddTile, AssetGrid, AssetPicker, AssetTile, Badge, Button, CameraPanel, CheckField, Checkbox, ConfirmDialog, Dialog, Fact, Field,
+  FileInput, FloatingPanel, GeneratePanel, ICONS, Icon, IconButton, Input, LoraList, MegapixelSelect, ModelSelect, NumberField,
+  NumberSlider, PictureStage, Popover, ProgressBar, ReferenceItem, ReferenceList, SectionHeader, SeedField, Segmented, Select,
+  Slider, StateSelect, StrengthField, Switch, Tabs, TextArea, TextAreaField, TextField, Thumb, Toaster, Tooltip, UploadButton,
+  VersionStrip, createToaster, type GenerateValues,
 } from '.';
 
 let root: Root | undefined;
@@ -14,9 +19,6 @@ let box: HTMLElement;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  // jsdom has no modal dialogs
-  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
-  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
 });
 
 function mount(node: ReactNode) {
@@ -31,7 +33,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const $ = <T extends HTMLElement = HTMLElement>(q: string) => box.querySelector<T>(q)!;
+const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const click = (q: string) => act(() => $(q).click());
 const key = (el: Element, k: string) => act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
 function type(q: string, value: string) {
@@ -41,6 +43,11 @@ function type(q: string, value: string) {
   act(() => { el.dispatchEvent(new Event('input', { bubbles: true })); });
 }
 
+const none = () => {};
+const two = [{ id: 'qwen', name: 'Q' }, { id: 'pimage', name: 'P' }];
+const states = [{ id: 's1', n: 'At home' }, { id: 's2', n: 'Rain' }];
+const values: GenerateValues = { model: 'qwen', mp: 1, seed: 7, layout: 'single', lifelike: true, faces: true, control: 1, loras: {} };
+
 test('icons are the same paths as in app.js', () => {
   const app = readFileSync('../app/app.js', 'utf8');
   const at = app.indexOf('const IC={');
@@ -48,15 +55,68 @@ test('icons are the same paths as in app.js', () => {
   expect(ICONS).toEqual(old);
 });
 
-test('a button keeps the class names and data hooks of the app', () => {
-  expect(html(<Button variant="go" icon="spark" data-a="gen">Generate picture</Button>)).toMatch(
-    /^<button type="button" class="go it" data-a="gen"><svg class="i"/,
-  );
+// the tests of the app find elements by data-*, so no component may swallow them
+const h = { 'data-hook': 'x' };
+const PARTS: [string, ReactNode][] = [
+  ['Icon', <Icon name="x" {...h} />],
+  ['Button', <Button {...h}>b</Button>],
+  ['IconButton', <IconButton icon="x" label="l" {...h} />],
+  ['Tooltip', <Tooltip text="t" {...h}><button type="button">b</button></Tooltip>],
+  ['Input', <Input {...h} />],
+  ['TextArea', <TextArea {...h} />],
+  ['FileInput', <FileInput onFiles={none} {...h} />],
+  ['Select', <Select options={[]} value={null} onChange={none} {...h} />],
+  ['Checkbox', <Checkbox checked onChange={none} {...h} />],
+  ['Switch', <Switch checked onChange={none} aria-label="s" {...h} />],
+  ['Slider', <Slider label="s" value={1} onChange={none} min={0} max={2} step={1} {...h} />],
+  ['Badge', <Badge {...h} />],
+  ['ProgressBar', <ProgressBar says="s" progress={0.5} {...h} />],
+  ['Thumb', <Thumb {...h} />],
+  ['Dialog', <Dialog open onClose={none} {...h}>d</Dialog>],
+  ['Popover', <Popover label="p" open trigger={<Button>t</Button>} {...h}>p</Popover>],
+  ['Tabs', <Tabs label="t" tabs={[{ id: 'a', label: 'A' }]} value="a" onChange={none} {...h} />],
+  ['Toaster', <Toaster queue={createToaster()} {...h} />],
+  ['Field', <Field label="l" {...h}><Input /></Field>],
+  ['Fact', <Fact label="l" {...h} />],
+  ['SectionHeader', <SectionHeader title="t" {...h} />],
+  ['TextField', <TextField label="l" value="" onChange={none} {...h} />],
+  ['TextAreaField', <TextAreaField label="l" value="" onChange={none} {...h} />],
+  ['NumberField', <NumberField label="l" unit="cm" value={1} onChange={none} {...h} />],
+  ['CheckField', <CheckField label="l" checked onChange={none} {...h} />],
+  ['ConfirmDialog', <ConfirmDialog open title="t" action="a" onConfirm={none} onCancel={none} {...h} />],
+  ['SeedField', <SeedField value={1} tip="" onChange={none} onRoll={none} {...h} />],
+  ['ModelSelect', <ModelSelect models={two} value="qwen" onChange={none} {...h} />],
+  ['MegapixelSelect', <MegapixelSelect model="qwen" size={[64, 64]} value={1} onChange={none} {...h} />],
+  ['StateSelect', <StateSelect name="n" states={states} value="s1" onChange={none} {...h} />],
+  ['Segmented', <Segmented label="l" segments={[]} onChange={none} {...h} />],
+  ['UploadButton', <UploadButton label="u" onFiles={none} {...h} />],
+  ['AssetTile', <AssetTile asset={{ id: 'a', name: 'n' }} {...h} />],
+  ['AddTile', <AddTile label="l" onClick={none} {...h} />],
+  ['VersionStrip', <VersionStrip images={['a', 'b']} current={0} onUse={none} onDelete={none} {...h} />],
+  ['ReferenceItem', <ReferenceItem item={{ id: 'a', name: 'n' }} onOpen={none} onRemove={none} {...h} />],
+  ['NumberSlider', <NumberSlider label="l" value={1} onChange={none} min={0} max={2} step={1} {...h} />],
+  ['StrengthField', <StrengthField value={1} onChange={none} {...h} />],
+  ['LoraList', <LoraList loras={[]} choices={[]} onChange={none} onAdd={none} onRemove={none} {...h} />],
+  ['FloatingPanel', <FloatingPanel label="l" {...h}>p</FloatingPanel>],
+  ['AssetGrid', <AssetGrid {...h} />],
+  ['AssetPicker', <AssetPicker assets={[]} onPick={none} {...h} />],
+  ['ReferenceList', <ReferenceList title="t" items={[]} adding={false} onToggleAdd={none} onOpen={none} onRemove={none} {...h} />],
+  ['PictureStage', <PictureStage {...h} />],
+  ['CameraPanel', <CameraPanel lens={35} onLens={none} looking={false} onBack={none} onPut={none} onReset={none} {...h} />],
+  ['GeneratePanel', <GeneratePanel type="Frame" models={two} size={[64, 64]} values={values} onGenerate={none} label="g" {...h} />],
+];
+
+test.each(PARTS)('%s passes data-* on', (_name, node) => {
+  mount(node);
+  expect($('[data-hook=x]')).not.toBeNull();
+});
+
+test('a button is a button that keeps its data hooks', () => {
+  expect(html(<Button variant="go" icon="spark" data-a="gen">Generate picture</Button>)).toMatch(/^<button[^>]+data-a="gen"[^>]*><svg/);
 });
 
 test('a counter turns red at the limit', () => {
-  const full = html(<TextArea label="Script" value="abc" maxLength={3} counter onChange={() => {}} />);
-  expect(full).toContain('class="bad">3/3');
+  expect(html(<TextAreaField label="Script" value="abc" maxLength={3} counter onChange={none} />)).toMatch(/tw:text-bad">3\/3/);
 });
 
 test('number fields give a number, or nothing when emptied', () => {
@@ -67,7 +127,7 @@ test('number fields give a number, or nothing when emptied', () => {
   expect(seen.mock.calls).toEqual([[180], ['']]);
 });
 
-test('arrow keys move through tabs and go no further', () => {
+test('arrow keys move through tabs and go no further', async () => {
   const outside = vi.fn();
   document.addEventListener('keydown', outside);
   function Demo() {
@@ -75,6 +135,7 @@ test('arrow keys move through tabs and go no further', () => {
     return <Tabs label="Role" tabs={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} value={value} onChange={set} />;
   }
   mount(<Demo />);
+  $('[role=tab]').focus();
   key($('[role=tab]'), 'ArrowRight');
   expect($('[aria-selected=true]').textContent).toBe('B');
   key($('[aria-selected=true]'), 'ArrowRight');
@@ -88,38 +149,44 @@ test('segments say which one is chosen', () => {
   mount(<Segmented label="Lens" look="lens" value="35" segments={[{ id: '24', label: '24 mm' }, { id: '35', label: '35 mm' }]} onChange={seen} />);
   expect($('[aria-pressed=true]').textContent).toBe('35 mm');
   click('button');
-  expect(seen).toHaveBeenCalledWith('24');
+  expect(seen).toHaveBeenLastCalledWith('24');
+  // pressing the chosen one does not take the choice away
+  click('[aria-pressed=true]');
+  expect(seen).toHaveBeenLastCalledWith('35');
+  expect($('[aria-pressed=true]').textContent).toBe('35 mm');
 });
 
 test('a confirm dialog asks, and answers with one of its two buttons', () => {
   const yes = vi.fn();
   const no = vi.fn();
   mount(<ConfirmDialog open title="Delete Lamp?" action="Delete Lamp" onConfirm={yes} onCancel={no} />);
-  expect($<HTMLDialogElement>('dialog').open).toBe(true);
-  click('.row.end button:last-child');
-  click('.row.end button:first-child');
+  expect($('[role=alertdialog]').textContent).toContain('Delete Lamp?');
+  click('[data-answer=yes]');
+  expect([yes.mock.calls.length, no.mock.calls.length]).toEqual([1, 0]);
+  click('[data-answer=no]');
   expect([yes.mock.calls.length, no.mock.calls.length]).toEqual([1, 1]);
 });
 
 test('a state select names the asset and gives the state', () => {
   const seen = vi.fn();
-  mount(<StateSelect name="Mara" showName value="s1" states={[{ id: 's1', n: 'At home' }, { id: 's2', n: 'Rain' }]} onChange={seen} />);
-  const select = $<HTMLSelectElement>('select');
-  expect(select.getAttribute('aria-label')).toBe('State of Mara');
-  act(() => { select.value = 's2'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+  mount(<StateSelect name="Mara" showName value="s1" states={states} onChange={seen} />);
+  expect($('[aria-label="State of Mara"]').textContent).toBe('At home');
+  click('[aria-label="State of Mara"]');
+  click('[data-value=s2]');
   expect(seen).toHaveBeenCalledWith('s2');
 });
 
 test('a reference has its state, its note and its way out', () => {
-  const out = vi.fn();
-  const view = (fixed: boolean) =>
-    html(
-      <ReferenceList title="Characters" adding={false} onToggleAdd={() => {}} onOpen={() => {}} onRemove={out} onState={() => {}} onHow={() => {}}
-        items={[{ id: 'a1', name: 'Mara', states: [{ id: 's1', n: 'One' }, { id: 's2', n: 'Two' }], stateId: 's2', fixed }]} />,
-    );
-  expect(view(false)).toContain('aria-label="Take Mara out of this frame"');
-  expect(view(false)).toContain('<option value="s2" selected="">Two</option>');
-  expect(view(true)).not.toContain('Take Mara out');
+  const view = (fixed: boolean) => (
+    <ReferenceList key={String(fixed)} title="Characters" adding={false} onToggleAdd={none} onOpen={none} onRemove={none} onState={none} onHow={none}
+      items={[{ id: 'a1', name: 'Mara', states, stateId: 's2', fixed }]} />
+  );
+  mount(view(false));
+  expect($('[aria-label="Take Mara out of this frame"]')).not.toBeNull();
+  expect($('[aria-label="State of Mara"]').textContent).toBe('Rain');
+  expect($('[data-how=a1]')).not.toBeNull();
+  act(() => root!.render(view(true)));
+  expect($('[aria-label="Take Mara out of this frame"]')).toBeNull();
 });
 
 test('a seed is taken when the field is left, and only a real one', () => {
@@ -131,7 +198,7 @@ test('a seed is taken when the field is left, and only a real one', () => {
   leave();
   type('input', '42');
   key($('input'), 'Enter');
-  click('.ib');
+  click('[aria-label="New seed"]');
   expect(seen.mock.calls).toEqual([[42]]);
   expect(roll).toHaveBeenCalled();
 });
@@ -146,17 +213,61 @@ test('the upload button gives the chosen files', () => {
   expect(seen).toHaveBeenCalledWith([file]);
 });
 
-describe('pickers', () => {
-  test('nothing to choose shows nothing', () => {
-    expect(html(<ModelSelect models={[{ id: 'qwen', name: 'Q' }]} value="qwen" onChange={() => {}} />)).toBe('');
-    expect(html(<VersionStrip images={['a']} current={0} onUse={() => {}} onDelete={() => {}} />)).toBe('');
-    expect(html(<Toast />)).toBe('<div id="note" role="status" hidden=""></div>');
+describe('LoRAs', () => {
+  const loras = [
+    { name: 'speed.safetensors', label: 'Speed', on: false, strength: 1, role: 'speed' as const },
+    { name: 'mine.safetensors', on: true, strength: 0.8, own: true, gone: true },
+  ];
+
+  test('each has a switch and a strength; only the own ones can be removed', () => {
+    const change = vi.fn();
+    const remove = vi.fn();
+    mount(<LoraList loras={loras} choices={[]} onChange={change} onAdd={none} onRemove={remove} />);
+    click('[aria-label="Use Speed"]');
+    expect(change).toHaveBeenLastCalledWith('speed.safetensors', { on: true });
+    type('[data-lora="mine.safetensors"] input[type=number]', '1.5');
+    expect(change).toHaveBeenLastCalledWith('mine.safetensors', { strength: 1.5 });
+    expect(document.querySelectorAll('[aria-label^="Remove "]')).toHaveLength(1);
+    click('[aria-label="Remove mine.safetensors"]');
+    expect(remove).toHaveBeenCalledWith('mine.safetensors');
+    expect($('[data-lora="mine.safetensors"]').textContent).toContain('File is gone');
+    expect($('[data-lora="speed.safetensors"]').textContent).toContain('The picture takes much longer');
+  });
+});
+
+describe('the generate panel', () => {
+  const panel = (more: object = {}) => (
+    <GeneratePanel type="Character" models={two} size={[1344, 768]} values={values} onGenerate={none} label="Generate picture" {...more} />
+  );
+
+  test('shows the knobs of its type', () => {
+    mount(panel());
+    for (const hook of ['data-layout', 'data-creal', 'data-faces', 'data-seed', 'data-advanced']) expect($(`[${hook}]`), hook).not.toBeNull();
+    act(() => root!.render(<GeneratePanel key="bg" type="Background" models={two} size={[64, 64]} values={values} onGenerate={none} label="g" />));
+    expect($('[data-layout]')).toBeNull();
+    expect($('[data-faces]')).toBeNull();
+    expect($('[data-creal]')).not.toBeNull();
   });
 
-  test('sizes are the same as in app.js', () => {
-    expect(sizeAt([1344, 768], 1)).toEqual([1344, 768]);
-    expect(sizeAt([1344, 768], 2)).toEqual([1856, 1056]);
-    // a model that can't paint that large gets its largest
-    expect(html(<MegapixelSelect model="qwen" size={[1344, 768]} value={4} onChange={() => {}} />)).toContain('value="2" selected');
+  test('gives its values to the button, and the advanced ones live behind one', () => {
+    const made = vi.fn();
+    mount(panel({ type: 'Frame', onGenerate: made, values: { ...values, loras: { qwen: [{ name: 'a', on: true, strength: 1 }] } } }));
+    expect($('[data-lora]')).toBeNull();
+    click('[data-advanced]');
+    expect($('[data-control]').title).toBe('It cannot follow the figures');
+    click('[aria-label="Use a"]');
+    click('[data-a=gen]');
+    return vi.waitFor(() => expect(made).toHaveBeenCalledWith({ ...values, loras: { qwen: [{ name: 'a', on: false, strength: 1 }] } }));
+  });
+});
+
+describe('pickers', () => {
+  test('nothing to choose shows nothing', () => {
+    expect(html(<ModelSelect models={[two[0]!]} value="qwen" onChange={none} />)).toBe('');
+    expect(html(<VersionStrip images={['a']} current={0} onUse={none} onDelete={none} />)).toBe('');
+  });
+
+  test('a model that cannot paint that large shows its largest size', () => {
+    expect(html(<MegapixelSelect model="qwen" size={[1344, 768]} value={4} onChange={none} />)).toContain('2 MP');
   });
 });

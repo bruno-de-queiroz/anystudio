@@ -1,0 +1,173 @@
+import { useForm } from '@tanstack/react-form';
+import { Button, IconButton, Popover, ProgressBar, Select, type DataProps } from '../atoms';
+import { CheckField, LoraList, MegapixelSelect, ModelSelect, SeedField, StrengthField, type LoraLine } from '../molecules';
+import { knobsFor, LAYOUTS, type KnobType, type Layout } from '../../model/knobs';
+import type { LoraSetting } from '../../model/schema';
+
+export interface GenerateModel {
+  id: string;
+  name: string;
+  /** It can follow the figures with a ControlNet. */
+  poses?: boolean;
+}
+
+export interface GenerateValues {
+  model: string;
+  mp: number;
+  seed: number;
+  layout: Layout;
+  lifelike: boolean;
+  faces: boolean;
+  /** ControlNet strength, 0 to 2. */
+  control: number;
+  /** Each model keeps its own list. */
+  loras: Record<string, LoraSetting[]>;
+}
+
+export interface GeneratePanelProps extends DataProps {
+  type: KnobType;
+  models: GenerateModel[];
+  /** The picture's size at one megapixel. */
+  size: [number, number];
+  /** What it starts with. Give the panel a new key for another frame or asset. */
+  values: GenerateValues;
+  onChange?: (values: GenerateValues) => void;
+  onGenerate: (values: GenerateValues) => void;
+  /** "Generate picture". */
+  label: string;
+  disabled?: boolean;
+  /** A short line under the row. */
+  hint?: string;
+  busy?: { says: string; progress: number };
+  /** Figures stand in the picture: only models that follow them can paint it. */
+  figures?: boolean;
+  /** What is known about the LoRA files, by name. */
+  loraInfo?: Record<string, Pick<LoraLine, 'label' | 'role' | 'own' | 'gone'>>;
+  loraChoices?: string[];
+  seedTip?: string;
+}
+
+const NO_FIGURES = 'It cannot follow the figures';
+const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
+
+/** The one place to make a picture or a clip: its settings, the button and the progress, in one row. */
+export function GeneratePanel(p: GeneratePanelProps) {
+  const { type, models, size, values, onChange, onGenerate, label, disabled, hint, busy, figures, loraInfo = {}, loraChoices = [], seedTip, ...rest } = p;
+  const form = useForm({
+    defaultValues: values,
+    onSubmit: ({ value }) => onGenerate(value),
+    listeners: { onChange: ({ formApi }) => onChange?.(formApi.state.values) },
+  });
+  const posed = models.filter((m) => m.poses).map((m) => m.id);
+
+  return (
+    <form
+      className="tw:sticky tw:-bottom-14 tw:z-2 tw:-mx-16 tw:mt-auto tw:-mb-14 tw:flex tw:flex-col tw:items-center tw:gap-6 tw:border-t tw:border-line tw:bg-bg tw:px-16 tw:pt-10 tw:pb-12 tw:text-center"
+      onSubmit={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void form.handleSubmit();
+      }}
+      {...rest}
+    >
+      <form.Subscribe selector={(s) => s.values}>
+        {(v) => {
+          const knobs = knobsFor(type, v.layout);
+          const model = models.find((m) => m.id === v.model);
+          const noPoses = model?.poses ? undefined : NO_FIGURES;
+          // only what needs the figures narrows the choice of models
+          const needs = knobs.figures && (figures || v.layout === 'turntable');
+          const loras = v.loras[v.model] ?? [];
+          const setLoras = (next: LoraSetting[]) => form.setFieldValue('loras', { ...v.loras, [v.model]: next });
+          return (
+            <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:justify-center tw:gap-x-10 tw:gap-y-8">
+              <ModelSelect
+                models={models}
+                value={v.model}
+                only={needs ? posed : undefined}
+                onChange={(id) => form.setFieldValue('model', id)}
+                className="tw:w-auto! tw:flex-[1_1_auto]"
+              />
+              <MegapixelSelect
+                model={v.model}
+                size={size}
+                value={v.mp}
+                onChange={(mp) => form.setFieldValue('mp', mp)}
+                className="tw:w-auto! tw:flex-[1_1_auto]"
+                data-mp=""
+              />
+              <SeedField
+                value={v.seed}
+                tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
+                onChange={(seed) => form.setFieldValue('seed', seed)}
+                onRoll={() => form.setFieldValue('seed', Math.floor(Math.random() * 1e6))}
+                data-seed=""
+              />
+              {knobs.layout && (
+                <Select
+                  aria-label="Layout"
+                  className="tw:w-auto! tw:flex-none"
+                  data-layout=""
+                  value={v.layout}
+                  onChange={(l) => form.setFieldValue('layout', l as Layout)}
+                  options={LAYOUTS.map((l) => {
+                    // a turntable of a character is painted over figures
+                    const off = l === 'turntable' && knobsFor(type, l).figures && !model?.poses;
+                    return { value: l, label: LAYOUT_NAMES[l], disabled: off, title: off ? NO_FIGURES : undefined };
+                  })}
+                />
+              )}
+              {knobs.lifelike && (
+                <CheckField
+                  look="button"
+                  label="Lifelike"
+                  title={type === 'Prop' ? 'Scratches, worn edges and dust' : 'Loose hairs, pores and small marks'}
+                  checked={v.lifelike}
+                  onChange={(on) => form.setFieldValue('lifelike', on)}
+                  data-creal=""
+                />
+              )}
+              {knobs.faces && (
+                <CheckField
+                  look="button"
+                  label="Enhance faces"
+                  title="Paints small faces again after the picture is made, about 4 seconds for each."
+                  checked={v.faces}
+                  onChange={(on) => form.setFieldValue('faces', on)}
+                  data-faces=""
+                />
+              )}
+              {knobs.loras && (
+                <Popover
+                  label="Advanced"
+                  side="top"
+                  align="end"
+                  className="tw:grid tw:w-[min(460px,92vw)] tw:gap-12"
+                  data-advanced-panel=""
+                  trigger={<IconButton icon="layers" label="Advanced" data-advanced="" />}
+                >
+                  {knobs.control && (
+                    <StrengthField value={v.control} onChange={(c) => form.setFieldValue('control', c)} reason={noPoses} data-control="" />
+                  )}
+                  <LoraList
+                    loras={loras.map((l) => ({ ...loraInfo[l.name], ...l }))}
+                    choices={loraChoices}
+                    makes={type === 'Clip' ? 'clip' : 'picture'}
+                    onChange={(name, change) => setLoras(loras.map((l) => (l.name === name ? { ...l, ...change } : l)))}
+                    onAdd={(name) => setLoras([...loras, { name, on: true, strength: 1 }])}
+                    onRemove={(name) => setLoras(loras.filter((l) => l.name !== name))}
+                  />
+                </Popover>
+              )}
+              <Button type="submit" variant="go" icon="spark" className="tw:flex-none tw:whitespace-nowrap" disabled={disabled || !!busy} data-a="gen">
+                {label}
+              </Button>
+            </div>
+          );
+        }}
+      </form.Subscribe>
+      {busy && <ProgressBar says={busy.says} progress={busy.progress} over={false} />}
+      {hint && <small className="tw:text-xs tw:text-dim">{hint}</small>}
+    </form>
+  );
+}

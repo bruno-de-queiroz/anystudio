@@ -1,0 +1,9 @@
+/*
+ * Tailwind without its reset, because the old screens are on the same page. Every class starts with tw:, so no
+ * utility can have the name of an old class. The utilities are in no cascade layer: in one they would lose to the
+ * element rules of app.css.
+ */
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' prefix(tw) source(none);
+@import './theme.css';
+@source './components';
