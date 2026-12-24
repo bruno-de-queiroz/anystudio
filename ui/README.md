@@ -1,6 +1,6 @@
 # The interface in TypeScript and React
 
-`docs/STRUCTURE.md` is the design. This folder builds `app/ui.js` (global `UI`) and `app/ui.css`, which `app/index.html` loads before the old scripts and after `app.css`. Both built files are in the repository, so users need no Node.
+`docs/STRUCTURE.md` is the design. This folder builds `app/ui.js` and `app/ui.css`, which `app/index.html` loads. `app/old.html` is the old app, kept as a reference. Both built files are in the repository, so users need no Node.
 
 ```
 cd ui
@@ -17,7 +17,9 @@ npm run gallery   # then open /gallery.html: every component, some beside the ol
 | `src/model/` | the data: the zod schema of format 2 and its types, the move from format 1 (`migrate`), links, states, `flat` (one state in the old shape), picture sizes, `knobsFor` |
 | `src/api/` | typed calls to our routes and to ComfyUI's, `ApiError`, query options |
 | `src/components/` | `atoms/`, `molecules/`, `organisms/`, see `docs/STRUCTURE.md` |
-| `src/routes.ts`, `src/AppProviders.tsx` | the hash routes and what every screen stands on. Nothing is mounted in the old page yet |
+| `src/routes.ts`, `src/shell/`, `src/main.tsx` | the hash routes, the page around the screens and its start |
+| `src/make/` | the one way in which a screen has something made |
+| `src/screens/` | one folder for each screen, see its README |
 
 ## Looks
 
