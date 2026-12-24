@@ -46,6 +46,8 @@ export interface GeneratePanelProps extends DataProps {
 
 const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', turntable: 'Turntable' };
 
+const CHOICE = 'tw:w-auto! tw:min-w-max tw:flex-[1_1_150px]';
+
 export function GeneratePanel(p: GeneratePanelProps) {
   const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, only, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
@@ -92,12 +94,12 @@ export function GeneratePanel(p: GeneratePanelProps) {
                 value={v.model}
                 only={offered(v.layout)}
                 onChange={(id) => set('model', id)}
-                className="tw:w-auto! tw:flex-[1_1_auto]"
+                className={CHOICE}
               />
               {quality ? (
                 <Select
                   aria-label="Quality"
-                  className="tw:w-auto! tw:flex-[1_1_auto]"
+                  className={CHOICE}
                   data-q=""
                   value={quality.value}
                   onChange={quality.onChange}
@@ -109,21 +111,14 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   size={size}
                   value={v.mp}
                   onChange={(mp) => set('mp', mp)}
-                  className="tw:w-auto! tw:flex-[1_1_auto]"
+                  className={CHOICE}
                   data-mp=""
                 />
               )}
-              <SeedField
-                value={v.seed}
-                tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
-                onChange={(seed) => set('seed', seed)}
-                onRoll={() => set('seed', newSeed())}
-                data-seed=""
-              />
               {knobs.layout && (
                 <Select
                   aria-label="Layout"
-                  className="tw:w-auto! tw:flex-none"
+                  className={CHOICE}
                   data-layout=""
                   value={v.layout}
                   onChange={(l) => set('layout', l as Layout)}
@@ -133,6 +128,13 @@ export function GeneratePanel(p: GeneratePanelProps) {
                   })}
                 />
               )}
+              <SeedField
+                value={v.seed}
+                tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
+                onChange={(seed) => set('seed', seed)}
+                onRoll={() => set('seed', newSeed())}
+                data-seed=""
+              />
               {knobs.lifelike && (
                 <CheckField
                   look="button"

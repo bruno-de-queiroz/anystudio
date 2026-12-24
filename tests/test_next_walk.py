@@ -156,6 +156,18 @@ def test_picture_and_camera_share_one_place_under_a_floating_toolbar(studio, pac
     assert page.locator("[data-as=how]").count() == 0
     page.locator("[data-a=editA]").first.click()
     both()
+    at = box("[data-turntable]")
+    page.mouse.move(at["x"] + 50, at["y"] + 40)
+    page.mouse.down()
+    page.mouse.move(at["x"] + 130, at["y"] - 60, steps=4)
+    page.mouse.up()
+    assert box("[data-turntable]") == {**at, "x": at["x"] + 80, "y": at["y"] - 100}
+    page.mouse.move(at["x"] + 130, at["y"] - 60)
+    page.mouse.down()
+    page.mouse.move(5, 940, steps=4)
+    page.mouse.up()
+    stage, small = box("[data-stage-size]"), box("[data-turntable]")
+    assert small["x"] == stage["x"] and abs(small["y"] + small["height"] - stage["y"] - stage["height"]) < 3, "it never leaves the view"
 
 
 def test_only_drawings_on_the_current_picture_reach_the_clip(studio, pack, comfy):

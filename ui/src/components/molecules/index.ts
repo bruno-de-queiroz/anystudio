@@ -26,3 +26,4 @@ export * from './VersionStrip';
 export * from './ZoomImage';
 export * from './NoteField';
 export * from './StageSize';
+export { useFloat } from './useFloat';

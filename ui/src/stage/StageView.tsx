@@ -1,4 +1,5 @@
 import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useFloat } from '../components';
 import { createStage, type Camera, type Layers, type Stage, type StageOptions, type StageScene, type TurnMode } from '../lib/stage';
 
 export type StageHandle = Pick<Stage, 'lookBack' | 'putCamera' | 'resetCamera' | 'lookAtSelected' | 'turnSelected'>;
@@ -17,7 +18,7 @@ export interface StageViewProps extends Omit<StageOptions, 'scene' | 'layers' | 
 export const StageView = memo(function StageView(props: StageViewProps) {
   const { scene, layers, selected, busy = false, turntable, label = 'Camera view', className, ref, ...events } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const small = useRef<HTMLCanvasElement>(null);
+  const { box: small, style: smallSpot, grip } = useFloat<HTMLCanvasElement>('Turntable');
   const stage = useRef<Stage>(null);
 
   useEffect(() => {
@@ -54,8 +55,8 @@ export const StageView = memo(function StageView(props: StageViewProps) {
   );
 
   return (
-    <div className={className} style={{ position: 'relative' }}>
-      <canvas ref={canvas} width={960} height={540} aria-label={label} style={{ width: '100%', touchAction: 'none', cursor: 'grab' }} />
+    <div className={className} style={{ position: 'relative' }} data-float-in="">
+      <canvas ref={canvas} width={960} height={540} aria-label={label} style={{ display: 'block', width: '100%', touchAction: 'none', cursor: 'grab' }} />
       {turntable ? (
         <canvas
           ref={small}
@@ -63,7 +64,10 @@ export const StageView = memo(function StageView(props: StageViewProps) {
           height={768}
           role="img"
           aria-label="The views of the turntable"
-          style={{ position: 'absolute', left: 10, bottom: 10, width: '26%', pointerEvents: 'none' }}
+          title="Drag to move"
+          {...grip}
+          data-turntable=""
+          style={{ position: 'absolute', left: 10, bottom: 10, width: '26%', touchAction: 'none', cursor: 'move', ...smallSpot }}
         />
       ) : null}
     </div>
