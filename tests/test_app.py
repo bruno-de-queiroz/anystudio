@@ -1276,8 +1276,9 @@ def test_a_character_view_has_a_pose_and_a_camera(studio, comfy):
     page.evaluate("newView('Mara')")
     page.click(".edt .chips [data-n=Sitting]")
     page.click("[data-a=eyeTab][data-t=cam]")
-    assert page.input_value("#posein") == "Sit on a seat" and page.is_checked("[data-cnet]") and not page.locator("canvas[data-six]").count()
-    assert not page.locator("#dlg [data-a=stagePick], #dlg [data-a=stageOut], #dlg [data-sth=h], #dlg [data-bare], #dlg [data-pm]").count(), "nobody else, no place, and the model is fixed"
+    assert page.input_value("#posein") == "Sit on a seat" and not page.locator("[data-cnet], canvas[data-six]").count()
+    assert not page.locator("#dlg [data-a=stagePick], #dlg [data-a=stageOut], #dlg [data-sth=h], #dlg [data-bare]").count(), "nobody else and no place"
+    assert page.locator("#dlg [data-pm]").is_visible(), "the model can always be chosen"
     page.click('#dlg [title="Turn right"]')
     page.click('#dlg [data-a=lens][data-l="50"]')
     page.click("[data-a=saveC]")
@@ -1285,11 +1286,12 @@ def test_a_character_view_has_a_pose_and_a_camera(studio, comfy):
     page.click("[data-a=sheetC]")
     page.wait_for_function("C.sheet && !C.busy")
     job = comfy.jobs[-1]
-    lines = json.loads(next(n for n in job.values() if n["class_type"] == "AnyStudioSkeleton")["inputs"]["people"])
-    text = job["text"]["inputs"]["prompt"]
-    assert len(lines) == 1 and "/camera/studio-" in job["whole"]["inputs"]["image"] and "Clothes: Grey coat." in text and "sit" in text and "goes on below the lower edge" in text and "are not used" in text and "leggings" not in text
+    text, pics = job["text"]["inputs"]["prompt"], [n["inputs"]["image"] for n in job.values() if n["class_type"] == "LoadImage"]
+    assert "/camera/pose-" in pics[0] and len(pics) == 2, "the skeleton goes in as the first picture"
+    assert "the person in <image2>, seen one time, turned a little to the" in text and "size of the skeleton in <image1>" in text and "Wardrobe: Grey coat." in text and "leggings" not in text
+    assert not any(w in text for w in ("The pose:", "stands", "knee", "elbow")), "a pose is never told in words"
     made = page.evaluate("C.made.eye")
-    assert made["who"]["t"] == 45 and made["cam"]["lens"] == 50 and made["net"]
+    assert made["who"]["t"] == 45 and made["cam"]["lens"] == 50
     page.click("[data-a=saveC]")
     page.wait_for_function("ast('Mara').vs?.length == 1")
 
@@ -1300,12 +1302,13 @@ def test_a_character_view_has_a_pose_and_a_camera(studio, comfy):
     page.click("#dlg [data-a=stageHome]")
     assert page.evaluate("[C.eye.stage.who['@me'].t, C.eye.cam.lens]") == [45, 35]
 
-    # without the ControlNet the chosen model is told in words
-    page.uncheck("[data-cnet]")
-    assert page.locator("#dlg [data-pm]").count()
+    # the other models get the person first and the skeleton last
+    page.evaluate("PM.push({id: 'klein', name: 'Klein'}); C.pm = 'klein'; charPage()")
+    count = len(comfy.jobs)
     page.click("[data-a=sheetC]")
-    page.wait_for_function("C.made.eye.net === false && !C.busy")
-    assert "The pose:" in comfy.made("picture")[-1]["text"]["inputs"]["prompt"]
+    page.wait_for_function("C.made.pm == 'klein' && !C.busy")
+    job = next(j for j in comfy.jobs[count:] if "refs" in j)
+    assert "size of the skeleton in <ref_image_1>" in str(job) and "/camera/pose-" in job["image2"]["inputs"]["image"]
 
 
 def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
@@ -1315,8 +1318,8 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     page.click("[data-a=eyeTab][data-t=cam]")
     page.fill("#posein", "Arms up")
     page.click("#dlg [data-pose] button")
-    six = page.evaluate("sixOf(C.eye, 1344, 768).map(v => v.s.to)")
-    assert len(six) == 6 and all(224 * i - 1 <= x <= 224 * (i + 1) + 1 and 0 < y < 768 for i, s in enumerate(six) for x, y in s), "every figure has its own place"
+    six = page.evaluate("dollsOf(C, 1344, 768).map(({b, k, dx, dy, box}) => [b.x * k + dx, b.y * k + dy, (b.x + b.w) * k + dx, (b.y + b.h) * k + dy, ...box])")
+    assert len(six) == 6 and all(x <= l and y <= t and r <= x + w and u <= y + h for l, t, r, u, x, y, w, h in six), "every figure has its own place"
     canvas = page.locator("canvas[data-cam3=place]")
     canvas.scroll_into_view_if_needed()
     small, big = page.locator("canvas[data-six]").bounding_box(), canvas.bounding_box()
@@ -1329,7 +1332,7 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     knobs = page.locator(".vb.eye>.knobs")
     panel = knobs.bounding_box()
     assert big["x"] + big["width"] <= panel["x"] and panel["x"] + panel["width"] < frame["x"] + frame["width"] and frame["y"] < panel["y"] < frame["y"] + 20, "the controls float over the empty side"
-    assert [knobs.locator(q).count() for q in (".lens", "[data-cnet]", "#posein", "[data-a=stageHome]")] == [1, 1, 1, 1]
+    assert [knobs.locator(q).count() for q in (".lens", "[data-cnet]", "#posein", "[data-a=stageHome]")] == [1, 0, 1, 1]
     b = canvas.bounding_box()
     pull(page, (b["x"] + 20, b["y"] + 60), (b["x"] + 80, b["y"] + 60))
     assert page.evaluate("[!!C.eye.look, C.eye.stage.sel]") == [True, "@me"]
@@ -1338,13 +1341,37 @@ def test_a_character_sheet_shows_one_pose_from_six_sides(studio, comfy):
     assert page.evaluate("document.querySelector('.edt').scrollTop") == 0, "the progress is seen"
     page.wait_for_function("C.made?.eye && !C.busy")
     job = comfy.jobs[-1]
-    assert len(json.loads(next(n for n in job.values() if n["class_type"] == "AnyStudioSkeleton")["inputs"]["people"])) == 6 and "six times in one row" in job["text"]["inputs"]["prompt"]
+    assert "Six full-body views" in job["text"]["inputs"]["prompt"] and "/camera/pose-" in str(job)
     page.evaluate("C.cm = 100; C.eye.on = 1")
-    assert "opaque leggings" in page.evaluate("sameTall(C.eye) && meText(C, C.pics)"), "a pose never uncovers a child"
-    # portraits have no pose, and a sheet without the camera is made as before
+    assert "opaque leggings" in page.evaluate("sameTall(C.eye) && dollAsk(C, C.pics, 2)"), "a pose never uncovers a child"
+
+
+def test_a_turntable_is_a_place_of_the_camera(studio, comfy):
+    page = posing_page(studio)
     page.evaluate("newView('Mara')")
-    page.click('.edt .chips [data-n="Face close-ups"]')
-    assert not page.locator("[data-a=eyeTab]").count()
+    turn, tab = page.locator("[data-cturn]"), page.locator("[data-a=eyeTab][data-t=cam]")
+    assert not turn.is_checked() and page.locator(".mkr label:has([data-creal]) + label:has([data-cturn])").count(), "beside Lifelike"
+    left, right = (page.locator(f".mkr label:has([{q}])").bounding_box() for q in ("data-creal", "data-cturn"))
+    assert left["y"] == right["y"] and abs(right["x"] - left["x"] - left["width"] - 10) < 1
+    tab.click()
+    page.evaluate("C.eye.stage.who['@me'].ps = 'run'")
+    seen = {}
+    for name, kind, many in (("Face close-ups", "face", 8), ("All angles", "body", 6)):
+        page.click(f'.edt .chips [data-n="{name}"]')
+        assert turn.is_checked() and tab.is_visible() and page.locator("canvas[data-six]").count() and page.locator("[data-pm]").is_visible()
+        assert page.evaluate("[C.tab, C.multi, turnOf(C), dollsOf(C, 1344, 768).length, C.eye.stage.who['@me'].ps]") == ["cam", kind, kind, many, "run"], "only the camera moves"
+        seen[kind] = page.evaluate("[C.eye.cam.lens, C.eye.cam.dist]")
+    assert seen["face"][0] > seen["body"][0] and seen["face"][1] < seen["body"][1]
+    # a closer camera makes portraits out of the six views
+    page.evaluate("Object.assign(C.eye.cam, {lens: 85, dist: 2.4, ty: 1.5})")
+    assert page.evaluate("turnOf(C)") == "face"
+    turn.uncheck()
+    assert not page.evaluate("C.multi || turnOf(C)") and not page.locator("canvas[data-six]").count()
+    turn.check()
+    assert page.evaluate("C.multi") == "face"
+    page.click("[data-a=sheetC]")
+    page.wait_for_function("C.made?.eye && !C.busy")
+    assert "Eight portraits of the very same person" in str(comfy.jobs)
 
 
 def test_making_a_view_is_one_column_and_the_asset_has_two(studio):

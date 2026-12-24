@@ -232,3 +232,8 @@ def test_small_faces_of_a_clip(graphs, seconds, count):
     assert sum(n["class_type"] == "TextGenerateV2" for n in g.values()) == count == g["face_when"]["inputs"]["count"]
     assert g["face1_text"]["inputs"]["length"] == g["text"]["inputs"]["length"] and "small boy" in g["face2_text"]["inputs"]["prompt"]
     assert g["video"]["inputs"]["audio"] == ["sound", 0], "the sound stays"
+
+
+def test_klein_gets_a_skeleton_as_big_as_the_picture(graphs):
+    size = lambda **more: graphs.picture("a", ["mara.png", "pose.png"], 1856, 1056, 5, "x/picture", "klein", **more)["refs"]["inputs"]["resolution.megapixels"]
+    assert (size(), size(pose=True)) == (1.0, 1.869), "it puts things where the reference has them"

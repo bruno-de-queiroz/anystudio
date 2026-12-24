@@ -196,7 +196,7 @@ async def picture(request):
     fine = graphs.MODELS["picture_fine"] in folder_paths.get_filename_list("loras")
     finish = str(b.get("finish") or "") if fine and any(m["id"] == "qwen" for m in graphs.picture_models(folder_paths.get_filename_list, known)) else ""
     graph = graphs.picture(str(b["prompt"]), await asyncio.to_thread(references, project, b["images"]), int(b["width"]), int(b["height"]), int(b["seed"]),
-                           f"storyboard/{project}/{stamp()}-picture", model, fine and bool(b.get("fine")), finish)
+                           f"storyboard/{project}/{stamp()}-picture", model, fine and bool(b.get("fine")), finish, bool(b.get("pose")))
     return web.json_response(await sharp(graph, b, project))
 
 

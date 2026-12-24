@@ -42,12 +42,15 @@ def h3_length(seconds):
     return n
 
 
-def picture(prompt, images, width, height, seed, prefix, model="qwen", fine=False, finish=""):
+def picture(prompt, images, width, height, seed, prefix, model="qwen", fine=False, finish="", pose=False):
     """The app writes <image1>, <image2>... in its prompts; each model gets them the way it was trained on.
-    fine: Qwen takes 8 steps instead of 5, for skin and hair. finish: what Qwen changes in the finished picture (<image1>).
+    pose: the last image is a skeleton in the size of the picture. fine: Qwen takes 8 steps instead of 5, for skin and hair. finish: what Qwen changes in the finished picture (<image1>).
     MiniMax H3 keeps shapes right but makes everything look new and smooth, and Qwen adds real surfaces without moving anything."""
     g = PICTURE[model][1](prompt, len(images), width, height, seed)
     last = g.pop("result")
+    if pose and model == "klein" and "refs" in g:
+        # Klein puts things where the reference has them, so the skeleton has to be as big as the picture
+        g["refs"]["inputs"]["resolution.megapixels"] = round(max(1, width * height / 1024 ** 2), 3)
     if fine and model == "qwen":
         _fine(g)
     if finish:
