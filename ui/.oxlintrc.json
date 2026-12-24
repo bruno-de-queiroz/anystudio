@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react"],
+  "categories": { "correctness": "error" },
+  "rules": { "no-unused-vars": ["error", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }] },
+  "overrides": [
+    {
+      "files": ["src/components/atoms/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/molecules", "**/molecules/**", "**/organisms", "**/organisms/**", "../index", ".."],
+                "message": "Atoms use only the packages and other atoms."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/components/molecules/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["**/organisms", "**/organisms/**", "../index", ".."], "message": "Molecules use atoms, not organisms." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/model/**", "src/api/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react/*", "react-dom", "react-dom/*", "**/components", "**/components/**", "@ui-sdk/*"],
+                "message": "model/ and api/ know nothing of React or the components."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
