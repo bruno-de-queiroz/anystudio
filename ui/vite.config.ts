@@ -13,6 +13,6 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: false,
     sourcemap: false,
     minify: true,
-    lib: { entry: 'src/index.ts', name: 'UI', formats: ['iife'], fileName: () => 'ui.js', cssFileName: 'ui' },
+    lib: { entry: 'src/main.tsx', name: 'UI', formats: ['iife'], fileName: () => 'ui.js', cssFileName: 'ui' },
   },
 }));

@@ -132,6 +132,16 @@ export function createFilm(backend: Backend) {
       if (id !== null) await load(id);
     },
     flush: saver.flush,
+    /** Stops saving, so that a film can be deleted. `release` takes it back when that fails. */
+    hold: saver.hold,
+    release: saver.release,
+    /** Forgets the open film: nothing is open. */
+    close() {
+      opening++;
+      history.clear();
+      saver.start(null, 0, emptyProject());
+      store.set({ id: null, project: emptyProject(), undo: undefined, redo: undefined });
+    },
   };
   return { store, actions };
 }

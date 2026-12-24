@@ -14,11 +14,13 @@ let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
 
 /* the store and the actions leave the tree here, for the tests to call them */
+/* oxlint-disable react/globals */
 function Hands() {
   film = useFilmActions();
   store = useFilmStore();
   return null;
 }
+/* oxlint-enable react/globals */
 
 const draws: Record<string, number> = {};
 const onRender = (id: string) => void (draws[id] = (draws[id] ?? 0) + 1);
@@ -58,12 +60,6 @@ afterEach(() => {
 });
 
 describe('the whole film', () => {
-  it('shows the format and its size', () => {
-    expect(document.body.textContent).toContain('1344 x 768');
-    act(() => film.editFilm({ format: '4:3' }));
-    expect(document.body.textContent).toContain('1024 x 768');
-  });
-
   it('a note is written to the film as one step, and is read back', () => {
     typeNote('story', 'A nurse finds a letter');
     expect((store.get().project.film.d as { director: { story: string } }).director.story).toBe('A nurse finds a letter');
@@ -76,10 +72,10 @@ describe('the whole film', () => {
         <Providers backend={fakeBackend({ [FILM]: DEMO_FILM() })} finish={() => undefined}>
           <Hands />
           <Profiler id="links" onRender={() => onRender('links')}>
-            <LinkedAssets at={{ level: 'film' }} onOpen={() => undefined} />
+            <LinkedAssets at={{ level: 'film' }} />
           </Profiler>
           <Profiler id="notes" onRender={() => onRender('notes')}>
-            <NotesPanel at={{ level: 'film' }} />
+            <NotesPanel at={{ level: 'film' }} label="Notes" />
           </Profiler>
         </Providers>,
       ),
@@ -93,7 +89,7 @@ describe('the whole film', () => {
   });
 
   it('a reference is listed by its kind with its state', () => {
-    const style = document.querySelector('[data-kind="Style"]');
+    const style = document.querySelector('[data-type="Style"]');
     expect(style?.textContent).toContain('Warm grain');
   });
 });

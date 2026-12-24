@@ -26,5 +26,6 @@ export async function deleteFiles(film: string, files: string[]): Promise<void> 
   await call(`${at('files', film)}/delete`, { body: { files } });
 }
 
-/** Where a picture of the film is shown: a blob or data address as it is, a file of the film by its path. */
-export const fileSrc = (film: string, path: string): string => (/^(blob|data):/.test(path) ? path : fileUrl(film, path));
+/** What an <img> can show: a picture that is still in the browser as it is, else the film's file. */
+export const fileSrc = (film: string, path: string | undefined) =>
+  !path ? '' : /^(blob|data):/.test(path) ? path : fileUrl(film, path);

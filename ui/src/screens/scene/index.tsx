@@ -7,7 +7,7 @@ import { noteOf } from '../../model';
 import { useFilm, useFilmActions, useSelectionActions } from '../../state';
 import { ScenePlan } from './ScenePlan';
 
-export function SceneScreen({ id }: { id: number }) {
+export function SceneScreen({ scene: id }: { scene: number }) {
   const film = useFilmActions();
   const select = useSelectionActions();
   const filmId = useFilm((s) => s.id ?? '');
@@ -23,8 +23,8 @@ export function SceneScreen({ id }: { id: number }) {
     <div className="tw:mx-auto tw:max-w-520 tw:p-16">
       <h2 className="tw:m-0 tw:text-lg tw:font-bold">Scene {index + 1}</h2>
       <p className="tw:mt-2 tw:mb-16 tw:text-dim">{head || 'Untitled scene'}</p>
-      <NotesPanel at={at} className="tw:mb-16" />
-      <LinkedAssets at={at} onOpen={(asset) => select.openAsset(asset)} className="tw:mb-16" />
+      <NotesPanel at={at} label="Notes" className="tw:mb-16" />
+      <LinkedAssets at={at} className="tw:mb-16" />
       <ScenePlan sceneId={id} />
       <Button variant="danger" icon="trash" disabled={scenes < 2} onClick={() => setAsking(true)}>
         Delete scene

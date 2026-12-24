@@ -50,8 +50,15 @@ class Studio:
     def open(self, data=None, files=(), **size):
         """Make a film and open it. Gives the page and the film's id."""
         id = self.new_film(data, files)
-        page = self.page(f"/anystudio/app/index.html?film={id}", **size)
+        page = self.page(f"/anystudio/app/old.html?film={id}", **size)
         page.wait_for_function("id => PID == id", arg=id)
+        return page, id
+
+    def open_next(self, data=None, files=(), hash="", **size):
+        """Make a film and open it in the new app. Gives the page and the film's id."""
+        id = self.new_film(data, files)
+        page = self.page(f"/anystudio/app/index.html?film={id}{hash}", **size)
+        page.wait_for_selector("[data-column=timeline]")
         return page, id
 
     def close(self):

@@ -76,12 +76,17 @@ class Store:
         """rev guards against two open windows overwriting each other."""
         if not isinstance(data, dict) or not isinstance(data.get("frames"), list):
             raise Refused("This is not a storyboard project")
-        now = self.load(project).get("rev", 0)
+        stored = self.load(project)
+        now = stored.get("rev", 0)
         if data.get("rev") != now:
             raise Refused("This film was changed in another window", 409)
         data["rev"] = now + 1
         file = os.path.join(self.home(project), "project.json")
         shutil.copyfile(file, file + ".bak")
+        # .bak is gone after the next save, and the old interface can't read format 2: keep the last file it could
+        before = os.path.join(self.home(project), "project-v1.json")
+        if data.get("v") == 2 and stored.get("v") != 2 and not os.path.exists(before):
+            shutil.copyfile(file, before)
         self._write(project, data)
         return data["rev"]
 

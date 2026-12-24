@@ -12,11 +12,13 @@ let root: Root;
 let film: FilmActions;
 let store: ReturnType<typeof useFilmStore>;
 
+/* oxlint-disable react/globals */
 function Hands() {
   film = useFilmActions();
   store = useFilmStore();
   return null;
 }
+/* oxlint-enable react/globals */
 
 const scene = (id: number) => store.get().project.scenes.find((s) => s.id === id)!;
 
@@ -31,7 +33,7 @@ beforeEach(async () => {
     root.render(
       <Providers backend={fakeBackend({ [FILM]: DEMO_FILM() })} finish={() => undefined}>
         <Hands />
-        <SceneScreen id={1} />
+        <SceneScreen scene={1} />
       </Providers>,
     ),
   );
@@ -47,7 +49,7 @@ const button = (name: string) => [...document.querySelectorAll('button')].find((
 
 describe('one scene', () => {
   it('a reference from the film is marked, and taking it out leaves a skip in this scene', () => {
-    expect(document.body.textContent).toContain('From the film');
+    expect(document.body.textContent).toContain('From film');
     act(() => button('Take Warm grain out of this frame').click());
     expect(scene(1).skip).toEqual(['style']);
   });
@@ -65,7 +67,7 @@ describe('one scene', () => {
     act(() => button('Move or resize').click());
     const handle = document.querySelector<SVGRectElement>('rect[data-pl="move"]')!;
     const press = (key: string) => act(() => handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
-    const x = scene(1).plan!.x as number;
+    const x = (scene(1).plan as { x: number }).x;
     press('ArrowRight');
     press('ArrowRight');
     expect((scene(1).plan as { x: number }).x).toBeCloseTo(x + 0.2);

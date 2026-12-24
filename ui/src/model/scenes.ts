@@ -1,6 +1,5 @@
 /** Scenes: the background a scene is set in, and taking a scene out with its frames. */
-import { assetById, type Project } from './project';
-import type { Holder } from './project';
+import { assetById, type Holder, type Project } from './project';
 import type { Id } from './types';
 
 /** The set of a scene: the first background it links to. */

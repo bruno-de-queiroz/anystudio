@@ -30,7 +30,7 @@ createRoot(document.getElementById('root')!).render(
           <FilmScreen />
         </div>
         <div style={{ overflowY: 'auto' }}>
-          <SceneScreen id={1} />
+          <SceneScreen scene={1} />
         </div>
       </div>
     </Opened>

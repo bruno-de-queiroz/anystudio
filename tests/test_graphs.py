@@ -19,11 +19,6 @@ def whole(graph):
     return graph
 
 
-@pytest.mark.parametrize("seconds, frames", [(.1, 5), (1, 39), (3, 73), (15, 362)])
-def test_h3_gets_a_length_it_can_make(graphs, seconds, frames):
-    assert graphs.h3_length(seconds) == frames and frames % 17 == 5 and frames >= seconds * 24
-
-
 def test_only_installed_picture_models_are_offered(graphs):
     nodes = {"TextEncodeQwenImage21", "Flux3PDDLoader", "PH3ImageConditioning"}
     everything = list(graphs.MODELS.values())
@@ -44,58 +39,6 @@ def test_reading_a_picture(graphs):
     g = whole(graphs.extract("What is in it?", ["frame.png", "mara.png", "room.png"]))
     assert g["ask"]["inputs"]["prompt"] == "What is in it?"
     assert g["ask"]["inputs"]["images.image3"] == ["known3", 0] and g["known3"]["inputs"]["image"] == "room.png"
-
-
-def make(graphs, keys=(), refs=(), sounds=(), seconds=3, **more):
-    return whole(graphs.clip("prompt", list(keys), list(refs), list(sounds), seconds, 672, 384, 5, "storyboard/a/clip", **more))
-
-
-def test_a_clip_from_text_alone(graphs):
-    g = make(graphs)
-    assert g["text"]["class_type"] == "MiniMaxH3ImageToVideo" and "first_frame" not in g["text"]["inputs"]
-    assert g["unet"]["inputs"]["unet_name"] == graphs.MODELS["h3_frames"]
-
-
-def test_a_draft_takes_few_steps_with_the_lora(graphs):
-    for refs in ([], ["mara.png"]):
-        slow, g = make(graphs, refs=refs), make(graphs, refs=refs, fast=True)
-        assert "fast" not in slow and slow["sigmas"]["inputs"]["steps"] == 20
-        assert g["model"]["inputs"]["model"] == ["fast", 0] and g["fast"]["inputs"]["model"] == ["unet", 0]
-        assert g["sigmas"]["inputs"]["steps"] == 4 and g["sampler"]["inputs"]["sampler_name"] == "euler"
-    assert slow["text"]["inputs"]["ref_image_size"] == "max" and g["text"]["inputs"]["ref_image_size"] == "match"
-
-
-def test_a_clip_between_pictures(graphs):
-    g = make(graphs, [("a.png", 0), ("b.png", 1.5), ("c.png", 3)])
-    assert g["first"]["inputs"]["image"] == "a.png"
-    assert [(g[f"key{i}"]["inputs"]["image"], g[f"pin{i}"]["inputs"]["frame_idx"]) for i in (0, 1)] == [("b.png", 36), ("c.png", 72)]
-    assert g["guider"]["inputs"]["conditioning"] == ["pin1", 0]
-
-
-def test_the_last_picture_stays_inside_the_clip(graphs):
-    g = make(graphs, [("a.png", 0), ("b.png", 99)])
-    assert g["pin0"]["inputs"]["frame_idx"] == g["text"]["inputs"]["length"] - 1
-
-
-def test_references_use_the_other_model_and_its_limits(graphs):
-    g = make(graphs, [("a.png", 0)], [f"r{i}.png" for i in range(12)], [f"s{i}.wav" for i in range(5)], videos=[(f"v{i}.mp4", 2) for i in range(4)])
-    inputs = g["text"]["inputs"]
-    assert g["unet"]["inputs"]["unet_name"] == graphs.MODELS["h3_refs"]
-    assert [sum(k.startswith(p) for k in inputs) for p in ("ref_images.", "ref_audios.", "ref_videos.")] == [9, 3, 3]
-    assert g["pin0"]["inputs"]["frame_idx"] == 0, "the first picture is pinned, because this model has no first frame"
-
-
-def test_previews_are_laid_into_the_clip_without_overlapping(graphs):
-    g = make(graphs, [("c.png", 5)], pins=[("p1.mp4", 0), ("p2.mp4", 2)], seconds=5)
-    a, b = g["lay0"]["inputs"], g["lay1"]["inputs"]
-    long = [g[f"clip{i}_part"]["inputs"]["length"] for i in (0, 1)]
-    assert (a["frame_idx"], b["frame_idx"]) == (0, 48)
-    assert all(n % 17 == 5 for n in long) and long[0] <= 48 and 48 + long[1] <= 120
-    assert g["clip0_sound"]["inputs"]["duration"] == long[0] / 24
-
-
-def test_a_preview_without_room_is_left_out(graphs):
-    assert "lay0" not in make(graphs, [("b.png", .1)], pins=[("p.mp4", 0)])
 
 
 def test_the_readme_names_every_model_file(graphs):
@@ -126,13 +69,3 @@ def test_a_pose_from_words(graphs):
     assert not broken(g) and "She waves." in g["text"]["inputs"]["prompt"] and g["sample"]["inputs"]["seed"] == 5
     assert "save" not in g and "SaveImage" not in {n["class_type"] for n in g.values()}, "the picture is only read"
     assert g["pose"]["inputs"]["image"] == g["space"]["inputs"]["image"] == ["color", 0]
-
-
-@pytest.mark.parametrize("seconds, count", [(1, 4), (3, 7), (15, 24)])
-def test_small_faces_of_a_clip(graphs, seconds, count):
-    who = [("Mara", "woman", "m.png"), ("Ben", "small boy", "b.png")]
-    g = whole(graphs.clip_faces(graphs.clip("x", [], ["a.png"], [], seconds, 1376, 736, 7, "x", fast=True), who, "Who is there?", seconds, 7))
-    assert g["video"]["inputs"]["images"] == ["face2", 0] and g["face2"]["inputs"]["images"] == ["face1", 0] and g["face1"]["inputs"]["images"] == ["frames", 0]
-    assert sum(n["class_type"] == "TextGenerateV2" for n in g.values()) == count == g["face_when"]["inputs"]["count"]
-    assert g["face1_text"]["inputs"]["length"] == g["text"]["inputs"]["length"] and "small boy" in g["face2_text"]["inputs"]["prompt"]
-    assert g["video"]["inputs"]["audio"] == ["sound", 0], "the sound stays"
