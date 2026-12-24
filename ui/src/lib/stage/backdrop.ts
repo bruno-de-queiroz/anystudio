@@ -1,8 +1,8 @@
 /* A room in plain blocks and flat greys, or in the mean colours of a picture: behind the holes of a shape that was
    seen from one side only, and as the place when there is none. The same picture is sent to the picture model */
-import { lensOf, type Vec3 } from '../poses';
+import { lensOf, limbs, type Joints, type Vec3 } from '../poses';
 import { layer } from './canvas';
-import { GREY, shade } from './colours';
+import { GREY, limbColour, shade } from './colours';
 import type { Camera, PlainGeo, ScenePlace, StageScene, Tone } from './types';
 
 /* the standard set: walls of 8 by 10.5 m with one window */
@@ -13,8 +13,14 @@ const STANDARD: PlainGeo = {
 
 type Face = [boolean, Vec3[], number];
 
+/** Somebody blocked into a room: joints in the room and size k. */
+export interface Blocked {
+  j: number[][];
+  k?: number;
+}
+
 /* geo with a box is that room; else set says whether there are walls, or only a floor with lines */
-export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, geo: PlainGeo | null): void {
+export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, geo: PlainGeo | null, figures: Blocked[] = []): void {
   if (geo) set = false;
   const g = canvas.getContext('2d')!;
   const W = canvas.width;
@@ -126,6 +132,26 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
       poly([[-9, 0.005, i], [9, 0.005, i], [9, 0.005, i + 0.03], [-9, 0.005, i + 0.03]], GREY.top);
     }
   }
+  figures.forEach((figure, order) => {
+    for (const l of limbs(figure.j as unknown as Joints)) {
+      const a = view(l.from);
+      const b = view(l.to);
+      if (a[2] <= 0.2 || b[2] <= 0.2) continue;
+      const depth = (a[2] + b[2]) / 2;
+      units.push([
+        depth,
+        () => {
+          g.strokeStyle = limbColour(order, l.shade);
+          g.lineCap = 'round';
+          g.lineWidth = (2 * l.radius * (figure.k || 1) * k) / depth;
+          g.beginPath();
+          g.moveTo(...pr(a));
+          g.lineTo(pr(b)[0] + 0.01, pr(b)[1]);
+          g.stroke();
+        },
+      ]);
+    }
+  });
   units.sort((a, b) => b[0] - a[0]).forEach((u) => u[1]());
   g.lineWidth = 1;
 }

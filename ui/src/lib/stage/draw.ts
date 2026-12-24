@@ -62,7 +62,7 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {
     g.drawImage(drawOne(q, scene, res, W, H, tone), 0, 0);
-    if (o.marks && !scene.studio) tag(g, W, q.a.name, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
+    if (o.marks && !scene.studio) tag(g, W, q.a.label ?? q.a.name, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
   }
   if (o.marks)
     for (const q of gripsIn(scene, o.marks.selected, W, H)) {
