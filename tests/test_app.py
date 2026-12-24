@@ -1922,7 +1922,7 @@ def test_run_makes_the_film_and_a_second_run_only_what_changed(studio, comfy):
     page.wait_for_timeout(1100)
     page.click("#runb")
     page.wait_for_function("film.last.key == filmKey() && !running")
-    assert len(comfy.made("clip")) == 3 and "The window." in comfy.made("clip")[-1]["text"]["inputs"]["prompt"]
+    assert len(comfy.made("clip")) == 3 and "The window." in comfy.made("clip")[-1]["clip"]["inputs"]["prompt"]
     assert saved(page)["film"]["last"]["filename"] in films()
 
 
