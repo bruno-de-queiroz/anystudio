@@ -33,6 +33,8 @@ Nothing is cut out, laid in or stitched. Only step 4 puts something back: the fa
 | `lifelike` | off, people, object, place | step 3, and what it looks after |
 | `faces` | text (JSON) | step 4: who, and which `face` picture shows them |
 | `face1` ... `face6` | IMAGE, optional | the references of the faces |
+| `drawn` | yes or no | the picture is drawn or painted, so `lifelike` keeps its art style |
+| `drawn_pose` | yes or no | a reference is a drawn skeleton as big as the picture (Flux 3 Klein needs to know) |
 
 Output: `IMAGE`. Saving is left to a normal Save Image node, so the node also works in anybody's own workflow.
 
