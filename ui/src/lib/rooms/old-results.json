@@ -1,0 +1,2800 @@
+{
+ "header": "/* Recorded by ui/scripts/record-rooms.mjs from app/rooms.js and app/plan.js. Do not edit by hand. */",
+ "readPlan": [
+  {
+   "input": {
+    "plan": "oneRoom",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 32,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "76b95d7a909db84561ea31d3b688b73ca384e8f6e82408cdb9f8aeef7efdb366",
+    "labelsHash": "eede84db5292b8507c5454fe1bcbfa4d291389e444eb83bcf3e8ca4b88dcddeb",
+    "labelCounts": [
+     2464,
+     320,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 16.666666666666668,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "76b95d7a909db84561ea31d3b688b73ca384e8f6e82408cdb9f8aeef7efdb366",
+    "labelsHash": "346628f6505f9d8c0e0869d0f405ef101633866ef56b8984f161c6e7307438b7",
+    "labelCounts": [
+     2464,
+     2000,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 32,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "f46b5e4ee5792c6a97447b2128377b8c3ee80693c4ac39ab705956f0b7eb2329",
+    "labelsHash": "5734839936a4897c6371239065f12c2c6b79e884fe9d9c55d347ec7fe4129498",
+    "labelCounts": [
+     2832,
+     544,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 16.666666666666668,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "f46b5e4ee5792c6a97447b2128377b8c3ee80693c4ac39ab705956f0b7eb2329",
+    "labelsHash": "c1aed3f1d494a486f8190dabf3c6322542b84af56e4268c960e27b0f57a51f9d",
+    "labelCounts": [
+     2832,
+     5560,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 32,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "7516e323eb90e0f37ac369ac3cbfd3304ef5e70faee8c6ccda3dc3bdde4076c1",
+    "labelsHash": "4082282a640fd35fea8099c7949e7bc585dc54a49e1434c9c7215c1ed59042e1",
+    "labelCounts": [
+     2208,
+     576,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 16.666666666666668,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "7516e323eb90e0f37ac369ac3cbfd3304ef5e70faee8c6ccda3dc3bdde4076c1",
+    "labelsHash": "8a9de311f70f778bcf7d4f429c68fe2f46ddb4f32408d3a91cf6bf20067f18e0",
+    "labelCounts": [
+     2208,
+     1936,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 32,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "257ea68227c345c7b6509de94b19e72b8b8ab199bac15fe53d84fa9210f80e7a",
+    "labelsHash": "eede84db5292b8507c5454fe1bcbfa4d291389e444eb83bcf3e8ca4b88dcddeb",
+    "labelCounts": [
+     2464,
+     320,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 16.666666666666668,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "257ea68227c345c7b6509de94b19e72b8b8ab199bac15fe53d84fa9210f80e7a",
+    "labelsHash": "346628f6505f9d8c0e0869d0f405ef101633866ef56b8984f161c6e7307438b7",
+    "labelCounts": [
+     2464,
+     2000,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 32,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "e3765707e1b2f5da73517bd4753dd56ba0ecd63f0f1e3146645ac59737b63847",
+    "labelsHash": "eede84db5292b8507c5454fe1bcbfa4d291389e444eb83bcf3e8ca4b88dcddeb",
+    "labelCounts": [
+     2464,
+     320,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 16.666666666666668,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "e3765707e1b2f5da73517bd4753dd56ba0ecd63f0f1e3146645ac59737b63847",
+    "labelsHash": "346628f6505f9d8c0e0869d0f405ef101633866ef56b8984f161c6e7307438b7",
+    "labelCounts": [
+     2464,
+     2000,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 32,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "04321dd1bd1e0d6eb80714f3b29f1289cf4c0b3370522f7cfd25714d20f006dc",
+    "labelsHash": "4ae07f5f6b0dff2bad576f32a1967ef47ddb7d2e7c4395e5389aaa332d421d82",
+    "labelCounts": [
+     2368,
+     416,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 16.666666666666668,
+    "left": 10,
+    "right": 109,
+    "ok": true,
+    "greyHash": "04321dd1bd1e0d6eb80714f3b29f1289cf4c0b3370522f7cfd25714d20f006dc",
+    "labelsHash": "ce606f71a619821c13f60ad0fa999bfe144fd96e19ef81c39d14dbe028749465",
+    "labelCounts": [
+     2364,
+     2076,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 12,
+    "left": 0,
+    "right": 119,
+    "ok": false,
+    "greyHash": "d261654f853964fe93139f27205c9bf6ca40fddce71887d14d8128d747688217",
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "labelCounts": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 20,
+    "left": 0,
+    "right": 119,
+    "ok": false,
+    "greyHash": "d261654f853964fe93139f27205c9bf6ca40fddce71887d14d8128d747688217",
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "labelCounts": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 480,
+    "left": 0,
+    "right": 119,
+    "ok": true,
+    "greyHash": "87e31cef6c54cf63b1b4f1e05466c65c90800877e5b66e3dce2659acf86d0fad",
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "labelCounts": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 20,
+    "left": 0,
+    "right": 119,
+    "ok": true,
+    "greyHash": "87e31cef6c54cf63b1b4f1e05466c65c90800877e5b66e3dce2659acf86d0fad",
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "labelCounts": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "width": null
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 12,
+    "left": 0,
+    "right": 119,
+    "ok": false,
+    "greyHash": "fad04f56032a53ff251109c7b12f4f7e61fb03e04ca2bb4eea306b0ae95972d6",
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "labelCounts": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "width": 6
+   },
+   "expect": {
+    "W": 120,
+    "H": 90,
+    "M": 20,
+    "left": 0,
+    "right": 119,
+    "ok": false,
+    "greyHash": "fad04f56032a53ff251109c7b12f4f7e61fb03e04ca2bb4eea306b0ae95972d6",
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "labelCounts": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "roomView": [
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d53e646d07c1215a439cbe2e32cc9f5a989c9cf943059259bda688e5933cdec6",
+    "seen": [
+     {
+      "share": 0.09114583333333333,
+      "x": 0.9227678571428571
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c0a819546192f2a03fd5db6e9f90027788dee9e71a167039c84b83ddfa198276",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c0a819546192f2a03fd5db6e9f90027788dee9e71a167039c84b83ddfa198276",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c0a819546192f2a03fd5db6e9f90027788dee9e71a167039c84b83ddfa198276",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "876900b6988ff997aa6d2137115b775c2df632ce6d7b0811bdc60844d7d3204d",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "876900b6988ff997aa6d2137115b775c2df632ce6d7b0811bdc60844d7d3204d",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "876900b6988ff997aa6d2137115b775c2df632ce6d7b0811bdc60844d7d3204d",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d53e646d07c1215a439cbe2e32cc9f5a989c9cf943059259bda688e5933cdec6",
+    "seen": [
+     {
+      "share": 0.09114583333333333,
+      "x": 0.9227678571428571
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "window",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d53e646d07c1215a439cbe2e32cc9f5a989c9cf943059259bda688e5933cdec6",
+    "seen": [
+     {
+      "share": 0.09114583333333333,
+      "x": 0.9227678571428571
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "2f9bd62b37dbefba1a41eb1d612fc0928deb0f2bd4051174ae47c6508376b5b0",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d53e646d07c1215a439cbe2e32cc9f5a989c9cf943059259bda688e5933cdec6",
+    "seen": [
+     {
+      "share": 0.09114583333333333,
+      "x": 0.9227678571428571
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "letters",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d3d842306b5322d25a5780bf544d9cd1df2b0a08f30bb7250e5c92fd1776ddfd",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "4ec78c715991223461ef9f1eed56a24b1595402e63869083da2ebd536cacb30e",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "4ec78c715991223461ef9f1eed56a24b1595402e63869083da2ebd536cacb30e",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "4ec78c715991223461ef9f1eed56a24b1595402e63869083da2ebd536cacb30e",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "fbcb9c51b00f7d700a617d27adb367f8d12d36382fb63e4ae533b7a7423b4a23",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "d53e646d07c1215a439cbe2e32cc9f5a989c9cf943059259bda688e5933cdec6",
+    "seen": [
+     {
+      "share": 0.09114583333333333,
+      "x": 0.9227678571428571
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0502ae8a86936ec6777b4072f7be80647e3b01b9fc7414d7226df05c46649ba3",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "026f8a93d2dd1ed9d5e2eccdcec9d4be22a2f13d2b8c5b4287c7522f4ad571d5",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "026f8a93d2dd1ed9d5e2eccdcec9d4be22a2f13d2b8c5b4287c7522f4ad571d5",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "notes",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "026f8a93d2dd1ed9d5e2eccdcec9d4be22a2f13d2b8c5b4287c7522f4ad571d5",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "5153346b379ec101f7ca96d605e83a5d921378c9e0a146737231b48ac596b47b",
+    "seen": [
+     {
+      "share": 0.036458333333333336,
+      "x": 0.875
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "198bf1bd3418113657282bd586f2e6e98967f65f007689e04920153fc9323ff0",
+    "seen": [
+     {
+      "share": 0.07161458333333333,
+      "x": 0.9227272727272727
+     },
+     {
+      "share": 0.009114583333333334,
+      "x": 0.36607142857142855
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "3c45b62d9d4452ebaaf636fde2ce67f40a3ddfdf55cc3ff9dbbe5f107a18645c",
+    "seen": [
+     {
+      "share": 0.125,
+      "x": 0.921875
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "blank",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 0,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 0,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 0,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 1,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 1,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "5153346b379ec101f7ca96d605e83a5d921378c9e0a146737231b48ac596b47b",
+    "seen": [
+     {
+      "share": 0.036458333333333336,
+      "x": 0.875
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 1,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "198bf1bd3418113657282bd586f2e6e98967f65f007689e04920153fc9323ff0",
+    "seen": [
+     {
+      "share": 0.07161458333333333,
+      "x": 0.9227272727272727
+     },
+     {
+      "share": 0.009114583333333334,
+      "x": 0.36607142857142855
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 2,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 2,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 2,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "c5e60c50a8ff581f722404aa7eaa51b9b7a054ce5e6720542320bf9d8c3b33e8",
+    "seen": [
+     {
+      "share": 1,
+      "x": 0.484375
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 3,
+    "boxes": 0,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": []
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 3,
+    "boxes": 1,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "camera": 3,
+    "boxes": 2,
+    "size": [
+     32,
+     24
+    ]
+   },
+   "expect": {
+    "hash": "0057c9b0399093e3c48070d4b7e478aa935491b065f000e1de0c810f880e3e8c",
+    "seen": [
+     {
+      "share": 0,
+      "x": 0
+     },
+     {
+      "share": 0,
+      "x": 0
+     }
+    ]
+   }
+  }
+ ],
+ "rubPlan": [
+  {
+   "input": {
+    "plan": "oneRoom",
+    "rubs": 0
+   },
+   "expect": {
+    "labelsHash": "eede84db5292b8507c5454fe1bcbfa4d291389e444eb83bcf3e8ca4b88dcddeb",
+    "same": true
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "rubs": 1
+   },
+   "expect": {
+    "labelsHash": "eede84db5292b8507c5454fe1bcbfa4d291389e444eb83bcf3e8ca4b88dcddeb",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "rubs": 2
+   },
+   "expect": {
+    "labelsHash": "d870421341a032ac01bf82697827708edbc6d733110685dd369f399ebccb5c51",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "oneRoom",
+    "rubs": 3
+   },
+   "expect": {
+    "labelsHash": "5e18d7e50554009509a335267f2072c7797d31c5e757e97c66f9c5c234678c08",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "rubs": 0
+   },
+   "expect": {
+    "labelsHash": "5734839936a4897c6371239065f12c2c6b79e884fe9d9c55d347ec7fe4129498",
+    "same": true
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "rubs": 1
+   },
+   "expect": {
+    "labelsHash": "5734839936a4897c6371239065f12c2c6b79e884fe9d9c55d347ec7fe4129498",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "rubs": 2
+   },
+   "expect": {
+    "labelsHash": "df6190ceb1fdc20dd1905d63869acede9b725b2f1441167d3cb0916536e72256",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms",
+    "rubs": 3
+   },
+   "expect": {
+    "labelsHash": "7a2d969b31bbab391d75390898870adfbc0511e69feec1a2df89ddd585a1a1da",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "rubs": 0
+   },
+   "expect": {
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "same": true
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "rubs": 1
+   },
+   "expect": {
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "rubs": 2
+   },
+   "expect": {
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "same": false
+   }
+  },
+  {
+   "input": {
+    "plan": "noise",
+    "rubs": 3
+   },
+   "expect": {
+    "labelsHash": "158b8db9da6b60d8cd31b06f22d3a911fd7e64ec70a281848089a8eb150d1609",
+    "same": false
+   }
+  }
+ ],
+ "firstCamera": [
+  {
+   "input": {
+    "plan": "oneRoom"
+   },
+   "expect": {
+    "x": 40,
+    "y": 50,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "twoRooms"
+   },
+   "expect": {
+    "x": 40,
+    "y": 50,
+    "a": 270,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "window"
+   },
+   "expect": {
+    "x": 40,
+    "y": 50,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "openPlan"
+   },
+   "expect": {
+    "x": 40,
+    "y": 50,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "letters"
+   },
+   "expect": {
+    "x": 40,
+    "y": 50,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "notes"
+   },
+   "expect": {
+    "x": 40,
+    "y": 50,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "thinLines"
+   },
+   "expect": {
+    "x": 0,
+    "y": 20,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "blank"
+   },
+   "expect": {
+    "x": 0,
+    "y": 20,
+    "a": 0,
+    "mm": 20
+   }
+  },
+  {
+   "input": {
+    "plan": "noise"
+   },
+   "expect": {
+    "x": 0,
+    "y": 20,
+    "a": 0,
+    "mm": 20
+   }
+  }
+ ],
+ "boxFilter": [
+  {
+   "input": {
+    "seed": 1,
+    "boxWidth": 3,
+    "boxHeight": 3,
+    "grow": false
+   },
+   "expect": {
+    "hash": "3617779541622763d00f382330062cb2e8cf8c1694e83134e6d7698aada80cdb"
+   }
+  },
+  {
+   "input": {
+    "seed": 2,
+    "boxWidth": 5,
+    "boxHeight": 3,
+    "grow": true
+   },
+   "expect": {
+    "hash": "64bf4e7fe668627a965187e536da3baef5a3ae007bd0fd657421b3ff7bea9127"
+   }
+  },
+  {
+   "input": {
+    "seed": 3,
+    "boxWidth": 4,
+    "boxHeight": 6,
+    "grow": false
+   },
+   "expect": {
+    "hash": "655a3ef0465a9f30fddf25f4dde0c19a05c6f9069b83961800c1944165955273"
+   }
+  },
+  {
+   "input": {
+    "seed": 4,
+    "boxWidth": 1,
+    "boxHeight": 1,
+    "grow": true
+   },
+   "expect": {
+    "hash": "9bc5730441c7bbb3a41876f07232ad8fc861d6d09e1aba96c5b8b78b672ee490"
+   }
+  },
+  {
+   "input": {
+    "seed": 5,
+    "boxWidth": 7,
+    "boxHeight": 5,
+    "grow": false
+   },
+   "expect": {
+    "hash": "655a3ef0465a9f30fddf25f4dde0c19a05c6f9069b83961800c1944165955273"
+   }
+  },
+  {
+   "input": {
+    "seed": 6,
+    "boxWidth": 3,
+    "boxHeight": 9,
+    "grow": true
+   },
+   "expect": {
+    "hash": "64bf4e7fe668627a965187e536da3baef5a3ae007bd0fd657421b3ff7bea9127"
+   }
+  }
+ ]
+}
