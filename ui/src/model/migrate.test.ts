@@ -24,6 +24,7 @@ describe('migrate', () => {
     const ids = p.assets.flatMap((a) => [a.id, ...a.states.flatMap((s) => [s.id, ...[s, ...(s.vers ?? [])].flatMap((x) => x.views.map((v) => v.id))])]);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every((id) => Number(id.slice(1)) < p.nextId)).toBe(true);
+    expect([...p.frames, ...p.scenes].every((x) => x.id < p.nextId)).toBe(true);
   });
 
   test('other clothes become a state of their own', () => {

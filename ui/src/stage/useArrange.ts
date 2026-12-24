@@ -1,15 +1,8 @@
 import { useEffect } from 'react';
 import type { Resolved } from '../model';
 import { useOverlayActions } from '../state';
+import { arrangeFrame } from './arrange';
 import type { StageContext } from './context';
-import { arrange, syncHeights } from './edits';
-import { readPlace } from './jobs';
-import { backgroundOf, roomOf } from './scene';
-
-const unreadable = new Set<string>();
-
-const NO_SHAPE =
-  'The 3D shape of this place could not be read, so the camera shows a plain room. Try a picture that shows its floor.';
 
 interface Watched {
   cast: Resolved[];
@@ -20,21 +13,6 @@ interface Watched {
 export function useArrange(ctx: StageContext, frame: number, quietly: <T>(run: () => T) => T, { cast, who, placed }: Watched) {
   const { fail } = useOverlayActions();
   useEffect(() => {
-    const background = backgroundOf(cast);
-    const picture = background?.views[0]!.i;
-    const run = () => {
-      const plain = !!picture && unreadable.has(picture);
-      const next = (p: ReturnType<StageContext['project']>) => syncHeights(arrange(p, frame, plain));
-      if (next(ctx.project()) !== ctx.project()) quietly(() => ctx.film.result(next));
-    };
-    if (!background || roomOf(background.state) || unreadable.has(picture!)) return run();
-    const failed = (error: unknown) => {
-      unreadable.add(picture!);
-      run();
-      fail(error);
-    };
-    readPlace(ctx, frame, background).then((room) => {
-      if (room && !room.geo.p.some(Boolean)) failed(new Error(NO_SHAPE));
-    }, failed);
+    arrangeFrame(ctx, frame, quietly).catch(fail);
   }, [ctx, frame, quietly, cast, who, placed, fail]);
 }

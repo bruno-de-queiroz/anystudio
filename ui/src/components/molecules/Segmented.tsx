@@ -31,7 +31,7 @@ const ITEM = 'tw:cursor-pointer tw:border-0 tw:bg-transparent tw:whitespace-nowr
 const PICKED = 'tw:hover:bg-field tw:data-pressed:bg-tint tw:data-pressed:text-acc2 tw:data-pressed:hover:bg-tint';
 const ITEMS = {
   md: `tw:justify-center tw:rounded-sm tw:px-4 tw:py-6 tw:text-sm ${PICKED}`,
-  lens: `tw:flex-1 tw:rounded-md tw:px-10 tw:py-4 tw:font-mono tw:text-xs ${PICKED}`,
+  lens: `tw:flex-1 tw:rounded-md tw:px-0 tw:py-4 tw:font-mono tw:text-xs ${PICKED}`,
   tools: 'tw:min-h-28 tw:rounded-md tw:px-10 tw:py-4 tw:text-sm tw:hover:bg-field tw:data-pressed:bg-acc tw:data-pressed:text-on',
 };
 

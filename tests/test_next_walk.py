@@ -1,0 +1,92 @@
+"""The new page used like a person would: from an empty film to clips, on the ComfyUI stand-in."""
+from test_app import placed
+from test_next import film, saved, stored
+
+
+def until(page, ready, says):
+    for _ in range(160):
+        if ready():
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(says)
+
+
+def frame_of(pack, id, n=0):
+    return stored(pack, id)["frames"][n]
+
+
+def test_a_frame_gets_its_picture(studio, pack, comfy):
+    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page.get_by_label("What the picture shows").fill("A nurse waits at a window")
+    page.click("[data-a=gen]")
+    until(page, lambda: frame_of(pack, id).get("img"), "no picture")
+    assert "A nurse waits at a window" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
+
+
+def test_a_new_character_from_the_film(studio, pack, comfy):
+    page, id = studio.open_next(film(), {}, "#/")
+    page.locator("[data-type=Character] button").first.click()
+    page.get_by_role("button", name="New character").click()
+    page.get_by_label("Name").fill("Mara")
+    page.get_by_label("Description").fill("Woman of 30, short brown hair")
+    page.click("[data-a=gen]")
+    until(page, lambda: any(a["states"][0]["views"] for a in stored(pack, id).get("assets", []) if "states" in a), "no sheet")
+    page.wait_for_timeout(200)
+    page.click("[data-a=backC]")
+    until(page, lambda: stored(pack, id)["film"]["links"], "not linked to the film")
+
+
+def test_people_stand_in_a_real_place(studio, pack, comfy):
+    page, id = studio.open_next(*placed(), "#/frame/1")
+    page.click("[data-a=gen]")
+    until(page, lambda: (frame_of(pack, id).get("stage") or {}).get("who") and frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
+    who = frame_of(pack, id)["stage"]["who"]
+    assert len(who) == 1 and all(p.get("said") for p in who.values()), "the first picture puts everybody in the place"
+    assert "poses" in str(comfy.made("picture")[-1]) and "Mara is cooking" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
+
+
+def test_a_preview_and_its_deletion(studio, pack, comfy):
+    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page.click("[data-a=preview]")
+    page.locator("video").first.wait_for(state="attached")
+    page.click("[data-a=delClip]")
+    page.click("[data-answer=yes]")
+    until(page, lambda: not page.locator("video").count(), "the clip is still there")
+
+
+def test_run_makes_the_film(studio, pack, comfy):
+    page, id = studio.open_next(film(), {}, "#/")
+    page.click("[data-a=run]")
+    until(page, lambda: stored(pack, id)["film"].get("last"), "no film")
+    page.click("[data-a=watch]")
+    assert page.locator("[role=dialog] video").count()
+
+
+def test_frames_and_scenes_come_and_go(studio, pack):
+    page, id = studio.open_next(film(), {}, "#/frame/1")
+    page.locator("[data-a=add]").first.click()
+    until(page, lambda: len(stored(pack, id)["frames"]) == 3, "no new frame")
+    page.locator("[data-a=addscene]").click()
+    until(page, lambda: len(stored(pack, id)["scenes"]) == 2, "no new scene")
+    page.evaluate("location.hash = '#/frame/1'")
+    page.locator("[data-panel] [data-a=del]").click()
+    page.click("[data-answer=yes]")
+    until(page, lambda: len(stored(pack, id)["frames"]) == 2, "the frame is still there")
+    page.locator("body").press("Control+z")
+    until(page, lambda: len(stored(pack, id)["frames"]) == 3, "undo did not bring it back")
+
+
+def test_a_frame_shows_another_state(studio, pack):
+    page, id = studio.open_next(*placed(), "#/")
+    page.click("[data-a=quality]")
+    page.get_by_role("option", name="Final").click()
+    saved(page, pack, id)
+    mara = next(a["id"] for a in stored(pack, id)["assets"] if a["n"] == "Mara")
+    page.evaluate(f"location.hash = '#/asset/{mara}'")
+    page.click("[data-a=addState]")
+    page.click("[data-a=addCopy]")
+    until(page, lambda: len(next(a for a in stored(pack, id)["assets"] if a["id"] == mara)["states"]) == 2, "no new state")
+    page.evaluate("location.hash = '#/frame/1'")
+    page.locator("[data-type=Character]").get_by_role("combobox").first.click()
+    page.get_by_role("option").nth(1).click()
+    until(page, lambda: any(link["a"] == mara and link.get("s") for link in frame_of(pack, id)["links"]), "the frame has no state")

@@ -3,6 +3,7 @@ import type { Draw, Drawn } from '../lib/prompts';
 import type { ModelInfo } from '../lib/prompts/picture';
 import { atHome, plateKey, type Resources, type StageScene } from '../lib/stage';
 import { formatSize, sizeAt } from '../model';
+import { placeEverybody } from './arrange';
 import { createAssetShot } from './asset-shot';
 import { serverApi, srcIn, stageResources, type StageApi, type StageContext } from './context';
 import { createFiller, type FillContext } from './fill';
@@ -39,13 +40,14 @@ export function createDraw({ api = serverApi, resources = stageResources, models
     const at: FillContext = { id: film.id, project, api, resources: resources() };
     if ('frame' in wanted) {
       const { frame, knobs } = wanted;
+      const ctx = film.work && { ...at, jobs: film.work.jobs, film: film.work.film };
+      if (ctx) await placeEverybody(ctx, frame);
       const p = project();
       const room = placeRoom(p, stageResolved(p, frame), stageFrame(p, frame)?.stage?.n);
       let place = '';
       let scene: Drawn['scene'];
       if (room) {
-        if (!film.work) throw new Error('This frame cannot be painted from here.');
-        const ctx: StageContext = { ...at, jobs: film.work.jobs, film: film.work.film };
+        if (!ctx) throw new Error('This frame cannot be painted from here.');
         place = await placePicture(ctx, frame, room);
         const [width, height] = sizeAt(formatSize((p.film as { format?: string }).format), knobs.mp);
         await nameSpots(ctx, frame, place, width, height);

@@ -16,7 +16,7 @@ export function migrate(input: unknown): Project {
   const data = input as Loose;
   if (data.v === 2) return data as Project;
   const d = structuredClone(data);
-  let next = 1;
+  let next = 1 + Math.max(0, ...[...(d.frames ?? []), ...(d.scenes ?? [])].map((x: Loose) => Number(x.id) || 0));
   const ids: Ids = (prefix) => `${prefix}${next++}`;
 
   const oldAssets: OldAsset[] = d.assets ?? [];
