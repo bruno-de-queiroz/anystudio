@@ -4,7 +4,7 @@ import { memo, useMemo } from 'react';
 import { lorasQuery, modelsQuery } from '../../api/queries';
 import { CheckField, GeneratePanel, type GenerateValues } from '../../components';
 import { useMake } from '../../make';
-import { formatSize, type Project } from '../../model';
+import { formatSize, loraPanel, type Project } from '../../model';
 import { isOutdated, useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
 import { frameOf, useEditFrame, useF } from './data';
 
@@ -47,17 +47,8 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const edit = useEditFrame(id);
 
   const list = useMemo(() => (models ?? []).map((m) => ({ id: m.id, name: m.name, poses: m.posed })), [models]);
-  const usual = useMemo(
-    () => Object.fromEntries(Object.entries(loras?.models ?? {}).map(([m, l]) => [m, l.map((x) => ({ name: x.name, on: x.there, strength: x.strength }))])),
-    [loras],
-  );
-  const info = useMemo(() => {
-    const here = new Set(loras?.files);
-    return Object.fromEntries(
-      Object.values(loras?.models ?? {}).flat().map((l) => [l.name, { role: l.role === 'speed' ? ('speed' as const) : undefined, gone: !here.has(l.name) }]),
-    );
-  }, [loras]);
-  const values = useMemo(() => settings(store.get().project, usual), [store, usual]);
+  const lora = useMemo(() => loraPanel(loras), [loras]);
+  const values = useMemo(() => settings(store.get().project, lora.usual), [store, lora]);
   const size = useMemo(() => formatSize(format), [format]);
 
   const keep = (v: GenerateValues) =>
@@ -91,8 +82,8 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       disabled={!has || busy}
       hint={hint}
       figures={posed}
-      loraInfo={info}
-      loraChoices={loras?.files}
+      loraInfo={lora.info}
+      loraChoices={lora.choices}
       seedTip="The same number paints the same picture again. Change it for another version of this film's frames."
       extra={
         blocks && (

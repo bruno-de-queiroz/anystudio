@@ -15,7 +15,7 @@ export interface Pic {
 }
 
 /** What format 1 and the picture node write beside the fields of a recipe. */
-type Made = NonNullable<View['made']> & { real?: boolean; forms?: string; faces?: boolean };
+type Made = NonNullable<View['made']> & { real?: boolean; forms?: string; faces?: boolean; loras?: GenerateValues['loras'] };
 
 export function find(p: Project, t: Target) {
   const asset = p.assets.find((a) => a.id === t.asset);
@@ -58,7 +58,7 @@ export const layoutOf = (multi: View['multi']): Layout => (multi === 'body' ? 't
 export function startKnobs(p: Project, t: Target, type: AssetType, models: GenerateModel[]): GenerateValues {
   const { view, main } = find(p, t);
   const made = view?.made as Made | undefined;
-  const film = p.film as { pm?: string; mp?: number };
+  const film = p.film as { pm?: string; mp?: number; loras?: GenerateValues['loras'] };
   const wanted = [made?.pm, type === 'Character' ? 'qwen' : type === 'Prop' ? 'pimage' : undefined, film.pm];
   const model = wanted.find((id) => models.some((m) => m.id === id)) ?? models[0]!.id;
   // a first picture is a sheet: a turnaround of a person, a grid of a thing
@@ -72,6 +72,6 @@ export function startKnobs(p: Project, t: Target, type: AssetType, models: Gener
     lifelike: made?.real ?? type !== 'Background',
     faces: made?.faces ?? true,
     control: 1,
-    loras: {},
+    loras: { ...film.loras, ...made?.loras },
   };
 }

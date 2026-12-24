@@ -6,7 +6,7 @@ import { useFilm, useFilmActions, useFilmStore } from '../../../state';
 import { useFiles } from '../../library/files';
 import { message } from '../changes';
 import { Making } from '../Making';
-import { useModels } from '../useModels';
+import { useLoras, useModels } from '../useModels';
 import { Versions } from '../Versions';
 import { type Input, save } from './actions';
 import { AssetEditor, type AssetEditorProps } from './AssetEditor';
@@ -30,6 +30,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const store = useFilmStore();
   const files = useFiles();
   const models = useModels();
+  const lora = useLoras();
   const made = type as MadeType;
   const texts = MADE[made];
   const asset = useFilm((s) => s.project.assets.find((a) => a.id === target.asset));
@@ -153,11 +154,13 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
         </div>
         <div className="tw:px-16 tw:pb-14">
           <GeneratePanel
-            key={`${knobs.key}:${models.length}`}
+            key={`${knobs.key}:${models.length}:${!!lora.choices}`}
             type={made}
             models={models}
             size={made === 'Background' ? formatOf(format).size : [1344, 768]}
-            values={knobs.values}
+            values={{ ...knobs.values, loras: { ...lora.usual, ...knobs.values.loras } }}
+            loraInfo={lora.info}
+            loraChoices={lora.choices}
             onChange={(values) => (current.current = values)}
             onGenerate={(values) => onGenerate(input(), values)}
             label={go}
