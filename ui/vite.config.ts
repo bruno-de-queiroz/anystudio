@@ -1,7 +1,10 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-/* One classic script for app/index.html. The built file is in git, so the build must give the same bytes every time. */
+/* One classic script and one style sheet for app/index.html. The built files are in git, so the build must give the same bytes every time. */
 export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss()],
   // React's test helpers need the development build
   define: mode === 'test' ? {} : { 'process.env.NODE_ENV': '"production"' },
   publicDir: false,
@@ -10,6 +13,6 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: false,
     sourcemap: false,
     minify: true,
-    lib: { entry: 'src/index.ts', name: 'UI', formats: ['iife'], fileName: () => 'ui.js' },
+    lib: { entry: 'src/main.tsx', name: 'UI', formats: ['iife'], fileName: () => 'ui.js', cssFileName: 'ui' },
   },
 }));

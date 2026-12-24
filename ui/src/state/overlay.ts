@@ -14,6 +14,8 @@ export interface Toast {
   text: string;
   bad?: boolean;
   undo?: () => void;
+  /** Another button, when there is no undo. */
+  action?: { label: string; run: () => void };
 }
 
 export function createOverlay() {
@@ -44,6 +46,7 @@ export function createOverlay() {
       store.set((s) => ({ dialogs: [...s.dialogs, { id, kind, props }] }));
       return id;
     },
+    closeAll: () => store.set({ dialogs: [] }),
     /** Without an id: the top one. */
     close(id?: number) {
       store.set((s) => ({ dialogs: id === undefined ? s.dialogs.slice(0, -1) : s.dialogs.filter((d) => d.id !== id) }));

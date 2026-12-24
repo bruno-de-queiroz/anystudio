@@ -37,7 +37,7 @@ def undo(page):
 
 def test_the_first_film_from_an_empty_start_to_disk_and_back(studio, pack, monkeypatch, tmp_path):
     monkeypatch.setattr(pack, "store", pack.Store(str(tmp_path)))
-    page = studio.page("/anystudio/app/index.html")
+    page = studio.page("/anystudio/app/old.html")
     page.get_by_text("No films yet.").wait_for()
     page.fill("#nfn", "The Last Light")
     page.click("#nf button.go")
@@ -62,7 +62,7 @@ def test_a_film_without_a_name_is_explained(studio):
 
 def test_two_windows_cannot_overwrite_each_other(studio):
     first, id = studio.open(three(), FILES)
-    second = studio.page(f"/anystudio/app/index.html?film={id}")
+    second = studio.page(f"/anystudio/app/old.html?film={id}")
     second.wait_for_function("id => PID == id", arg=id)
     card(first, 1).click()
     first.fill("[data-dir=script]", "From the first window")

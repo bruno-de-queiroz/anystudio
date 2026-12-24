@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: python -m coverage report --rcfile=tests/coverage.ini --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
 
-  # the new interface: types, unit tests, and that app/ui.js is what ui/ builds
+  # the new interface: types, unit tests, and that app/ui.js and app/ui.css are what ui/ builds
   ui:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -54,7 +54,8 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: app/ui.js is up to date
-        run: git diff --exit-code ../app/ui.js
+      - name: app/ui.js and app/ui.css are up to date
+        run: git diff --exit-code ../app/ui.js ../app/ui.css

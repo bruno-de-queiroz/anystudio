@@ -1,2 +1,3 @@
 # built from ui/, compared byte for byte in CI
 app/ui.js text eol=lf linguist-generated -whitespace
+app/ui.css text eol=lf linguist-generated -whitespace
