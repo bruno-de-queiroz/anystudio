@@ -1,7 +1,9 @@
 """The app in a real browser, and how much of its JavaScript the tests ran."""
 import contextlib
+import io
 import os
 import re
+import tempfile
 from urllib.parse import urlparse
 
 from comfy import ROOT
@@ -28,6 +30,32 @@ def browser():
             raise RuntimeError(f"The app tests need Google Chrome or Microsoft Edge. {problem}")
         yield b
         b.close()
+
+
+class Pair:
+    def __init__(self, old, new):
+        self.old, self.new = old, new
+
+    def frame(self, id):
+        self.old.locator(f'#scenes [data-pk=frame][data-id="{id}"]').first.click()
+        self.new.evaluate("h => location.hash = h", f"#/frame/{id}")
+        self.new.wait_for_selector(f"[data-frame='{id}']")
+
+    def shot(self, name):
+        from PIL import Image
+        folder = os.environ.get("ANYSTUDIO_SHOTS") or os.path.join(tempfile.gettempdir(), "anystudio-shots")
+        os.makedirs(folder, exist_ok=True)
+        pictures = []
+        for page in (self.old, self.new):
+            page.mouse.move(0, 0)
+            page.wait_for_timeout(250)
+            pictures.append(Image.open(io.BytesIO(page.screenshot())))
+        out = Image.new("RGB", (pictures[0].width + pictures[1].width + 8, pictures[0].height), "red")
+        out.paste(pictures[0], (0, 0))
+        out.paste(pictures[1], (pictures[0].width + 8, 0))
+        path = os.path.join(folder, f"{name}.png")
+        out.save(path)
+        return path
 
 
 class Studio:
@@ -60,6 +88,15 @@ class Studio:
         page = self.page(f"/anystudio/app/index.html?film={id}{hash}", **size)
         page.wait_for_selector("[data-column=timeline]")
         return page, id
+
+    def both(self, data, files=(), frame=None, width=1600, height=900):
+        # a film each: the old page cannot read what the app saves
+        old, _ = self.open(data, files, width=width, height=height)
+        new, _ = self.open_next(data, files, width=width, height=height)
+        pair = Pair(old, new)
+        if frame is not None:
+            pair.frame(frame)
+        return pair
 
     def close(self):
         for page, watch in self.pages:

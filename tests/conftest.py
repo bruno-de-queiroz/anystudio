@@ -89,6 +89,11 @@ def next_app(studio):
     return studio.open_next
 
 
+@pytest.fixture
+def both(studio):
+    return studio.both
+
+
 def pytest_sessionfinish(session):
     if not screen.report() and not session.exitstatus:
         session.exitstatus = 1
