@@ -1,15 +1,15 @@
-import { memo } from 'react';
-import { viewUrl, type MadeFilm } from '../api';
-import { Button, buttonClass, IconButton, Select } from '../components';
-import { DEFAULT_FORMAT, formatLabel, FORMATS, QUALITIES } from '../model';
+import { memo, useState } from 'react';
+import type { MadeFilm } from '../api';
+import { Player } from '../screens/flow';
+import { Button, flowData, IconButton, Select } from '../components';
+import { filmLength, roundTenth, sumSeconds } from '../lib/flow';
+import { QUALITIES } from '../model';
 import { saysJob, useFilm, useFilmActions, useJobs, useOverlayActions, type FilmState } from '../state';
-import { RunButton } from './RunButton';
+import { RunButton, Will } from './RunButton';
 import { tellHost, useHost } from './useHost';
 
-/** The joined film, as Watch film and the download show it. */
-export const lastFilm = (s: FilmState) => s.project.film.last as (MadeFilm & { q?: string }) | undefined;
+export const lastFilm = (s: FilmState) => s.project.film.last as (MadeFilm & { q?: string; key?: string }) | undefined;
 
-const FORMAT_OPTIONS = Object.keys(FORMATS).map((value) => ({ value, label: formatLabel(value) }));
 const QUALITY_OPTIONS = QUALITIES.map((q) => ({ value: q, label: q }));
 
 const FilmName = memo(() => {
@@ -25,8 +25,11 @@ const FilmName = memo(() => {
 const Totals = memo(() => {
   const text = useFilm((s) => {
     const { scenes, frames } = s.project;
-    const seconds = frames.reduce((sum, f) => sum + (Number(f.dur) || 0), 0);
-    return s.id === null ? '' : `${scenes.length} scenes, ${frames.length} frames, ${Math.round(seconds * 10) / 10} s`;
+    if (s.id === null) return '';
+    const film = flowData(s.project);
+    const own = roundTenth(sumSeconds(film.frames));
+    const played = roundTenth(filmLength(film));
+    return `${scenes.length} scenes, ${frames.length} frames, ${own === played ? `${own} s` : `${own} s (${played} s in the film)`}`;
   });
   return (
     <span className="tw:truncate tw:text-sm tw:text-dim" data-total="">
@@ -35,7 +38,6 @@ const Totals = memo(() => {
   );
 });
 
-/** Only what the user has to know is said: a save that works is silent. */
 const SaveState = memo(() => {
   const status = useFilm((s) => (s.status === 'retrying' || s.status === 'conflict' ? s.status : null));
   const { reload } = useFilmActions();
@@ -55,7 +57,6 @@ const SaveState = memo(() => {
   );
 });
 
-/** What is being made. */
 const Now = memo(() => {
   const job = useJobs((jobs) => jobs.find((j) => j.on) ?? jobs[0]);
   const more = useJobs((jobs) => jobs.length - 1);
@@ -80,35 +81,21 @@ const UndoRedo = memo(() => {
   );
 });
 
-const Settings = memo(() => {
-  const format = useFilm((s) => String(s.project.film.format ?? DEFAULT_FORMAT));
+const Watch = memo(() => {
+  const made = useFilm((s) => !!lastFilm(s));
+  const any = useFilm((s) => s.project.frames.length > 0);
   const q = useFilm((s) => String(s.project.film.q ?? QUALITIES[0]));
   const { editFilm } = useFilmActions();
-  return (
-    <>
-      <Select aria-label="Format" className="tw:w-auto!" options={FORMAT_OPTIONS} value={format} onChange={(v) => editFilm({ format: v })} data-a="format" />
-      <Select aria-label="Quality" className="tw:w-auto!" options={QUALITY_OPTIONS} value={q} onChange={(v) => editFilm({ q: v })} data-a="quality" />
-    </>
-  );
-});
-
-const Finished = memo(() => {
-  const last = useFilm(lastFilm);
   const { open } = useOverlayActions();
+  const [playing, setPlaying] = useState(false);
   return (
     <>
-      <Button disabled={!last} onClick={() => open('watch')} data-a="watch">
+      <IconButton icon="play" label="Play all pictures" disabled={!any} onClick={() => setPlaying(true)} data-a="play" />
+      <Button disabled={!made} onClick={() => open('watch')} data-a="watch">
         Watch film
       </Button>
-      {last ? (
-        <a className={buttonClass({}, 'tw:no-underline')} href={viewUrl(last)} download data-a="download">
-          Save a copy
-        </a>
-      ) : (
-        <Button disabled data-a="download">
-          Save a copy
-        </Button>
-      )}
+      <Select aria-label="Quality" className="tw:w-auto!" options={QUALITY_OPTIONS} value={q} onChange={(v) => editFilm({ q: v })} data-a="quality" />
+      {playing && <Player onClose={() => setPlaying(false)} />}
     </>
   );
 });
@@ -133,10 +120,10 @@ export const Header = memo(() => {
       <SaveState />
       <span className="tw:flex-1" />
       <Now />
+      <Will />
       <UndoRedo />
       <IconButton icon="folder" label="Assets" onClick={() => open('library')} data-a="assets" />
-      <Settings />
-      <Finished />
+      <Watch />
       <RunButton />
       <HostButton />
     </header>

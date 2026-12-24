@@ -1,18 +1,16 @@
-/** The dialogs on top of the page: useOverlayActions().open(kind, props). */
 import { memo, useState } from 'react';
 import { viewUrl } from '../api';
 import { buttonClass, ConfirmDialog, Dialog } from '../components';
 import { LibraryScreen } from '../screens/library';
 import { useFilm, useOverlay, useOverlayActions, type Dialog as Open } from '../state';
+import { asClips, filmKey } from '../make/clips';
 import type { Choose as ChooseProps } from '../make/more';
 import { Choose } from './Choose';
 import { Films } from './Films';
 import { lastFilm } from './Header';
 
-/** The props of open('confirm', ...). The question stays until `run` has worked, or is cancelled. */
 export interface Confirm {
   title: string;
-  /** The words of the button that does it. */
   action: string;
   danger?: boolean;
   lines?: string[];
@@ -42,13 +40,14 @@ function Question({ question, onClose }: { question: Confirm; onClose: () => voi
 
 function Watch({ onClose }: { onClose: () => void }) {
   const last = useFilm(lastFilm);
+  const stale = useFilm((s) => !!lastFilm(s) && lastFilm(s)!.key !== filmKey(asClips(s.project)));
   if (!last) return null;
   return (
     <Dialog open onClose={onClose} label="Watch film" size="big" data-dialog="watch">
       <video controls autoPlay src={viewUrl(last)} className="tw:max-h-[76vh] tw:w-full" />
       <div className="tw:mt-12 tw:flex tw:items-center tw:gap-8">
         <span className="tw:text-dim">
-          {last.q}, {Math.round(last.seconds)} seconds
+          {last.q}, {Math.round(last.seconds)} seconds{stale && '. The storyboard has changed since.'}
         </span>
         <span className="tw:flex-1" />
         <a href={viewUrl(last)} download>
