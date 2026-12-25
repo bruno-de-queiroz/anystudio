@@ -45,7 +45,7 @@ function type(q: string, value: string) {
 const none = () => {};
 const two = [{ id: 'qwen', name: 'Q' }, { id: 'pimage', name: 'P' }];
 const states = [{ id: 's1', n: 'At home' }, { id: 's2', n: 'Rain' }];
-const values: GenerateValues = { model: 'qwen', mp: 1, seed: 7, layout: 'single', lifelike: true, faces: true, control: 1, loras: {} };
+const values: GenerateValues = { model: 'qwen', mp: 1, seed: 7, random: false, layout: 'single', lifelike: true, faces: true, control: 1, loras: {} };
 
 const h = { 'data-hook': 'x' };
 const PARTS: [string, ReactNode][] = [
@@ -76,7 +76,7 @@ const PARTS: [string, ReactNode][] = [
   ['CheckField', <CheckField label="l" checked onChange={none} {...h} />],
   ['Collapsible', <Collapsible label="l" {...h}>c</Collapsible>],
   ['ConfirmDialog', <ConfirmDialog open title="t" action="a" onConfirm={none} onCancel={none} {...h} />],
-  ['SeedField', <SeedField value={1} tip="" onChange={none} onRoll={none} {...h} />],
+  ['SeedField', <SeedField value={1} tip="" random={false} onChange={none} onRandom={none} {...h} />],
   ['ModelSelect', <ModelSelect models={two} value="qwen" onChange={none} {...h} />],
   ['MegapixelSelect', <MegapixelSelect model="qwen" size={[64, 64]} value={1} onChange={none} {...h} />],
   ['StateSelect', <StateSelect name="n" states={states} value="s1" onChange={none} {...h} />],
@@ -180,16 +180,33 @@ test('a reference has its state, its note and its way out', () => {
 
 test('a seed is taken when the field is left, and only a real one', () => {
   const seen = vi.fn();
-  const roll = vi.fn();
-  mount(<SeedField value={21} tip="" onChange={seen} onRoll={roll} />);
+  const random = vi.fn();
+  mount(<SeedField value={21} random={false} tip="" onChange={seen} onRandom={random} />);
   const leave = () => act(() => { $('input').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
   type('input', '5000000');
   leave();
   type('input', '42');
   key($('input'), 'Enter');
-  click('[aria-label="New seed"]');
+  click('[aria-label="Random seed"]');
   expect(seen.mock.calls).toEqual([[42]]);
-  expect(roll).toHaveBeenCalled();
+  expect(random).toHaveBeenCalledWith(true);
+});
+
+test('the seed stays until the dice is on, then each picture gets a new one', async () => {
+  const made = vi.fn();
+  mount(<GeneratePanel type="Frame" models={[{ id: 'qwen', name: 'Qwen' }]} size={[16, 9]} values={values} onGenerate={made} />);
+  const seeds = () => made.mock.calls.map(([v]) => (v as GenerateValues).seed);
+  const generate = () => act(async () => $<HTMLFormElement>('form').requestSubmit());
+    await generate();
+    await generate();
+    expect(seeds()).toEqual([7, 7]);
+    click('[aria-label="Random seed"]');
+    await generate();
+    await generate();
+    expect(new Set(seeds()).size).toBe(3);
+    click('[aria-label="Random seed"]');
+    await generate();
+    expect(seeds().at(-1)).toBe(seeds().at(-2));
 });
 
 test('the upload button gives the chosen files', () => {

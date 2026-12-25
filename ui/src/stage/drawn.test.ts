@@ -7,7 +7,7 @@ import { fakeApi, ROOM_CAM, stageFilm } from './sample';
 
 vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castOf: () => ({ S: [], P: [], big: [], small: [], front: [] }) }));
 
-const knobs = { model: 'qwen', mp: 1, seed: 1, layout: 'single' as const, lifelike: false, faces: true, control: 1, loras: {} };
+const knobs = { model: 'qwen', mp: 1, seed: 1, random: false, layout: 'single' as const, lifelike: false, faces: true, control: 1, loras: {} };
 
 describe('createDraw', () => {
   it('leaves a frame without a real place to the filler', async () => {

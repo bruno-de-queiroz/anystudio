@@ -8,7 +8,7 @@ import { takeView, type NewView } from '../state/views';
 import { createMake } from './create';
 import { todoPrompts, todoStage, type Prompts } from './tools';
 
-const knobs: GenerateValues = { model: 'qwen', mp: 1, seed: 5, layout: 'single', lifelike: false, faces: false, control: 1, loras: {} };
+const knobs: GenerateValues = { model: 'qwen', mp: 1, seed: 5, random: false, layout: 'single', lifelike: false, faces: false, control: 1, loras: {} };
 const made = { filename: 'f.mp4', subfolder: 's', type: 'output', seconds: 6 };
 
 async function setup(over: Partial<Prompts> = {}) {

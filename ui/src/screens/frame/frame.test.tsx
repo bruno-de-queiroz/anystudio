@@ -162,9 +162,12 @@ describe('frame screen', () => {
     expect(picture).toHaveBeenCalledWith(1, expect.objectContaining({ model: 'qwen', seed: 21, faces: true, control: 1 }));
   });
 
-  it('keeps a new seed in the film', async () => {
-    await click('[aria-label="New seed"]');
-    expect((store.get().project.film as { seed?: number }).seed).toBeTypeOf('number');
+  it('draws a new seed for every picture while the dice is on, and keeps it in the film', async () => {
+    await click('[aria-label="Random seed"]');
+    expect(store.get().project.film).toMatchObject({ seed: 21, random: true });
+    await click('[data-a="gen"]');
+    const { seed } = store.get().project.film;
+    expect(picture).toHaveBeenLastCalledWith(1, expect.objectContaining({ seed }));
   });
 
   it('gives the 3D view its slot and changes the lens', async () => {

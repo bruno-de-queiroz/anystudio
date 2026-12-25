@@ -92,6 +92,8 @@ const holder = {
 export const holderSchema = z.looseObject(holder);
 export const filmSchema = z.looseObject({
   ...holder,
+  seed: z.number().optional(),
+  random: z.boolean().optional(), // every picture and clip draws a new seed
   control: z.number().min(STRENGTH.min).max(STRENGTH.max).optional(),
   loras: z.record(z.string(), z.array(loraSchema)).optional(),
 });

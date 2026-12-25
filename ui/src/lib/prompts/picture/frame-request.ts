@@ -6,8 +6,9 @@ import type { SceneFacts } from './place/facts';
 import { frontText, thingsText } from './place/guided';
 import { peopleOf } from './place/people';
 import { pictureRequest, type FilmFacts } from './request';
-import { frameMegapixels, seedOf, sizeAt } from './size';
+import { frameMegapixels, sizeAt } from './size';
 import { formatSize } from '../../../model/formats';
+import { seedOfFilm } from '../../../model/seed';
 import type { FrameInput, PictureRequest, UsedPicture } from './types';
 
 export interface Stage {
@@ -67,7 +68,7 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
     model: f.model,
     prompt: text.text,
     size: sizeAt(formatSize(film.format), frameMegapixels(f.model, film.megapixels)),
-    seed: seedOf(film.seed),
+    seed: seedOfFilm(film),
   };
   if (way === 'plain') return pictureRequest({ ...base, images, faces: faceRefs(f) });
   if (way === 'empty') return pictureRequest({ ...base, images });

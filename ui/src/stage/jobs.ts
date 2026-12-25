@@ -1,6 +1,6 @@
 import { hash, plateKey, type StageFigure } from '../lib/stage';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
-import { formatSize, megapixels, sizeAt, stateById, type Id, type Project, type Resolved } from '../model';
+import { formatSize, megapixels, newSeed, seedOfFilm, sizeAt, stateById, type Id, type Project, type Resolved } from '../model';
 import { editState, type Toast } from '../state';
 import { busyWith, roll, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
@@ -89,7 +89,7 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   const mp = Math.min(Number(film.fmp) || 2, megapixels(film.pm ?? 'qwen').at(-1)!);
   const [width, height] = sizeAt(formatSize(film.format), mp);
   const had = f?.stage?.plate?.k === key;
-  const seed = had ? roll() % 1_000_000 : Number.isInteger(film.seed) && film.seed! >= 0 ? film.seed! : 21;
+  const seed = had ? newSeed() : seedOfFilm(film);
   const empty = await emptyPlace(ctx, scene, key, width, height);
   const body = { ...empty, width, height, seed, prompt: placeText(p, frame) || empty.prompt };
   return { body, key, ...(had ? { r: seed } : {}) };

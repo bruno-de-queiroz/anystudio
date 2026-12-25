@@ -1,6 +1,6 @@
 import type { clipGraph, joinFilm, pictureGraph } from '../api';
 import type { GenerateValues } from '../components/organisms';
-import type { Id } from '../model';
+import { newSeed, seedOfFilm, type Id } from '../model';
 import { createStore, keepBefore, keepFilm, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
 import type { Make, ViewDraft } from '.';
 import type { Changed, ClipRequest, Prompts, Stage } from './tools';
@@ -84,7 +84,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   async function clip(request: ClipRequest, id: Id, pv: boolean) {
     const { body, frame, key } = request;
     if (jobs.list().some((j) => j.key === key)) return;
-    await jobs.start({ kind: 'clip', f: frame, key, pv }, () => api.clipGraph(id, body));
+    await jobs.start({ kind: 'clip', f: frame, key, pv, seed: (body as { seed: number }).seed }, () => api.clipGraph(id, body));
   }
   const again = (frame: number, kind: 'preview' | 'clip') => {
     if (prompts.retake && !jobs.list().some((j) => j.kind === 'clip' && j.f === frame)) film.result((p) => prompts.retake!(p, frame, kind));
@@ -107,15 +107,19 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       const bad = results.find((r) => r.status === 'rejected');
       if (bad) throw bad.reason;
     };
+    const roll = () => {
+      if (store.get().project.film.random) film.result((p) => ({ ...p, film: { ...p.film, seed: newSeed() } }));
+    };
     const { pictures } = plan();
     for (const [n, p] of pictures.entries()) {
       says(`Making picture ${n + 1} of ${pictures.length}`);
-      await picture(p.frame, p.knobs);
+      roll();
+      await picture(p.frame, { ...p.knobs, seed: seedOfFilm(store.get().project.film) });
       if (off()) return;
     }
-    await each('Making preview', plan().previews, preview);
+    await each('Making preview', plan().previews, (frame) => (roll(), preview(frame)));
     if (off()) return;
-    await each('Rendering clip', plan().clips, render);
+    await each('Rendering clip', plan().clips, (frame) => (roll(), render(frame)));
   }
 
   async function all(off: () => boolean, says: (text: string) => void) {

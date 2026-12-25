@@ -1,4 +1,4 @@
-import { addAsset, CATEGORY, link, resolve, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
+import { addAsset, CATEGORY, link, resolve, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
 import { knownFor } from '../state';
 import type { MoreDeps } from './more';
 
@@ -60,7 +60,7 @@ export function createFound(deps: MoreDeps) {
       width: step(Math.sqrt(1024 * 1024 * (w / h))),
       height: step(Math.sqrt(1024 * 1024 / (w / h))),
       model: (project.film.pm as string | undefined) ?? 'qwen',
-      seed: Math.floor(Math.random() * 2 ** 48),
+      seed: seedOfFilm(project.film),
     };
     const file = await jobs.start({ kind: 'sheet', dir, file: x.n }, () => api.pictureGraph(id, body));
     if (typeof file !== 'string') throw new Error('Stopped before everything was saved.');

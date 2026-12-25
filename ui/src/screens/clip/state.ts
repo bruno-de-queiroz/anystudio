@@ -1,7 +1,7 @@
 import { sceneClipFiles, transitionLabel, type StoredFile } from '../../lib/flow';
 import {
-  baseOf, clipOf, DEFAULT_CTX, DRAFT_SIZES, endOf, followsOf, keyOf, previewFileOf, pvCount, rendered, secondsOf,
-  seedOf, stalePreviews, type Clip, type ClipFrame, type ClipProject,
+  baseOf, clipOf, DEFAULT_CTX, DRAFT_SIZES, endOf, followsOf, previewFileOf, pvCount, rendered, secondsOf,
+  stalePreviews, type Clip, type ClipFrame, type ClipProject,
 } from '../../lib/prompts/clip';
 import { flowData } from '../../components';
 import { formatSize, type Project } from '../../model';
@@ -21,8 +21,6 @@ export interface ClipState {
   preview?: string;
   full?: string;
   stale: boolean;
-  pvSeed: number;
-  seed: number;
   pvTake: string;
   take: string;
   q: 'Draft' | 'Final';
@@ -51,8 +49,6 @@ export function clipStateOf(p: Project, frame: number): ClipState | undefined {
   const f = v.frames[at];
   if (!f) return undefined;
   const clip: Clip = clipOf(v, f) ?? [f];
-  const key = keyOf(v, clip);
-  const pvKeyNow = keyOf(v, [f]);
   const next: ClipFrame | undefined = v.frames[at + 1];
   const joined = !!v.trans?.[frame];
   const end = endOf(v, f);
@@ -63,8 +59,6 @@ export function clipStateOf(p: Project, frame: number): ClipState | undefined {
     preview: previewFileOf(v, f),
     full: rendered(v, clip),
     stale: stalePreviews(v, clip).some((x) => x.id === frame),
-    seed: seedOf(v, clip, key, key),
-    pvSeed: seedOf(v, [f], pvKeyNow, pvCount(v, f)),
     take: baseOf(v, clip),
     pvTake: pvCount(v, f),
     q,

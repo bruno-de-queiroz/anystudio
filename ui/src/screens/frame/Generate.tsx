@@ -30,7 +30,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
     // no step of its own to undo, so that the panel and the film never differ
     film.result((p) => ({
       ...p,
-      film: { ...p.film, pm: v.model, fmp: v.mp, seed: v.seed, noFaces: v.faces ? undefined : true, control: v.control, loras: v.loras },
+      film: { ...p.film, pm: v.model, fmp: v.mp, seed: v.seed, random: v.random || undefined, noFaces: v.faces ? undefined : true, control: v.control, loras: v.loras },
     }));
 
   const unseen = useResolved({ level: 'frame', id }).filter((r) => r.asset.t === 'Character' && !r.views[0]?.i);

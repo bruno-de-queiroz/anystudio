@@ -201,6 +201,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
             loraInfo={lora.info}
             loraChoices={lora.choices}
             onChange={(values) => {
+              if (values.random !== current.current.random) film.result((p) => ({ ...p, film: { ...p.film, random: values.random || undefined } }));
               current.current = values;
               relayout(values.layout);
             }}

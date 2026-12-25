@@ -4,7 +4,7 @@ import { lorasQuery, deleteFiles } from '../../api';
 import { Badge, Button, ConfirmDialog, GeneratePanel, IconButton, JobProgress, PictureStage, Segmented, TransitionDialog, type GenerateValues } from '../../components';
 import { MAX_SECONDS } from '../../lib/prompts/clip';
 import { useMake } from '../../make';
-import { MAX_SEED } from '../../model';
+import { seedOfFilm } from '../../model';
 import type { LoraSetting } from '../../model/schema';
 import { saysJob, shallow, useFileSrc, useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
 import { Ends } from './Ends';
@@ -24,6 +24,8 @@ export function ClipScreen({ frame, continueClip, changeEnd }: ClipScreenProps) 
   const filmId = useFilm((s) => s.id);
   const kept = useFilm((s) => (s.project.film.loras as Record<string, LoraSetting[]> | undefined)?.h3 ?? NONE);
   const faces = useFilm((s) => !(s.project.film as { noFaces?: boolean }).noFaces);
+  const seed = useFilm((s) => seedOfFilm(s.project.film));
+  const random = useFilm((s) => !!s.project.film.random);
   const src = useFileSrc();
   const store = useFilmStore();
   const actions = useFilmActions();
@@ -41,12 +43,12 @@ export function ClipScreen({ frame, continueClip, changeEnd }: ClipScreenProps) 
   if (!st) return null;
   const draft = st.q === 'Draft';
   const range = `Frames ${st.first} to ${st.first + st.count - 1}`;
-  const seed = (pv ? st.pvSeed : st.seed) % (MAX_SEED + 1);
-  const values: GenerateValues = { model: H3.id, mp: 1, seed, layout: 'single', lifelike: false, faces, control: 1, loras: { h3: shownLoras(kept, draft) } };
+  const values: GenerateValues = { model: H3.id, mp: 1, seed, random, layout: 'single', lifelike: false, faces, control: 1, loras: { h3: shownLoras(kept, draft) } };
 
   const change = (v: GenerateValues) => {
     const next = keptLoras(v.loras.h3 ?? [], kept, draft);
     const fields: Record<string, unknown> = {};
+    if (v.seed !== seed || v.random !== random) actions.result((p) => ({ ...p, film: { ...p.film, seed: v.seed, random: v.random || undefined } }));
     if (JSON.stringify(shownLoras(next, draft)) !== JSON.stringify(shownLoras(kept, draft)))
       fields.loras = { ...(store.get().project.film.loras as object | undefined), h3: next };
     if (v.faces !== faces) fields.noFaces = !v.faces;
@@ -102,7 +104,8 @@ export function ClipScreen({ frame, continueClip, changeEnd }: ClipScreenProps) 
         {file && <IconButton icon="trash" label="Delete clip" data-a="delClip" onClick={() => setAsk('del')} />}
       </div>
       <GeneratePanel
-        key={`${frame}:${seed}:${st.q}`}
+        key={`${frame}:${pv}:${st.q}`}
+        seedTip="All pictures and clips of this film are made with it. The same clip again gets the next number."
         inline
         type="Clip"
         models={[H3]}

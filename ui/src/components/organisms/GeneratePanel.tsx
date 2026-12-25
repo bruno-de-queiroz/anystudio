@@ -16,6 +16,7 @@ export interface GenerateValues {
   model: string;
   mp: number;
   seed: number;
+  random: boolean; // every Generate draws a new seed
   layout: Layout;
   lifelike: boolean;
   faces: boolean;
@@ -53,7 +54,10 @@ export function GeneratePanel(p: GeneratePanelProps) {
   const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, only, loraInfo = {}, loraChoices = [], seedTip, extra, quality, paintsOver, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
     defaultValues: values,
-    onSubmit: ({ value }) => onGenerate({ ...value, model: painter(value) }),
+    onSubmit: ({ value }) => {
+      if (value.random) set('seed', newSeed());
+      onGenerate({ ...form.state.values, model: painter(value) });
+    },
   });
   // the form's own listener only hears fields, and these are set without one
   const set = <K extends keyof GenerateValues & string>(key: K, value: GenerateValues[K]) => {
@@ -135,7 +139,8 @@ export function GeneratePanel(p: GeneratePanelProps) {
                 value={v.seed}
                 tip={seedTip ?? 'The same number with the same text and pictures makes the same picture again'}
                 onChange={(seed) => set('seed', seed)}
-                onRoll={() => set('seed', newSeed())}
+                random={v.random}
+                onRandom={(on) => set('random', on)}
                 data-seed=""
               />
               {knobs.lifelike && (

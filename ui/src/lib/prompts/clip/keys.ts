@@ -1,3 +1,4 @@
+import { seedOfFilm } from '../../../model/seed';
 import { hash } from '../../stage/hash';
 import { isSolo } from './frames';
 import { sentOf } from './sources';
@@ -84,8 +85,14 @@ export const rendered = (p: ClipProject, clip: Clip): string | undefined => p.fi
 
 export function seedOf(p: ClipProject, clip: Clip, key: string, k: string): number {
   const e = clip.at(-1)!.end;
-  const base = e
-    ? Number(e.seed) + (p.film.takes[k] || 0) - (k[0] === 'p' ? Number(e.pt) : 0)
-    : hash(key);
-  return base % 2 ** 48;
+  if (e) return (Number(e.seed) + (p.film.takes[k] || 0) - (k[0] === 'p' ? Number(e.pt) : 0)) % 2 ** 48;
+  const seeds = p.film.seeds ?? {};
+  if (seeds[key] !== undefined) return seeds[key];
+  if (p.film.renders[key]) return hash(key) % 2 ** 48; // rendered before the film had one number
+  // the same clip again: the next number that it did not have yet
+  const same = key.slice(0, key.lastIndexOf('-') + 1);
+  const had = Object.keys(seeds).filter((x) => x.startsWith(same)).map((x) => seeds[x]);
+  let seed = seedOfFilm(p.film);
+  while (had.includes(seed)) seed += 1;
+  return seed;
 }

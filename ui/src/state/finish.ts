@@ -178,7 +178,11 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     } else if (job.kind === 'clip') {
       film.result((p) => ({
         ...p,
-        film: { ...p.film, renders: { ...(p.film.renders as object | undefined), [job.key!]: file } },
+        film: {
+          ...p.film,
+          renders: { ...(p.film.renders as object | undefined), [job.key!]: file },
+          seeds: { ...(p.film.seeds as object | undefined), [job.key!]: job.seed },
+        },
       }));
     } else if (job.kind === 'sheet') {
       const { put } = job as Job & SheetJob;

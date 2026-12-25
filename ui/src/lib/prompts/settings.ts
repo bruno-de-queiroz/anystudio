@@ -1,11 +1,11 @@
 import type { GenerateValues } from '../../components/organisms';
-import type { Project } from '../../model';
-import { DEFAULT_SEED } from './picture/size';
+import { seedOfFilm, type Project } from '../../model';
 
 interface Kept {
   pm?: string;
   fmp?: number;
   seed?: number;
+  random?: boolean;
   noFaces?: boolean;
   control?: number;
   loras?: GenerateValues['loras'];
@@ -16,7 +16,8 @@ export function pictureSettings(p: Project, usual: GenerateValues['loras'] = {})
   return {
     model: film.pm ?? 'qwen',
     mp: Number(film.fmp) || 2,
-    seed: film.seed ?? DEFAULT_SEED,
+    seed: seedOfFilm(film),
+    random: !!film.random,
     layout: 'single',
     lifelike: false,
     faces: !film.noFaces,

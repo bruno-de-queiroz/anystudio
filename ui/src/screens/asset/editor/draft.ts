@@ -1,5 +1,5 @@
 import type { GenerateModel, GenerateValues } from '../../../components';
-import { isSeed, newSeed, type AssetType, type Layout, type Project, type View } from '../../../model';
+import { isSeed, seedOfFilm, type AssetType, type Layout, type Project, type View } from '../../../model';
 import { cameraOf } from '../../../lib/prompts/asset-form';
 import type { ViewDraft } from '../../../make';
 import { sizeForm } from '../sizes';
@@ -56,7 +56,7 @@ export const layoutOf = (multi: View['multi']): Layout => (multi === 'body' ? 't
 export function startKnobs(p: Project, t: Target, type: AssetType, models: GenerateModel[]): GenerateValues {
   const { view, main } = find(p, t);
   const made = view?.made;
-  const film = p.film as { pm?: string; mp?: number; loras?: GenerateValues['loras'] };
+  const film = p.film as { random?: boolean; pm?: string; mp?: number; loras?: GenerateValues['loras'] };
   const wanted = [made?.pm, type === 'Character' ? 'qwen' : type === 'Prop' ? 'pimage' : undefined, film.pm];
   const model = wanted.find((id) => models.some((m) => m.id === id)) ?? models[0]!.id;
   const layout = view ? (made?.layout ?? layoutOf(view.multi)) : main && type === 'Character' ? 'turntable' : main && type === 'Prop' ? 'grid' : 'single';
@@ -64,7 +64,8 @@ export function startKnobs(p: Project, t: Target, type: AssetType, models: Gener
   return {
     model,
     mp: made?.mp ?? (view ? 1 : big ? 2 : type === 'Background' ? Number(film.mp) || 1 : 1),
-    seed: made?.seed !== undefined && isSeed(made.seed) ? made.seed : newSeed(),
+    seed: made?.seed !== undefined && isSeed(made.seed) ? made.seed : seedOfFilm(p.film),
+    random: !!film.random,
     layout,
     lifelike: made?.real ?? type !== 'Background',
     faces: made?.faces ?? true,

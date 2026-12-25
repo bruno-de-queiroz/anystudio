@@ -53,6 +53,8 @@ export interface ClipFilm extends Holder {
   q: Quality;
   takes: Record<string, number>;
   renders: Record<string, string>;
+  seed?: number;
+  seeds?: Record<string, number>; // what each render was made with
   moved?: Record<string, string>;
   noFaces?: boolean;
   art?: NoteMap;

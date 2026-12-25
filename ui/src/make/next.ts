@@ -10,7 +10,7 @@ import {
   tooLong,
 } from '../lib/prompts/clip';
 import { hash } from '../lib/stage/hash';
-import { formatOf, resolve, type Frame, type Project } from '../model';
+import { formatOf, resolve, seedOfFilm, type Frame, type Project } from '../model';
 import { addPicture } from '../state/edits';
 import type { StageData, StageFrame } from '../stage/scene';
 import { asClips, frameAndClip } from './clips';
@@ -92,7 +92,7 @@ export function createNext(deps: MoreDeps) {
       width,
       height,
       model,
-      seed: Math.floor(Math.random() * 2 ** 48),
+      seed: seedOfFilm(project.film) + x.L.length, // each try is another one
     };
     await jobs.start({ kind: 'last', f: frame, raw: x.raw, pm: model }, () => api.pictureGraph(id, body));
   }

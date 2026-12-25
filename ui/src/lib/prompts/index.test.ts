@@ -43,7 +43,7 @@ const drawing = (extra: Partial<Drawn> = {}) => {
 
 const prompts = drawing().made;
 
-const knobs: GenerateValues = { model: 'klein', mp: 1, seed: 7, layout: 'single', lifelike: false, faces: true, control: 0.5, loras: { klein: [{ name: 'a.safetensors', on: true, strength: 1 }] } };
+const knobs: GenerateValues = { model: 'klein', mp: 1, seed: 7, random: false, layout: 'single', lifelike: false, faces: true, control: 0.5, loras: { klein: [{ name: 'a.safetensors', on: true, strength: 1 }] } };
 const open = (project: Project) => ({ id: 'film', project });
 const assetNamed = (p: Project, n: string) => p.assets.find((a) => a.n === n)!;
 describe('picture', () => {

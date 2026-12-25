@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { migrate } from '../../../model';
+import { DEFAULT_SEED, migrate } from '../../../model';
+import { hash } from '../../stage/hash';
 import * as clip from './index';
 import type { ClipProject } from './types';
 
@@ -95,6 +96,15 @@ function newResult(project: ClipProject) {
   };
 }
 
+// the old app drew the number of a clip from its text
+function pinned(want: Expected, renders: ClipProject['film']['renders']): Expected {
+  const film = <T extends { key: string; body: unknown }>(x: T): T => {
+    const { seed } = x.body as { seed: number };
+    return !renders[x.key] && seed === hash(x.key) % 2 ** 48 ? { ...x, body: { ...(x.body as object), seed: DEFAULT_SEED } } : x;
+  };
+  return { ...want, clips: want.clips.map(film), previews: want.previews.map(film) };
+}
+
 describe('clip texts, requests and keys: the old results', () => {
   test('the recording has films', () => {
     expect(recorded.cases.length).toBe(recorded.count);
@@ -104,8 +114,21 @@ describe('clip texts, requests and keys: the old results', () => {
   test.each(recorded.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const project = migrate(c.input) as ClipProject;
     const got = canon(newResult(project));
-    const want = canon(c.expected);
+    const want = canon(pinned(c.expected, project.film.renders));
     expect(got).toEqual(want);
+  });
+
+  test('a clip is made with the number of the film, and the next one when it is made again', () => {
+    const p = migrate(recorded.cases[0]!.input) as ClipProject;
+    p.frames.forEach((f) => delete f.end);
+    p.film = { ...p.film, seed: 40, takes: {}, renders: {}, seeds: {} };
+    const one = clip.clipsOf(p)[0]!;
+    const seed = () => clip.clipRequest(p, one, 'clip').seed;
+    expect(seed()).toBe(40);
+    p.film.seeds![clip.keyOf(p, one)] = 40;
+    expect(seed()).toBe(40);
+    p.film.takes[clip.baseOf(p, one)] = 1;
+    expect(seed()).toBe(41);
   });
 
   test('the cases use every path of the text', () => {

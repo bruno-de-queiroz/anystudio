@@ -5,11 +5,12 @@ import { isSeed, MAX_SEED } from '../../model/seed';
 export interface SeedFieldProps extends DataProps {
   value: number;
   onChange: (seed: number) => void;
-  onRoll: () => void;
+  random: boolean;
+  onRandom: (random: boolean) => void;
   tip: string;
 }
 
-export function SeedField({ value, onChange, onRoll, tip, ...rest }: SeedFieldProps) {
+export function SeedField({ value, onChange, random, onRandom, tip, ...rest }: SeedFieldProps) {
   const [typed, setTyped] = useState<string | null>(null);
   const take = () => {
     if (typed === null) return;
@@ -27,6 +28,7 @@ export function SeedField({ value, onChange, onRoll, tip, ...rest }: SeedFieldPr
           max={MAX_SEED}
           step={1}
           value={typed ?? value}
+          disabled={random}
           onChange={(e) => setTyped(e.target.value)}
           onBlur={take}
           onKeyDown={(e) => e.key === 'Enter' && take()}
@@ -36,11 +38,11 @@ export function SeedField({ value, onChange, onRoll, tip, ...rest }: SeedFieldPr
       </label>
       <IconButton
         icon="dice"
-        label="New seed"
-        onClick={() => {
-          setTyped(null);
-          onRoll();
-        }}
+        label="Random seed"
+        tip={random ? 'Every picture gets a new number. Switch it off to keep the last one.' : 'The number stays. Switch it on to get a new one every time.'}
+        aria-pressed={random}
+        className="tw:aria-pressed:bg-acc tw:aria-pressed:text-on"
+        onClick={() => onRandom(!random)}
       />
     </span>
   );
