@@ -14,7 +14,7 @@ Always the same steps in the same order. A knob that is off leaves its step out,
    - `spots` given: only its white parts are new, everything else stays as it is.
 
    How the app paints a closed room from another camera:
-   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`view`, `spots`, and the photo as `place`). This panorama stays with the measured room, so *Measure again* also makes a new one.
+   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`view`, `spots`, and the photo as `place`). This panorama stays with the measured room, so *Measure again* also makes a new one. The page of the background shows it, under *Whole room*, and can paint it again.
    - In the view of the new camera, what the photo shows stretched more than 3 to 1 becomes a hole. When the photo misses more than a third of the view, that part is laid on the walls from the panorama.
    - `place` is then the photo and the panorama as seen from the eye of the photo towards the same spot. Outdoors there are no walls to lay it on, so there it stays the photo.
 3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out.

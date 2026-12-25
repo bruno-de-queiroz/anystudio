@@ -9,7 +9,8 @@ export { drawThumbnail } from './thumbnail';
 export { measureBody } from './bodies';
 export { FrameThumb } from './FrameThumb';
 export { paintPlate, plateRequest, measureAgain, poseFrom, type PlaceText } from './jobs';
-export { sceneOfFrame } from './scene';
+export { paintRoom } from './panorama';
+export { roomOf, sceneOfFrame } from './scene';
 export { serverApi, stageResources, type StageApi, type StageContext } from './context';
 
 export const stage = createStageTools({ placeText: () => '' });

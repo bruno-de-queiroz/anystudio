@@ -1,7 +1,9 @@
 import { closedRoom, emptyView, greenPanorama, hash, holesOf, withPanorama, PANORAMA, type StageScene } from '../lib/stage';
 import { panoramaRequest, ROOM_VIEW } from '../lib/prompts/picture';
 import { stateById, type Id } from '../model';
+import { editState } from '../state';
 import { png, roll, srcIn, type StageContext } from './context';
+import type { MeasureContext } from './jobs';
 import { roomOf, sceneOf, START_CAMERA, type Room } from './scene';
 
 type Asking = Pick<StageContext, 'id' | 'project' | 'jobs' | 'api' | 'resources'>;
@@ -16,6 +18,16 @@ export async function wholeRoom(ctx: Asking, owner: number | 'place', asset: Id,
   const pano = await going.get(key);
   if (typeof pano !== 'string') throw new Error('The room was not painted.');
   return roomOf(stateById(ctx.project(), asset, state).state) ?? { ...room, pano };
+}
+
+/** Paints the panorama of a room, also when it has one. Its frames see the new walls when they are made again. */
+export async function paintRoom({ film, toast, ...ctx }: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
+  const was = roomOf(stateById(ctx.project(), asset, state).state);
+  if (!was) return;
+  await wholeRoom(ctx, 'place', asset, state, { ...was, pano: undefined });
+  if (!was.pano) return;
+  const undo = () => void film.change('Undo painting the room', (p) => editState(p, asset, state, { room: { ...was } }));
+  toast({ text: 'The whole room was painted again', undo });
 }
 
 async function paintAround({ id, project, jobs, api, resources }: Asking, owner: number | 'place', asset: Id, state: Id, room: Room): Promise<unknown> {

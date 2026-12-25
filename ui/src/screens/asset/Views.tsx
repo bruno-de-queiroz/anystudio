@@ -5,6 +5,7 @@ import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../stat
 import { useFiles } from '../library/files';
 import { Making } from './Making';
 import { Versions } from './Versions';
+import { WholeRoom } from './WholeRoom';
 
 interface Props {
   id: Id;
@@ -105,6 +106,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
         </div>
       )}
       <Versions asset={id} state={state} view={shown} />
+      {asset.t === 'Background' && <WholeRoom asset={id} state={state} busy={!!busy} />}
     </div>
   );
 });
