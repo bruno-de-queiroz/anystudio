@@ -14,6 +14,7 @@ import {
   type ImageRef,
   type MakeInput,
 } from '.';
+import { sinceThen } from './since';
 
 interface OldFrame {
   film: number;
@@ -100,7 +101,7 @@ describe('asset pictures', () => {
     const p = migrated[c.film]!;
     const form: MakeInput = { ...c.c, cm: Number(c.c.cm) || 0, w: Number(c.c.w) || 0, kg: Number(c.c.kg) || 0 };
     if (c.kind === 'make') {
-      expect(makeAsk(form)).toBe(c.ask);
+      expect(makeAsk(form)).toBe(sinceThen(c.ask));
       return;
     }
     const asset = p.assets.find((a) => a.n === c.c.view)!;

@@ -64,7 +64,7 @@ def test_the_camera_is_found_in_its_place_and_not_in_another(pack):
 
 def test_the_node_gives_the_camera_or_only_the_names(pack, monkeypatch):
     answer = made.ANSWER
-    assert set(json.loads(pack.AnyStudioFound().found(answer)["ui"]["storyboard"][0])) == {"items"}
+    assert set(json.loads(pack.AnyStudioFound().found(answer)["ui"]["storyboard"][0])) == {"items", "eye"}
     monkeypatch.setattr(pack.inside, "camera", lambda seen, cam, *rest: {"yaw": 1, "size": seen.size[0]})
     picture = made.tensor(np.zeros((1, 9, 16, 3)))
     out = json.loads(pack.AnyStudioFound().found(answer, *made.seen(pack.look.JOINTS), picture, picture, json.dumps(ROOM))["ui"]["storyboard"][0])

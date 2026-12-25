@@ -1,9 +1,28 @@
 import { jointsOf, lensOf, placeFigure, type Figure } from '../poses';
-import type { Camera, ScenePlace, Stander, StageScene, Who } from './types';
+import type { Camera, ScenePlace, Stander, StageScene, Vec3, Who } from './types';
 
 export function facing(cam: Camera, x: number, z: number): number {
   const e = lensOf(cam, 16, 9).eye;
   return Math.round(((Math.atan2(e[0] - x, e[2] - z) * 180) / Math.PI + 360) % 360);
+}
+
+/** Puts a thing where a picture shows it. Its box, in fractions of the picture, says where and how large; how far away it is comes from its real
+ * height, or else from the floor under it, or from the measured distance when it hangs or stands on something. */
+export function standAt(cam: Camera, W: number, H: number, box: number[], { tall, far }: { tall?: number; far?: number }): { x: number; y: number; z: number; h: number } | null {
+  const lens = lensOf(cam, W, H);
+  const { eye, forward, right, up, scale } = lens;
+  const [bx, by, bw, bh] = box as [number, number, number, number];
+  const x = (bx + bw / 2) * W;
+  const bottom = (by + bh) * H;
+  const ray = [0, 1, 2].map((i) => forward[i]! + (right[i]! * (x - W / 2)) / scale - (up[i]! * (bottom - H / 2)) / scale) as Vec3;
+  const k = (H / 2 - by * H) / scale;
+  const top = (k * (ray[0] * forward[0] + ray[2] * forward[2]) - ray[0] * up[0] - ray[2] * up[2]) / (up[1] - k * forward[1]);
+  const high = top - ray[1]; // for each metre of distance
+  const floor = ray[1] < 0 ? -eye[1] / ray[1] : Infinity;
+  const away = tall ? Math.min(tall / high, floor) : far && far < floor / 1.4 ? far : floor;
+  if (!(high > 0) || !(away < 50)) return null;
+  const at = (i: number) => +(eye[i]! + ray[i]! * away).toFixed(3);
+  return { x: at(0), y: at(1), z: at(2), h: tall || +(high * away).toFixed(3) };
 }
 
 const SIDE_BY_SIDE = 0.45;

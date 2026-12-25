@@ -42,6 +42,7 @@ export interface ReadScene {
   items: FoundItem[];
   geo?: { w: number; h: number; p: unknown[]; box?: unknown; sizes?: unknown[] };
   shape?: string;
+  eye?: number | null; // how high the camera is, in the measure of the items' own distance z
   room?: { cam: ReadScene['cam'] | null }; // the camera in the real place, null when the picture shows another one
   [key: string]: unknown;
 }
@@ -53,8 +54,10 @@ export interface StageTools {
   swapScene(project: Project, frame: number, before: Frame): Project;
   /** A place that was known got a new shape and size: its frames follow. */
   fitPlace(before: Project, after: Project, asset: Id, state: Id): Project;
+  /** The things that were found in the picture of a frame go to where they are in it. */
+  propsInPicture(project: Project, frame: number): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -152,7 +155,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
       const set = resolvedAt(context.project(), { level: 'frame', id: frame.id }).find((r) => r.asset.t === 'Background');
       items.push({ t: 'Background', n: set?.asset.n ?? '', look: '', b: [0, 0, 1, 1], keep: !!set });
     }
-    context.film.result((p) => editFrame(p, frame.id, () => ({ found: { img: job.img, items } })));
+    context.film.result((p) => editFrame(p, frame.id, () => ({ found: { img: job.img, eye: read.eye, items } })));
     return undefined;
   }
 

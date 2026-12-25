@@ -42,11 +42,11 @@ function characterSheet(c: MakeInput): string {
 function propSheet(c: MakeInput): string {
   const main = isMain(c.pics);
   const size = sizeSay(c);
-  const forms = c.forms?.trim()
-    ? `the other forms it can take, each one time: ${dot(c.forms)}`
-    : 'two other positions or forms that such an object has in daily use, for example open, folded or lying down.';
+  const second = c.forms?.trim()
+    ? `in the other forms it can take, each one time: ${dot(c.forms)}`
+    : 'unchanged, seen at an angle: from its front left corner and from its front right corner, both a little from above.';
   const material = c.pics.some((p) => p.use.trim()) ? '' : ', material and colours';
-  return `Prop sheet of one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)} ${size ? `In reality it ${size}.` : ''} First row, four views of the very same object side by side, at the same size and well apart from each other: seen from the front, from its side, from the back, and straight from above. Second row, the same object in ${forms} Every view shows the whole object. Plain light grey background, even light. No people, no hands, no other objects, no labels, no text.`;
+  return `Prop sheet of one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)} ${size ? `In reality it ${size}.` : ''} First row, four views of the very same object side by side, at the same size and well apart from each other: seen from the front, from its side, from the back, and straight from above. Second row, the same object ${second} Every view shows the whole object. Plain light grey background, even light. No people, no hands, no other objects, no labels, no text.`;
 }
 
 export const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';

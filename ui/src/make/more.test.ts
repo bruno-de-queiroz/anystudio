@@ -31,7 +31,8 @@ async function setup() {
   const open = vi.fn();
   const go = vi.fn();
   const readScene = vi.fn();
-  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene }, toast, open, go });
+  const sheet = vi.fn();
+  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene }, sheet, toast, open, go });
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));
@@ -43,7 +44,7 @@ async function setup() {
   };
   const project = () => film.store.get().project as any;
   const frame = (k = 0) => project().frames[k];
-  return { readScene, film, api, media, toast, open, go, more, finish, project, frame };
+  return { readScene, sheet, film, api, media, toast, open, go, more, finish, project, frame };
 }
 
 describe('what the frame screen asks for', () => {
@@ -56,7 +57,7 @@ describe('what the frame screen asks for', () => {
   });
 
   it('reads a picture and takes over what was ticked in one step', async () => {
-    const { more, finish, film, frame, project, api } = await setup();
+    const { sheet, more, finish, film, frame, project, api } = await setup();
     await finish(more.extract!(1));
     expect(api.extractGraph).toHaveBeenCalledOnce();
     const box = [0, 0, 0.5, 0.5];
@@ -66,6 +67,7 @@ describe('what the frame screen asks for', () => {
     expect(lamp.states[0].views[0].i).toBe('props/lamp/Lamp.png');
     expect(frame().links.map((l: any) => l.a)).toContain(lamp.id);
     expect(frame().found).toBeUndefined();
+    expect(sheet.mock.calls).toEqual([[lamp.id, lamp.states[0].id]]);
     film.actions.undo();
     expect(project().assets.some((a: any) => a.n === 'Lamp')).toBe(false);
   });

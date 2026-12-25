@@ -1,9 +1,9 @@
-import { ownJoints, type Joints } from '../lib/poses';
-import { flatFigures, putAll, type StageFigure, type Who } from '../lib/stage';
-import type { Project } from '../model';
+import { lensOf, ownJoints, type Joints } from '../lib/poses';
+import { facing, flatFigures, putAll, standAt, type StageFigure, type Who } from '../lib/stage';
+import { formatSize, type Project } from '../model';
 import {
   backgroundOf, heightOf, placeRoom, roomOf, stageFrame, stageResolved, standersOf, START_CAMERA,
-  type StageData, type StageFrame,
+  type Cam, type StageData, type StageFrame,
 } from './scene';
 
 export function setFrame(p: Project, id: number, fields: Partial<StageFrame>): Project {
@@ -83,6 +83,28 @@ export function asInPicture(p: Project, frame: StageFrame, who: Who): Who {
   return out;
 }
 
+/** The things that were found in the picture of a frame, exactly where they are in it. cam: the camera of that picture. */
+export function propsInPicture(p: Project, frame: number, cam?: Cam): Project {
+  const f = stageFrame(p, frame);
+  const seen = cam ?? (f?.at?.img === f?.img ? f?.at?.cam : undefined);
+  if (!f?.stage?.n || !f.spots || f.spots.img !== f.img || !seen) return p;
+  const { eye, at } = f.spots;
+  const [W, H] = formatSize((p.film as { format?: string }).format);
+  const who = { ...f.stage.who };
+  const out = { ...f.stage.out };
+  const tall = new Map<string, number>();
+  for (const { asset, tall: known } of stageResolved(p, frame)) {
+    const spot = asset.t === 'Prop' && at[asset.id];
+    const stands = spot && standAt(seen, W, H, spot.b, { tall: known, far: spot.z && (eye ? (spot.z * lensOf(seen, W, H).eye[1]) / eye : spot.z) });
+    if (!stands) continue;
+    who[asset.id] = { ...stands, t: facing(seen, stands.x, stands.z) };
+    delete out[asset.id];
+    if (!known) tall.set(asset.id, stands.h);
+  }
+  const sized = { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) };
+  return setFrame(sized, frame, { stage: { ...f.stage, who, out } });
+}
+
 function plainRoom(p: Project, frame: number): Project {
   const f = stageFrame(p, frame)!;
   const home = !f.stage?.n;
@@ -111,7 +133,8 @@ export function arrange(p: Project, frame: number, plain = false): Project {
     if (f.stage?.n !== background.asset.id) {
       const stage: StageData = { n: background.asset.id, who: {}, sel: '' };
       const there = setFrame(p, frame, { stage, cam: { ...room.cam } });
-      return setFrame(there, frame, { stage: { ...stage, who: dressed(everybody(there, frame, stage), f.stage?.who ?? {}) } });
+      const dressedUp = setFrame(there, frame, { stage: { ...stage, who: dressed(everybody(there, frame, stage), f.stage?.who ?? {}) } });
+      return propsInPicture(dressedUp, frame, room.cam);
     }
   } else if (!f.stage || f.stage.n) return plainRoom(p, frame);
   const stage = stageFrame(p, frame)!.stage!;

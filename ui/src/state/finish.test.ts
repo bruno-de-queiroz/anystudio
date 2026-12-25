@@ -6,6 +6,7 @@ import { createFinish, keepFilm, todoStageTools } from './finish';
 import type { Job } from './job';
 import type { FinishContext } from './JobsProvider';
 import { testFilm } from './test-film';
+import { namedState } from './known';
 
 async function setup() {
   const film = createFilm(fakeBackend({ one: testFilm() }));
@@ -105,5 +106,11 @@ describe('what a finished job does', () => {
     expect(await run({ kind: 'pose', f: 1 }, { items: [{ t: 'x' }, { fig: [[1]] }] })).toEqual([[1]]);
     keepFilm(film.actions, { filename: 'f.mp4', subfolder: 's', type: 'output', seconds: 3 }, 'k', 'Draft');
     expect(project().film.last).toMatchObject({ filename: 'f.mp4', key: 'k', q: 'Draft' });
+  });
+
+  it('knows a prop by what it is, when there is one of its kind', () => {
+    const prop = (n: string) => ({ id: n, t: 'Prop', n, states: [{ id: `${n}s`, n: 'Default', views: [] }] });
+    const p = { assets: ['Stove', 'Storm lantern', 'Red chair', 'Blue chair'].map(prop) } as never;
+    expect(['wooden stove', 'Lantern', 'chair', 'Red chair', 'Pot'].map((n) => namedState(p, 'Prop', n).n)).toEqual(['Stove', 'Storm lantern', 'chair', 'Red chair', 'Pot']);
   });
 });

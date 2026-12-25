@@ -13,16 +13,18 @@ interface Item {
   keep?: boolean;
   look?: string;
   b: [number, number, number, number];
+  z?: number;
 }
 interface Found {
   img: string;
   busy?: string;
+  eye?: number | null;
   items: Item[];
 }
 type Pictured = Frame & { img?: string; found?: Found };
 
 export function createFound(deps: MoreDeps) {
-  const { film, store, jobs, api, media, stage, toast } = deps;
+  const { film, store, jobs, api, media, stage, sheet, toast } = deps;
   const open = () => ({ id: store.get().id!, project: store.get().project });
   const frameAt = (p: Project, id: number) => p.frames.find((f) => f.id === id) as Pictured | undefined;
   const found = (frame: number, edit: (f: Found | undefined) => Found | undefined) =>
@@ -104,9 +106,14 @@ export function createFound(deps: MoreDeps) {
           const known = asset.states.some((s) => s.id === state) ? state : undefined;
           if (!now || (known && now.state.id !== known)) out = link(out, at, asset.id, known);
         }
-        return { ...out, frames: out.frames.map((g) => (g.id === frame ? { ...g, found: undefined } : g)) };
+        const spots = { img: F.img, eye: F.eye, at: Object.fromEntries(kept.filter((x) => x.t === 'Prop').map(({ n, b, z }) => [out.assets.find((a) => a.n === n)!.id, { b, z }])) };
+        return stage.propsInPicture({ ...out, frames: out.frames.map((g) => (g.id === frame ? { ...g, found: undefined, spots } : g)) }, frame);
       });
       if (cast() !== before) read(frame, true);
+      for (const { x } of made) {
+        const asset = x.t === 'Prop' && store.get().project.assets.find((a) => a.n === x.n);
+        if (asset) sheet(asset.id, asset.states[0]!.id);
+      }
     } finally {
       if (frameAt(store.get().project, frame)?.found?.busy) found(frame, (now) => now && { ...now, busy: undefined });
     }

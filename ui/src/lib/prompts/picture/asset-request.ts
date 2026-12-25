@@ -95,7 +95,7 @@ function bodyOf(c: MakeInput, pictures: MakePicture[], shot: AssetShot, model: M
 }
 
 function artOf(c: MakeInput, pictures: number, film: AssetFilm): string {
-  if (pictures) return c.t === 'Background' ? '' : 'Keep the art style of <image1>.';
+  if (pictures) return c.t === 'Background' ? '' : `Keep the art style of <image1>.${c.t === 'Prop' ? ` ${dot(film.style)}` : ''}`;
   return [c.t === 'Character' ? '' : dot(film.world), dot(film.style)].filter(Boolean).join(' ');
 }
 

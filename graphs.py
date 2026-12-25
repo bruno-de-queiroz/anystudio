@@ -205,7 +205,7 @@ def measured(g, seed):
 
 def extract(question, images, seed=None, room=None, names_only=False, empty=False, man=False):
     """images: the frame, then the pictures of things that already have a name. room: photo, shape and camera of the place in which the camera is looked for.
-    names_only: what is in it, without bodies and camera. empty: it is an empty place, whose size is measured, also with a painted man."""
+    names_only: what is in it and how far away, without bodies and camera. empty: it is an empty place, whose size is measured, also with a painted man."""
     g = {
         "frame": node("LoadImage", image=images[0]),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
@@ -225,8 +225,8 @@ def extract(question, images, seed=None, room=None, names_only=False, empty=Fals
         g[f"known{i}"] = node("LoadImage", image=name)
         g["ask"]["inputs"][f"images.image{i}"] = [f"known{i}", 0]
     if names_only:
-        g["found"] = node("AnyStudioFound", answer=["ask", 0])
-        return {k: n for k, n in g.items() if k in ("frame", "clip", "ask", "found") or k.startswith("known")}
+        g["found"] = node("AnyStudioFound", answer=["ask", 0], space=["space", 0])
+        return {k: n for k, n in g.items() if k in ("frame", "clip", "ask", "depth", "space", "found") or k.startswith("known")}
     if room:
         g["photo"], g["shape"] = node("LoadImage", image=room[0]), node("LoadImage", image=room[1])
         g["found"]["inputs"].update(photo=["photo", 0], shape=["shape", 0], photo_cam=json.dumps(room[2]))

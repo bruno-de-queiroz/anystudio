@@ -3,7 +3,7 @@ import type { PlaceGeo, Who } from '../lib/stage';
 import { formatSize, type Project } from '../model';
 import type { ReadScene } from '../state';
 import { backgroundOf, heightOf, roomOf, stageFrame, stageResolved, START_CAMERA, type Cam, type StageData, type StageFrame } from './scene';
-import { asInPicture, setFrame } from './edits';
+import { asInPicture, propsInPicture, setFrame } from './edits';
 
 function turned(geo: PlaceGeo & { box?: { a?: number } }, degrees: number): PlaceGeo {
   const s = Math.sin((degrees * Math.PI) / 180);
@@ -77,7 +77,7 @@ export function applyScene(project: Project, frame: number, scene: ReadScene): P
     const cam = (scene.room?.cam as Cam | null | undefined) ?? cameraKnown(project, seen, place) ?? (f.stage?.follow ? f.cam : undefined);
     if (!cam || scene.cam.yaw == null) return setFrame(project, frame, { seen });
     const stage = inRoom(project, f, place, figs, { ...START_CAMERA, ...scene.cam } as Cam, cam);
-    return setFrame(project, frame, { seen, stage, cam: { ...cam }, at: { img: seen, cam: { ...cam } }, ...(f.made && { made }) });
+    return propsInPicture(setFrame(project, frame, { seen, stage, cam: { ...cam }, at: { img: seen, cam: { ...cam } }, ...(f.made && { made }) }), frame);
   }
   const had = f.cam ?? START_CAMERA;
   let cam = scene.cam.yaw == null ? { ...had, lens: scene.cam.lens } : ({ ...had, ...scene.cam } as typeof had);

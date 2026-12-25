@@ -51,9 +51,9 @@ export const MADE: Record<MadeType, TypeTexts> = {
     noun: 'prop',
     go: 'Make prop sheet',
     busy: 'Making the prop sheet',
-    hint: 'From four sides, and in its other forms.',
+    hint: 'From four sides, and at an angle or in its other forms.',
     description: 'Shape, material, colour, age and details',
-    shows: 'Four sides, and other forms below',
+    shows: 'Four sides, and two more views below',
     use: 'How to use it: only the handle',
     views: [
       ['From the side', side],

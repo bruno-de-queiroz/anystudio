@@ -1,6 +1,6 @@
 import type { clipGraph, joinFilm, pictureGraph } from '../api';
 import type { GenerateValues } from '../components/organisms';
-import { newSeed, seedOfFilm, type Id } from '../model';
+import { MADE, newSeed, seedOfFilm, stateById, type Id, type MadeType } from '../model';
 import { createStore, keepBefore, keepFilm, type FilmActions, type FilmState, type JobActions, type ReadStore, type Toast } from '../state';
 import type { Make, ViewDraft } from '.';
 import type { Changed, ClipRequest, Prompts, Stage } from './tools';
@@ -78,7 +78,9 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       ...more,
     };
     const put = { asset, state, view: { id: draft.id, n: draft.n, say: draft.say, multi: draft.multi, made }, keep };
-    await jobs.start({ kind: 'sheet', dir, file: name, put }, () => api.pictureGraph(at.id, body));
+    const { asset: a, state: s } = stateById(at.project, asset, state);
+    const says = !s.views.length || draft.id === s.views[0]!.id ? MADE[a.t as MadeType].busy : 'Making the view';
+    await jobs.start({ kind: 'sheet', dir, file: name, put, says }, () => api.pictureGraph(at.id, body));
   }
 
   async function clip(request: ClipRequest, id: Id, pv: boolean) {

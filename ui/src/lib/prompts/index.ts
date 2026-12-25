@@ -77,7 +77,7 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
     const plate = first && first !== request ? await emptyPlace(film, await got.fill(chosen(first, draft.knobs))) : undefined;
     const images = request.images.map((i) => (i === '@plate' && plate ? plate : i));
     const body = await got.fill(chosen({ ...request, images, faces: facesFor(p, asset, state, form, draft.knobs) }, draft.knobs));
-    return { body, ...fileOfView(p, asset, state, draft) };
+    return { body, ...fileOfView(p, asset, state, draft), ...(form.t === 'Prop' && !form.view && { made: { sheet: true } }) };
   }
 
   return {

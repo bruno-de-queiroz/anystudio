@@ -574,12 +574,13 @@ class AnyStudioFound:
 
     def found(self, answer, pose=None, space=None, photo=None, shape=None, photo_cam="", man=None, known=None):
         items = look.read(answer)
+        up = look.floor_up(space["normal"][0].cpu().numpy()) if space and "normal" in space else None
         if pose is None:
-            return {"ui": {"storyboard": [json.dumps({"items": items})]}}
+            eye = look.far(items, space["points"][0].cpu().numpy(), up) if space else None
+            return {"ui": {"storyboard": [json.dumps({"items": items, "eye": eye})]}}
         bodies = lambda pose: [p["pred_keypoints_3d"][look.JOINTS] + p["pred_cam_t"].reshape(1, 3) for p in pose["frames"][0]]
         people = bodies(pose)
         fov_x = math.degrees(2 * math.atan(.5 / float(space["intrinsics"].reshape(-1, 3, 3)[0, 0, 0])))
-        up = look.floor_up(space["normal"][0].cpu().numpy()) if "normal" in space else None
         # the biggest person is the centre of the set
         who = [i for i, x in enumerate(items) if x["t"] == "Character"][:len(people)]
         height, width = space["image"].shape[1:3]

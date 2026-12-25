@@ -8,7 +8,7 @@ import { createJobs } from '../state/jobs';
 import { applyScene, swapScene } from './apply';
 import { measureBody } from './bodies';
 import type { StageContext } from './context';
-import { arrange, settle, syncHeights } from './edits';
+import { arrange, propsInPicture, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
 import { paintRoom } from './panorama';
@@ -232,6 +232,35 @@ describe('the jobs', () => {
     const lens = lensOf(camera, 1376, 736);
     expect(lens.toScreen([kid!.x, 0, kid!.z])[2]).toBeLessThan(lens.toScreen([mara!.x, 0, mara!.z])[2] - 0.5);
     for (const [who, x] of [[mara!, 752], [kid!, 720]] as const) expect(Math.abs(lens.toScreen([who.x, who.h / 2, who.z])[0] - x)).toBeLessThan(40);
+  });
+
+  it('puts a found thing exactly where the picture shows it, on the floor or hanging, and learns its size', () => {
+    const prop = (id: string, more = {}) => ({ id, t: 'Prop', n: id, states: [{ id: `${id}s`, n: 'Default', views: [{ id: `${id}v`, n: '', i: `${id}.png` }] }], ...more }) as never;
+    const data = placed({ mara: figure() }, { out: { stove: 1 } });
+    data.assets.push(prop('stove'), prop('lamp'), prop('cup', { tall: 0.12 }));
+    data.frames[0]!.links!.push(...['stove', 'lamp', 'cup'].map((a) => ({ a, s: `${a}s` })));
+    const cam = { ...ROOM.cam, yaw: 20 };
+    const [W, H] = [1344, 768];
+    const lens = lensOf(cam, W, H);
+    const spots = { stove: { b: [0.2, 0.5, 0.15, 0.25], z: 9 }, lamp: { b: [0.45, 0.05, 0.05, 0.12], z: 1 }, cup: { b: [0.6, 0.6, 0.02, 0.03] } };
+    Object.assign(data.frames[0]!, { at: { img: 'frame.png', cam }, spots: { img: 'frame.png', eye: lens.eye[1] / 2, at: spots } });
+    const out = propsInPicture(data, 1);
+    const { who, out: left } = stageFrame(out, 1)!.stage!;
+    for (const [id, { b }] of Object.entries(spots) as [string, { b: number[] }][]) {
+      const p = who[id]!;
+      const foot = lens.toScreen([p.x, p.y!, p.z]);
+      const top = lens.toScreen([p.x, p.y! + p.h, p.z]);
+      expect(Math.abs(foot[0] - (b[0]! + b[2]! / 2) * W)).toBeLessThan(2);
+      expect(Math.abs(foot[1] - (b[1]! + b[3]!) * H)).toBeLessThan(2);
+      expect(Math.abs(top[1] - b[1]! * H)).toBeLessThan(2);
+    }
+    expect(who['stove']!.y).toBeCloseTo(0);
+    expect(lens.toScreen([who['lamp']!.x, who['lamp']!.y!, who['lamp']!.z])[2]).toBeCloseTo(2, 1);
+    expect(who['cup']!.h).toBe(0.12);
+    expect(out.assets.find((a) => a.id === 'stove')!.tall).toBe(who['stove']!.h);
+    expect(left).toEqual({});
+    expect(syncHeights(out)).toBe(out);
+    expect(propsInPicture({ ...data, frames: data.frames.map((f) => ({ ...f, img: 'other.png' })) }, 1)).toMatchObject({ frames: [{ stage: { who: { mara: {} } } }] });
   });
 
   it('looks for the camera of a chosen picture in the real place, and keeps the scene of each picture', async () => {

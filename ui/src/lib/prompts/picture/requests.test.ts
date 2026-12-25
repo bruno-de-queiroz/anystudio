@@ -23,6 +23,7 @@ import {
   type SceneFacts,
   type AssetShot,
 } from '.';
+import { sinceThen } from './since';
 
 type Body = Partial<PictureRequest>;
 interface OldFilm {
@@ -223,7 +224,8 @@ describe('new assets, views and face sheets', () => {
     const got = [...(first ? [first] : []), ...(first === request ? [] : [request])];
     const wide = rest.t === 'Background' && { width: got[0]!.width, height: got[0]!.height };
     if (wide) expect(wide.width / wide.height).toBeCloseTo(1.75, 1);
-    expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, { ...b, ...wide, ...('view' in b && { spots: '@holes' }) }))));
+    const { style } = assetFilm(old.assets.films[c.film]!);
+    expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, { ...b, ...(b.prompt && { prompt: sinceThen(b.prompt, rest.t, style) }), ...wide, ...('view' in b && { spots: '@holes' }) }))));
   });
 
   it('asks for words when the old app did', () => {
@@ -245,6 +247,6 @@ describe('make all views again', () => {
     const all = asset.states[0]!.views;
     const seedOfView = (id: string | undefined) => (all.find((v) => v.id === id) ?? all[0]!).made?.seed ?? 5;
     const got = [{ id: undefined, form: main }, ...views].map((v) => assetRequest(v.form, assetFilm(film), { seed: seedOfView(v.id) }).request);
-    expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, b))));
+    expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, { ...b, prompt: sinceThen(b.prompt ?? '', asset.t, assetFilm(film).style) }))));
   });
 });

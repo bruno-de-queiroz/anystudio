@@ -3,6 +3,7 @@ import type { AssetMore, FilmActions, FilmState, JobActions, ReadStore, Toast } 
 import type { FrameMore } from '../screens/frame/more';
 import { clipInfo } from './clips';
 import { createFound } from './found';
+import type { Id } from '../model';
 import type { Media } from './media';
 import { createNext } from './next';
 import type { Stage } from './tools';
@@ -20,6 +21,7 @@ export interface MoreDeps {
   api: { pictureGraph: typeof pictureGraph; extractGraph: typeof extractGraph; upload: typeof upload; fileUrl: typeof fileUrl };
   media: Media;
   stage: Stage;
+  sheet: (asset: Id, state: Id) => void;
   toast: (toast: Omit<Toast, 'id'>) => void;
   open: (kind: string, props: Choose) => void;
   go: (to: number, from: number) => void;

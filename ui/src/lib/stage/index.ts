@@ -1,7 +1,7 @@
 export * from './types';
 export { hash } from './hash';
 export { viewSize, aspectOf, homeCam, atHome, plateKey, orbit, slide, zoom, aimAt } from './camera';
-export { facing, floorNear, freeSpot, putOn, putAll, turnFigure, takeOut, flatFigures } from './placing';
+export { facing, standAt, floorNear, freeSpot, putOn, putAll, turnFigure, takeOut, flatFigures } from './placing';
 export { Resources, retainResources, releaseResources } from './resources';
 export { drawStage, drawCameraOutline, type DrawOptions } from './draw';
 export { drawRoom, toneOf, type Blocked } from './backdrop';

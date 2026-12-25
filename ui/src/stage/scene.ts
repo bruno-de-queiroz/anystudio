@@ -42,6 +42,7 @@ export type StageFrame = Frame & {
   geo?: PlainGeo;
   figs?: { n: string; k?: number; j: number[][] }[];
   at?: { img: string; cam: Cam };
+  spots?: { img: string; eye?: number | null; at: Record<string, { b: number[]; z?: number }> }; // the things of its picture, see propsInPicture
   shots?: Record<string, Pick<StageFrame, 'cam' | 'stage' | 'figs' | 'geo'>>; // the scenes of its other pictures
 };
 

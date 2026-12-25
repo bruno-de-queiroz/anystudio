@@ -6,6 +6,7 @@ import { MakeProvider } from '.';
 import { createMake } from './create';
 import { browserMedia } from './media';
 import { createMore } from './more';
+import { isDrawn } from '../lib/prompts/picture';
 import type { Prompts, Stage } from './tools';
 
 const PLAN_AFTER_MS = 250;
@@ -48,6 +49,12 @@ export function MakeRoot({ prompts, stage, go, children }: Props) {
       api: { pictureGraph, extractGraph, upload, fileUrl },
       media: browserMedia,
       stage,
+      sheet: (asset, state) => {
+        const { project } = store.get();
+        const [draft] = prompts.views(project, asset, state);
+        const { style } = (project.film.art ?? {}) as { style?: string };
+        if (draft) void made.make.view(asset, state, { ...draft, remake: false, knobs: { ...draft.knobs, mp: 2, lifelike: !isDrawn(style, false) } });
+      },
       toast,
       open,
       go,

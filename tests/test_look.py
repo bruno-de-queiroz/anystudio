@@ -150,6 +150,25 @@ def test_an_empty_place_is_measured_also_when_no_man_was_found_in_it(pack, look)
     assert out["geo"]["sizes"][0][0] == "door" and out["cam"]["lens"]
 
 
+def test_a_description_does_not_tell_where_a_thing_is(look):
+    said = lambda text: look.read(json.dumps([{"type": "object", "name": "Thing", "look": text, "box": [100, 100, 500, 500]}]))[0]["look"]
+    assert said("Black cast-iron stove with pipe, sitting against stone wall.") == "Black cast-iron stove with pipe"
+    assert said("Wooden table with two chairs, near right wall.") == "Wooden table with two chairs"
+    assert said("Small wooden frame hanging on stone wall") == "Small wooden frame"
+    assert said("Black metal stove with a pot on top, pipe going up") == "Black metal stove, pipe going up"
+    for text in ("Old man in a blue sweater, white beard", "Brass lamp set with green glass"):
+        assert said(text) == text
+
+
+def test_a_thing_is_told_how_far_away_it_is(look):
+    points, normal, _ = made.room(crate=False)
+    items = [{"t": "Prop", "b": [.4, .4, .2, .2]}, {"t": "Character", "b": [.4, .4, .2, .2]}]
+    eye = look.far(items, points, look.floor_up(normal))
+    h, w = points.shape[:2]
+    assert abs(items[0]["z"] - points[h // 2, w // 2, 2]) < .3 and "z" not in items[1]
+    assert abs(eye + look.floor_height(points, look.floor_up(normal))) < .01 and look.far([], points, None) is None
+
+
 def test_the_sizes_of_known_things_are_told_where_they_stand(look):
     points, normal, _ = made.room(crate=False)
     up = look.floor_up(normal)

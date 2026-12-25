@@ -11,6 +11,8 @@ from PIL import Image
 # nose, neck, right shoulder/elbow/wrist, left shoulder/elbow/wrist, right hip/knee/ankle, left hip/knee/ankle (MHR70 numbers)
 JOINTS = [0, 69, 6, 8, 41, 5, 7, 62, 10, 12, 14, 9, 11, 13]
 FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ceiling|light|sunlight|shadows?)$", re.I)  # part of the place, not props
+WHERE = re.compile(r"(,? *\b(sitting|standing|hanging|resting|leaning|lying|placed|mounted|positioned|located|set)|,) +(up +)?(on|onto|against|near|next to|by|beside|in|at|from|under|above|below|behind|in front of)\b.*$", re.I)
+ON_TOP = re.compile(r",? *\bwith [\w -]{1,30} on (top|it)\b", re.I)
 KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
 
 
@@ -21,7 +23,7 @@ STATES = (' A name like "Ann / Wet" is Ann in the state Wet: the same person can
 def question(known, people=()):
     """known: [(name, type)] in the order their pictures follow the frame. people: [(name, what they are)] who are in it."""
     ask = ("Image 1 is a frame of a film. List what is in image 1 as a JSON array and nothing else. "
-           'Each item: {"type":"person" or "object" or "place","name":"short name, at most 4 words","look":"what it looks like, at most 20 words","box":[x1,y1,x2,y2]}. '
+           'Each item: {"type":"person" or "object" or "place","name":"short name, at most 4 words","look":"what it looks like by itself, at most 20 words: shape, parts, material and colours of an object, age, hair and clothes of a person; not where it is, what is next to it or what it does","box":[x1,y1,x2,y2]}. '
            "Box values go from 0 to 1000 across the width and height of image 1. List every person, each once, with the box around the whole body. "
            "List at most 5 objects that matter to the story and could be reused as props, not walls, windows, floors, light, shadows, clothes or body parts. "
            "List exactly one place, the location itself, with the box [0,0,1000,1000]. "
@@ -99,7 +101,7 @@ def read(text):
         box = [round(a, 4), round(b, 4), round(c - a, 4), round(d - b, 4)]
         if any(o["t"] == KINDS[x["type"]] and overlap(o["b"], box) > .8 for o in out):
             continue
-        out.append({"t": KINDS[x["type"]], "n": str(x.get("name") or "").strip()[:60], "look": str(x.get("look") or "").strip()[:160], "b": box})
+        out.append({"t": KINDS[x["type"]], "n": str(x.get("name") or "").strip()[:60], "look": WHERE.sub("", ON_TOP.sub("", str(x.get("look") or "").strip()))[:160], "b": box})
     return out[:12]
 
 
@@ -207,6 +209,19 @@ def camera(people, up, fov_x, aspect=16 / 9, points=None):
     cam = {"yaw": round(math.degrees(math.atan2(eye[0], eye[2])), 1) % 360, "pitch": round(pitch, 1),
            "dist": round(flat / max(.05, math.cos(math.radians(pitch))), 2), "lens": round(max(8, min(300, lens))), "ty": round(aim, 2)}
     return cam, figures, (base, ground)
+
+
+def far(items, points, up):
+    """Gives every thing its distance along the view as "z". Returns how high the camera is above the floor in the same measure, or None."""
+    h, w = points.shape[:2]
+    for x in items:
+        a, b, c, d = x["b"]
+        z = points[int((b + d / 4) * h):int((b + d * .75) * h) + 1, int((a + c / 4) * w):int((a + c * .75) * w) + 1, 2]
+        z = z[np.isfinite(z)]
+        if x["t"] == "Prop" and len(z):
+            x["z"] = round(float(np.median(z)), 2)
+    floor = None if up is None else floor_height(points, up)
+    return None if floor is None else round(-floor, 2)
 
 
 def match_scale(points, people, focal):

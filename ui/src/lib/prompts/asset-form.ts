@@ -91,7 +91,7 @@ export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
         mp: form.mp ?? assetMegapixels(form, assetModel(form, film), film),
         seed: view.made?.seed ?? seedOfFilm(p.film),
         random: false,
-        layout: form.multi === 'face' ? 'grid' : form.multi === 'body' ? 'turntable' : 'single',
+        layout: form.multi === 'face' ? 'grid' : form.multi === 'body' ? 'turntable' : t === 'Prop' && !form.view ? (view.made?.layout ?? 'grid') : 'single',
         lifelike: form.real ?? (main.t !== 'Background'),
         faces: false,
         control: 1,

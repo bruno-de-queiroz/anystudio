@@ -6,6 +6,7 @@ import { oldFilm } from '../../model/sample';
 import type { Project } from '../../model';
 import { createPrompts, pictureSettings, type Drawn, type Wanted } from '.';
 import { pictureSignature } from './picture';
+import { sinceThen } from './picture/since';
 
 function film(): Project {
   const p = migrate(oldFilm());
@@ -120,7 +121,7 @@ describe('view', () => {
       for (const [k, draft] of drafts.entries()) {
         const { body } = await made.view(open(p), asset.id, state.id, draft);
         const was = c.bodies[k]!;
-        expect(body).toMatchObject({ prompt: was.prompt, seed: was.seed === 5 ? expect.any(Number) : was.seed, model: was.model, width: was.width, lifelike: was.lifelike ?? 'off' });
+        expect(body).toMatchObject({ prompt: sinceThen(was.prompt, asset.t, (p.film.art as { style?: string } | undefined)?.style), seed: was.seed === 5 ? expect.any(Number) : was.seed, model: was.model, width: was.width, lifelike: was.lifelike ?? 'off' });
         expect((body as { images: string[] }).images).toEqual(was.images.map((i) => (i === '@main' ? state.views[0]!.i : i.startsWith('@one') ? expect.any(String) : i)));
       }
     }
