@@ -6,10 +6,12 @@ import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
 import { applyScene, swapScene } from './apply';
+import { measureBody } from './bodies';
 import type { StageContext } from './context';
 import { arrange, settle, syncHeights } from './edits';
+import { frameCommands } from './frame-commands';
 import { readPlace, setPose } from './jobs';
-import { backgroundOf, stageFrame, stageResolved } from './scene';
+import { backgroundOf, bodyOf, sceneOfFrame, stageFrame, stageResolved } from './scene';
 import { fakeApi, figure, ROOM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
@@ -178,5 +180,28 @@ describe('the jobs', () => {
     const lens = lensOf(ROOM.cam, 1344, 768);
     const [a, b] = [who['mara']!, who['kid']!].map((p) => lens.toScreen([p.x, 0.5, p.z])[0]);
     expect(Math.abs(a! - b!)).toBeGreaterThan(60);
+  });
+});
+
+describe('the mannequin of a character', () => {
+  const J = Array.from({ length: 14 }, (_, i) => [0, i / 10, 0]);
+
+  it('is measured once from the sheet, and kept with the character', async () => {
+    const film = placed({ mara: figure() });
+    film.assets.push({ id: 'lantern', t: 'Prop', n: 'Lantern', states: [{ id: 'lanterns', n: 'Default', views: [{ id: 'lanternv', n: '', i: 'lantern.png' }] }] } as never);
+    film.frames[0]!.links.push({ a: 'lantern', s: 'lanterns' } as never);
+    const { ctx, api, answer, frame } = await open(film);
+    const mara = () => stageResolved(ctx.project(), 1).find((r) => r.asset.id === 'mara')!;
+    const made = Promise.all([measureBody(ctx, mara()), measureBody(ctx, mara())]);
+    await answer(found({ j: J, file: btoa('body') }));
+    await made;
+    expect(api.bodyGraph.mock.calls).toEqual([['one', { image: 'mara.png' }]]);
+    expect(bodyOf(mara().state)).toMatchObject({ i: 'mara.png', j: J, file: expect.stringMatching(/^camera\/body-/) });
+    const scene = sceneOfFrame(ctx.project(), 1, (file) => file);
+    expect(scene.cast[0]).toMatchObject({ name: 'mara', body: expect.stringMatching(/^camera\/body-/) });
+    expect(scene.who['mara']!.b).toEqual(J);
+    frameCommands({ ctx, frame: 1 } as never).place('lantern');
+    expect(Object.values(frame().stage!.who).map((p) => p.b)).toEqual([undefined, undefined]);
+    expect(bodyOf({ ...mara().state, views: [{ i: 'other.png' }] } as never)).toBeUndefined();
   });
 });

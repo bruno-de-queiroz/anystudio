@@ -71,22 +71,19 @@ describe('picture', () => {
     const p = { ...base, frames: base.frames.map((f, i) => (i ? f : { ...f, stage: { n: flat.id, who: {} } })) };
     const person = {
       id: mara.id,
-      centreX: 0.5,
       turnDeg: 0,
       looks: 'left' as const,
-      face: true,
-      tall: 0.9,
+      at: [100, 100, 300, 500] as [number, number, number, number],
+      cut: '' as const,
       child: false,
       liftsClothes: false,
     };
-    const scene = { place: 'flat/main.png', people: [person], things: [], joints: [] };
+    const scene = { place: 'flat/main.png', people: [person], things: [] };
     const { made, asked } = drawing({ scene, models: [{ id: 'qwen', posed: true }] });
     const got = await made.picture(open(p), p.frames[0]!.id, knobs);
     expect(got.keep).toBe(true);
-    expect(got.body).toMatchObject({ model: 'qwen', loras: [], control: 0 });
-    const far = drawing({ scene: { ...scene, people: [{ ...person, tall: 0.4 }] }, models: [{ id: 'qwen', posed: true }] });
-    expect((await far.made.picture(open(p), p.frames[0]!.id, knobs)).body).toMatchObject({ control: 1 });
-    expect(asked).toContain('@cast');
+    expect(got.body).toMatchObject({ model: 'qwen', loras: [], prompt: expect.stringContaining('There is Lamp'), images: ['lamp/main.png'], place: 'drawn/stage.png', people: [{ look: 'mara/red.png', lines: `@lines:${mara.id}`, at: person.at }] });
+    expect(asked).toEqual(['@stage']);
     expect(got.used!.map((x) => x.i)).toEqual(expect.arrayContaining(['mara/red.png', 'flat/main.png']));
     expect(got.used!.filter((x) => x.i.startsWith('@'))).toEqual([]);
     const noFaces = await made.picture(open(p), p.frames[0]!.id, { ...knobs, faces: false });

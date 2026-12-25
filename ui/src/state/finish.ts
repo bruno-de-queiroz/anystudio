@@ -21,13 +21,14 @@ export type PictureJob = {
 };
 export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewView };
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
+export type BodyJob = { kind: 'body'; f: string; img: string; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
 export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
-export type JobSpec = PictureJob | SheetJob | PlaceJob | RoomJob | ClipJob | LastJob | LookJob | AskJob;
+export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | RoomJob | ClipJob | LastJob | LookJob | AskJob;
 
 export interface FoundItem {
   t: string;
@@ -63,6 +64,11 @@ function editFrame(p: Project, id: unknown, edit: (f: Frame) => Partial<Frame>):
   const frames = p.frames.map((f) => (f.id === id ? patch(f, edit(f)) : f));
   return frames.every((f, i) => f === p.frames[i]) ? p : { ...p, frames };
 }
+
+const editState = (p: Project, { asset, state }: Job, found: object): Project => ({
+  ...p,
+  assets: p.assets.map((a) => (a.id !== asset ? a : { ...a, states: a.states.map((s) => (s.id === state ? { ...s, ...found } : s)) })),
+});
 
 const said = (entry: HistoryEntry, node: 'found' | 'said'): string | undefined =>
   (entry.outputs[node] as { storyboard?: string[] } | undefined)?.storyboard?.[0];
@@ -104,14 +110,18 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     const shape = scene.shape ? await upload(id, 'camera', base64(scene.shape), `shape-${nameOf(scene.shape)}.png`, true) : '';
     const { w, h, p, box } = geo;
     const room = { i: job.img as string, cam, geo: { w, h, p, box }, shape };
-    if (state && state.views[0]?.i === job.img)
-      film.result((now) => ({
-        ...now,
-        assets: now.assets.map((a) =>
-          a.id !== job.asset ? a : { ...a, states: a.states.map((s) => (s.id === job.state ? { ...s, room } : s)) },
-        ),
-      }));
+    if (state?.views[0]?.i === job.img) film.result((now) => editState(now, job, { room }));
     return room;
+  }
+
+  async function body(job: Job, entry: HistoryEntry, { id, film, project }: FinishContext) {
+    const made = JSON.parse(said(entry, 'found') ?? '{}') as { j?: number[][]; file?: string };
+    if (!made.j || !made.file) return undefined;
+    const file = await upload(id, 'camera', base64(made.file), `body-${nameOf(made.file)}.png`, true);
+    const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
+    const own = { i: job.img as string, file, j: made.j };
+    if (state?.views[0]?.i === job.img) film.result((now) => editState(now, job, { body: own }));
+    return own;
   }
 
   function scene(job: Job, entry: HistoryEntry, context: FinishContext) {
@@ -181,6 +191,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         return (JSON.parse(said(entry, 'found') ?? '{}') as { items?: { fig?: unknown }[] }).items?.find((x) => x.fig)?.fig;
       case 'place':
         return place(job, entry, context);
+      case 'body':
+        return body(job, entry, context);
       case 'look':
         return scene(job, entry, context);
       default: {

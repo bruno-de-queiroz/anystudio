@@ -59,10 +59,10 @@ export async function plateRequest(ctx: Omit<StageContext, 'jobs' | 'film'>, fra
   if (!scene.place) throw new Error('This frame has no place with a 3D shape.');
   await ctx.resources.ready(scene);
   const film = p.film as { format?: string; fmp?: number; pm?: string; seed?: number };
-  const key = String(plateKey(scene.place, scene.camera, String(film.format)));
+  const key = plateKey(scene.place, scene.camera, String(film.format));
   const mp = Math.min(Number(film.fmp) || 2, megapixels(film.pm ?? 'qwen').at(-1)!);
   const [width, height] = sizeAt(formatSize(film.format), mp);
-  const had = String(f?.stage?.plate?.k) === key;
+  const had = f?.stage?.plate?.k === key;
   const seed = had ? roll() % 1_000_000 : Number.isInteger(film.seed) && film.seed! >= 0 ? film.seed! : 21;
   const seen = emptyView(scene, ctx.resources, width, height);
   const view = await ctx.api.upload(ctx.id, 'camera', await png(seen), `view-${key}.png`, true);

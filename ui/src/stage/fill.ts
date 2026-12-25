@@ -1,9 +1,10 @@
 import {
-  castPicture, drawRoom, hash, headPicture, onePicture, personCut, studioPose,
-  type Blocked, type CastPicture, type StageScene, type TurnMode,
+  castPicture, drawRoom, hash, onePicture, personCut, posePicture, studioPose,
+  type Blocked, type CastPicture, type PosePicture, type StageScene, type TurnMode,
 } from '../lib/stage';
 import { Cache } from '../lib/stage/cache';
 import { context2d, newCanvas } from '../lib/stage/canvas';
+import type { PersonRequest } from '../lib/prompts/picture';
 import { type Id, type Project } from '../model';
 import { png, srcIn, type StageContext } from './context';
 import { sceneOfFrame, stageFrame, stageResolved, wallsOf, START_CAMERA } from './scene';
@@ -12,8 +13,9 @@ export interface Drawn {
   images?: (string | { grid: string[] })[];
   place?: string;
   spots?: string;
-  poses?: string | object[];
+  poses?: string;
   view?: string;
+  people?: PersonRequest[];
   width: number;
   height: number;
 }
@@ -50,6 +52,7 @@ async function load(url: string): Promise<HTMLImageElement> {
 export function createFiller() {
   const uploads = new Cache<Promise<string>>(64);
   const drawings = new Cache<Promise<CastPicture>>(4);
+  const posed = new Cache<Promise<PosePicture>>(8);
 
   function once<T>(box: Cache<Promise<T>>, key: string, make: () => Promise<T>): Promise<T> {
     const known = box.get(key);
@@ -66,18 +69,18 @@ export function createFiller() {
 
   const origin = (p: Project, file: string) => (p.film as { moved?: Record<string, string> }).moved?.[file] || file;
 
-  async function one(ctx: FillContext, frame: number | undefined, asset: Id, side: number, left: boolean, head = false): Promise<string> {
+  async function one(ctx: FillContext, frame: number | undefined, asset: Id, side: number, left: boolean): Promise<string> {
     const p = ctx.project();
     const here = frame === undefined ? [] : stageResolved(p, frame);
     const r = here.find((x) => x.asset.id === asset);
     const view = r?.views[0] ?? p.assets.find((a) => a.id === asset)?.states[0]?.views[0];
     if (!view?.i) throw new Error('A person of this frame has no picture yet.');
-    if (p.assets.find((a) => a.id === asset)?.t !== 'Character' || (view.multi === '' && !head)) return view.i;
+    if (p.assets.find((a) => a.id === asset)?.t !== 'Character' || view.multi === '') return view.i;
     const cuts = await ctx.resources.cutOutsLoaded(ctx.api.fileSrc(ctx.id, view.i));
     const cut = personCut(cuts, (['front', 'side', 'back'] as const)[side]!, left);
     if (!cut) return view.i;
-    const name = `${head ? 'head' : 'one'}-${hash(origin(p, view.i))}-${cuts.indexOf(cut.picture)}${cut.flip ? 'r' : ''}.png`;
-    return send(ctx, name, () => (head ? headPicture : onePicture)(cut.picture, cut.flip));
+    const name = `one-${hash(origin(p, view.i))}-${cuts.indexOf(cut.picture)}${cut.flip ? 'r' : ''}.png`;
+    return send(ctx, name, () => onePicture(cut.picture, cut.flip));
   }
 
   function blocks(ctx: FillContext, frame: number): Promise<string> {
@@ -101,6 +104,12 @@ export function createFiller() {
     return once(drawings, key, async () => castPicture(scene, ctx.resources, { width, height }, await load(ctx.api.fileSrc(ctx.id, place))));
   }
 
+  function withPose(ctx: FillContext, scene: StageScene, person: PersonRequest, width: number, height: number) {
+    const name = person.lines.replace('@lines:', '');
+    const key = JSON.stringify([ctx.id, width, height, name, !person.body, scene]);
+    return once(posed, key, () => posePicture(scene, ctx.resources, name, { width, height }, !person.body));
+  }
+
   async function fill<T extends Drawn>(
     ctx: FillContext,
     frame: number | undefined,
@@ -121,8 +130,8 @@ export function createFiller() {
         const { picture, spots } = await withCast(ctx, scene, await place(), body.width, body.height);
         return name === '@cast' ? sendDrawn(ctx, 'cast', picture) : sendDrawn(ctx, 'spots', spots);
       }
-      const person = /^@(one|head)([012])?([lr])?:(.+)$/.exec(name);
-      if (person) return one(ctx, frame, person[4]!, Number(person[2] ?? 0), person[3] === 'l', person[1] === 'head');
+      const person = /^@one([012])?([lr])?:(.+)$/.exec(name);
+      if (person) return one(ctx, frame, person[3]!, Number(person[1] ?? 0), person[2] === 'l');
       if (name.startsWith('@paint:')) {
         const from = name.slice(7);
         const paint = `paint-${hash(origin(ctx.project(), from))}.png`;
@@ -139,8 +148,21 @@ export function createFiller() {
     }
     if (body.place) out.place = await file(body.place);
     if (body.spots) out.spots = await file(body.spots);
-    if (typeof body.poses === 'string') out.poses = await file(body.poses);
+    if (body.poses) out.poses = await file(body.poses);
     if (body.view) out.view = await file(body.view);
+    if (body.people) {
+      const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
+      out.people = [];
+      for (const person of body.people) {
+        const { lines, body: mannequin } = await withPose(ctx, scene, person, body.width, body.height);
+        out.people.push({
+          ...person,
+          look: await file(person.look),
+          lines: await sendDrawn(ctx, 'lines', lines),
+          ...(person.body && { body: await sendDrawn(ctx, 'mannequin', mannequin) }),
+        });
+      }
+    }
     return out;
   }
 

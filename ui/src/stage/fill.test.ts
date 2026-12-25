@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFiller } from './fill';
 import { fakeApi, fakeCanvas, figure, stageFilm } from './sample';
 
-const castPicture = vi.hoisted(() => vi.fn());
-vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castPicture }));
+const { castPicture, posePicture } = vi.hoisted(() => ({ castPicture: vi.fn(), posePicture: vi.fn() }));
+vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castPicture, posePicture }));
 
 const canvas = (width: number) => Object.assign(document.createElement('canvas'), { width, height: 1 });
 
@@ -20,7 +20,8 @@ const body = { images: ['@stage', '@one0r:mara', '@cast', 'kept.png'], spots: '@
 
 beforeEach(() => {
   fakeCanvas();
-  castPicture.mockReset().mockImplementation(async () => ({ picture: canvas(3), spots: canvas(4), faces: [] }));
+  castPicture.mockReset().mockImplementation(async () => ({ picture: canvas(3), spots: canvas(4) }));
+  posePicture.mockReset().mockImplementation(async () => ({ lines: canvas(5), body: canvas(6) }));
   HTMLImageElement.prototype.decode = async () => {};
 });
 afterEach(() => vi.restoreAllMocks());
@@ -47,6 +48,20 @@ describe('the pictures of a request', () => {
     change(stageFilm({ stage: { n: 'room', who: { mara: figure({ x: 1 }) }, sel: '' } }));
     await fill(ctx, 1, body, async () => 'room.png');
     expect(castPicture).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws each person alone, as lines and as a mannequin', async () => {
+    const { ctx } = setup();
+    const { fill } = createFiller();
+    const person = { look: '@one0r:mara', lines: '@lines:mara', at: [1, 2, 3, 4] as [number, number, number, number], words: 'Add' };
+    const request = { people: [{ ...person, body: '@body:mara' }, person], width: 640, height: 360 };
+    const out = await fill(ctx, 1, request, async () => 'room.png');
+    const lines = expect.stringMatching(/^camera\/lines-\d+\.png$/);
+    expect(out.people).toEqual([
+      { ...person, look: 'mara.png', lines, body: expect.stringMatching(/^camera\/mannequin-\d+\.png$/) },
+      { ...person, look: 'mara.png', lines },
+    ]);
+    expect(posePicture.mock.calls.map((x) => [x[2], x[4]])).toEqual([['mara', false], ['mara', true]]);
   });
 
   it('tries a failed upload again', async () => {

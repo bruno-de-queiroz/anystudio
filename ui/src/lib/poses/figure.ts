@@ -1,4 +1,5 @@
 import { clamp } from '../shared';
+import { fitJoints } from './body';
 import { poseOf } from './library';
 import { human } from './human';
 import { limbs, HEAD_LIMB_INDEXES, type Limb } from './limbs';
@@ -27,8 +28,8 @@ export function placeFigure(p: Figure): (point: Vec3) => Vec3 {
 }
 
 export function jointsOf(p: Figure): Joints {
-  if (!p.j) return poseOf(p.ps).joints;
-  return human(p.j);
+  const J = p.j ? human(p.j) : poseOf(p.ps).joints;
+  return p.b ? fitJoints(J, p.b) : J;
 }
 
 export function headScale(height: number): number {

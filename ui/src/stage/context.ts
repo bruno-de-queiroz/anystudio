@@ -1,9 +1,9 @@
-import { extractGraph, fileSrc, pictureGraph, poseGraph, upload } from '../api';
+import { bodyGraph, extractGraph, fileSrc, pictureGraph, poseGraph, upload } from '../api';
 import { retainResources, type Resources } from '../lib/stage';
 import type { Id, Project } from '../model';
 import type { FilmActions, JobActions } from '../state';
 
-export const serverApi = { extractGraph, poseGraph, pictureGraph, upload, fileSrc };
+export const serverApi = { bodyGraph, extractGraph, poseGraph, pictureGraph, upload, fileSrc };
 export type StageApi = typeof serverApi;
 
 export interface StageContext {

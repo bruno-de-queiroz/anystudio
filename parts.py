@@ -30,6 +30,7 @@ MODELS = {
     "h3_audio_vae": "minimax_h3_audio_vae_fp32.safetensors",
 }
 SPEED = "speed"  # the role of a LoRA that makes few steps possible
+PEOPLE = 8  # people that are painted into a place, each with look, lines and body
 FACES = 6  # face1 to face6: the people whose small faces are painted again
 
 
@@ -140,6 +141,21 @@ def read_faces(text):
         if isinstance(face, bool) or not isinstance(face, int) or not 1 <= face <= FACES:
             raise ValueError(f"faces: \"face\" of {item['name']} must be a number from 1 to {FACES}, for the input face1 to face{FACES}")
         out.append((item["name"], item["what"], face))
+    return out
+
+
+def read_people(text):
+    """[((x, y, width, height), words)] from the JSON of the knob, in the order in which they are painted."""
+    like = 'It looks like [{"at": [600, 200, 300, 560], "words": "Add the person from <image2> to <image1>. {pose}"}]'
+    if not str(text or "").strip():
+        return []
+    try:
+        items = json.loads(text)
+        out = [(tuple(int(v) for v in item["at"]), str(item["words"])) for item in items]
+    except (ValueError, KeyError, TypeError):
+        raise ValueError(f"people could not be read. {like}") from None
+    if len(out) > PEOPLE or any(len(at) != 4 or min(at) < 0 or min(at[2:]) < 1 for at, _ in out):
+        raise ValueError(f"people must be a list of at most {PEOPLE}, each with a part of the picture. {like}")
     return out
 
 

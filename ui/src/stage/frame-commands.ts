@@ -55,7 +55,7 @@ export function frameCommands(c: CommandContext): StageCommands {
     ctx.film.change('Put in the view', (p) => {
       const scene = sceneOfFrame(p, frame, (file) => file);
       const { [asset]: _out, ...out } = stage.out ?? {};
-      return setFrame(p, frame, figureFields(p, frame, putOn(scene, asset, heightOf(r)), { out, sel: asset }));
+      return setFrame(p, frame, figureFields(p, frame, putOn({ ...scene, who: stage.who }, asset, heightOf(r)), { out, sel: asset }));
     });
   }
 

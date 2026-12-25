@@ -3,6 +3,7 @@ export * from './vectors';
 export * from './library';
 export * from './human';
 export * from './limbs';
+export * from './body';
 export * from './figure';
 export * from './words';
 export * from './camera';

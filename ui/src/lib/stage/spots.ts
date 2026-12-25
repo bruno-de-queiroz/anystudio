@@ -70,7 +70,9 @@ export function behind(k: CanvasRenderingContext2D, z: number, scene: StageScene
 
 export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H: number, tone: Rgb = WHITE): HTMLCanvasElement {
   const [y, k] = layer(W, H);
-  if (q.body) drawBody(k, lensOf(scene.camera, W, H), q.body, W, H);
+  if (q.body) {
+    if (!res.drawPerson(k, q.a.body, q.p, q.order, scene.camera, W, H)) drawBody(k, lensOf(scene.camera, W, H), q.body, W, H);
+  }
   else if (q.cut) {
     k.translate(q.x + (q.cut.flip ? q.w : 0), q.y);
     k.scale(q.cut.flip ? -1 : 1, 1);

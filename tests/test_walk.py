@@ -1,4 +1,6 @@
 """The new page used like a person would: from an empty film to clips, on the ComfyUI stand-in."""
+import json
+
 import made
 from made import placed
 from test_app import film, saved, stored
@@ -62,10 +64,11 @@ def test_people_stand_in_a_real_place(studio, pack, comfy):
     until(page, lambda: (frame_of(pack, id).get("stage") or {}).get("who") and frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
     who = frame_of(pack, id)["stage"]["who"]
     assert len(who) == 1, "everybody is in the place without a word"
-    prompt = comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
-    sent = str(comfy.made("picture")[-1])
-    assert "camera/cast-" in sent and "camera/spots-" in sent and "camera/head-" in sent
-    assert "with the face of <image2>" in prompt and "cooking" not in prompt
+    sent = comfy.made("picture")[-1]
+    file = lambda name: sent[name]["inputs"]["image"]
+    assert "camera/lines-" in file("lines1") and "camera/mannequin-" in file("body1") and "look1" in sent and file("place").endswith("room.png")
+    words = json.loads(sent["picture"]["inputs"]["people"])[0]["words"]
+    assert "{pose}" in words and "cooking" not in words
 
 
 def test_a_preview_and_its_deletion(studio, pack, comfy):

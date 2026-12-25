@@ -1,11 +1,12 @@
 import { listModels } from '../api';
 import type { Draw, Drawn } from '../lib/prompts';
 import type { ModelInfo } from '../lib/prompts/picture';
-import { atHome, castPicture, plateKey, type Resources, type StageScene } from '../lib/stage';
+import { atHome, plateKey, type Resources } from '../lib/stage';
 import { formatSize, sizeAt } from '../model';
 import { arrangeFrame } from './arrange';
 import { createAssetShot } from './asset-shot';
 import { serverApi, srcIn, stageResources, type StageApi, type StageContext } from './context';
+import { measureBody } from './bodies';
 import { createFiller, type FillContext } from './fill';
 import { settle } from './edits';
 import { paintPlate } from './jobs';
@@ -44,6 +45,7 @@ export function createDraw({ api = serverApi, resources = stageResources, models
       const ctx = film.work && { ...at, jobs: film.work.jobs, film: film.work.film };
       if (ctx) {
         await arrangeFrame(ctx, frame);
+        for (const r of stageResolved(project(), frame)) await measureBody(ctx, r).catch(() => {}); // without one, a plain figure stands in
         ctx.film.result((p) => settle(p, frame));
       }
       const p = project();
@@ -56,7 +58,7 @@ export function createDraw({ api = serverApi, resources = stageResources, models
           place = await placePicture(ctx, frame, room);
         }
         const [width, height] = sizeAt(formatSize((p.film as { format?: string }).format), knobs.mp);
-        scene = await measured(at, frame, place, width, height);
+        scene = await factsOf(sceneOfFrame(p, frame, srcIn(api, at.id)), at.resources, width, height, place);
       }
       return {
         scene,
@@ -69,10 +71,4 @@ export function createDraw({ api = serverApi, resources = stageResources, models
     return { models: await known(), shot, fill };
   };
 
-  async function measured(at: FillContext, frame: number, place: string, width: number, height: number) {
-    const p = at.project();
-    const scene: StageScene = sceneOfFrame(p, frame, srcIn(api, at.id));
-    const { faces } = await castPicture(scene, at.resources, { width, height });
-    return factsOf({ scene, res: at.resources, width, height, place, faces });
-  }
 }

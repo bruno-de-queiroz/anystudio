@@ -1,4 +1,4 @@
-export type JobKind = 'pic' | 'look' | 'place' | 'room' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;
@@ -39,6 +39,7 @@ export function saysJob(j: Job): string {
     pic: 'Generating picture',
     look: j.auto ? 'Updating the 3D scene' : 'Looking at the picture',
     sheet: 'Making the character sheet',
+    body: 'Measuring the character',
     last: 'Rebuilding the last picture',
   };
   const what = j.says ?? words[j.kind] ?? (j.pv ? 'Making the preview' : 'Rendering clip');
@@ -50,6 +51,7 @@ const FAILED: Partial<Record<JobKind, string>> = {
   clip: 'The clip could not be made.',
   look: 'This picture could not be read.',
   place: 'The place could not be read.',
+  body: 'The mannequin of this character could not be made.',
   room: 'The place could not be finished from this camera.',
 };
 

@@ -1,4 +1,4 @@
-import { tallOf } from '../lib/poses';
+import { tallOf, type Joints } from '../lib/poses';
 import type { PlainGeo, PlaceGeo, Stander, StageScene, Who } from '../lib/stage';
 import { formatSize, type Frame, type Project, type Resolved } from '../model';
 import { resolvedAt } from '../state';
@@ -12,6 +12,13 @@ export interface Room {
   shape?: string;
 }
 
+/* the mannequin of a character, made from the sheet it was given with */
+export interface Body {
+  i: string; // the sheet
+  file: string;
+  j: Joints;
+}
+
 export interface StageData {
   who: Who;
   out?: Record<string, number>;
@@ -19,7 +26,7 @@ export interface StageData {
   n?: string;
   mine?: number;
   follow?: number; // it goes on from a clip: its people come from its picture
-  plate?: { k: number; i: string; r?: number };
+  plate?: { k: string; i: string; r?: number };
 }
 
 export type StageFrame = Frame & {
@@ -47,6 +54,26 @@ export function roomOf(state: { views: { i: string }[]; room?: unknown } | undef
   return room?.shape && room.geo && room.i === state!.views[0]?.i ? room : undefined;
 }
 
+export function bodyOf(state: { views: { i: string }[]; body?: unknown } | undefined): Body | undefined {
+  const body = state?.body as Body | undefined;
+  return body?.i && body.i === state!.views[0]?.i ? body : undefined;
+}
+
+const fitted = new WeakMap<Who, { with: string; who: Who }>();
+
+/* the same object for the same people, or the view would think that somebody moved them */
+function withBodies(who: Who, cast: Resolved[]): Who {
+  const bodies = cast.flatMap((r) => bodyOf(r.state) ?? []);
+  const key = bodies.map((b) => b.file).join();
+  const known = fitted.get(who);
+  if (known?.with === key) return known.who;
+  const own = Object.fromEntries(Object.entries(who).map(([name, p]) => [name, { ...p, b: bodyOf(cast.find((r) => r.asset.id === name)?.state)?.j }]));
+  fitted.set(who, { with: key, who: own });
+  return own;
+}
+
+const NOBODY: Who = {};
+
 export function placeRoom(p: Project, cast: Resolved[], n: string | undefined): Room | undefined {
   if (!n) return undefined;
   const linked = cast.find((r) => r.asset.id === n);
@@ -63,6 +90,8 @@ export function standersOf(cast: Resolved[], real: boolean, src: (file: string) 
     .map((r) => {
       const main = r.views[0]!;
       const stander: Stander = { name: r.asset.id, label: r.asset.n, kind: r.asset.t as Stander['kind'], picture: src(main.i) };
+      const body = bodyOf(r.state);
+      if (body) stander.body = src(body.file);
       if (r.asset.t === 'Prop') {
         stander.sheet = !!(main.made as Record<string, unknown> | undefined)?.sheet;
         const views: NonNullable<Stander['views']> = {};
@@ -94,7 +123,7 @@ export function sceneOf({ camera, format, cast, room, who, geo, walls, src }: Sc
     camera: camera ?? START_CAMERA,
     format: { width, height },
     cast: standersOf(cast, !!room, src),
-    who: who ?? {},
+    who: withBodies(who ?? NOBODY, cast),
     geo: room ? undefined : geo,
     standardSet: !room && walls,
   };

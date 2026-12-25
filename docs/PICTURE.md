@@ -9,13 +9,16 @@ Always the same steps in the same order. A knob that is off leaves its step out,
 1. **References**: the pictures, in the order in which the prompt names them (`<image1>`, `<image2>`).
 2. **Paint**: one pass of the chosen model.
    - `poses` given: the ControlNet of that model follows them. A pose is never told in words.
-   - `place` without `poses` given: it already shows the place with everybody and everything as cut-outs in their pose, and is painted over in its own size.
+   - `place` without `poses` given: it already shows the place with every thing in it as a cut-out, and is painted over in its own size.
    - `view` given: its holes are painted, after `place`, the good picture of the same place.
    - `spots` given: only its white parts are new, everything else stays as it is.
-3. **Lifelike**: real skin, cloth and surfaces, nothing moves.
-4. **Faces**: each small face is painted again from its reference.
+3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out.
+   - Only the part `at` is painted, enlarged to about one million pixels, and goes back with a soft edge.
+   - The model gets that part, `look` (the person from the side that is seen) and `lines` (the pose). `{pose}` in the words becomes a sentence that the text model writes about `body`, the mannequin in the same pose.
+4. **Lifelike**: real skin, cloth and surfaces, nothing moves.
+5. **Faces**: each small face is painted again from its reference.
 
-Nothing is cut out, laid in or stitched. Only step 4 puts something back: the face it has painted.
+Steps 3 and 5 put back the part they have painted. Nothing else is laid in or stitched.
 
 ## Inputs
 
@@ -26,13 +29,15 @@ Nothing is cut out, laid in or stitched. Only step 4 puts something back: the fa
 | `width`, `height`, `seed` | number | |
 | `image1` ... `image16` | IMAGE, optional | references |
 | `poses` | IMAGE, optional | skeletons, for the ControlNet |
-| `control` | number, 0 to 2 | strength of the ControlNet. Lower keeps closer to the references, higher to the poses. With `place` and no `poses` it says how much of the cut-outs is kept: 0 for close-ups, or the doll shows, 1 when people are small, or they grow |
+| `control` | number, 0 to 2 | strength of the ControlNet. Lower keeps closer to the references, higher to the poses. With `place`, `spots` and no `poses` it says how much of the cut-outs is kept |
 | `loras` | text (JSON) | `[{"name": file, "on": true, "strength": 1.0}]`, in the order in which they are applied |
 | `place`, `spots` | IMAGE, optional | the place, and where something new belongs |
 | `view` | IMAGE, optional | the place from the wanted camera, with holes |
 | `layout` | single, grid, turntable | how the subject is shown |
-| `lifelike` | off, people, object, place | step 3, and what it looks after |
-| `faces` | text (JSON) | step 4: who, and which `face` picture shows them |
+| `people` | text (JSON) | step 3: `[{"at": [x, y, width, height], "words": text}]`, far to near |
+| `look1`, `lines1`, `body1` ... `8` | IMAGE, optional | the pictures of each of them. `lines` and `body` are as big as the picture |
+| `lifelike` | off, people, object, place | step 4, and what it looks after |
+| `faces` | text (JSON) | step 5: who, and which `face` picture shows them |
 | `face1` ... `face6` | IMAGE, optional | the references of the faces |
 | `drawn` | yes or no | the picture is drawn or painted, so `lifelike` keeps its art style |
 | `drawn_pose` | yes or no | a reference is a drawn skeleton as big as the picture (Flux 3 Klein needs to know) |
@@ -47,12 +52,12 @@ The node knows nothing about characters or frames. Which knobs make sense is one
 |---|---|---|---|---|
 | Model, size, seed, references | yes | yes | yes | yes |
 | LoRAs: on or off, strength | yes | yes | yes | yes |
-| ControlNet strength | turntable | | | yes |
+| ControlNet strength | turntable | | | |
 | Lifelike | yes | yes | yes | |
 | Single, Grid, Turntable | yes | yes | | |
 | Face refining | yes | | | yes |
 | Camera | yes | yes | yes | yes |
-| Figures (ControlNet) | turntable | | | yes |
+| Figures | turntable | | | yes |
 
 ## Models
 

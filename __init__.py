@@ -13,7 +13,7 @@ from aiohttp import web
 from comfy_execution.progress import get_progress_state
 from server import PromptServer
 
-from . import clips, faces, film, graphs, inside, look, parts, paste, pipeline, sheet, skeleton, track
+from . import body, clips, faces, film, graphs, inside, look, parts, paste, pipeline, sheet, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -192,7 +192,6 @@ async def loras(request):
 @api
 async def picture(request):
     """Every picture: the knobs of the AnyStudio Picture node, with files of the film where the node has inputs for pictures.
-    poses: a file with drawn skeletons, or the joints of everybody (see skeleton.py), which H3 gets as a moving pose.
     words: true gives only the text that paints, for the app to show."""
     project, b = request.match_info["id"], await request.json()
     model = b.get("model") or "qwen"
@@ -221,25 +220,25 @@ async def picture(request):
 
     for i, file in enumerate(images, 1):
         load(f"image{i}", file)
-    for key in ("place", "spots", "view"):
+    for key in ("poses", "place", "spots", "view"):
         if b.get(key):
             load(key, loadable(project, [b[key]])[0])
-    poses = b.get("poses")
-    if isinstance(poses, list):
-        try:
-            joints = json.dumps(poses)
-            skeleton.read(joints)
-        except (ValueError, KeyError, TypeError):
-            raise Refused("A pose could not be read") from None
-        graph["skeleton"] = graphs.node("AnyStudioSkeleton", people=joints, width=knobs["width"], height=knobs["height"])
-        knobs["poses"] = ["skeleton", 0]
-    elif poses:
-        load("poses", loadable(project, [poses])[0])
     who = [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:pipeline.FACES]
     for k, file in enumerate(await asyncio.to_thread(references, project, [i for _, _, i in who]), 1):
         load(f"face{k}", file)
     if who:
         knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
+    crowd = b.get("people") or []
+    for k, one in enumerate(crowd, 1):
+        for key in ("look", "lines", "body"):
+            if one.get(key):
+                load(f"{key}{k}", loadable(project, [one[key]])[0])
+    if crowd:
+        knobs["people"] = json.dumps([{"at": one["at"], "words": one["words"]} for one in crowd])
+        try:
+            parts.read_people(knobs["people"])
+        except ValueError as e:
+            raise Refused(str(e)) from None
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
     graph["save"] = graphs.node("SaveImage", images=["picture", 0], filename_prefix=f"storyboard/{project}/{stamp()}-{'room' if b.get('view') else 'picture'}")
     return web.json_response(graph)
@@ -313,6 +312,12 @@ async def extract(request):
     room = b.get("room")
     return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
                                              room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names"))))
+
+
+@routes.post("/anystudio/body/{id}")
+@api
+async def measure(request):
+    return web.json_response(graphs.body(loadable(request.match_info["id"], [(await request.json())["image"]])[0]))
 
 
 @routes.post("/anystudio/collect/{id}")
@@ -438,6 +443,10 @@ class AnyStudioPicture:
                          "lifelike": (list(pipeline.LIFELIKE), {"tooltip": "A second pass for real skin, cloth and surfaces"}),
                          "faces": text('[{"name": "Mara", "what": "woman", "face": 1}]: small faces are painted again from the pictures face1 to face6'),
                          **{f"face{i}": link("The face of somebody in faces") for i in range(1, pipeline.FACES + 1)},
+                         "people": text('[{"at": [600, 200, 300, 560], "words": "Add the person from <image2> to <image1>. {pose}"}]: who is painted into the place, far to near, each in that part of it'),
+                         **{f"look{i}": link("The person, from the side that is seen") for i in range(1, parts.PEOPLE + 1)},
+                         **{f"lines{i}": link("The pose of the person as coloured lines on black, as big as the picture") for i in range(1, parts.PEOPLE + 1)},
+                         **{f"body{i}": link("The pose as a mannequin, as big as the picture. It is only told in words, for {pose}") for i in range(1, parts.PEOPLE + 1)},
                          "drawn": ("BOOLEAN", {"default": False, "tooltip": "The picture is drawn or painted, so lifelike keeps its art style"}),
                          "drawn_pose": ("BOOLEAN", {"default": False, "tooltip": "A reference is a drawn skeleton as big as the picture (Flux 3 Klein)"})},
             "hidden": {"unique_id": "UNIQUE_ID"},
@@ -453,8 +462,9 @@ class AnyStudioPicture:
             knobs[name] = link(name)
         images = [v for v in (link(f"image{i}") for i in range(1, pipeline.REFERENCES + 1)) if v]
         pictures = {i: link(f"face{i}") for i in range(1, pipeline.FACES + 1)}
-        rest = {k: v for k, v in knobs.items() if not re.fullmatch(r"(image|face)\d+", k)}
-        graph, result = pipeline.expand(*pipeline.build(**rest, images=images, face_images=pictures, have=installed()), f"{unique_id}.")
+        crowd = {k: link(k) for k in knobs if re.fullmatch(r"(look|lines|body)\d+", k)}
+        rest = {k: v for k, v in knobs.items() if k not in crowd and not re.fullmatch(r"(image|face)\d+", k)}
+        graph, result = pipeline.expand(*pipeline.build(**rest, images=images, face_images=pictures, people_images=crowd, have=installed()), f"{unique_id}.")
         announce(graph)
         return {"result": (result,), "expand": graph}
 
@@ -566,6 +576,51 @@ class AnyStudioFound:
             seen = place and paste.Image.open(io.BytesIO(base64.b64decode(out["shape"])))
             out["room"] = {"cam": inside.camera(seen, cam, paste.picture(space["image"]), paste.picture(shape), json.loads(photo_cam), paste.picture(photo)) if seen else None}
         return {"ui": {"storyboard": [json.dumps(out)]}}
+
+
+class AnyStudioViews:
+    """The people on a sheet, each in the middle of a picture of its own."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "cut"
+    RETURN_TYPES = ("IMAGE",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",)}}
+
+    def cut(self, image):
+        import torch
+        return (torch.cat([paste.tensor(v) for v in body.cut(paste.picture(image))]),)
+
+
+class AnyStudioBody:
+    """The mannequin of a character, from what the pose model saw in every view of the sheet."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "make"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"sam3d_body_model": ("SAM3D_BODY_MODEL",), "pose": ("MHR_POSE_DATA",)}}
+
+    def make(self, sam3d_body_model, pose):
+        import comfy.model_management
+        import torch
+        views = [people[0] for people in pose["frames"] if people]
+        if not views:
+            raise ValueError("No person was found on this picture.")
+        comfy.model_management.load_model_gpu(sam3d_body_model)
+        head = sam3d_body_model.model.head_pose
+        rig, device = head.mhr, head.scale_mean.device
+        mean = lambda key: torch.from_numpy(body.np.mean([v[key] for v in views], axis=0)).float()[None].to(device)
+        none = lambda n: torch.zeros(1, n, device=device)
+        vertices, points, joints = head.mhr_forward(none(3), none(3), none(130), none(2 * head.num_hand_comps), mean("scale_params"), mean("shape_params"),
+                                                    none(head.num_face_comps), return_keypoints=True, return_joint_coords=True)
+        flat = lambda t: t.detach().cpu().numpy()
+        own, file = body.mannequin(views, flat(vertices[0]), flat(points[0]), flat(joints[0]), flat(rig.skel_joint_parents),
+                                   (flat(rig.lbs_skin_indices), flat(rig.lbs_vert_indices), flat(rig.lbs_skin_weights)), pose["faces"])
+        return {"ui": {"storyboard": [json.dumps({"j": own, "file": base64.b64encode(file).decode()})]}}
 
 
 class AnyStudioHead:
@@ -684,29 +739,13 @@ class AnyStudioFaces:
         return (out,)
 
 
-class AnyStudioSkeleton:
-    """The poses of everybody as a pose video for a ControlNet."""
-    CATEGORY = "video/AnyStudio/parts"
-    FUNCTION = "draw"
-    RETURN_TYPES = ("IMAGE",)
-
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {"people": ("STRING", {"default": "[]", "tooltip": "Points in the picture, as AnyStudio writes them"}),
-                             "width": ("INT", {"default": 1344, "min": 64, "max": 4096}), "height": ("INT", {"default": 768, "min": 64, "max": 4096})}}
-
-    def draw(self, people, width, height):
-        import torch
-        return (torch.from_numpy(skeleton.film(people, width, height)),)
-
-
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound,
-                       "AnyStudioSkeleton": AnyStudioSkeleton, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
+                       "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip")  # people see the three nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioSkeleton": "AnyStudio poses for a ControlNet",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",
                               "AnyStudioFollow": "AnyStudio follow a head", "AnyStudioFaces": "AnyStudio put the faces of a clip back"}

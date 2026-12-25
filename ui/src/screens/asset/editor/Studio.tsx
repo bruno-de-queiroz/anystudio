@@ -4,7 +4,7 @@ import { studioHome, studioScene, ME, type Camera, type StageFigure } from '../.
 import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
 import { saysJob, useFileSrc, useFilm, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
-import { roomOf, sceneOf } from '../../../stage/scene';
+import { bodyOf, roomOf, sceneOf } from '../../../stage/scene';
 import { message } from '../changes';
 import { EDITOR_STAGE, STUDIO_RATIO } from './stage-size';
 
@@ -32,7 +32,10 @@ export const Studio = memo(function Studio(props: Props) {
   return props.character ? <Person {...props} /> : <Place {...props} />;
 });
 
-function Person({ layout, height, view, pose, onPose, busy }: Props) {
+function Person({ asset, state, layout, height, view, pose, onPose, busy }: Props) {
+  const own = useFilm((s) => bodyOf(s.project.assets.find((a) => a.id === asset)?.states.find((x) => x.id === state)));
+  const src = useFileSrc();
+  const body = useMemo(() => own && { url: src(own.file), j: own.j }, [own, src]);
   const faces = layout === 'grid';
   const home = useMemo(() => studioHome({ height, view, faces }), [height, view, faces]);
   const start = useMemo(() => studioScene({ height, view, faces }), [height, view, faces]);
@@ -84,7 +87,7 @@ function Person({ layout, height, view, pose, onPose, busy }: Props) {
         />
       }
     >
-      {(ref, onLook) => <AssetStage ref={ref} controlNet={net} onLook={onLook} onUndo={undo} value={value} onChange={change} layout={layout} height={height} view={view} busy={blocked} />}
+      {(ref, onLook) => <AssetStage ref={ref} controlNet={net} onLook={onLook} onUndo={undo} value={value} onChange={change} layout={layout} height={height} view={view} body={body} busy={blocked} />}
     </Framed>
   );
 }

@@ -3,13 +3,13 @@ import type { Size } from '../shared';
 import { atHome } from './camera';
 import { context2d, layer, newCanvas } from './canvas';
 import { EMPTY } from './colours';
-import { drawDoll, type DollView } from './doll';
+import { drawBody } from './figures';
 import { faceLeft, sheetCut, trimEdge, type Pixels } from './sheet';
 import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
 import type { Resources } from './resources';
-import { seenAs } from './seen';
-import { behind, drawOne, type Spot } from './spots';
+import type { Seen } from './seen';
+import { drawOne, type Spot } from './spots';
 import type { StageScene } from './types';
 
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
@@ -30,16 +30,12 @@ export function drawLines(g: CanvasRenderingContext2D, figures: SkeletonFigure[]
 
 const pixelsOf = (v: HTMLCanvasElement): Pixels => context2d(v).getImageData(0, 0, v.width, v.height);
 
-export const personCut = (cuts: HTMLCanvasElement[], view: DollView, left: boolean) =>
+export const personCut = (cuts: HTMLCanvasElement[], view: Seen['view'], left: boolean) =>
   sheetCut(cuts, view, left, (front, side) => faceLeft(pixelsOf(front), pixelsOf(side)));
 
-function forMap(picture: HTMLCanvasElement, flip: boolean): HTMLCanvasElement {
+function forMap(picture: HTMLCanvasElement): HTMLCanvasElement {
   const { width, height } = picture;
   const [v, g] = layer(width, height);
-  if (flip) {
-    g.translate(width, 0);
-    g.scale(-1, 1);
-  }
   g.drawImage(picture, 0, 0);
   const all = g.getImageData(0, 0, width, height);
   trimEdge(all);
@@ -49,30 +45,15 @@ function forMap(picture: HTMLCanvasElement, flip: boolean): HTMLCanvasElement {
 
 export interface CastPicture {
   picture: HTMLCanvasElement;
-  spots: HTMLCanvasElement; // white where somebody or something is
-  faces: string[]; // whose face is seen
+  spots: HTMLCanvasElement; // white where a thing is
 }
 
-/* the place, or nothing, with everybody and everything of the view in the look of their own pictures */
-export async function castPicture(scene: StageScene, res: Resources, { width: W, height: H }: Size, place?: HTMLImageElement): Promise<CastPicture> {
+/* the place with every thing of the view in the look of its own picture. People are painted later, over it */
+export async function castPicture(scene: StageScene, res: Resources, { width: W, height: H }: Size, place: HTMLImageElement): Promise<CastPicture> {
   await res.ready(scene);
-  const cast = castOf(scene, res, W, H);
   const [picture, g] = layer(W, H);
-  const faces: string[] = [];
-  for (const q of cast.S) {
-    if (!q.body) {
-      g.drawImage(drawOne({ ...q, cut: q.cut && { ...q.cut, c: forMap(q.cut.c, false) } }, scene, res, W, H), 0, 0);
-      continue;
-    }
-    const seen = seenAs(scene.camera, q.p);
-    const cut = personCut(await res.cutOutsLoaded(q.a.picture!), seen.view, seen.left);
-    if (!cut) continue;
-    const [v, x] = layer(W, H);
-    const face = drawDoll(x, lensOf(scene.camera, W, H), q.body, forMap(cut.picture, cut.flip), cut.view, q.p.h, W, H);
-    behind(x, q.z, scene, res, W, H);
-    g.drawImage(v, 0, 0);
-    if (face > 0.6 && cut.view !== 'back') faces.push(q.a.name);
-  }
+  for (const q of castOf(scene, res, W, H).S)
+    if (!q.body) g.drawImage(drawOne({ ...q, cut: q.cut && { ...q.cut, c: forMap(q.cut.c) } }, scene, res, W, H), 0, 0);
   const [spots, s] = layer(W, H);
   s.drawImage(picture, 0, 0);
   s.globalCompositeOperation = 'source-in';
@@ -81,11 +62,29 @@ export async function castPicture(scene: StageScene, res: Resources, { width: W,
   s.globalCompositeOperation = 'destination-over';
   s.fillStyle = '#000';
   s.fillRect(0, 0, W, H);
-  if (place) {
-    g.globalCompositeOperation = 'destination-over';
-    cover(g, place, W, H);
-  }
-  return { picture, spots, faces };
+  g.globalCompositeOperation = 'destination-over';
+  cover(g, place, W, H);
+  return { picture, spots };
+}
+
+export interface PosePicture {
+  lines: HTMLCanvasElement;
+  body: HTMLCanvasElement;
+}
+
+/* one person of the view alone, as lines and as a mannequin */
+export async function posePicture(scene: StageScene, res: Resources, name: string, { width: W, height: H }: Size, near: boolean): Promise<PosePicture> {
+  await res.ready(scene);
+  const q = castOf(scene, res, W, H).P.find((x) => x.a.name === name);
+  if (!q) throw new Error('A person of this frame is not in the picture.');
+  const [[lines, g], [body, b]] = [layer(W, H), layer(W, H)];
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  drawLines(g, skeletonIn(scene, res, [q], W, H), Math.max(2, W / (near ? 274 : 480)));
+  b.fillStyle = '#e8e4dc';
+  b.fillRect(0, 0, W, H);
+  if (!res.drawPerson(b, q.a.body, q.p, 0, scene.camera, W, H)) drawBody(b, lensOf(scene.camera, W, H), q.body!, W, H);
+  return { lines, body };
 }
 
 export function emptyView(scene: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
@@ -132,21 +131,6 @@ export function drawPoseOver(canvas: HTMLCanvasElement, scene: StageScene, res: 
   const v = newCanvas(1, 1);
   drawPoseView(v, scene, res, texture);
   context2d(canvas).drawImage(v, 0, 0, canvas.width, canvas.height);
-}
-
-/* only the head: from a whole person the model takes the pose too */
-export function headPicture(cut: HTMLCanvasElement, flip: boolean): HTMLCanvasElement {
-  const side = cut.height * 0.2;
-  const [v, g] = layer(768, 768);
-  g.fillStyle = '#ebebeb';
-  g.fillRect(0, 0, 768, 768);
-  g.imageSmoothingQuality = 'high';
-  if (flip) {
-    g.translate(768, 0);
-    g.scale(-1, 1);
-  }
-  g.drawImage(cut, (cut.width - side) / 2, 0, side, side, 24, 24, 720, 744);
-  return v;
 }
 
 export function onePicture(cut: HTMLCanvasElement, flip: boolean): HTMLCanvasElement {

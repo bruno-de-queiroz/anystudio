@@ -43,6 +43,7 @@ export function fakeApi() {
   const graph = () => vi.fn(async () => ({}));
   return {
     extractGraph: graph(),
+    bodyGraph: graph(),
     poseGraph: graph(),
     pictureGraph: graph(),
     upload: vi.fn(async (_film: string, folder: string, _data: Blob, name: string) => `${folder}/${name}`),

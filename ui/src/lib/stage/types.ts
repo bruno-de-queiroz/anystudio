@@ -60,6 +60,7 @@ export interface Stander {
   label?: string;
   kind: 'Character' | 'Prop';
   picture?: string; // url: the cut-outs of a prop are made from it
+  body?: string; // url: the character's own mannequin
   sheet?: boolean; // the picture is a prop sheet with several sides
   views?: PropViews; // urls of single views of a prop
 }

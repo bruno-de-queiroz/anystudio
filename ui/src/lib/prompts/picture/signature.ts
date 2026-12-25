@@ -24,7 +24,7 @@ function stageParts(p: Project, frame: Frame, format: string): unknown[] {
   const who = Object.entries(stage.who ?? {}).map(([id, { x, y, z, t, h, ps, j }]) => [name(id), x, y, z, t, h, ps, j]);
   const parts: unknown[] = [JSON.stringify([place.n, who])];
   const file = place.states[0]!.views[0]!.i;
-  if (stage.plate?.r && stage.plate.k === plateKey({ id: file }, frame.cam as Parameters<typeof plateKey>[1], format)) parts.push(stage.plate.r);
+  if (stage.plate?.r && stage.plate.k === Number(plateKey({ id: file }, frame.cam as Parameters<typeof plateKey>[1], format))) parts.push(stage.plate.r);
   return parts;
 }
 

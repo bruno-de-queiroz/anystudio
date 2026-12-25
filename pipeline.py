@@ -5,7 +5,7 @@ import re
 from typing import NamedTuple
 
 from . import faces, graphs
-from .parts import FACES, MODELS, SPEED, Lora, Model, Outside, applied, chain, expand, needs, node, read_faces, read_loras, speed_lora
+from .parts import FACES, MODELS, SPEED, Lora, Model, Outside, applied, chain, expand, needs, node, read_faces, read_loras, read_people, speed_lora
 
 REFERENCES = 16  # image1 to image16: six people, props, samples and the map of a full frame
 LAYOUTS = ("single", "grid", "turntable")
@@ -17,7 +17,11 @@ FULL = {"qwen": 25,  # image_qwen_image_2_1_t2i: 25 steps, euler, simple
         "klein": 16,  # image_flux3_klein_distilled_t2i: the same model without PDD, 16 steps, euler, simple, no sigma shift
         "posed": 20}  # video_minimax_h3_r2v and video_minimax_h3_fun_controlnet_union: 20 steps, res_multistep, simple
 H3_STRENGTH = 1.2  # what the H3 pose ControlNet was tried with. The knob `control` is a factor on it
+PERSON = 1.1e6  # pixels of the part around a person, however small it is in the picture
 H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
+
+POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sentence of at most 30 words that starts with \"The person\". First the posture: stands, walks, runs, sits, kneels, "
+           "crouches, bends forward or lies. Then what each arm does. Do not say left or right, do not say which way the person faces, do not mention feet, mannequin, colours or background.")
 
 REPAIR = ("<image1> is a picture of a place with parts missing, shown in flat grey. Paint every grey part, also at the borders, with the walls, floor, ceiling, ground, sky and things that belong there, "
           "as in <image2>, the same place from another camera. Keep everything else in <image1> exactly in its place. No grey is left.")
@@ -119,7 +123,9 @@ def qwen(job, have):
             g["wider"] = node("GrowMask", mask=["new", 0], expand=round(side / 36), tapered_corners=True)
             g["known"] = node("VAEEncode", pixels=over, vae=["vae", 0])
             g["size"] = node("SetLatentNoiseMask", samples=["known", 0], mask=["wider", 0])
-            if not job.view:  # from pure noise small people grow or lose their pose, at 0.8 they stay cut-outs
+            if job.view:  # with euler some seeds leave the holes as flat colour
+                g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"
+            else:  # from pure noise small people grow or lose their pose, at 0.8 they stay cut-outs
                 g["sample"]["inputs"]["denoise"] = 1 - 0.1 * job.control
     if job.poses is not None and MODELS["picture_control"] in have:
         g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
@@ -233,6 +239,45 @@ def lifelike_words(kind, drawn, prompt):
             f"Only add the marks of a {whose} to the surfaces, clearly seen in every view and at the same place: {marks}, {STYLED}.{after}")
 
 
+def _people(g, job, people, pictures, have):
+    """One person after the other is painted into the place, the last one on top. Only the part around them is painted, enlarged, and goes back with a soft edge.
+    The pose comes as lines, and as a sentence that the text model writes about the mannequin: lines alone sometimes make a sitting person stand."""
+    end = g["result"] if "result" in g else ["place", 0]
+    if "result" not in g:
+        g["place"] = node("ImageScale", image=job.place, upscale_method="lanczos", width=job.width, height=job.height, crop="center")
+    for k, ((x, y, w, h), says) in enumerate(people, 1):
+        look, lines, mannequin = (pictures.get(f"{name}{k}") for name in ("look", "lines", "body"))
+        if not look or not lines or ("{pose}" in says and not mannequin):
+            raise ValueError(f"people: connect look{k}, lines{k} and body{k}")
+        big = math.sqrt(PERSON / (w * h))
+        size = {"width": round(w * big / 32) * 32, "height": round(h * big / 32) * 32}
+        cut = lambda image: node("ImageCrop", image=image, width=w, height=h, x=x, y=y)
+        enlarged = lambda image: node("ImageScale", image=image, upscale_method="lanczos", crop="disabled", **size)
+        own = graphs._qwen(says, 3, size["width"], size["height"], job.seed)
+        del own["fast"], own["result"]
+        own["cache"]["inputs"]["model"] = chain(own, [(f"own{i}", *rest) for i, (_, *rest) in enumerate(applied(job.loras, have, [], foreign=(ANGLE, *SPEEDS)), 1)])
+        own["sample"]["inputs"].update(steps=FULL["qwen"], sampler_name="dpmpp_2m_sde")  # the pose is alike from seed to seed, with euler less
+        own.update({
+            "part": cut(end), "image1": enlarged(["part", 0]), "drawn": cut(lines), "image3": enlarged(["drawn", 0]),
+            "small": node("ImageScale", image=["decode", 0], upscale_method="lanczos", width=w, height=h, crop="disabled"),
+            "whole": node("SolidMask", value=1.0, width=w, height=h),
+            "soft": node("FeatherMask", mask=["whole", 0], left=16 * (x > 0), top=16 * (y > 0), right=16 * (x + w < job.width), bottom=16 * (y + h < job.height)),
+            "back": node("ImageCompositeMasked", destination=end, source=["small", 0], x=x, y=y, resize_source=False, mask=["soft", 0]),
+        })
+        own["text"]["inputs"].update({"resolution": 0, "images.image_2": look})
+        if "{pose}" in says:
+            own.update({"stands": cut(mannequin), "seen": enlarged(["stands", 0]), "pose": graphs.think(POSTURE, 120),
+                        "words": node("StringReplace", string=says, find="{pose}", replace=["pose", 0])})
+            own["pose"]["inputs"]["images.image1"] = ["seen", 0]
+            own["text"]["inputs"]["prompt"] = ["words", 0]
+        shared = lambda name: name in ("unet", "clip", "vae", "cache") or name.startswith("own")
+        named = lambda name: ("person_" if name in ("cache",) else "") + name if shared(name) else f"person{k}_{name}"
+        inside = lambda v: [named(v[0]), v[1]] if isinstance(v, list) and v is not end and not isinstance(v, Outside) else v
+        g.update({named(name): {**n, "inputs": {i: inside(v) for i, v in n["inputs"].items()}} for name, n in own.items()})
+        end = [f"person{k}_back", 0]
+    g["result"] = end
+
+
 def _lifelike(g, job, text, have):
     """Qwen adds real surfaces without moving anything. It keeps its own, tested setup."""
     if not text or not all(MODELS[m] in have for m in ("picture", "picture_fine", "picture_clip", "picture_vae")):
@@ -263,8 +308,8 @@ def _faces(g, job, who, pictures, have):
 
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
-          layout="single", lifelike="off", faces="", face_images=None, drawn=False, drawn_pose=False, have=frozenset()):
-    """The workflow of one picture, and the link to it: references, paint, lifelike, faces."""
+          layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, drawn=False, drawn_pose=False, have=frozenset()):
+    """The workflow of one picture, and the link to it: references, paint, people, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
     how = PAINTERS[model]
@@ -274,9 +319,13 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         raise ValueError(f"lifelike must be one of {', '.join(LIFELIKE)}")
     if len(images) > REFERENCES:
         raise ValueError(f"A picture takes at most {REFERENCES} references")
-    who = read_faces(faces)
+    who, crowd = read_faces(faces), read_people(people)
+    if crowd and (model != "qwen" or place is None):
+        raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
     job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose)
-    g = how.paint(job, have)
+    g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
+    if crowd:
+        _people(g, job, crowd, people_images or {}, have)
     needs(g, have)
     if lifelike != "off":
         _lifelike(g, job, lifelike_words(lifelike, drawn, job.prompt), have)

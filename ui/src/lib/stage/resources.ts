@@ -1,9 +1,12 @@
 import { Cache } from './cache';
 import { context2d, newCanvas } from './canvas';
 import { cutOuts } from './cutouts';
+import { lensOf } from '../poses';
+import { FIGURE_COLOURS } from './colours';
+import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { decodeShape, type Shape } from './shape';
-import type { Camera, ScenePlace, StageScene } from './types';
+import type { Camera, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
 
@@ -14,20 +17,32 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
-async function loadShape(url: string): Promise<Shape> {
+async function loadPixels(url: string): Promise<ImageData> {
   const m = await loadImage(url);
-  const w = m.naturalWidth / 3;
-  const h = m.naturalHeight;
-  const g = context2d(newCanvas(w * 3, h), { willReadFrequently: true });
+  const g = context2d(newCanvas(m.naturalWidth, m.naturalHeight), { willReadFrequently: true });
   g.drawImage(m, 0, 0);
-  return decodeShape(g.getImageData(0, 0, w * 3, h).data, w, h);
+  return g.getImageData(0, 0, m.naturalWidth, m.naturalHeight);
+}
+
+async function loadShape(url: string): Promise<Shape> {
+  const { data, width, height } = await loadPixels(url);
+  return decodeShape(data, width / 3, height);
+}
+
+async function loadMannequin(url: string): Promise<Mannequin> {
+  const { data } = await loadPixels(url);
+  const bytes = new Uint8Array((data.length / 4) * 3);
+  for (let i = 0; i < data.length / 4; i++) for (let c = 0; c < 3; c++) bytes[i * 3 + c] = data[i * 4 + c]!;
+  return readMannequin(bytes.buffer);
 }
 
 export class Resources {
   private readonly pictures = new Cache<{ value: Slot<HTMLImageElement> }>(32);
   private readonly shapes = new Cache<{ value: Slot<Shape> }>(8);
   private readonly cuts = new Cache<{ value: Slot<HTMLCanvasElement[]> }>(64);
+  private readonly bodies = new Cache<{ value: Slot<Mannequin> }>(32);
   private renderer: Renderer | null = null;
+  private readonly posed = new Cache<Mesh>(12, (m) => this.renderer?.free(m));
   private readonly meshes = new Cache<Mesh>(8, (m) => this.renderer?.free(m));
   private readonly listeners = new Set<() => void>();
   private readonly pending = new Set<Promise<void>>();
@@ -91,12 +106,30 @@ export class Resources {
     return true;
   }
 
+  /* false when the character has no body of its own, or it is still loading */
+  drawPerson(ctx: CanvasRenderingContext2D, url: string | undefined, p: StageFigure, order: number, cam: Camera, W: number, H: number): boolean {
+    const body = url && p.b && this.later(this.bodies, url, () => loadMannequin(url));
+    if (!body) return false;
+    const lens = lensOf(cam, W, H);
+    const key = JSON.stringify([url, order, p, lens.forward]);
+    let mesh = this.posed.get(key);
+    if (!mesh) {
+      this.renderer ??= new Renderer();
+      const points = poseMannequin(body, p);
+      const light = clayOf(points, body.index, lens.right, lens.up, lens.forward);
+      mesh = this.posed.set(key, this.renderer.body(points, light, body.index, FIGURE_COLOURS[order % FIGURE_COLOURS.length]![1]));
+    }
+    this.renderer!.draw(ctx, mesh, cam, W, H, { over: true });
+    return true;
+  }
+
   private touch(scene: StageScene): void {
     if (scene.place) {
       this.picture(scene.place.url);
       this.shape(scene.place.shapeUrl);
     }
     for (const a of scene.cast) {
+      if (a.body && scene.who[a.name]) this.later(this.bodies, a.body, () => loadMannequin(a.body!));
       if (a.kind !== 'Prop' || !scene.who[a.name] || !a.picture) continue;
       this.cutOuts(a.picture, a.sheet);
       for (const url of Object.values(a.views ?? {})) if (url) this.cutOuts(url);
@@ -111,6 +144,7 @@ export class Resources {
 
   dispose(): void {
     this.meshes.clear();
+    this.posed.clear();
     this.renderer?.dispose();
     this.renderer = null;
   }

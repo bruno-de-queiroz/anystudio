@@ -1,5 +1,3 @@
-import type { SkeletonFigure } from '../../poses/skeleton';
-
 export type Model = 'qwen' | 'klein' | 'pimage';
 export type Layout = 'single' | 'grid' | 'turntable';
 export type Lifelike = 'off' | 'people' | 'object' | 'place';
@@ -20,10 +18,19 @@ export interface PictureRequest {
   loras: LoraSetting[];
   drawn: boolean;
   drawn_pose: boolean;
-  poses?: string | SkeletonFigure[];
+  poses?: string;
   place?: string;
   spots?: string;
   view?: string;
+  people?: PersonRequest[]; // painted into the place one after the other
+}
+
+export interface PersonRequest {
+  look: string;
+  lines: string;
+  body?: string;
+  at: [number, number, number, number];
+  words: string;
 }
 
 export interface FaceRef {

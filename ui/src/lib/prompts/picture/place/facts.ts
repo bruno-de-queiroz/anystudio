@@ -1,12 +1,9 @@
-import type { SkeletonFigure } from '../../../poses/skeleton';
-
 export interface PersonFacts {
   id: string;
-  centreX: number;
   turnDeg: number;
   looks: 'left' | 'right';
-  face: boolean; // it is seen, not hidden by a hand or turned away
-  tall: number; // standing, as a share of the height of the picture
+  at: [x: number, y: number, width: number, height: number]; // the part of the picture around them
+  cut: '' | 'legs' | 'chest'; // where the lower edge of the picture cuts them off
   child: boolean;
   liftsClothes: boolean;
 }
@@ -18,7 +15,6 @@ export interface ThingFacts {
 
 export interface SceneFacts {
   place: string;
-  people: PersonFacts[];
+  people: PersonFacts[]; // far to near
   things: ThingFacts[];
-  joints: SkeletonFigure[];
 }

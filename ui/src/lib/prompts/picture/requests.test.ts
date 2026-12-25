@@ -12,7 +12,6 @@ import {
   framePicture,
   frameRequest,
   frameWay,
-  h3Fits,
   pictureSignature,
   remakeForms,
   viewOf,
@@ -20,6 +19,7 @@ import {
   type MakeInput,
   type ModelInfo,
   type PictureRequest,
+  type PersonFacts,
   type SceneFacts,
   type AssetShot,
 } from '.';
@@ -34,7 +34,7 @@ interface PlaceCase {
   frame: number;
   models: ModelInfo[];
   facts: SceneFacts;
-  offered: { posed: string[] | null; h3: boolean; inPlace: boolean; characters: number; figures: boolean };
+  offered: { posed: string[] | null; inPlace: boolean; figures: boolean };
   text: string;
   names: string[];
   body: Body;
@@ -62,7 +62,7 @@ const withIds = (p: Project, body: Body): Body =>
 function factsOf(p: Project, s: SceneFacts): SceneFacts {
   return {
     ...s,
-    people: s.people.map((q) => ({ ...q, id: idOf(p, q.id), child: false, face: q.turnDeg < 115 })),
+    people: s.people.map(({ id, turnDeg, looks, liftsClothes }) => ({ id: idOf(p, id), turnDeg, looks, liftsClothes, child: false, at: [0, 0, 64, 64], cut: '' })),
     things: s.things.map((q) => ({ ...q, id: idOf(p, q.id) })),
   };
 }
@@ -74,24 +74,44 @@ describe('frames in a real place', () => {
   const cases = old.place.cases.map((c, k) => [k, c] as const);
 
   it('has every way of painting', () => {
-    const ways = new Set(cases.map(([, c]) => frameWay(frameInput(projects[c.film]!, c.frame), { facts: c.facts, models: c.models })));
-    expect([...ways].sort()).toEqual(['edit', 'empty', 'h3']);
+    expect([...new Set(cases.map(([, c]) => frameWay({ facts: c.facts, models: c.models })))].sort()).toEqual(['cast', 'empty']);
     expect(new Set(cases.map(([, c]) => c.facts.people.length)).size).toBe(7);
   });
 
-  it.each(cases)('case %i sends the size, seed and place the old app sent, and the picture with everybody in it', (_k, c) => {
+  it.each(cases)('case %i sends the size and seed the old app sent, and everybody on their own', (_k, c) => {
     const p = projects[c.film]!;
     const f = frameInput(p, c.frame);
     const facts = factsOf(p, c.facts);
     const stage = { facts, models: c.models };
-    const { prompt, images, ...rest } = frameRequest(f, filmOf(old.place.films[c.film]!), stage);
-    const { prompt: _prompt, images: _images, ...was } = sent(withIds(p, c.body)) as PictureRequest;
-    const way = frameWay(f, stage);
-    const { place: _place, poses: _poses, spots: _spots, ...edit } = was as typeof was & { spots?: string };
-    const qwen = c.models.some((m) => m.id === 'qwen');
-    expect(rest).toEqual(way === 'edit' ? { ...edit, faces: [], ...(qwen ? { model: 'qwen', drawn_pose: false, place: '@cast', spots: '@spots' } : { model: f.model, drawn_pose: true }) } : was);
-    expect(images.indexOf('@cast')).toBe(way === 'h3' ? facts.people.length : way === 'edit' && !qwen ? 0 : -1);
+    const send = () => frameRequest(f, filmOf(old.place.films[c.film]!), stage);
+    if (frameWay(stage) === 'cast' && !c.models.some((m) => m.id === 'qwen')) return expect(send).toThrow('Qwen Image 2.1');
+    const { prompt, images, people, ...rest } = send();
+    expect(rest).toMatchObject({ width: c.body.width, height: c.body.height, seed: c.body.seed });
     for (const n of prompt.matchAll(/<image(\d+)>/g)) expect(Number(n[1])).toBeLessThanOrEqual(images.length + (rest.place ? 1 : 0));
+    if (frameWay(stage) === 'empty') return expect(rest.place).toBeUndefined();
+    expect(rest).toMatchObject({ model: 'qwen', faces: [], place: facts.things.length ? '@cast' : '@stage' });
+    expect(rest.spots).toBe(facts.things.length ? '@spots' : undefined);
+    expect(people?.map((x) => x.lines) ?? []).toEqual(facts.people.map((q) => `@lines:${q.id}`));
+    for (const [k, q] of facts.people.entries()) {
+      const { words, look, body } = people![k]!;
+      expect(words).toContain(q.turnDeg < 115 ? 'The same face, hair, clothes and shoes' : 'The same hair, clothes and shoes.');
+      expect(words.includes('{pose}')).toBe(!!body);
+      expect(look).toBeTruthy();
+    }
+    return undefined;
+  });
+
+  it('says what is cut off by the lower edge', () => {
+    const [, c] = cases.find(([, x]) => x.facts.people.length === 1 && x.models.some((m) => m.id === 'qwen'))!;
+    const p = projects[c.film]!;
+    const facts = factsOf(p, c.facts);
+    const wordsOf = (cut: PersonFacts['cut']) =>
+      frameRequest(frameInput(p, c.frame), filmOf(old.place.films[c.film]!), { facts: { ...facts, people: [{ ...facts.people[0]!, cut }] }, models: c.models }).people![0]!;
+    expect(wordsOf('').words).toMatch(/legs and feet.*soft shadow/);
+    expect(wordsOf('legs').words).toMatch(/both arms and hands where.*cuts the person off at the legs\.$/);
+    expect(wordsOf('legs').words).not.toContain('shadow');
+    expect(wordsOf('chest')).not.toHaveProperty('body');
+    expect(wordsOf('chest').words).toContain('cuts the body off at the chest');
   });
 
   it('says nothing that the pictures show', () => {
@@ -114,7 +134,7 @@ describe('frames in a real place', () => {
     const id = facts.people[0]!.id;
     const moods = { ...p, frames: p.frames.map((x) => (x.id === c.frame ? { ...x, moods: { [id]: 'a worried smile' } } : x)) };
     const text = frameAsk(frameInput(moods, c.frame), { facts, models: c.models });
-    expect(text).toMatch(/a worried smile\./);
+    expect(text).toContain('clothes and shoes, a worried smile.');
     expect(pictureSignature(moods, c.frame)).not.toBe(pictureSignature(p, c.frame));
   });
 
@@ -127,12 +147,12 @@ describe('frames in a real place', () => {
     }
   });
 
-  it('offers the models the old app offered', () => {
+  it('offers only Qwen for people in a place', () => {
     for (const [, c] of cases) {
-      const { posed, h3, inPlace, characters, figures } = c.offered;
-      const offered = frameModels(c.models, { inPlace, characters, figures });
-      expect(offered.filter((m) => !m.off).map((m) => m.id)).toEqual(posed ?? c.models.filter((m) => !inPlace || !figures || !c.models.some((x) => x.id === 'qwen') || m.id === 'qwen' || (m.posed && h3)).map((m) => m.id));
-      expect(h3Fits(characters)).toBe(h3);
+      const { posed, inPlace, figures } = c.offered;
+      const offered = frameModels(c.models, { inPlace, figures }).filter((m) => !m.off).map((m) => m.id);
+      const only = inPlace && figures && c.models.some((x) => x.id === 'qwen');
+      expect(offered).toEqual(only ? ['qwen'] : (posed ?? c.models.map((m) => m.id)));
     }
   });
 

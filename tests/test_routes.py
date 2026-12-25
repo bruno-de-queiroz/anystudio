@@ -102,15 +102,23 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     g = call(f"/anystudio/picture/{id}", {**ask, "images": [], "prompt": "", "view": b, "place": a})[1]
     assert g["save"]["inputs"]["filename_prefix"].endswith("-room") and comfy.inside(g)["picture.text"]["inputs"]["images.image_1"] == ["view", 0]
 
-    joints = [{"to": [[1, 2]] * 18, "from": [[1, 2]] * 18}]
-    g = call(f"/anystudio/picture/{id}", {**ask, "model": "pimage", "poses": joints, "place": a})[1]
-    assert g["picture"]["inputs"]["poses"] == ["skeleton", 0] and g["skeleton"]["inputs"]["width"] == 1344
-    assert comfy.inside(g)["picture.control"]["inputs"]["control_video"] == ["skeleton", 0]
+    one = {"look": a, "lines": b, "body": b, "at": [600, 200, 300, 560], "words": "Add the person. {pose}"}
+    g = call(f"/anystudio/picture/{id}", {**ask, "images": [], "prompt": "", "place": a, "people": [one, {**one, "body": None, "words": "Add"}]})[1]
+    knobs = g["picture"]["inputs"]
+    assert json.loads(knobs["people"]) == [{"at": one["at"], "words": one["words"]}, {"at": one["at"], "words": "Add"}]
+    assert g["body1"]["inputs"]["image"] == f"storyboard/{id}/{b}" and "look2" in knobs and "body2" not in knobs
 
-    for bad, message in (({"poses": [{"to": [], "from": []}]}, "could not be read"), ({"loras": "{"}, "not JSON"), ({"layout": "round"}, "not known"),
+    for bad, message in (({"people": [{**one, "at": [1, 2]}]}, "each with a part"), ({"loras": "{"}, "not JSON"), ({"layout": "round"}, "not known"),
                          ({"lifelike": "very"}, "not known"), ({"images": [a] * 17}, "at most 16"), ({"place": "frames/none.png"}, "missing")):
         status, answer = call(f"/anystudio/picture/{id}", {**ask, **bad})
         assert status == 400 and message in answer["error"], bad
+
+
+def test_the_mannequin_of_a_character(call, new_film):
+    id = new_film(files=FRAME)
+    g = call(f"/anystudio/body/{id}", {"image": "frames/a.png"})[1]
+    assert f"storyboard/{id}/frames/a.png" in [n["inputs"].get("image") for n in g.values()] and "AnyStudioBody" in [n["class_type"] for n in g.values()]
+    assert call(f"/anystudio/body/{id}", {"image": "frames/none.png"})[0] == 400
 
 
 def test_only_the_words_of_a_picture(call, new_film):

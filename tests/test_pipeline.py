@@ -419,3 +419,48 @@ def test_every_way_to_paint_says_its_steps(pack, comfy):
         steps = (node(pack, **knobs), comfy.told[-1][1]["steps"])[1]
         assert "7.sample" in steps and all(seconds > 0 for seconds in steps.values())
     assert {"7.finish_sample", "7.face1_sample"} <= set(steps)
+
+
+ADD = "Add the person from <image2> to <image1>. {pose} Keep the room."
+CROWD = json.dumps([{"at": [600, 200, 300, 400], "words": ADD}, {"at": [0, 0, 1920, 1088], "words": "Only the face."}])
+
+
+def drawn(*without):
+    return {k: L(f"{k}.png") for k in ("look1", "lines1", "body1", "look2", "lines2") if k not in without}
+
+
+def test_people_are_painted_one_after_the_other(pl, have):
+    g, end = pl.build("qwen", "", 1920, 1088, 7, place=L("place.png"), people=CROWD, people_images=drawn(), have=have)
+    first, second = (g[f"person{k}_back"]["inputs"] for k in (1, 2))
+    assert end == ["person2_back", 0] and second["destination"] == ["person1_back", 0] and first["destination"] == ["place", 0]
+    assert g["person2_part"]["inputs"]["image"] == ["person1_back", 0], "the second one is painted into the picture with the first"
+    size = g["person1_size"]["inputs"]
+    assert size["width"] % 32 == size["height"] % 32 == 0 and size["width"] * size["height"] == pytest.approx(1.1e6, rel=.05)
+    text = g["person1_text"]["inputs"]
+    assert text["prompt"] == ["person1_words", 0] and text["images.image_2"] == L("look1.png") and text["images.image_3"] == ["person1_image3", 0]
+    assert g["person1_words"]["inputs"] == {"string": ADD, "find": "{pose}", "replace": ["person1_pose", 0]} and g["person1_stands"]["inputs"]["image"] == L("body1.png")
+    assert "person2_pose" not in g and g["person2_text"]["inputs"]["prompt"] == "Only the face."
+    assert [g[f"person{k}_sample"]["inputs"]["seed"] for k in (1, 2)] == [7, 7]
+    assert [sum(n["class_type"] == kind for n in g.values()) for kind in ("UNETLoader", "CLIPLoader", "VAELoader", "QwenImage21Cache", "KSampler")] == [1, 1, 1, 1, 2]
+    links = {v[0] for n in g.values() for v in n["inputs"].values() if isinstance(v, list) and not isinstance(v, pl.Outside)}
+    assert links <= set(g)
+    assert not any(g["person2_soft"]["inputs"][side] for side in ("left", "top", "right", "bottom")), "the edge of the picture is not soft"
+
+
+def test_people_come_after_the_things(pl, have):
+    g, _ = pl.build("qwen", "Make the lamp", 1920, 1088, 7, place=L("cast.png"), spots=L("spots.png"), people=CROWD, people_images=drawn(), have=have)
+    assert g["person1_part"]["inputs"]["image"] == ["decode", 0] and g["text"]["inputs"]["prompt"] == "Make the lamp"
+    fine = json.dumps([{"name": pl.MODELS["picture_fine"], "on": True, "strength": 1}])
+    alone = pl.build("qwen", "", 1920, 1088, 7, place=L("p"), people=CROWD, people_images=drawn(), loras=fine, have=have)[0]
+    assert alone["person1_sample"]["inputs"]["steps"] == 25 and "LoraLoaderModelOnly" not in {n["class_type"] for n in alone.values()}
+
+
+@pytest.mark.parametrize("knobs, why", [
+    ({"without": "lines2"}, "lines2"), ({"without": "body1"}, "body1"), ({"people": "[1]"}, "could not be read"),
+    ({"people": json.dumps([{"at": [0, 0, 0, 5], "words": ""}])}, "part of the picture"), ({"people": json.dumps([{"at": [0, 0, 9, 9], "words": ""}] * 9)}, "at most 8"),
+    ({"place": None}, "place"), ({"model": "klein"}, "Qwen")])
+def test_what_people_need(pl, have, knobs, why):
+    knobs = dict(knobs)
+    pictures = drawn(knobs.pop("without", None))
+    with pytest.raises(ValueError, match=why):
+        pl.build(**{"model": "qwen", "width": 1920, "height": 1088, "place": L("p"), "people": CROWD, "people_images": pictures, "have": have, **knobs})

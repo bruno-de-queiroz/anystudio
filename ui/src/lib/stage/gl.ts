@@ -1,4 +1,5 @@
 import { newCanvas, context2d } from './canvas';
+import { shade } from './colours';
 import { lensOf } from '../poses';
 import { clayLight, distances, triangles, vertices, type Shape } from './shape';
 import type { Camera, ScenePlace } from './types';
@@ -9,6 +10,9 @@ const FRAGMENT =
   'precision mediump float;varying vec2 v;uniform sampler2D m;uniform float o;varying float q;varying float y;void main(){if(o>0.&&(q>o||y<.15))discard;gl_FragColor=texture2D(m,v);}';
 const NEAR = 0.35;
 const MAX_TEXTURE = 2048;
+const CLAY: Ramp = ['#2e2f33', '#8f9095', '#e4e4e6'];
+
+type Ramp = [dark: string, middle: string, bright: string];
 
 export interface Mesh {
   vb: WebGLBuffer;
@@ -47,19 +51,29 @@ export class Renderer {
   }
 
   mesh(place: ScenePlace, shape: Shape, picture: HTMLImageElement, bare: boolean): Mesh {
-    const g = this.gl;
     const D = distances(shape.P, lensOf(place.cam, 16, 9).eye);
     const { cells, index } = triangles(shape, D);
-    const V = vertices(shape, bare ? clayLight(shape, D, cells) : null);
+    return this.load(new Float32Array(vertices(shape, bare ? clayLight(shape, D, cells) : null)), new Uint16Array(index), bare ? ramp(CLAY) : texture(picture));
+  }
+
+  /* light: from 0 to 1 for each point */
+  body(points: Float32Array, light: Float32Array, index: Uint16Array, colour: string): Mesh {
+    const V = new Float32Array(light.length * 5);
+    for (let i = 0; i < light.length; i++) V.set([points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!, light[i]!, 0.5], i * 5);
+    return this.load(V, index, ramp([shade(colour, 0.2), shade(colour, 0.85), shade(colour, 1.35)]));
+  }
+
+  private load(V: Float32Array, index: Uint16Array, skin: HTMLCanvasElement): Mesh {
+    const g = this.gl;
     const vb = g.createBuffer()!;
     const ib = g.createBuffer()!;
     const tx = g.createTexture()!;
     g.bindBuffer(g.ARRAY_BUFFER, vb);
-    g.bufferData(g.ARRAY_BUFFER, new Float32Array(V), g.STATIC_DRAW);
+    g.bufferData(g.ARRAY_BUFFER, V, g.STATIC_DRAW);
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, ib);
-    g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), g.STATIC_DRAW);
+    g.bufferData(g.ELEMENT_ARRAY_BUFFER, index, g.STATIC_DRAW);
     g.bindTexture(g.TEXTURE_2D, tx);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, texture(picture, bare));
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, skin);
     for (const [n, v] of [
       [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE],
       [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE],
@@ -113,21 +127,21 @@ export class Renderer {
   }
 }
 
-function texture(picture: HTMLImageElement, bare: boolean): HTMLCanvasElement {
+function ramp([dark, middle, bright]: Ramp): HTMLCanvasElement {
   const s = newCanvas(128, 4);
-  if (bare) {
-    const x = context2d(s);
-    const ramp = x.createLinearGradient(0, 0, 128, 0);
-    ramp.addColorStop(0, '#2e2f33');
-    ramp.addColorStop(0.55, '#8f9095');
-    ramp.addColorStop(1, '#e4e4e6');
-    x.fillStyle = ramp;
-    x.fillRect(0, 0, 128, 4);
-  } else {
-    const k = Math.min(1, MAX_TEXTURE / Math.max(picture.naturalWidth, picture.naturalHeight));
-    s.width = picture.naturalWidth * k;
-    s.height = picture.naturalHeight * k;
-    context2d(s).drawImage(picture, 0, 0, s.width, s.height);
-  }
+  const x = context2d(s);
+  const shades = x.createLinearGradient(0, 0, 128, 0);
+  shades.addColorStop(0, dark);
+  shades.addColorStop(0.55, middle);
+  shades.addColorStop(1, bright);
+  x.fillStyle = shades;
+  x.fillRect(0, 0, 128, 4);
+  return s;
+}
+
+function texture(picture: HTMLImageElement): HTMLCanvasElement {
+  const k = Math.min(1, MAX_TEXTURE / Math.max(picture.naturalWidth, picture.naturalHeight));
+  const s = newCanvas(picture.naturalWidth * k, picture.naturalHeight * k);
+  context2d(s).drawImage(picture, 0, 0, s.width, s.height);
   return s;
 }

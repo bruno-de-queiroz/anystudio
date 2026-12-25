@@ -194,3 +194,14 @@ def extract(question, images, seed=None, room=None, names_only=False):
         g["photo"], g["shape"] = node("LoadImage", image=room[0]), node("LoadImage", image=room[1])
         g["found"]["inputs"].update(photo=["photo", 0], shape=["shape", 0], photo_cam=json.dumps(room[2]))
     return g
+
+
+def body(image):
+    """The mannequin of a character from the sheet."""
+    return {
+        "sheet": node("LoadImage", image=image),
+        "views": node("AnyStudioViews", image=["sheet", 0]),
+        "body": node("SAM3DBody_Loader", model_file=MODELS["body"]),
+        "pose": node("SAM3DBody_Predict", sam3d_body_model=["body", 0], image=["views", 0], run_hand_refinement=False, fov=20.0, batch_size=8),
+        "found": node("AnyStudioBody", sam3d_body_model=["body", 0], pose=["pose", 0]),
+    }

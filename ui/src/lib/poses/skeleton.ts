@@ -2,7 +2,7 @@ import { placeFigure, jointsOf, headScale } from './figure';
 import { lensOf, type Lens } from './camera';
 import { POSE_LIBRARY } from './library';
 import { JOINT, type Camera, type Figure, type Vec3 } from './types';
-import { sub, unit } from './vectors';
+import { len, sub, unit } from './vectors';
 
 export const SKELETON_POINT = {
   ...JOINT,
@@ -57,6 +57,8 @@ export interface SkeletonInput {
   z: number; // depth of the person for the order of drawing
 }
 
+const NOSE_LENGTH = 0.194; // from the neck, in the poses
+
 const FACE_OFFSETS: [number, number, number][] = [
   [0.033, 0.035, -0.01], // right eye
   [-0.033, 0.035, -0.01], // left eye
@@ -79,7 +81,7 @@ function skeletonFigure(lens: Lens, input: SkeletonInput, behind: Set<number>): 
   const p = input.p;
   const J = jointsOf(p);
   const place = placeFigure(p);
-  const big = headScale(p.h);
+  const big = p.b ? len(sub(J[JOINT.nose], J[JOINT.neck])) / NOSE_LENGTH : headScale(p.h);
   const shoulderAxis = sub(J[JOINT.rightShoulder], J[JOINT.leftShoulder]);
   const noseAxis = sub(J[JOINT.nose], J[JOINT.neck]);
   const faceAside = Math.hypot(noseAxis[0], noseAxis[2]) > 0.04;

@@ -31,6 +31,7 @@ export interface Figure {
   ps?: string;
   j?: Joints;
   say?: string;
+  b?: Joints; // the character's own body in the neutral pose, never saved with the figure
 }
 
 export interface Camera {

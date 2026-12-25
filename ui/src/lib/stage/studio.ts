@@ -1,4 +1,4 @@
-import { headOf, jointsOf, lensOf, placeFigure, turnHead, JOINT } from '../poses';
+import { headOf, jointsOf, lensOf, placeFigure, turnHead, JOINT, type Joints } from '../poses';
 import { context2d, layer } from './canvas';
 import { bodyOf, drawBody } from './figures';
 import { drawLines, lineWidthOf, skeletonIn } from './pictures';
@@ -15,6 +15,7 @@ export interface StudioInput {
   made?: { cam: Camera; who: StageFigure };
   view?: string; // the name of the view that is made: "The face", "The back"
   faces?: boolean; // a grid of faces
+  body?: { url: string; j: Joints }; // the person's own mannequin
 }
 
 const START: Record<string, Partial<StageFigure>> = { 'The back': { t: 180 }, 'The side': { t: -90 }, Sitting: { ps: 'sit' } };
@@ -33,7 +34,7 @@ export function studioHome({ height: h, view, faces }: StudioInput): Camera {
 }
 
 export function studioScene(input: StudioInput): StageScene {
-  const { height, made, view } = input;
+  const { height, made, view, body } = input;
   const me: StageFigure = made
     ? { ...structuredClone(made.who), h: height }
     : { x: 0, z: 0, y: 0, t: 0, h: height, ps: 'stand', ...START[view ?? ''] };
@@ -42,8 +43,8 @@ export function studioScene(input: StudioInput): StageScene {
     studio: true,
     camera: { ...(made ? made.cam : studioHome(input)) },
     format: { width: 1344, height: 768 },
-    cast: [{ name: ME, kind: 'Character' }],
-    who: { [ME]: me },
+    cast: [{ name: ME, kind: 'Character', body: body?.url }],
+    who: { [ME]: { ...me, b: body?.j } },
   };
 }
 
@@ -108,8 +109,8 @@ function drawDolls(g: CanvasRenderingContext2D, dolls: Doll[], res: Resources, W
     g.rect(...box);
     g.clip();
     g.transform(k, 0, 0, k, dx, dy);
-    if (!lines) drawBody(g, lensOf(own.camera, W, H), bodyOf(spot.p, 0), W, H);
-    else drawLines(g, skeletonIn(own, res, [spot], W, H), t / k);
+    if (lines) drawLines(g, skeletonIn(own, res, [spot], W, H), t / k);
+    else if (!res.drawPerson(g, spot.a.body, spot.p, 0, own.camera, W, H)) drawBody(g, lensOf(own.camera, W, H), bodyOf(spot.p, 0), W, H);
     g.restore();
   }
 }

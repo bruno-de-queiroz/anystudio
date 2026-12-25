@@ -1,5 +1,5 @@
 import type { PersonFacts, SceneFacts } from '../lib/prompts/picture';
-import { JOINT, jointsOf, len, lensOf, sub, type Joints } from '../lib/poses';
+import { JOINT, jointsOf, len, lensOf, placeFigure, sub, type Joints } from '../lib/poses';
 import { castOf, seenAs, skeletonIn, type Resources, type Spot, type StageScene } from '../lib/stage';
 
 const LEG_SEGMENTS = [[JOINT.rightHip, JOINT.rightKnee], [JOINT.leftHip, JOINT.leftKnee]] as const;
@@ -11,35 +11,50 @@ function liftsClothes(J: Joints): boolean {
 
 const CHILD_M = 1.35;
 
-function personFacts(scene: StageScene, q: Spot, W: number, H: number, faces: string[]): PersonFacts {
+function cutOff(scene: StageScene, q: Spot, W: number, H: number): PersonFacts['cut'] {
+  const lens = lensOf(scene.camera, W, H);
+  const J = jointsOf(q.p).map(placeFigure(q.p)).map(lens.toScreen);
+  const below = (...points: number[]) => points.every((i) => J[i]![2] < 0.15 || J[i]![1] > H);
+  if (below(JOINT.rightHip, JOINT.leftHip)) return 'chest';
+  return below(JOINT.rightAnkle, JOINT.leftAnkle) ? 'legs' : '';
+}
+
+/* the lines of the pose with enough of the place around them for hair, coat and shadow */
+function partOf(scene: StageScene, res: Resources, q: Spot, W: number, H: number): PersonFacts['at'] {
+  const [figure] = skeletonIn(scene, res, [q], W, H);
+  const points = figure!.to.filter((_, i) => !figure!.hide.includes(i));
+  const inside = (i: 0 | 1, size: number) => points.map((v) => Math.min(size, Math.max(0, v[i])));
+  const [X, Y] = [inside(0, W), inside(1, H)];
+  if (!points.length) return [0, 0, W, H];
+  const [top, bottom] = [Math.min(...Y), Math.max(...Y)];
+  const room = Math.max(0.22 * (bottom - top), W / 32);
+  const high = bottom - top + 2 * room;
+  const middle = (Math.min(...X) + Math.max(...X)) / 2;
+  const wide = Math.max(Math.max(...X) - Math.min(...X) + 2.4 * room, 0.75 * high);
+  const [x, y] = [Math.max(0, middle - wide / 2), Math.max(0, top - room)].map(Math.floor) as [number, number];
+  return [x, y, Math.min(W, Math.ceil(middle + wide / 2)) - x, Math.min(H, Math.ceil(bottom + room)) - y];
+}
+
+function personFacts(scene: StageScene, res: Resources, q: Spot, W: number, H: number): PersonFacts {
   const seen = seenAs(scene.camera, q.p);
+  const cut = cutOff(scene, q, W, H);
   return {
     id: q.a.name,
-    centreX: (q.x + q.w / 2) / W,
     turnDeg: seen.angle,
     looks: seen.left ? 'left' : 'right',
-    face: faces.includes(q.a.name),
-    tall: (q.p.h * lensOf(scene.camera, W, H).scale) / q.z / H,
+    at: cut === 'chest' ? [0, 0, W, H] : partOf(scene, res, q, W, H),
+    cut,
     child: q.p.h < CHILD_M,
     liftsClothes: liftsClothes(jointsOf(q.p)),
   };
 }
 
-export interface FactsInput {
-  scene: StageScene;
-  res: Resources;
-  width: number;
-  height: number;
-  place: string;
-  faces: string[];
-}
-
-export function factsOf({ scene, res, width: W, height: H, place, faces }: FactsInput): SceneFacts {
+export async function factsOf(scene: StageScene, res: Resources, W: number, H: number, place: string): Promise<SceneFacts> {
+  await res.ready(scene);
   const cast = castOf(scene, res, W, H);
   return {
     place,
-    people: cast.P.map((q) => personFacts(scene, q, W, H, faces)),
+    people: cast.P.map((q) => personFacts(scene, res, q, W, H)),
     things: [...cast.big, ...cast.small].map((q) => ({ id: q.a.name, tiny: cast.small.includes(q) })),
-    joints: skeletonIn(scene, res, cast.P, W, H),
   };
 }

@@ -33,7 +33,9 @@ export class StageState {
 
   commit(who: Who = this.scene.who): void {
     this.scene = { ...this.scene, who };
-    this.events().onFigures?.(structuredClone(who));
+    const saved = structuredClone(who);
+    for (const p of Object.values(saved)) delete p.b;
+    this.events().onFigures?.(saved);
   }
 
   looked(): void {

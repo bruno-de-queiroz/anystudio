@@ -126,7 +126,7 @@ describe('placing and the camera', () => {
   test.each(cameras)('%s: home, plate name and "look here"', (name, camera) => {
     const s = newScene(camera);
     const picture = { naturalWidth: 640, naturalHeight: 360 } as HTMLImageElement;
-    expect({ homeCam: homeCam(camera, s.place!.cam), atHome: atHome(s, picture), plateKey: plateKey(s.place!, camera, '16:9') }).toEqual(old.home[name]);
+    expect({ homeCam: homeCam(camera, s.place!.cam), atHome: atHome(s, picture), plateKey: Number(plateKey(s.place!, camera, '16:9')) }).toEqual(old.home[name]);
     expect(aimAt(camera, s.who.Mara!)).toEqual(old.aim[name]);
   });
 

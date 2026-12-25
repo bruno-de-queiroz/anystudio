@@ -58,6 +58,7 @@ export const stateSchema = obj({
   views: z.array(viewSchema),
   vers: z.array(versionSchema).optional(),
   room: z.looseObject({ i: z.string() }).optional(),
+  body: z.looseObject({ i: z.string() }).optional(),
 });
 
 export const assetSchema = obj({

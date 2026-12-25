@@ -10,14 +10,15 @@ export { seenFrom, seenAs, headSeen, type Seen, type HeadSeen } from './seen';
 export { castOf, depthOf, hiddenBy, legsHidden, onFloor, inOrder, type Cast } from './facts';
 export {
   castPicture,
+  posePicture,
   emptyView,
   holesOf,
   drawPoseView,
   skeletonIn,
   onePicture,
-  headPicture,
   personCut,
   type CastPicture,
+  type PosePicture,
 } from './pictures';
 export { ME, studioScene, studioHome, studioPose, dollsOf, drawTurntable, type StudioInput, type TurnMode } from './studio';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

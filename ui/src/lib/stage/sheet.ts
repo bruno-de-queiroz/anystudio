@@ -1,4 +1,4 @@
-import type { DollView } from './doll';
+import type { Seen } from './seen';
 
 export interface Pixels {
   data: Uint8ClampedArray;
@@ -8,12 +8,12 @@ export interface Pixels {
 
 export interface SheetCut<T> {
   picture: T;
-  view: DollView;
+  view: Seen['view'];
   flip: boolean;
 }
 
 /* front, side and back of a sheet, or only the front */
-export function sheetCut<T>(cuts: T[], view: DollView, left: boolean, sideLooksLeft: (front: T, side: T) => boolean): SheetCut<T> | undefined {
+export function sheetCut<T>(cuts: T[], view: Seen['view'], left: boolean, sideLooksLeft: (front: T, side: T) => boolean): SheetCut<T> | undefined {
   const [front, side, back] = cuts;
   if (!front) return undefined;
   if (!side || !back || view === 'front') return { picture: front, view: 'front', flip: false };
