@@ -5,6 +5,7 @@ import { removeFrameVersions, unusedFiles, versionsOf } from '../../model';
 import { useFileSrc, useFilmActions, useFilmStore, useJobs, useOverlayActions } from '../../state';
 import { BUSY } from '../asset/changes';
 import { frameOf, useEditFrame } from './data';
+import { useMore } from './more';
 
 export function useVersions(id: number) {
   const film = useFilmActions();
@@ -15,7 +16,8 @@ export function useVersions(id: number) {
   const making = useJobs((jobs) => jobs.some((j) => j.kind !== 'look'));
   const [doomed, setDoomed] = useState<string[] | null>(null);
 
-  const use = useCallback((i: string) => edit((f) => ({ img: i, v: versionsOf(f).indexOf(i), old: false })), [edit]);
+  const { choosePicture: choose = (_: number, change: () => void) => change() } = useMore();
+  const use = useCallback((i: string) => choose(id, () => edit((f) => ({ img: i, v: versionsOf(f).indexOf(i), old: false }))), [choose, id, edit]);
 
   const remove = async () => {
     if (!doomed) return;
@@ -57,5 +59,5 @@ export function useVersions(id: number) {
       )}
     </ConfirmDialog>
   );
-  return { use, ask: setDoomed, dialog };
+  return { use, choose, ask: setDoomed, dialog };
 }

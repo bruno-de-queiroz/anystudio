@@ -69,3 +69,10 @@ def test_a_pose_from_words(graphs):
     assert not broken(g) and "She waves." in g["text"]["inputs"]["prompt"] and g["sample"]["inputs"]["seed"] == 5
     assert "save" not in g and "SaveImage" not in {n["class_type"] for n in g.values()}, "the picture is only read"
     assert g["pose"]["inputs"]["image"] == g["space"]["inputs"]["image"] == ["color", 0]
+
+
+def test_a_picture_is_read_for_its_names_or_for_its_camera_in_a_place(graphs):
+    names = whole(graphs.extract("What is in it?", ["a.png", "mara.png"], names_only=True))
+    assert {n["class_type"] for n in names.values()} == {"LoadImage", "CLIPLoader", "TextGenerateV2", "AnyStudioFound"}
+    room = whole(graphs.extract("What is in it?", ["a.png"], room=("room.png", "shape.png", {"yaw": 0})))
+    assert room["found"]["inputs"]["photo_cam"] == '{"yaw": 0}' and room["shape"]["inputs"]["image"] == "shape.png"

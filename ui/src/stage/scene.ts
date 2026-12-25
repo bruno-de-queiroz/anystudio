@@ -36,6 +36,7 @@ export type StageFrame = Frame & {
   geo?: PlainGeo;
   figs?: { n: string; k?: number; j: number[][] }[];
   at?: { img: string; cam: Cam };
+  shots?: Record<string, Pick<StageFrame, 'cam' | 'stage' | 'figs' | 'geo'>>; // the scenes of its other pictures
 };
 
 export const START_CAMERA: Cam = { yaw: 30, pitch: 12, dist: 5.2, lens: 35 };

@@ -5,7 +5,7 @@ import { createFinish, type FinishContext } from '../state';
 import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
-import { applyScene } from './apply';
+import { applyScene, swapScene } from './apply';
 import type { StageContext } from './context';
 import { arrange, syncHeights } from './edits';
 import { placeSaid, readPlace, setPose, standWhere, whereAgain } from './jobs';
@@ -122,13 +122,13 @@ describe('the jobs', () => {
     expect(t.api.poseGraph).toHaveBeenCalledTimes(1);
   });
 
-  it('reads a picture only when it was not read, and not in a real place', async () => {
+  it('reads a picture only when it was not read', async () => {
     const t = await open(stageFilm({ img: 'frame.png', links: [{ a: 'mara', s: 'maras' }] }));
     const reading = readScene(1, t.context(), t.api);
     await t.answer(found({ cam: { lens: 50, yaw: 10 }, items: [{ t: 'Character', n: 'Mara', fig: [[0, 0, 0]] }] }));
     await reading;
     expect(t.frame()).toMatchObject({ seen: 'frame.png', figs: [{ n: 'mara' }], cam: { lens: 50, yaw: 10 } });
-    expect(t.api.extractGraph.mock.calls[0]).toMatchObject(['one', { image: 'frame.png', known: [{ name: 'Mara' }, { name: 'Room' }] }]);
+    expect(t.api.extractGraph.mock.calls[0]).toMatchObject(['one', { image: 'frame.png', known: [], people: [['Mara', 'adult']] }]);
     expect(readScene(1, t.context(), t.api)).toBeUndefined();
   });
 
@@ -152,6 +152,35 @@ describe('the jobs', () => {
     const lens = lensOf(camera, 1376, 736);
     expect(lens.toScreen([kid!.x, 0, kid!.z])[2]).toBeLessThan(lens.toScreen([mara!.x, 0, mara!.z])[2] - 0.5);
     for (const [who, x] of [[mara!, 752], [kid!, 720]] as const) expect(Math.abs(lens.toScreen([who.x, who.h / 2, who.z])[0] - x)).toBeLessThan(40);
+  });
+
+  it('looks for the camera of a chosen picture in the real place, and keeps the scene of each picture', async () => {
+    const t = await open(placed({ mara: figure({ x: 1, hand: 1 }) }, {}));
+    t.actions.editFrame(1, { seen: 'frame.png', at: { img: 'frame.png', cam: { ...ROOM.cam } } });
+    const choose = (img: string) => {
+      const before = t.frame();
+      t.actions.editFrame(1, { img });
+      t.actions.result((p) => swapScene(p, 1, before));
+      return readScene(1, t.context(), t.api);
+    };
+    const cam = { yaw: 30, pitch: 10, dist: 4, lens: 35, ty: 1, tx: 0.5, tz: 0 };
+    const reading = choose('other.png');
+    await t.answer(found({ cam: SEEN, items: [{ t: 'Character', n: 'Mara', fig: ADULT }], room: { cam } }));
+    await reading;
+    expect(t.api.extractGraph.mock.calls[0]).toMatchObject(['one', { image: 'other.png', room: { i: 'room.png', shape: 'shape.png', cam: ROOM.cam } }]);
+    expect(t.frame()).toMatchObject({ cam, seen: 'other.png', at: { img: 'other.png', cam }, stage: { n: 'room', who: { mara: { ps: 'pic' } } } });
+    expect(choose('frame.png')).toBeUndefined();
+    expect(t.frame()).toMatchObject({ cam: ROOM.cam, stage: { who: { mara: { x: 1, hand: 1 } } } });
+    expect(choose('other.png')).toBeUndefined();
+    expect(t.frame().cam).toEqual(cam);
+    t.actions.editFrame(1, { at: undefined });
+    expect(choose('other.png')).toBeDefined();
+  });
+
+  it('leaves the scene as it is when the picture shows another place', () => {
+    const p = placed({ mara: figure() });
+    const out = applyScene(p, 1, { cam: SEEN, items: [{ t: 'Character', n: 'Mara', fig: ADULT }], room: { cam: null } });
+    expect(stageFrame(out, 1)).toEqual({ ...stageFrame(p, 1), seen: 'frame.png' });
   });
 
   it('puts nobody right behind somebody else', () => {

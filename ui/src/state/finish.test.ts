@@ -90,6 +90,16 @@ describe('what a finished job does', () => {
     expect(stage.readScene).toHaveBeenCalledWith(1, expect.anything());
   });
 
+  it('knows a character in one of its states, and says when a picture shows another place', async () => {
+    const { frame, run, film, toast } = await setup();
+    const state = (id: string, n: string) => ({ id, n, views: [{ id: `${id}v`, n: '', i: `${id}.png` }] });
+    film.actions.result((p) => ({ ...p, assets: [...p.assets, { id: 'zoe', t: 'Character', n: 'Zoe', states: [state('dry', 'Default'), state('wet', 'Wet')] }] }));
+    await run({ kind: 'look', f: 1, img: 'frames/1.png' }, { items: [{ t: 'Character', n: 'Zoe / Wet' }] });
+    expect(frame(1).found.items[0]).toEqual({ t: 'Character', n: 'Zoe', s: 'wet', keep: true });
+    await run({ kind: 'look', f: 1, img: 'frames/1.png', auto: true }, { items: [], room: { cam: null } });
+    expect(toast.mock.calls[0]![0].text).toContain('camera could not be found');
+  });
+
   it('gives a pose and the places to stand to whoever asked, and keeps a joined film', async () => {
     const { run, film, project } = await setup();
     expect(await run({ kind: 'pose', f: 1 }, { items: [{ t: 'x' }, { fig: [[1]] }] })).toEqual([[1]]);

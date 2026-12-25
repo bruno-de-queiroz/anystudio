@@ -14,6 +14,10 @@ FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ce
 KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
 
 
+STATES = (' A name like "Ann / Wet" is Ann in the state Wet: the same person can be there in several states, with other clothes, hair, skin or build. '
+          "Take the one that looks most like the person in image 1. List each person only once.")
+
+
 def question(known, people=()):
     """known: [(name, type)] in the order their pictures follow the frame. people: [(name, what they are)] who are in it."""
     ask = ("Image 1 is a frame of a film. List what is in image 1 as a JSON array and nothing else. "
@@ -27,9 +31,9 @@ def question(known, people=()):
         ask += (" The next images show things that already have names: "
                 + "; ".join(f'image {i} is "{n}" ({t})' for i, (n, t) in enumerate(known, 2))
                 + ". Before you name anything, compare image 1 with these images: hair, face, age and clothes for a person, walls, windows and floor for a place. "
-                "The camera and the pose may differ. When it is the same person, place or object, copy that name exactly. Only something that matches none of them gets a new name.")
+                "The camera and the pose may differ. When it is the same person, place or object, copy that name exactly. Only something that matches none of them gets a new name." + (STATES if any(" / " in n for n, _ in known) else ""))
     if people:
-        ask += " These people are in it: " + ", ".join(f"{n} ({what})" for n, what in people) + ". Use exactly these names for them, each once."
+        ask += " These people may be in it: " + ", ".join(f"{n} ({what})" for n, what in people) + ". Use exactly these names for them, each at most once, and leave out who is not there."
     return ask
 
 

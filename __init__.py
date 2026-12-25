@@ -1,5 +1,7 @@
 """AnyStudio: plan a film frame by frame and render it with local models."""
 import asyncio
+import base64
+import io
 import json
 import logging
 import math
@@ -11,7 +13,7 @@ from aiohttp import web
 from comfy_execution.progress import get_progress_state
 from server import PromptServer
 
-from . import clips, faces, film, graphs, look, parts, paste, pipeline, sheet, skeleton, track
+from . import clips, faces, film, graphs, inside, look, parts, paste, pipeline, sheet, skeleton, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -314,13 +316,18 @@ async def clip(request):
     return web.json_response(graph)
 
 
+KNOWN = 8  # pictures that the vision model compares a frame with
+
+
 @routes.post("/anystudio/extract/{id}")
 @api
 async def extract(request):
     project, b = request.match_info["id"], await request.json()
-    known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:6]
+    known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:KNOWN]
     people = [(str(n), str(what)) for n, what in b.get("people", [])][:6]
-    return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:6])]), int(b.get("seed") or 0)))
+    room = b.get("room")
+    return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
+                                             room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names"))))
 
 
 @routes.post("/anystudio/collect/{id}")
@@ -546,10 +553,13 @@ class AnyStudioFound:
 
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"answer": ("STRING", {"forceInput": True}), "pose": ("MHR_POSE_DATA",), "space": ("MOGE_GEOMETRY",)}}
+        return {"required": {"answer": ("STRING", {"forceInput": True})},
+                "optional": {"pose": ("MHR_POSE_DATA",), "space": ("MOGE_GEOMETRY",), "photo": ("IMAGE",), "shape": ("IMAGE",), "photo_cam": ("STRING", {"default": ""})}}
 
-    def found(self, answer, pose, space):
+    def found(self, answer, pose=None, space=None, photo=None, shape=None, photo_cam=""):
         items = look.read(answer)
+        if pose is None:
+            return {"ui": {"storyboard": [json.dumps({"items": items})]}}
         people = [p["pred_keypoints_3d"][look.JOINTS] + p["pred_cam_t"].reshape(1, 3) for p in pose["frames"][0]]
         fov_x = math.degrees(2 * math.atan(.5 / float(space["intrinsics"].reshape(-1, 3, 3)[0, 0, 0])))
         up = look.floor_up(space["normal"][0].cpu().numpy()) if "normal" in space else None
@@ -566,7 +576,11 @@ class AnyStudioFound:
         geo = look.scene(points, image, people, focal, place, look.fixed(answer)) if place else None
         for k, figure in zip(order, figures):
             items[who[k]]["fig"] = figure
-        return {"ui": {"storyboard": [json.dumps({"items": items, "cam": cam, "floor": up is not None, "geo": geo, "shape": look.shape(points, place) if place else None})]}}
+        out = {"items": items, "cam": cam, "floor": up is not None, "geo": geo, "shape": look.shape(points, place) if place else None}
+        if photo is not None:
+            seen = place and paste.Image.open(io.BytesIO(base64.b64decode(out["shape"])))
+            out["room"] = {"cam": inside.camera(seen, cam, paste.picture(space["image"]), paste.picture(shape), json.loads(photo_cam), paste.picture(photo)) if seen else None}
+        return {"ui": {"storyboard": [json.dumps(out)]}}
 
 
 class AnyStudioSaid:

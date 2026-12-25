@@ -1,8 +1,7 @@
-import { addAsset, CATEGORY, link, resolve, slug, unlink, type AssetType, type Frame, type Project } from '../model';
-import type { ReadScene } from '../state';
+import { addAsset, CATEGORY, link, resolve, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
+import { knownFor } from '../state';
 import type { MoreDeps } from './more';
 
-const WHAT: Record<string, string> = { Character: 'person', Background: 'place', Prop: 'object' };
 const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
 
 export const newFolder = (type: AssetType, name: string) => `${slug(CATEGORY[type])}/${slug(name)}`;
@@ -10,32 +9,42 @@ export const newFolder = (type: AssetType, name: string) => `${slug(CATEGORY[typ
 interface Item {
   t: AssetType;
   n: string;
+  s?: Id;
   keep?: boolean;
   look?: string;
   b: [number, number, number, number];
 }
-type Found = Omit<ReadScene, 'items'> & { img: string; busy?: string; items: Item[] };
+interface Found {
+  img: string;
+  busy?: string;
+  items: Item[];
+}
 type Pictured = Frame & { img?: string; found?: Found };
 
 export function createFound(deps: MoreDeps) {
-  const { film, store, jobs, api, media, stage } = deps;
+  const { film, store, jobs, api, media, stage, toast } = deps;
   const open = () => ({ id: store.get().id!, project: store.get().project });
   const frameAt = (p: Project, id: number) => p.frames.find((f) => f.id === id) as Pictured | undefined;
   const found = (frame: number, edit: (f: Found | undefined) => Found | undefined) =>
     film.result((p) => ({ ...p, frames: p.frames.map((f) => (f.id === frame ? { ...f, found: edit((f as Pictured).found) } : f)) }));
+
+  const read = (frame: number, again?: boolean) => stage.readScene(frame, { id: open().id, project: () => open().project, film, jobs, toast }, again);
+
+  /** change gives the frame another picture; its camera and figures follow. */
+  function choosePicture(frame: number, change: () => void) {
+    const before = frameAt(open().project, frame);
+    change();
+    if (!before) return;
+    film.result((p) => stage.swapScene(p, frame, before));
+    read(frame);
+  }
 
   async function extract(frame: number) {
     const { id, project } = open();
     const img = frameAt(project, frame)?.img;
     if (!img || jobs.list().some((j) => j.kind === 'look' && j.f === frame)) return;
     found(frame, () => undefined);
-    const mine = new Set(resolve(project, { level: 'frame', id: frame }).map((r) => r.asset.id));
-    const known = project.assets
-      .filter((a) => a.states[0]?.views[0]?.i && WHAT[a.t])
-      .sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)))
-      .slice(0, 6)
-      .map((a) => ({ name: a.n, type: WHAT[a.t], image: a.states[0]!.views[0]!.i }));
-    await jobs.start({ kind: 'look', f: frame, img }, () => api.extractGraph(id, { image: img, known, seed: 0 }));
+    await jobs.start({ kind: 'look', f: frame, img }, () => api.extractGraph(id, { image: img, known: knownFor(project, frame), names: true }));
   }
 
   async function pictureOf(x: Item, F: Found, frameImg: string): Promise<string> {
@@ -76,6 +85,8 @@ export function createFound(deps: MoreDeps) {
         made.push({ x, file: await pictureOf(x, F, f.img) });
         if (store.get().id !== id) return;
       }
+      const cast = () => JSON.stringify(resolve(store.get().project, { level: 'frame', id: frame }).filter((r) => r.asset.t !== 'Prop').map((r) => r.asset.id).sort());
+      const before = cast();
       film.change('Use what was found', (p) => {
         const at = { level: 'frame', id: frame } as const;
         let out = p;
@@ -84,20 +95,22 @@ export function createFound(deps: MoreDeps) {
           const view = { n: '', i: file, ...(x.t === 'Character' ? { multi: '' as const } : {}) };
           out = addAsset(out, { t: x.t, n: x.n, look: x.look }, [view]).project;
         }
-        const ids = (type: AssetType) => kept.filter((x) => x.t === type).map((x) => out.assets.find((a) => a.n === x.n)!.id);
-        const who = ids('Character');
+        const all = (type: AssetType) => kept.filter((x) => x.t === type).map((x) => ({ asset: out.assets.find((a) => a.n === x.n)!, state: x.s }));
+        const who = all('Character');
         for (const r of resolve(out, at))
-          if (r.asset.t === 'Character' && !who.includes(r.asset.id)) out = unlink(out, at, r.asset.id);
-        for (const asset of [...who, ...ids('Prop'), ...ids('Background').slice(0, 1)])
-          if (!resolve(out, at).some((r) => r.asset.id === asset)) out = link(out, at, asset);
-        const people = { ...F, items: kept.filter((x) => x.t === 'Character') };
-        if (frameAt(out, frame)?.img === F.img) out = stage.applyScene(out, frame, people as unknown as ReadScene);
+          if (r.asset.t === 'Character' && !who.some((x) => x.asset.id === r.asset.id)) out = unlink(out, at, r.asset.id);
+        for (const { asset, state } of [...who, ...all('Prop'), ...all('Background').slice(0, 1)]) {
+          const now = resolve(out, at).find((r) => r.asset.id === asset.id);
+          const known = asset.states.some((s) => s.id === state) ? state : undefined;
+          if (!now || (known && now.state.id !== known)) out = link(out, at, asset.id, known);
+        }
         return { ...out, frames: out.frames.map((g) => (g.id === frame ? { ...g, found: undefined } : g)) };
       });
+      if (cast() !== before) read(frame, true);
     } finally {
       if (frameAt(store.get().project, frame)?.found?.busy) found(frame, (now) => now && { ...now, busy: undefined });
     }
   }
 
-  return { extract, useFound };
+  return { choosePicture, extract, useFound };
 }

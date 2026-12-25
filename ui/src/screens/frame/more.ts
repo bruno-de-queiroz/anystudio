@@ -11,6 +11,7 @@ export interface ClipInfo {
 
 export interface FrameMore {
   clipInfo?(project: Project, frame: number): ClipInfo;
+  choosePicture?(frame: number, change: () => void): void;
   extract?(frame: number): Promise<void>;
   useFound?(frame: number): Promise<void>;
   continueClip?(frame: number): Promise<void>;

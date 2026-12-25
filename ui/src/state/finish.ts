@@ -5,6 +5,7 @@ import type { FilmActions } from './film';
 import type { Job } from './job';
 import type { Finish, FinishContext } from './JobsProvider';
 import { patch } from './edits';
+import { namedState } from './known';
 import { resolvedAt } from './selectors';
 import { takeView, type NewView } from './views';
 
@@ -39,14 +40,17 @@ export interface ReadScene {
   items: FoundItem[];
   geo?: { w: number; h: number; p: unknown; box?: unknown };
   shape?: string;
+  room?: { cam: ReadScene['cam'] | null }; // the camera in the real place, null when the picture shows another one
   [key: string]: unknown;
 }
 
 export interface StageTools {
   applyScene(project: Project, frame: number, scene: ReadScene): Project;
-  readScene(frame: number, context: FinishContext): void;
+  readScene(frame: number, context: FinishContext, again?: boolean): void;
+  /** The frame got another picture: that one brings its own camera and figures. */
+  swapScene(project: Project, frame: number, before: Frame): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {} };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -116,17 +120,20 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     if (!frame || !answer) return undefined;
     const read = JSON.parse(answer) as ReadScene;
     if (job.auto) {
-      if (frame.img === job.img) context.film.result((p) => stage.applyScene(p, frame.id, read));
-      else stage.readScene(frame.id, context);
+      if (frame.img !== job.img) stage.readScene(frame.id, context);
+      else {
+        context.film.result((p) => stage.applyScene(p, frame.id, read));
+        if (read.room && !read.room.cam && !(frame.stage as { follow?: number } | undefined)?.follow)
+          context.toast({ text: 'This picture does not look like the background of the frame, so its camera could not be found. The 3D scene stays as it was.', bad: true });
+      }
       return undefined;
     }
-    const { shape: _shape, ...found } = read;
-    const items: FoundItem[] = found.items.map((x) => ({ ...x, keep: true }));
+    const items: FoundItem[] = read.items.map((x) => ({ ...x, ...namedState(context.project(), x.t, x.n), keep: true }));
     if (!items.some((x) => x.t === 'Background')) {
       const set = resolvedAt(context.project(), { level: 'frame', id: frame.id }).find((r) => r.asset.t === 'Background');
       items.push({ t: 'Background', n: set?.asset.n ?? '', look: '', b: [0, 0, 1, 1], keep: !!set });
     }
-    context.film.result((p) => editFrame(p, frame.id, () => ({ found: { img: job.img, ...found, items } })));
+    context.film.result((p) => editFrame(p, frame.id, () => ({ found: { img: job.img, items } })));
     return undefined;
   }
 

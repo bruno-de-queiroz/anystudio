@@ -1,6 +1,6 @@
 import {
+  STILL,
   baseOf,
-  facesOf,
   heldKey,
   previewFileOf,
   pvKey,
@@ -38,10 +38,11 @@ interface End {
 const RESTORE =
   'Restore <image1> as a sharp, finished picture. Keep everything exactly where it is: the same camera and framing, the same place, the same light and colours, the same art style, and every person in the same position, size, pose, gaze and expression. Remove blur, noise, smearing and compression marks, and repair unclear faces, hands and edges. Add nothing new.';
 
-/** The clip starts on the picture of the frame, so the new frame has the camera of that picture, and everybody in the same place. */
+/** The clip starts on the picture of the frame. When its camera stands still, the last picture has the same one. */
 function sceneAfter(f: StageFrame, img: string): Partial<StageFrame> {
   const cam = structuredClone(f.at?.img === f.img ? f.at?.cam : f.cam);
-  const at = cam && { img, cam: { ...cam } };
+  const still = STILL.test((f.d as { photo?: { move?: string } } | undefined)?.photo?.move ?? '');
+  const at = cam && still ? { img, cam: { ...cam } } : undefined;
   if (!f.stage?.n) return { cam, at };
   const who: StageData['who'] = {};
   for (const [id, { hand: _hand, ...figure }] of Object.entries(f.stage.who)) who[id] = structuredClone({ ...figure, said: 1 });
@@ -55,7 +56,7 @@ function sheets(p: Project, frame: number) {
 }
 
 export function createNext(deps: MoreDeps) {
-  const { film, store, jobs, api, media, toast } = deps;
+  const { film, store, jobs, api, media, stage, toast } = deps;
   const open = () => ({ id: store.get().id!, project: store.get().project });
   const frameAt = (p: Project, id: number) => p.frames.find((f) => f.id === id) as (Frame & { next?: Next; end?: End }) | undefined;
 
@@ -160,13 +161,7 @@ export function createNext(deps: MoreDeps) {
     return out;
   }
 
-  async function look(frame: number, img: string) {
-    const { id, project } = open();
-    const p = asClips(project);
-    // named in words: with their pictures beside it, the model is less exact about where they are
-    const people = facesOf(p, [frameAndClip(p, frame).f]).map((a) => [a.name, a.what]);
-    await jobs.start({ kind: 'look', f: frame, img, auto: true }, () => api.extractGraph(id, { image: img, known: [], people, seed: 0 }));
-  }
+  const look = (frame: number) => stage.readScene(frame, { id: open().id, project: () => open().project, film, jobs, toast }, true);
 
   async function nextUse(frame: number) {
     const { project } = open();
@@ -187,7 +182,7 @@ export function createNext(deps: MoreDeps) {
         text: shared ? `Frames ${at} and ${n} now share the new picture.` : `Frame ${at} now ends on the new picture.`,
         undo: () => film.undoStep(step),
       });
-      if (shared) await look(to.id, x.i);
+      if (shared) look(to.id);
       return;
     }
     const newId = Math.max(0, ...project.frames.map((g) => g.id)) + 1;
@@ -198,7 +193,7 @@ export function createNext(deps: MoreDeps) {
       undo: () => film.undoStep(step),
     });
     deps.go(newId, frame);
-    await look(newId, x.i);
+    look(newId);
   }
 
   return { continueClip, changeEnd, nextTry: tryLast, nextUse };

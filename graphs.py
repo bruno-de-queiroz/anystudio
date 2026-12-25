@@ -1,5 +1,6 @@
 """The ComfyUI workflows the storyboard runs, and the settings of each picture model. Plain dictionaries in API format, local models only.
 How a picture is put together is in pipeline.py."""
+import json
 import math
 import re
 
@@ -180,8 +181,9 @@ def picture_models(files, nodes):
     return [{"id": k, "name": name, "posed": posed.get(k, False)} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
 
 
-def extract(question, images, seed=None):
-    """images: the frame, then the pictures of things that already have a name."""
+def extract(question, images, seed=None, room=None, names_only=False):
+    """images: the frame, then the pictures of things that already have a name. room: photo, shape and camera of the place in which the camera is looked for.
+    names_only: what is in it, without bodies and camera."""
     g = {
         "frame": node("LoadImage", image=images[0]),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
@@ -200,4 +202,10 @@ def extract(question, images, seed=None):
     for i, name in enumerate(images[1:], 2):
         g[f"known{i}"] = node("LoadImage", image=name)
         g["ask"]["inputs"][f"images.image{i}"] = [f"known{i}", 0]
+    if names_only:
+        g["found"] = node("AnyStudioFound", answer=["ask", 0])
+        return {k: n for k, n in g.items() if k in ("frame", "clip", "ask", "found") or k.startswith("known")}
+    if room:
+        g["photo"], g["shape"] = node("LoadImage", image=room[0]), node("LoadImage", image=room[1])
+        g["found"]["inputs"].update(photo=["photo", 0], shape=["shape", 0], photo_cam=json.dumps(room[2]))
     return g

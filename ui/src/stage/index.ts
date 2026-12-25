@@ -3,7 +3,7 @@ import { createStageTools } from './tools';
 export { StageView, type StageHandle, type StageViewProps } from './StageView';
 export { FrameStage } from './FrameStage';
 export { AssetStage, turnOf, type AssetPose, type AssetStageProps } from './AssetStage';
-export { createStageTools, knownFor, type StageToolsOptions } from './tools';
+export { createStageTools, type StageToolsOptions } from './tools';
 export { createFiller, type Drawn, type FillContext } from './fill';
 export { drawThumbnail } from './thumbnail';
 export { FrameThumb } from './FrameThumb';

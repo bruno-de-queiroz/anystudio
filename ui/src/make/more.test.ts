@@ -30,7 +30,8 @@ async function setup() {
   const toast = vi.fn();
   const open = vi.fn();
   const go = vi.fn();
-  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: todoStage, toast, open, go });
+  const readScene = vi.fn();
+  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene }, toast, open, go });
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));
@@ -42,7 +43,7 @@ async function setup() {
   };
   const project = () => film.store.get().project as any;
   const frame = (k = 0) => project().frames[k];
-  return { film, api, media, toast, open, go, more, finish, project, frame };
+  return { readScene, film, api, media, toast, open, go, more, finish, project, frame };
 }
 
 describe('what the frame screen asks for', () => {
@@ -69,6 +70,32 @@ describe('what the frame screen asks for', () => {
     expect(project().assets.some((a: any) => a.n === 'Lamp')).toBe(false);
   });
 
+  it('takes over the state that was seen, and reads the figures again when other people are in it', async () => {
+    const { more, finish, film, frame, readScene } = await setup();
+    const state = (id: string, n: string) => ({ id, n, views: [{ id: `${id}v`, n: '', i: `${id}.png` }] });
+    const who = { id: 'zoe', t: 'Character' as const, n: 'Zoe', states: [state('dry', 'Default'), state('wet', 'Wet')] };
+    film.actions.result((p) => ({ ...p, assets: [...p.assets, who] }));
+    const item = { t: 'Character', n: who.n, s: 'wet', keep: true, b: [0, 0, 1, 1] };
+    const use = async () => {
+      film.actions.editFrame(1, { found: { img: 'frames/1.png', items: [item] } });
+      await finish(more.useFound!(1));
+    };
+    film.actions.editFrame(1, { links: [] });
+    await use();
+    expect(frame().links).toEqual([{ a: who.id, s: 'wet' }]);
+    expect(readScene).toHaveBeenCalledTimes(1);
+    film.actions.editFrame(1, { links: [{ a: who.id, s: 'dry' }] });
+    await use();
+    expect(frame().links).toEqual([{ a: who.id, s: 'wet' }]);
+    expect(readScene).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a chosen picture its own camera, and an earlier one its old camera back', async () => {
+    const { more, film, readScene } = await setup();
+    more.choosePicture!(1, () => film.actions.addPicture(1, { file: 'frames/other.png' }));
+    expect(readScene).toHaveBeenCalledWith(1, expect.anything(), undefined);
+  });
+
   it('refuses a name twice', async () => {
     const { more, film } = await setup();
     const x = { t: 'Prop', n: 'Lamp', keep: true, b: [0, 0, 1, 1] };
@@ -77,7 +104,7 @@ describe('what the frame screen asks for', () => {
   });
 
   it('continues a clip into a new frame, and changes the picture they share', async () => {
-    const { more, finish, film, frame, project, go, api, toast } = await setup();
+    const { more, finish, film, frame, project, go, api, toast, readScene } = await setup();
     const key = clipPrompts.preview({ id: 'one', project: project() }, 1) as { key: string };
     film.actions.result((p) => ({ ...p, film: { ...p.film, renders: { [key.key]: 'clips/preview-1.mp4' } } }));
     film.actions.editFrame(1, { at: { img: frame().img, cam: { yaw: 40, pitch: 8, dist: 5.2, lens: 35 } }, stage: { n: 'place', sel: '', who: { ann: { x: 1, z: 0, y: 0, t: 0, h: 1.7, hand: 1 } } } });
@@ -93,7 +120,7 @@ describe('what the frame screen asks for', () => {
     expect(go).toHaveBeenCalledWith(frame(1).id, 1);
     expect(frame(1)).toMatchObject({ cam: { yaw: 40 }, stage: { n: 'place', follow: 1, who: { ann: { x: 1, said: 1 } } } });
     expect(frame(1).stage.who.ann.hand).toBeUndefined();
-    expect(api.extractGraph).toHaveBeenCalledWith('one', expect.objectContaining({ image: raw, known: [], people: expect.any(Array) }));
+    expect(readScene).toHaveBeenCalledWith(frame(1).id, expect.objectContaining({ id: 'one' }), true);
     expect(toast.mock.calls[0]![0].text).toContain('goes on from frame 1 without a cut');
     await finish(more.changeEnd!(1));
     expect(frame().next.L).toEqual([{ i: raw }]);

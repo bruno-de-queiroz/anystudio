@@ -51,7 +51,7 @@ export const Drawings = memo(function Drawings({ id, onCamera }: Props) {
         </Button>
         {more.extract && (
           <Button icon="scan" disabled={!img || busy || searching} onClick={() => more.extract!(id).catch(fail)} data-a="extractN">
-            Extract assets and camera
+            Extract assets
           </Button>
         )}
       </div>

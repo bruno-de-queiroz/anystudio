@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { Button, Checkbox, Input, Select } from '../../components';
-import { cameraWords } from '../../model';
-import { useFileSrc, useFilm, useOverlayActions } from '../../state';
+import { shallow, useFileSrc, useFilm, useOverlayActions } from '../../state';
 import { useEditFrame, useF, type FoundItem } from './data';
 import { useMore } from './more';
 
@@ -23,8 +22,8 @@ export const FoundBoxes = memo(function FoundBoxes({ id, img }: { id: number; im
 export const Found = memo(function Found({ id }: { id: number }) {
   const src = useFileSrc();
   const found = useF(id, (f) => f.found);
-  const cam = useF(id, (f) => f.cam);
   const assets = useFilm((s) => s.project.assets);
+  const linked = useF(id, (f) => Object.fromEntries(f.links.map((l) => [l.a, l.s])), shallow) ?? {};
   const edit = useEditFrame(id);
   const more = useMore();
   const { fail } = useOverlayActions();
@@ -56,6 +55,9 @@ export const Found = memo(function Found({ id }: { id: number }) {
               <Input small value={x.n} maxLength={60} placeholder="Name" aria-label="Name" disabled={busy} list={`nm-${x.t}`} onChange={(e) => set(k, { n: e.target.value }, `found:${k}`)} />
               <small className="tw:text-xs tw:text-dim">{match ? `Matches your ${x.t.toLowerCase()}` : x.n ? `New folder: ${PLURAL[x.t]} / ${x.n}` : 'Needs a name'}</small>
               <Select small aria-label="Type" disabled={busy} value={x.t} onChange={(t) => set(k, { t })} options={TYPES.map((t) => ({ value: t, label: t }))} />
+              {match && match.t === 'Character' && match.states.length > 1 && (
+                <Select small aria-label={`State of ${x.n}`} disabled={busy} value={match.states.some((s) => s.id === x.s) ? x.s! : linked[match.id] ?? match.states[0]!.id} onChange={(s) => set(k, { s })} options={match.states.map((s) => ({ value: s.id, label: s.n }))} />
+              )}
             </div>
           </div>
         );
@@ -67,7 +69,6 @@ export const Found = memo(function Found({ id }: { id: number }) {
           ))}
         </datalist>
       ))}
-      {found.items.length > 0 && cam && <small className="tw:mt-8 tw:block tw:text-xs tw:text-dim">Camera: {cam.lens}mm, {cameraWords(cam)}.</small>}
       <div className="tw:mt-8 tw:flex tw:items-center tw:gap-8">
         {busy ? (
           <span className="tw:text-dim">{found.busy}</span>

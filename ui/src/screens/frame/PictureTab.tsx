@@ -4,6 +4,7 @@ import { Segmented, UploadButton } from '../../components';
 import { useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
 import { BigPicture } from './BigPicture';
 import { ChooseImage } from './ChooseImage';
+import { useMore } from './more';
 import { PromptForm } from './PromptForm';
 
 export type PictureMode = 'gen' | 'pick';
@@ -12,6 +13,7 @@ export const PictureTab = memo(function PictureTab({ id, mode, onMode }: { id: n
   const film = useFilmActions();
   const store = useFilmStore();
   const { fail } = useOverlayActions();
+  const { choosePicture: choose = (_: number, change: () => void) => change() } = useMore();
   const busy = !!useFrameJob(id, 'picture');
 
   const take = async ([file]: File[]) => {
@@ -19,7 +21,7 @@ export const PictureTab = memo(function PictureTab({ id, mode, onMode }: { id: n
     if (!file || open === null) return;
     try {
       const i = await upload(open, 'frames', file, file.name);
-      if (store.get().id === open) film.addPicture(id, { file: i });
+      if (store.get().id === open) choose(id, () => film.addPicture(id, { file: i }));
     } catch (e) {
       fail(e);
     }

@@ -26,6 +26,7 @@ export interface Stage {
 export interface FoundItem {
   t: string;
   n: string;
+  s?: string;
   keep?: boolean;
   b: [number, number, number, number];
 }

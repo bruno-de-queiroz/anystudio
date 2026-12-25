@@ -7,7 +7,7 @@ import type { Clip, ClipFrame, ClipProject, ClipSpec, FaceRef } from './types';
 
 export const FACE_MAX = 6;
 
-const STILL = /^\W*(no (camera )?(move|movement|motion)|static|still|locked|fixed|tripod)/i;
+export const STILL = /^\W*(no (camera )?(move|movement|motion)|static|still|locked|fixed|tripod)/i;
 const OTHERS =
   /\b(crowds?|people|persons?|some(one|body)|every(one|body)|others?|strangers?|guests?|passers?-?by|neighbou?rs?|friends?|visitors?|audience|customers?|wait(er|ress)|police|soldiers?|m[ae]n|wom[ae]n|boys?|girls?|kids?|child(ren)?|bab(y|ies))\b/i;
 const GOES =
