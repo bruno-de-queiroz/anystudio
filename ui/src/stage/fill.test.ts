@@ -20,7 +20,7 @@ const body = { images: ['@stage', '@one0r:mara', '@cast', 'kept.png'], spots: '@
 
 beforeEach(() => {
   fakeCanvas();
-  castPicture.mockReset().mockImplementation(async () => ({ picture: canvas(3), spots: canvas(4) }));
+  castPicture.mockReset().mockImplementation(async () => ({ picture: canvas(3), spots: canvas(4), front: canvas(7), frontSpots: canvas(8) }));
   posePicture.mockReset().mockImplementation(async () => ({ lines: canvas(5), body: canvas(6) }));
   HTMLImageElement.prototype.decode = async () => {};
 });
@@ -39,6 +39,12 @@ describe('the pictures of a request', () => {
     await fill(ctx, 1, body, place);
     expect(castPicture).toHaveBeenCalledTimes(1);
     expect(api.upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws the things in front of the people apart', async () => {
+    const { ctx } = setup();
+    const out = await createFiller().fill(ctx, 1, { front: '@front', front_spots: '@frontSpots', width: 640, height: 360 }, async () => 'room.png');
+    expect(out).toMatchObject({ front: expect.stringMatching(/^camera\/front-\d+\.png$/), front_spots: expect.stringMatching(/^camera\/frontSpots-\d+\.png$/) });
   });
 
   it('draws them again when a figure has moved', async () => {

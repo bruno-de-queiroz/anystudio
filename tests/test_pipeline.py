@@ -472,6 +472,20 @@ def test_people_come_after_the_things(pl, have):
     assert alone["person1_sample"]["inputs"]["steps"] == 25 and "LoraLoaderModelOnly" not in {n["class_type"] for n in alone.values()}
 
 
+def test_things_in_front_of_people_come_last(pl, have):
+    build = lambda **more: pl.build("qwen", "", 1920, 1088, 7, place=L("p"), people=CROWD, people_images=drawn(), front=L("front.png"), have=have, **more)
+    g, end = build(front_spots=L("white.png"), front_words="Make the lamp")
+    laid, text = g["front_laid"]["inputs"], g["front_text"]["inputs"]
+    assert end == ["front_decode", 0] and laid["destination"] == ["person2_back", 0] and laid["source"] == L("front.png")
+    assert text["prompt"] == "Make the lamp" and text["images.image_1"] == ["front_laid", 0]
+    assert g["front_sample"]["inputs"]["denoise"] < 1 and g["front_new"]["inputs"]["image"] == L("white.png")
+    assert [sum(n["class_type"] == kind for n in g.values()) for kind in ("UNETLoader", "CLIPLoader", "VAELoader")] == [1, 1, 1]
+    links = {v[0] for n in g.values() for v in n["inputs"].values() if isinstance(v, list) and not isinstance(v, pl.Outside)}
+    assert links <= set(g)
+    with pytest.raises(ValueError, match="front_words"):
+        build(front_spots=L("white.png"))
+
+
 @pytest.mark.parametrize("knobs, why", [
     ({"without": "lines2"}, "lines2"), ({"without": "body1"}, "body1"), ({"people": "[1]"}, "could not be read"),
     ({"people": json.dumps([{"at": [0, 0, 0, 5], "words": ""}])}, "part of the picture"), ({"people": json.dumps([{"at": [0, 0, 9, 9], "words": ""}] * 9)}, "at most 8"),

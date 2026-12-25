@@ -5,7 +5,7 @@ import { oldFilm } from '../model/sample';
 import { createDraw } from './drawn';
 import { fakeApi, ROOM_CAM, stageFilm } from './sample';
 
-vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castOf: () => ({ S: [], P: [], big: [], small: [] }) }));
+vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castOf: () => ({ S: [], P: [], big: [], small: [], front: [] }) }));
 
 const knobs = { model: 'qwen', mp: 1, seed: 1, layout: 'single' as const, lifelike: false, faces: true, control: 1, loras: {} };
 

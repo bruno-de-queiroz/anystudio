@@ -46,25 +46,35 @@ function forMap(picture: HTMLCanvasElement): HTMLCanvasElement {
 export interface CastPicture {
   picture: HTMLCanvasElement;
   spots: HTMLCanvasElement; // white where a thing is
+  front: HTMLCanvasElement; // the things in front of a person, on black
+  frontSpots: HTMLCanvasElement;
 }
 
-/* the place with every thing of the view in the look of its own picture. People are painted later, over it */
-export async function castPicture(scene: StageScene, res: Resources, { width: W, height: H }: Size, place: HTMLImageElement): Promise<CastPicture> {
-  await res.ready(scene);
-  const [picture, g] = layer(W, H);
-  for (const q of castOf(scene, res, W, H).S)
-    if (!q.body) g.drawImage(drawOne({ ...q, cut: q.cut && { ...q.cut, c: forMap(q.cut.c) } }, scene, res, W, H), 0, 0);
-  const [spots, s] = layer(W, H);
+/* white where the picture has something, on black */
+function whereIn(picture: HTMLCanvasElement): HTMLCanvasElement {
+  const { width, height } = picture;
+  const [spots, s] = layer(width, height);
   s.drawImage(picture, 0, 0);
   s.globalCompositeOperation = 'source-in';
   s.fillStyle = '#fff';
-  s.fillRect(0, 0, W, H);
+  s.fillRect(0, 0, width, height);
   s.globalCompositeOperation = 'destination-over';
   s.fillStyle = '#000';
-  s.fillRect(0, 0, W, H);
+  s.fillRect(0, 0, width, height);
+  return spots;
+}
+
+/* the place with the things of the view in the look of their own pictures. People are painted later, over it, and the things in front of them last */
+export async function castPicture(scene: StageScene, res: Resources, { width: W, height: H }: Size, place: HTMLImageElement): Promise<CastPicture> {
+  await res.ready(scene);
+  const [[picture, g], [front, f]] = [layer(W, H), layer(W, H)];
+  const cast = castOf(scene, res, W, H);
+  for (const q of cast.S)
+    if (!q.body) (cast.front.includes(q) ? f : g).drawImage(drawOne({ ...q, cut: q.cut && { ...q.cut, c: forMap(q.cut.c) } }, scene, res, W, H), 0, 0);
+  const [spots, frontSpots] = [whereIn(picture), whereIn(front)];
   g.globalCompositeOperation = 'destination-over';
   cover(g, place, W, H);
-  return { picture, spots };
+  return { picture, spots, front, frontSpots };
 }
 
 export interface PosePicture {

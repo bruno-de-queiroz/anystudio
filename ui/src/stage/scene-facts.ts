@@ -49,12 +49,28 @@ function personFacts(scene: StageScene, res: Resources, q: Spot, W: number, H: n
   };
 }
 
+const REACH_M = 0.25;
+
+/* a hand is at the thing, somewhere between its foot and its top */
+function holds(person: Spot, { p }: Spot): boolean {
+  const J = jointsOf(person.p).map(placeFigure(person.p));
+  return [JOINT.rightHand, JOINT.leftHand].some((hand) => {
+    const [x, y, z] = J[hand]!;
+    const foot = p.y || 0;
+    return len([x - p.x, y - Math.min(foot + p.h, Math.max(foot, y)), z - p.z]) < REACH_M;
+  });
+}
+
 export async function factsOf(scene: StageScene, res: Resources, W: number, H: number, place: string): Promise<SceneFacts> {
   await res.ready(scene);
   const cast = castOf(scene, res, W, H);
   return {
     place,
     people: cast.P.map((q) => personFacts(scene, res, q, W, H)),
-    things: [...cast.big, ...cast.small].map((q) => ({ id: q.a.name, tiny: cast.small.includes(q) })),
+    things: [...cast.big, ...cast.small].map((q) => ({
+      id: q.a.name,
+      tiny: cast.small.includes(q),
+      ...(cast.front.includes(q) && { front: true, held: cast.P.some((p) => holds(p, q)) }),
+    })),
   };
 }

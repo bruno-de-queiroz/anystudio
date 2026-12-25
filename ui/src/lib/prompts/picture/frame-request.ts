@@ -3,7 +3,7 @@ import { hasModel, type ModelInfo } from './models';
 import { castOf, type Cast } from './place/common';
 import { emptyText } from './place/empty';
 import type { SceneFacts } from './place/facts';
-import { thingsText } from './place/guided';
+import { frontText, thingsText } from './place/guided';
 import { peopleOf } from './place/people';
 import { pictureRequest, type FilmFacts } from './request';
 import { frameMegapixels, seedOf, sizeAt } from './size';
@@ -41,6 +41,7 @@ export function frameAsk(f: FrameInput, stage?: Stage): string {
       const { n } = cast!.people[k]!.a;
       return `${n}\n${withPictures(words.replace('{pose}', '(The pose of the figure, in one sentence.)'), ['The part of the picture around them', n, 'The pose, as lines'])}`;
     }),
+    cast && frontText(cast) && withPictures(frontText(cast), ['The picture with the people, and the things in front of them']),
   ].filter(Boolean).join('\n\n\n');
 }
 
@@ -72,10 +73,13 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
   if (way === 'empty') return pictureRequest({ ...base, images });
   if (!hasModel(stage!.models, 'qwen')) throw new Error('People and things are painted into a place by Qwen Image 2.1, and its files are not there.');
   const cast = castIn(f, stage);
+  const behind = cast.things.some((x) => !x.front);
+  const front = frontText(cast);
   return {
     ...pictureRequest({ ...base, model: 'qwen', images: images.slice(1) }),
-    place: cast.things.length ? '@cast' : '@stage',
-    ...(cast.things.length && { spots: '@spots' }),
+    place: behind ? '@cast' : '@stage',
+    ...(behind && { spots: '@spots' }),
     ...(cast.people.length && { people: peopleOf(cast) }),
+    ...(front && { front: '@front', front_spots: '@frontSpots', front_words: front }),
   };
 }

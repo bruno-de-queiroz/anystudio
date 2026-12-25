@@ -101,6 +101,24 @@ describe('frames in a real place', () => {
     return undefined;
   });
 
+  it('paints a thing in front of a person after the people', () => {
+    const [, c] = cases.find(([, x]) => x.facts.people.length && x.facts.things.length === 1 && x.models.some((m) => m.id === 'qwen'))!;
+    const p = projects[c.film]!;
+    const facts = factsOf(p, c.facts);
+    const input = frameInput(p, c.frame);
+    const sent = (more: object) => {
+      const stage = { facts: { ...facts, things: facts.things.map((x) => ({ ...x, ...more })) }, models: c.models };
+      return { ...frameRequest(input, filmOf(old.place.films[c.film]!), stage), ask: frameAsk(input, stage) };
+    };
+    expect(sent({})).not.toHaveProperty('front');
+    const held = sent({ front: true, held: true });
+    expect(held).toMatchObject({ prompt: '', place: '@stage', front: '@front', front_spots: '@frontSpots' });
+    expect(held).not.toHaveProperty('spots');
+    expect(held.front_words).toMatch(/^Make the .* really be there: .*The person holds the .*Keep everything else/);
+    expect(held.ask).toContain(held.front_words);
+    expect(sent({ front: true }).front_words).not.toContain('holds');
+  });
+
   it('says what is cut off by the lower edge', () => {
     const [, c] = cases.find(([, x]) => x.facts.people.length === 1 && x.models.some((m) => m.id === 'qwen'))!;
     const p = projects[c.film]!;

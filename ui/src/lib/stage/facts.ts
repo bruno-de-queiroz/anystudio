@@ -12,6 +12,7 @@ export interface Cast {
   P: Spot[]; // people
   big: Spot[]; // things that are seen well enough to be drawn
   small: Spot[];
+  front: Spot[]; // things nearer than a person they are seen over
 }
 
 function crowd(scene: StageScene, res: Resources, W: number, H: number): { S: Spot[]; seen: Map<Spot, number> } {
@@ -57,7 +58,9 @@ export function castOf(scene: StageScene, res: Resources, W: number, H: number):
   const { S } = crowd(scene, res, W, H);
   const things = S.filter((q) => !q.body);
   const tiny = (q: Spot) => !!q.cut && Math.max(q.w, q.h) < W * 0.045;
-  return { S, P: S.filter((q) => q.body), big: things.filter((q) => !tiny(q)), small: things.filter(tiny) };
+  const P = S.filter((q) => q.body);
+  const over = (q: Spot, p: Spot) => q.z < p.z && q.x < p.x + p.w && p.x < q.x + q.w && q.y < p.y + p.h && p.y < q.y + q.h;
+  return { S, P, front: things.filter((q) => P.some((p) => over(q, p))), big: things.filter((q) => !tiny(q)), small: things.filter(tiny) };
 }
 
 const depths = new Cache<DepthBuffer>(4);

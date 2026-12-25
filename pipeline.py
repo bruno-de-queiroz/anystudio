@@ -289,6 +289,18 @@ def _people(g, job, people, pictures, have):
     g["result"] = end
 
 
+def _front(g, job, words, front, spots, have):
+    """Things in front of a person, or in their hands: they are laid over the people and only their part is painted again."""
+    over = job._replace(prompt=words, images=(), poses=None, view=None, place=["laid", 0], spots=spots)
+    own = qwen(over, have)
+    end = own.pop("result")
+    own["laid"] = node("ImageCompositeMasked", destination=g["result"], source=front, x=0, y=0, resize_source=False, mask=["new", 0])
+    shared = ("unet", "clip", "vae")
+    inside = lambda v: [f"front_{v[0]}", v[1]] if isinstance(v, list) and v is not g["result"] and not isinstance(v, Outside) and v[0] not in shared else v
+    g.update({k if k in shared else f"front_{k}": {**n, "inputs": {i: inside(v) for i, v in n["inputs"].items()}} for k, n in own.items()})
+    g["result"] = [f"front_{end[0]}", end[1]]
+
+
 def _lifelike(g, job, text, have):
     """Qwen adds real surfaces without moving anything. It keeps its own, tested setup."""
     if not text or not all(MODELS[m] in have for m in ("picture", "picture_fine", "picture_clip", "picture_vae")):
@@ -319,8 +331,9 @@ def _faces(g, job, who, pictures, have):
 
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
-          layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, drawn=False, drawn_pose=False, have=frozenset()):
-    """The workflow of one picture, and the link to it: references, paint, people, lifelike, faces."""
+          layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, front=None, front_spots=None, front_words="",
+          drawn=False, drawn_pose=False, have=frozenset()):
+    """The workflow of one picture, and the link to it: references, paint, people, things in front of them, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
     how = PAINTERS[model]
@@ -333,10 +346,14 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
     who, crowd = read_faces(faces), read_people(people)
     if crowd and (model != "qwen" or place is None):
         raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
+    if front is not None and not (crowd and front_spots is not None and front_words):
+        raise ValueError("front needs people, front_spots and front_words")
     job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose)
     g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
     if crowd:
         _people(g, job, crowd, people_images or {}, have)
+    if front is not None:
+        _front(g, job, front_words, front, front_spots, have)
     needs(g, have)
     if lifelike != "off":
         _lifelike(g, job, lifelike_words(lifelike, drawn, job.prompt), have)

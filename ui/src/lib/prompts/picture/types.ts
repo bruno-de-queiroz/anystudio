@@ -23,6 +23,9 @@ export interface PictureRequest {
   spots?: string;
   view?: string;
   people?: PersonRequest[]; // painted into the place one after the other
+  front?: string; // things that are laid over the people
+  front_spots?: string;
+  front_words?: string;
 }
 
 export interface PersonRequest {

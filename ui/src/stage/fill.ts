@@ -16,6 +16,8 @@ export interface Drawn {
   poses?: string;
   view?: string;
   people?: PersonRequest[];
+  front?: string;
+  front_spots?: string;
   width: number;
   height: number;
 }
@@ -48,6 +50,8 @@ async function load(url: string): Promise<HTMLImageElement> {
   await picture.decode();
   return picture;
 }
+
+const CAST = { '@cast': 'picture', '@spots': 'spots', '@front': 'front', '@frontSpots': 'frontSpots' } as const;
 
 export function createFiller() {
   const uploads = new Cache<Promise<string>>(64);
@@ -125,10 +129,10 @@ export function createFiller() {
       if (extra[name]) return extra[name]();
       if (name === '@stage' || name === '@plate') return place();
       if (name === '@view') return blocks(ctx, at());
-      if (name === '@cast' || name === '@spots') {
+      if (name in CAST) {
         const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
-        const { picture, spots } = await withCast(ctx, scene, await place(), body.width, body.height);
-        return name === '@cast' ? sendDrawn(ctx, 'cast', picture) : sendDrawn(ctx, 'spots', spots);
+        const drawn = await withCast(ctx, scene, await place(), body.width, body.height);
+        return sendDrawn(ctx, name.slice(1), drawn[CAST[name as keyof typeof CAST]]);
       }
       const person = /^@one([012])?([lr])?:(.+)$/.exec(name);
       if (person) return one(ctx, frame, person[3]!, Number(person[1] ?? 0), person[2] === 'l');
@@ -148,6 +152,8 @@ export function createFiller() {
     }
     if (body.place) out.place = await file(body.place);
     if (body.spots) out.spots = await file(body.spots);
+    if (body.front) out.front = await file(body.front);
+    if (body.front_spots) out.front_spots = await file(body.front_spots);
     if (body.poses) out.poses = await file(body.poses);
     if (body.view) out.view = await file(body.view);
     if (body.people) {

@@ -220,7 +220,7 @@ async def picture(request):
 
     for i, file in enumerate(images, 1):
         load(f"image{i}", file)
-    for key in ("poses", "place", "spots", "view"):
+    for key in ("poses", "place", "spots", "view", "front", "front_spots"):
         if b.get(key):
             load(key, loadable(project, [b[key]])[0])
     who = [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:pipeline.FACES]
@@ -229,6 +229,8 @@ async def picture(request):
     if who:
         knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
     crowd = b.get("people") or []
+    if b.get("front"):
+        knobs["front_words"] = str(b["front_words"])
     for k, one in enumerate(crowd, 1):
         for key in ("look", "lines", "body"):
             if one.get(key):
@@ -448,6 +450,8 @@ class AnyStudioPicture:
                          **{f"look{i}": link("The person, from the side that is seen") for i in range(1, parts.PEOPLE + 1)},
                          **{f"lines{i}": link("The pose of the person as coloured lines on black, as big as the picture") for i in range(1, parts.PEOPLE + 1)},
                          **{f"body{i}": link("The pose as a mannequin, as big as the picture. It is only told in words, for {pose}") for i in range(1, parts.PEOPLE + 1)},
+                         "front": link("Things in front of the people or in their hands, on black, as big as the picture"), "front_spots": link("White where these things are"),
+                         "front_words": text("What is said about them, once they are laid over the people in <image1>"),
                          "drawn": ("BOOLEAN", {"default": False, "tooltip": "The picture is drawn or painted, so lifelike keeps its art style"}),
                          "drawn_pose": ("BOOLEAN", {"default": False, "tooltip": "A reference is a drawn skeleton as big as the picture (Flux 3 Klein)"})},
             "hidden": {"unique_id": "UNIQUE_ID"},
@@ -459,7 +463,7 @@ class AnyStudioPicture:
 
     def make(self, unique_id, **knobs):
         link = lambda name: pipeline.Outside(knobs[name]) if knobs.get(name) else None
-        for name in ("poses", "place", "spots", "view"):
+        for name in ("poses", "place", "spots", "view", "front", "front_spots"):
             knobs[name] = link(name)
         images = [v for v in (link(f"image{i}") for i in range(1, pipeline.REFERENCES + 1)) if v]
         pictures = {i: link(f"face{i}") for i in range(1, pipeline.FACES + 1)}
