@@ -10,6 +10,7 @@ import type { Project } from '../../model';
 import { fakeBackend } from '../../state/fake';
 import { Providers, useFilmActions, useFilmStore, useSelectionActions, type FilmActions } from '../../state';
 import { TimelineScreen } from './index';
+import { clipStart } from './status';
 
 const hoisted = vi.hoisted(() => ({ draws: new Map<number, number>() }));
 
@@ -95,6 +96,11 @@ describe('the timeline', () => {
     hoisted.draws.clear();
     await act(async () => void film.editFrame(50, { ask: 'b' }, { merge: 'ask:50' }));
     expect([...hoisted.draws.entries()]).toEqual([[50, 1]]);
+  });
+
+  it('knows the first frame of a clip, so its progress shows on all its frames', () => {
+    const joined = { ...longFilm(), trans: { 1: {}, 2: {} } } as unknown as Project;
+    expect([1, 2, 3, 4].map((id) => clipStart(joined, id))).toEqual([1, 1, 1, 4]);
   });
 
   it('has no flow editor', () => {

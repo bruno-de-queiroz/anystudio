@@ -27,9 +27,13 @@ function overLimit(p: ClipProject, clip: Clip): string {
   return word;
 }
 
-const all = new WeakMap<Project, Map<number, string>>();
+interface Status {
+  word: string;
+  start: number; // the first frame of its clip
+}
+const all = new WeakMap<Project, Map<number, Status>>();
 
-function statusMap(p: Project): Map<number, string> {
+function statusMap(p: Project): Map<number, Status> {
   let map = all.get(p);
   if (map) return map;
   all.set(p, (map = new Map()));
@@ -45,12 +49,15 @@ function statusMap(p: Project): Map<number, string> {
       done = false;
     }
     for (const f of clip) {
-      map.set(f.id, bad ? `|${bad}` : old.has(f.id) ? 'old|Picture out of date' : done ? 'ok|Rendered' : '|Not rendered');
+      const word = bad ? `|${bad}` : old.has(f.id) ? 'old|Picture out of date' : done ? 'ok|Rendered' : '|Not rendered';
+      map.set(f.id, { word, start: clip[0]!.id });
     }
   }
   return map;
 }
 
 export function statusOf(p: Project, frame: number): string {
-  return statusMap(p).get(frame) ?? '|Not rendered';
+  return statusMap(p).get(frame)?.word ?? '|Not rendered';
 }
+
+export const clipStart = (p: Project, frame: number): number => statusMap(p).get(frame)?.start ?? frame;
