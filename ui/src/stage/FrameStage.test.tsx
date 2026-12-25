@@ -4,11 +4,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MakeProvider, type Make } from '../make';
 import { StageSlotProvider, type StageCommands, type StageReport, type StageSlot } from '../screens/frame/stage-slot';
-import { useFilmActions, useFilmStore } from '../state';
+import { editState, useFilmActions, useFilmStore } from '../state';
 import { fakeBackend } from '../state/fake';
 import { Providers } from '../state/Providers';
 import { FrameStage } from './FrameStage';
-import { fakeApi, figure, stageFilm } from './sample';
+import { fakeApi, figure, ROOM, stageFilm } from './sample';
+import { fitPlace } from './measured';
 import { stageFrame } from './scene';
 import type { StageViewProps } from './StageView';
 
@@ -109,6 +110,15 @@ describe('FrameStage', () => {
     act(() => commands.undo());
     expect(who().h).toBe(1.6);
     expect(store.get().project.assets.find((a) => a.id === 'mara')!.states[0]!.tall ?? 1.6).toBe(1.6);
+  });
+
+  it('takes back no figures from before the place was measured again', () => {
+    act(() => props().onFigures!({ mara: figure({ x: 1, hand: 1 }) }));
+    expect(report.canUndo).toBe(true);
+    const cam = { ...ROOM.cam, ty: 0.7 };
+    act(() => film.result((p) => fitPlace(p, editState(p, 'room', 'rooms', { room: { ...ROOM, cam } }), 'room', 'rooms')));
+    expect(frame().cam).toEqual(cam);
+    expect(report.canUndo).toBe(false);
   });
 
   it('takes a pick as a step of the film, and is not drawn again for other things', () => {

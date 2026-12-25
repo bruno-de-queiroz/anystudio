@@ -4,6 +4,7 @@ import type { FinishContext } from '../state';
 import { applyScene, cameraKnown, swapScene } from './apply';
 import { busyWith, serverApi, stageResources, type StageApi } from './context';
 import { plateRequest, type PlaceText } from './jobs';
+import { fitPlace } from './measured';
 import { backgroundOf, heightOf, roomOf, stageFrame, stageResolved } from './scene';
 import { kindOf } from '../lib/prompts/shared';
 import type { Resources } from '../lib/stage';
@@ -35,6 +36,7 @@ export function createStageTools({ placeText, api = serverApi, resources = stage
   return {
     applyScene,
     swapScene,
+    fitPlace,
     readScene(frame, context, again) {
       readScene(frame, context, api, again ? { seed: 0 } : undefined)?.catch((e: unknown) => {
         const why = e instanceof Error ? e.message : String(e);

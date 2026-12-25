@@ -8,6 +8,7 @@ export interface StageCommands {
   undo(): void;
   readPicture(): void;
   regeneratePlace(): void;
+  measurePlace(): void;
   pose(asset: Id, words: string, again?: boolean): void;
   place(asset: Id): void;
   lookAt(asset: Id): void;

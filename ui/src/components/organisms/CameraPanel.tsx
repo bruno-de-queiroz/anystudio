@@ -13,6 +13,7 @@ export interface CameraPanelProps extends DataProps {
   texture?: { on: boolean; onChange: (on: boolean) => void };
   controlNet?: { on: boolean; onChange: (on: boolean) => void };
   onRegeneratePlace?: () => void;
+  onMeasure?: () => void;
   looking: boolean;
   onBack: () => void;
   onPut: () => void;
@@ -21,7 +22,7 @@ export interface CameraPanelProps extends DataProps {
 }
 
 export function CameraPanel(p: CameraPanelProps) {
-  const { lens, onLens, busy, lensLocked, texture, controlNet, onRegeneratePlace, looking, onBack, onPut, onReset, children, ...rest } = p;
+  const { lens, onLens, busy, lensLocked, texture, controlNet, onRegeneratePlace, onMeasure, looking, onBack, onPut, onReset, children, ...rest } = p;
   const lenses = [...new Set([...LENSES, lens])].sort((a, b) => a - b);
   const small = 'tw:justify-center tw:px-4! tw:py-5! tw:text-sm tw:whitespace-nowrap';
   return (
@@ -45,6 +46,11 @@ export function CameraPanel(p: CameraPanelProps) {
         {onRegeneratePlace && (
           <Button icon="again" className="tw:basis-full tw:justify-center" title="Paint the place from this camera again, without people" disabled={busy} onClick={onRegeneratePlace}>
             Regenerate place
+          </Button>
+        )}
+        {onMeasure && (
+          <Button icon="again" className="tw:basis-full tw:justify-center" title="Measure the size and shape of this place again, for every frame in it" disabled={busy} onClick={onMeasure} data-a="measure">
+            Measure again
           </Button>
         )}
       </div>

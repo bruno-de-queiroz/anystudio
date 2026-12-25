@@ -1,6 +1,6 @@
 import { backUndo, keepUndo, logFor, snapshotOf, type BackResult, type StageFigures, type UndoLog } from '../lib/poses';
 import type { FilmState, ReadStore } from '../state';
-import { stageFrame } from './scene';
+import { placeRoom, stageFrame, stageResolved } from './scene';
 
 interface Kept {
   log: UndoLog | null;
@@ -17,7 +17,12 @@ export function dollsFor(store: ReadStore<FilmState>, frame: number) {
 
   const stage = () => stageFrame(store.get().project, frame)?.stage;
   const figures = (): StageFigures => ({ who: stage()?.who ?? {}, out: stage()?.out, sel: stage()?.sel ?? '' });
-  const place = () => `${stage()?.n ?? ''}`;
+  /* a place that was measured again is another one: the old steps would put people where they no longer fit */
+  const place = () => {
+    const n = stage()?.n ?? '';
+    const p = store.get().project;
+    return JSON.stringify([n, placeRoom(p, stageResolved(p, frame), n)?.cam]);
+  };
 
   function note() {
     if (!stage()) return;

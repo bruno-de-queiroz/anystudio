@@ -172,9 +172,9 @@ WHERE = ('Where is the man? Answer only with JSON: [{"type":"person","name":"man
          "Box values go from 0 to 1000 across the width and height of the image. The box is around the whole body, from head to shoes.")
 
 
-def measured(g):
+def measured(g, seed):
     """A man of known height is painted into a copy of the empty place, so that its size can be read from him."""
-    man = _qwen(MAN, 1, 1024, 1024, 1)
+    man = _qwen(MAN, 1, 1024, 1024, seed or 1)
     end = man.pop("result")
     del man["fast"], man["clip"], man["size"]
     man["cache"]["inputs"]["model"] = ["unet", 0]
@@ -219,7 +219,7 @@ def extract(question, images, seed=None, room=None, names_only=False, empty=Fals
         g["photo"], g["shape"] = node("LoadImage", image=room[0]), node("LoadImage", image=room[1])
         g["found"]["inputs"].update(photo=["photo", 0], shape=["shape", 0], photo_cam=json.dumps(room[2]))
     if empty:
-        measured(g)
+        measured(g, seed)
     return g
 
 

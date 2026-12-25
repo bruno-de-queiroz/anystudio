@@ -6,7 +6,7 @@ export { knownFor, namedState } from './known';
 export { markOutdated } from './outdated';
 export { keepBefore, takeView, type NewView } from './views';
 export { useFileSrc } from './useFileSrc';
-export type { Picture } from './edits';
+export { editState, type Picture } from './edits';
 export { emptyProject } from './film';
 export type { Changed, ChangeOptions, FilmActions, FilmState } from './film';
 export type { SaveStatus } from './saver';

@@ -1,8 +1,10 @@
 import { emptyView, hash, holesOf, plateKey, type StageFigure } from '../lib/stage';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
-import { formatSize, megapixels, sizeAt, type Project, type Resolved } from '../model';
+import { formatSize, megapixels, sizeAt, type Id, type Project, type Resolved } from '../model';
+import { editState, type Toast } from '../state';
 import { busyWith, png, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
+import { fitPlace } from './measured';
 import { roomOf, sceneOfFrame, stageFrame, type Room } from './scene';
 import { dot } from '../lib/prompts/shared';
 
@@ -16,6 +18,20 @@ export async function readPlace(ctx: StageContext, frame: number, background: Re
   const spec = { kind: 'place' as const, f: frame, img, asset: background.asset.id, state: background.state.id, says: 'Reading the place' };
   const room = await ctx.jobs.start(spec, () => ctx.api.extractGraph(ctx.id, { image: img, known: [], empty: true }));
   return room as Room | undefined;
+}
+
+export type MeasureContext = Pick<StageContext, 'id' | 'project' | 'film' | 'jobs' | 'api'> & { toast: (toast: Omit<Toast, 'id'>) => void };
+
+/** Measures a place that is known already. The frames in it follow, see fitPlace. */
+export async function measureAgain({ id, project, film, jobs, api, toast }: MeasureContext, owner: number | 'place', asset: Id, state: Id): Promise<Room | undefined> {
+  const was = roomOf(project().assets.find((a) => a.id === asset)?.states.find((s) => s.id === state));
+  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room'])) return undefined;
+  const spec = { kind: 'place' as const, f: owner, img: was.i, asset, state, says: 'Measuring the place' };
+  const room = await jobs.start(spec, () => api.extractGraph(id, { image: was.i, known: [], empty: true, seed: roll() }));
+  if (!room) throw new Error('This place could not be measured, so it stays as it was.');
+  const undo = () => void film.change('Undo measuring', (p) => fitPlace(p, editState(p, asset, state, { room: { ...was } }), asset, state));
+  toast({ text: 'The place was measured again', undo });
+  return room as Room;
 }
 
 const POSE_NAMES = new Map(Object.entries(POSE_LIBRARY).map(([key, pose]) => [pose.name.toLowerCase(), key]));

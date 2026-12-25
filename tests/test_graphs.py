@@ -47,6 +47,7 @@ def test_an_empty_place_is_measured_with_a_man(graphs):
     assert g["man_text"]["inputs"]["images.image_1"] == ["man_image1", 0] and g["man_image1"]["inputs"]["image"] == ["frame", 0]
     assert sum(n["class_type"] == "CLIPLoader" for n in g.values()) == 1
     assert g["space"]["inputs"]["image"] == ["frame", 0], "the place itself is measured without him"
+    assert graphs.extract("What is in it?", ["place.png"], seed=7, empty=True)["man_sample"]["inputs"]["seed"] == 7, "measuring again is another try"
 
 
 def test_the_readme_names_every_model_file(graphs):

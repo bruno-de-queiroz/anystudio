@@ -1,0 +1,52 @@
+import { lensOf, type Vec3 } from '../lib/poses';
+import type { Who } from '../lib/stage';
+import { formatSize, type Id, type Project } from '../model';
+import { backgroundOf, roomOf, stageResolved, type Cam, type Room, type StageData, type StageFrame } from './scene';
+
+const roomIn = (p: Project, asset: Id, state: Id) => roomOf(p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state));
+const round = (v: number, digits = 2) => +v.toFixed(digits);
+
+/** From the old measure of a photo to the new one. Both see the same photo, so what is behind a pixel stays behind it. */
+function between(was: Room, now: Room, W: number, H: number) {
+  const [from, to] = [lensOf(was.cam, W, H), lensOf(now.cam, W, H)];
+  const far = (eye: Vec3, p: number[]) => Math.hypot(...eye.map((v, i) => p[i]! / 100 - v));
+  const grown = was.geo.p.flatMap((p, i) => (p && now.geo.p[i] ? [far(to.eye, now.geo.p[i]) / far(from.eye, p)] : []));
+  const scale = grown.sort((a, b) => a - b)[grown.length >> 1] ?? 1;
+  const point = (p: Vec3) => p.map((v, i) => to.eye[i]! + scale * (v - from.eye[i]!)) as Vec3;
+
+  const camera = (cam: Cam): Cam => {
+    if (JSON.stringify(cam) === JSON.stringify(was.cam)) return { ...now.cam };
+    const [tx, ty, tz] = point([cam.tx ?? 0, cam.ty ?? 0.95, cam.tz ?? 0]);
+    return { ...cam, dist: round(cam.dist * scale), tx: round(tx, 3), ty: round(ty, 3), tz: round(tz, 3) };
+  };
+  const people = (who: Who): Who =>
+    Object.fromEntries(
+      Object.entries(who).map(([id, f]) => {
+        const [x, y, z] = point([f.x, f.y ?? 0, f.z]);
+        if (f.y) return [id, { ...f, x: round(x), y: round(Math.max(0, y)), z: round(z) }];
+        const [sx, sy, depth] = from.toScreen([f.x, 0, f.z]);
+        const spot = depth > 0 ? to.toFloor(sx, sy) : null;
+        return [id, { ...f, x: round(spot?.[0] ?? x), z: round(spot?.[1] ?? z) }];
+      }),
+    );
+  return { camera, people };
+}
+
+/** A place was measured anew: in its frames every camera keeps its view, and everybody stays where they stand in the photo. */
+export function fitPlace(before: Project, after: Project, asset: Id, state: Id): Project {
+  const [was, now] = [roomIn(before, asset, state), roomIn(after, asset, state)];
+  if (!was || !now || was === now) return after;
+  const { camera, people } = between(was, now, ...formatSize((after.film as { format?: string }).format));
+  const inside = <T extends { cam?: Cam; stage?: StageData }>(f: T): T =>
+    f.stage?.n !== asset ? f : { ...f, ...(f.cam && { cam: camera(f.cam) }), stage: { ...f.stage, who: people(f.stage.who) } };
+  const frames = (after.frames as StageFrame[]).map((f) => {
+    if (f.stage?.n !== asset || backgroundOf(stageResolved(after, f.id))?.state.id !== state) return f;
+    return {
+      ...inside(f),
+      ...(f.at && { at: { ...f.at, cam: camera(f.at.cam) } }),
+      ...(f.shots && { shots: Object.fromEntries(Object.entries(f.shots).map(([img, shot]) => [img, inside(shot)])) }),
+      ...(f.img && { old: true }),
+    };
+  });
+  return { ...after, frames };
+}

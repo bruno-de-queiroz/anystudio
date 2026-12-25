@@ -5,8 +5,8 @@ import type { FilmState, ReadStore, Toast } from '../state';
 import { busyWith, type StageContext } from './context';
 import type { dollsFor } from './dolls';
 import { figureFields, setFrame } from './edits';
-import { roll, setPose } from './jobs';
-import { heightOf, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
+import { measureAgain, roll, setPose } from './jobs';
+import { backgroundOf, heightOf, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
 import { readScene } from './tools';
 import type { StageHandle } from './StageView';
 
@@ -48,6 +48,11 @@ export function frameCommands(c: CommandContext): StageCommands {
       toast({ text: 'The place was painted again', undo: () => void ctx.film.editFrame(frame, { stage: { ...now().stage!, plate: before } }) });
   }
 
+  async function measure() {
+    const background = backgroundOf(stageResolved(ctx.project(), frame));
+    if (background) await measureAgain({ ...ctx, toast }, frame, background.asset.id, background.state.id);
+  }
+
   function place(asset: Id) {
     const stage = now().stage;
     const r = stageResolved(ctx.project(), frame).find((x) => x.asset.id === asset);
@@ -70,6 +75,7 @@ export function frameCommands(c: CommandContext): StageCommands {
     },
     undo: () => stepBack(c),
     readPicture: () => void readScene(frame, ctx, ctx.api, { seed: roll(), search: true })?.catch(fail),
+    measurePlace: () => void measure().catch(fail),
     regeneratePlace: () => void regenerate().catch(fail),
     pose: (asset, words, again) => void setPose(ctx, frame, asset, words, again).catch(fail),
     place,

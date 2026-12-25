@@ -12,7 +12,7 @@ import { arrange, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
 import { readPlace, setPose } from './jobs';
 import { backgroundOf, bodyOf, sceneOfFrame, stageFrame, stageResolved } from './scene';
-import { fakeApi, figure, ROOM, stageFilm } from './sample';
+import { fakeApi, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
 // what the models saw in a real picture: a woman, and a small girl nearer to the camera, whom they took for a far adult
@@ -87,6 +87,48 @@ describe('the jobs', () => {
     await expect(reading).resolves.toMatchObject({ i: 'room.png', shape: expect.stringMatching(/^camera\/shape-/) });
     await readPlace(t.ctx, 1, background());
     expect(t.api.extractGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures a place again, and its frames keep their view of it', async () => {
+    const moved = { ...ROOM_CAM, yaw: 30, dist: 4, tx: 1 };
+    const data = placed({ mara: figure({ x: 0.5, z: 1 }), kid: figure({ x: 1, z: -1, y: 0.4 }) }, {});
+    data.frames.push({ ...structuredClone(data.frames[0]!), id: 2, cam: moved } as never);
+    const t = await open(data);
+    // the same photo, half as big again: seen from its camera, everything is 1.5 times as far away
+    const eye = lensOf(ROOM_CAM, 16, 9).eye;
+    const cam = { ...ROOM_CAM, ty: 1.5 * eye[1] - (eye[1] - 0.95) };
+    const now = lensOf(cam, 16, 9).eye;
+    const far = (p: number[]) => p.map((v, i) => 100 * (now[i]! + 1.5 * (v / 100 - eye[i]!)));
+    const commands = frameCommands({ ctx: t.ctx, frame: 1, toast: (x: object) => toasts.push(x), fail: (e: unknown) => { throw e; } } as never);
+    const toasts: { undo?: () => void }[] = [];
+    commands.measurePlace();
+    await t.answer(found({ geo: { ...ROOM.geo, p: ROOM.geo.p.map(far) }, cam, shape: btoa('new') }));
+    expect(t.api.extractGraph.mock.calls[0]).toMatchObject(['one', { image: 'room.png', empty: true, seed: expect.any(Number) }]);
+    expect(t.frame()).toMatchObject({ cam, old: true });
+
+    const spot = (c: Parameters<typeof lensOf>[0], p: { x: number; y?: number; z: number }) => lensOf(c, 1600, 900).toScreen([p.x, p.y ?? 0, p.z]);
+    const second = () => stageFrame(t.store.get().project, 2)!;
+    for (const id of ['mara', 'kid']) {
+      const [was, is] = [stageFrame(data, 1)!.stage!.who[id]!, t.frame().stage!.who[id]!];
+      const [a, b] = [spot(ROOM_CAM, was), spot(cam, is)];
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(4);
+      expect(b[2] / a[2]).toBeCloseTo(1.5, 1);
+      expect(is.h).toBe(was.h);
+      const [c, d] = [spot(moved, was), spot(second().cam!, second().stage!.who[id]!)];
+      expect(Math.hypot(c[0] - d[0], c[1] - d[1])).toBeLessThan(4);
+    }
+    toasts[0]!.undo!();
+    expect(t.frame().cam).toEqual(ROOM_CAM);
+    expect(t.frame().stage!.who['mara']!.x).toBeCloseTo(0.5, 1);
+  });
+
+  it('keeps a place as it was when it could not be measured', async () => {
+    const t = await open(placed({ mara: figure() }));
+    const failed = vi.fn();
+    frameCommands({ ctx: t.ctx, frame: 1, toast: vi.fn(), fail: failed } as never).measurePlace();
+    await t.answer(found({ geo: { ...ROOM.geo, p: [null] }, cam: ROOM.cam }));
+    expect(failed).toHaveBeenCalled();
+    expect(backgroundOf(stageResolved(t.store.get().project, 1))!.state).toMatchObject({ room: ROOM });
   });
 
   it('knows a pose of the list, and reads any other from a picture one time', async () => {

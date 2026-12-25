@@ -39,7 +39,7 @@ export interface FoundItem {
 export interface ReadScene {
   cam?: { lens?: number; yaw?: number | null; [key: string]: unknown };
   items: FoundItem[];
-  geo?: { w: number; h: number; p: unknown; box?: unknown };
+  geo?: { w: number; h: number; p: unknown[]; box?: unknown };
   shape?: string;
   room?: { cam: ReadScene['cam'] | null }; // the camera in the real place, null when the picture shows another one
   [key: string]: unknown;
@@ -50,8 +50,10 @@ export interface StageTools {
   readScene(frame: number, context: FinishContext, again?: boolean): void;
   /** The frame got another picture: that one brings its own camera and figures. */
   swapScene(project: Project, frame: number, before: Frame): Project;
+  /** A place that was known got a new shape and size: its frames follow. */
+  fitPlace(before: Project, after: Project, asset: Id, state: Id): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -106,11 +108,11 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     const { geo, cam } = scene;
     const asset = project().assets.find((a) => a.id === job.asset);
     const state = asset?.states.find((s) => s.id === job.state);
-    if (!geo || cam?.yaw == null) return undefined;
+    if (!geo || cam?.yaw == null || (state?.room && !geo.p.some(Boolean))) return undefined;
     const shape = scene.shape ? await upload(id, 'camera', base64(scene.shape), `shape-${nameOf(scene.shape)}.png`, true) : '';
     const { w, h, p, box } = geo;
     const room = { i: job.img as string, cam, geo: { w, h, p, box }, shape };
-    if (state?.views[0]?.i === job.img) film.result((now) => editState(now, job, { room }));
+    if (asset && state?.views[0]?.i === job.img) film.result((now) => stage.fitPlace(now, editState(now, job, { room }), asset.id, state!.id));
     return room;
   }
 

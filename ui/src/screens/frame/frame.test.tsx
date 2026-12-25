@@ -170,7 +170,7 @@ describe('frame screen', () => {
   it('gives the 3D view its slot and changes the lens', async () => {
     await click('[role="tab"][data-t="cam"]');
     expect(slot.frame).toBe(1);
-    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), readPicture: vi.fn(), regeneratePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
+    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), readPicture: vi.fn(), regeneratePlace: vi.fn(), measurePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
     await act(async () => {
       slot.provide(commands);
       slot.report({ looking: true, staged: true, ownPlace: true, canUndo: true });

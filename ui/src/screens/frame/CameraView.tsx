@@ -61,6 +61,7 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
         texture: staged ? { on: !bare, onChange: (on) => film.editFilm({ bare: on ? undefined : true }) } : undefined,
         controlNet: staged ? { on: net, onChange: setNet } : undefined,
         onRegeneratePlace: ownPlace ? () => commands?.regeneratePlace() : undefined,
+        onMeasure: staged ? () => commands?.measurePlace() : undefined,
         looking,
         onBack: () => commands?.back(),
         onPut: () => commands?.put(),
