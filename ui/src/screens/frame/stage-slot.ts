@@ -6,6 +6,7 @@ export interface StageCommands {
   put(): void;
   reset(): void;
   undo(): void;
+  readPicture(): void;
   findAgain(): void;
   regeneratePlace(): void;
   pose(asset: Id, words: string, again?: boolean): void;

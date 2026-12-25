@@ -123,7 +123,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
       if (frame.img !== job.img) stage.readScene(frame.id, context);
       else {
         context.film.result((p) => stage.applyScene(p, frame.id, read));
-        if (read.room && !read.room.cam && !(frame.stage as { follow?: number } | undefined)?.follow)
+        const now = frameById(context.project(), job.f);
+        if (read.room && (now?.at as { img?: string } | undefined)?.img !== job.img)
           context.toast({ text: 'This picture does not look like the background of the frame, so its camera could not be found. The 3D scene stays as it was.', bad: true });
       }
       return undefined;

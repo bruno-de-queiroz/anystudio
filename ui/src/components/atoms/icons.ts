@@ -36,6 +36,8 @@ export const ICONS = {
   Sound: 'M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4',
   Map: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
   Other: 'M6 3h8l4 4v14H6z',
+  // a figure in the corners of a picture
+  scanPerson: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8.500 17v-1a3.500 3.500 0 0 1 7 0v1',
   scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8',
   pose: 'M12 3a2 2 0 1 0 .01 0M12 7.500v7M6 10h12M12 14.500l-4 6.500M12 14.500l4 6.500',
   spark: 'M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z',

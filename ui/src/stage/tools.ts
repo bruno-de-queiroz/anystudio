@@ -18,7 +18,7 @@ export interface StageToolsOptions {
   resources?: () => Resources;
 }
 
-export function readScene(frame: number, context: Pick<FinishContext, 'id' | 'project' | 'jobs'>, api: StageApi, again?: { seed: number }): Promise<unknown> | undefined {
+export function readScene(frame: number, context: Pick<FinishContext, 'id' | 'project' | 'jobs'>, api: StageApi, again?: { seed: number; search?: boolean }): Promise<unknown> | undefined {
   const p = context.project();
   const f = stageFrame(p, frame);
   if (!f?.img || busyWith(context.jobs, frame, ['look'])) return undefined;
@@ -26,7 +26,7 @@ export function readScene(frame: number, context: Pick<FinishContext, 'id' | 'pr
   const background = backgroundOf(cast);
   const room = background && roomOf(background.state);
   if (!again && f.seen === f.img && (!room || f.at?.img === f.img)) return undefined;
-  const search = room && !cameraKnown(p, f.img, background.asset.id);
+  const search = room && (again?.search || !cameraKnown(p, f.img, background.asset.id));
   const body = { image: f.img, known: [], people: peopleOf(cast), seed: again?.seed, ...(search && { room: { i: room.i, shape: room.shape, cam: room.cam } }) };
   return context.jobs.start({ kind: 'look' as const, f: frame, img: f.img, auto: true }, () => api.extractGraph(context.id, body));
 }

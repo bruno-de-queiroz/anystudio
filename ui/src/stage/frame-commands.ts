@@ -44,9 +44,7 @@ export function frameCommands(c: CommandContext): StageCommands {
 
   async function findAgain() {
     const f = now();
-    if (!sceneOfFrame(ctx.project(), frame, (file) => file).place) {
-      await readScene(frame, ctx, ctx.api, { seed: roll() });
-    } else if (f.stage?.first) {
+    if (f.stage?.first) {
       dolls.quietly(() => ctx.film.result((p) => begin(p, frame)));
       await standWhere(quiet, frame);
     } else {
@@ -86,6 +84,7 @@ export function frameCommands(c: CommandContext): StageCommands {
       c.view()?.resetCamera({ ...home });
     },
     undo: () => stepBack(c),
+    readPicture: () => void readScene(frame, ctx, ctx.api, { seed: roll(), search: true })?.catch(fail),
     findAgain: () => void findAgain().catch(fail),
     regeneratePlace: () => void regenerate().catch(fail),
     pose: (asset, words, again) => void setPose(ctx, frame, asset, words, again).catch(fail),

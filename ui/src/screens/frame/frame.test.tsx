@@ -156,11 +156,17 @@ describe('frame screen', () => {
   it('gives the 3D view its slot and changes the lens', async () => {
     await click('[role="tab"][data-t="cam"]');
     expect(slot.frame).toBe(1);
-    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), findAgain: vi.fn(), regeneratePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
+    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), readPicture: vi.fn(), findAgain: vi.fn(), regeneratePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
     await act(async () => {
       slot.provide(commands);
       slot.report({ looking: true, staged: true, ownPlace: true, canUndo: true });
     });
+    await act(async () => film.editFrame(1, { ask: '' }));
+    await click('[data-a="readPicture"]');
+    expect(commands.readPicture).toHaveBeenCalled();
+    await act(async () => slot.report({ looking: true, staged: false, ownPlace: false, canUndo: false }));
+    await click('[data-a="readPicture"]');
+    expect(commands.readPicture).toHaveBeenCalledTimes(2);
     await click('[data-a="lookSet"]');
     expect(commands.put).toHaveBeenCalled();
     await click('[data-l="85"]');

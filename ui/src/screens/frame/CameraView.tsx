@@ -34,7 +34,6 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
   const has = useF(id, (f) => !!(f.ask ?? '').trim());
   const img = useF(id, (f) => !!f.img);
   const figures = useF(id, (f) => !!f.stage);
-  const again = staged ? has : img;
 
   const slot = useMemo<StageSlot>(
     () => ({ frame: id, busy, controlNet: net, report: view.report, provide: view.provide }),
@@ -50,21 +49,13 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
       most={FRAME_STAGE}
       busy={job && <JobProgress uid={job.uid} says={saysJob(job)} />}
       corner={
-        (canUndo || again) && (
-          <>
-            {canUndo && <IconButton icon="undo" look="over" label="Undo the last change to a figure (Ctrl+Z)" disabled={busy || !commands} onClick={() => commands?.undo()} data-a="dollBack" />}
-            {again && (
-              <IconButton
-                icon="again"
-                look="over"
-                label={staged ? 'Find other places and poses for everybody' : 'Read the camera and the people from the picture again'}
-                disabled={busy || !commands}
-                onClick={() => commands?.findAgain()}
-                data-a="whereAgain"
-              />
-            )}
-          </>
-        )
+        <>
+          {canUndo && <IconButton icon="undo" look="over" label="Undo the last change to a figure (Ctrl+Z)" disabled={busy || !commands} onClick={() => commands?.undo()} data-a="dollBack" />}
+          {staged && has && (
+            <IconButton icon="again" look="over" label="Find other places and poses for everybody" disabled={busy || !commands} onClick={() => commands?.findAgain()} data-a="whereAgain" />
+          )}
+          <IconButton icon="scanPerson" look="over" label="Read the camera and the people from the picture again" disabled={!img || busy || !commands} onClick={() => commands?.readPicture()} data-a="readPicture" />
+        </>
       }
       flyout={figures ? { icon: 'layers', label: 'Who is in the view', open: who, onToggle: () => setWho((o) => !o), content: <Who id={id} staged={staged} busy={busy} commands={commands} /> } : undefined}
       panel={{

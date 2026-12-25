@@ -177,6 +177,14 @@ describe('the jobs', () => {
     expect(choose('other.png')).toBeDefined();
   });
 
+  it('looks for the camera again when asked to, also when it is known', async () => {
+    const t = await open(placed({ mara: figure() }));
+    t.actions.editFrame(1, { seen: 'frame.png', at: { img: 'frame.png', cam: { ...ROOM.cam } } });
+    void readScene(1, t.context(), t.api, { seed: 5, search: true });
+    await vi.waitFor(() => expect(t.api.extractGraph).toHaveBeenCalled());
+    expect(t.api.extractGraph.mock.calls[0]).toMatchObject(['one', { seed: 5, room: { i: 'room.png' } }]);
+  });
+
   it('leaves the scene as it is when the picture shows another place', () => {
     const p = placed({ mara: figure() });
     const out = applyScene(p, 1, { cam: SEEN, items: [{ t: 'Character', n: 'Mara', fig: ADULT }], room: { cam: null } });
