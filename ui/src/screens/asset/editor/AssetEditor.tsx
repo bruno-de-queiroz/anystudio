@@ -19,6 +19,7 @@ export interface AssetEditorProps {
 
 export const AssetEditor = memo((props: AssetEditorProps) => {
   const [target, setTarget] = useState<Target>({ asset: props.asset, state: props.state, view: props.view });
+  const [fresh] = useState(!props.asset);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const type = useFilm((s) => s.project.assets.find((a) => a.id === target.asset)?.t) ?? props.type!;
@@ -47,6 +48,7 @@ export const AssetEditor = memo((props: AssetEditorProps) => {
       {...props}
       type={type}
       target={target}
+      fresh={fresh}
       busy={busy}
       error={error}
       onError={setError}

@@ -1,6 +1,6 @@
 import type { GenerateValues } from '../../../components';
 import {
-  addAsset, addView, keepVersion, MADE, updateView, type AssetType, type MadeType, type Project,
+  addAsset, addView, keepVersion, MADE, renameAsset, updateAsset, updateState, updateView, type AssetType, type MadeType, type Project,
 } from '../../../model';
 import type { Make, ViewDraft } from '../../../make';
 import type { FilmActions } from '../../../state';
@@ -15,6 +15,7 @@ export interface Input {
   project: () => Project;
   type: AssetType;
   target: Target;
+  fresh: boolean;
   folder?: string;
   fields: Fields;
   pics: Pic[];
@@ -30,10 +31,10 @@ const poseLabel = ({ cam, who }: Partial<Pose>): string => {
   return cam ? cameraWords(cam).split(',')[0]! : '';
 };
 
-function checkName({ project, type, fields }: Input): string {
+function checkName({ project, type, target, fields }: Input): string {
   const n = fields.n.trim();
   if (!n) return `Give the ${MADE[type as MadeType].noun} a name.`;
-  return project().assets.some((a) => a.n === n) ? 'That name is already used. Choose another.' : '';
+  return project().assets.some((a) => a.n === n && a.id !== target.asset) ? 'That name is already used. Choose another.' : '';
 }
 
 function create({ film, type, folder, fields }: Input, views: Parameters<typeof addAsset>[2] = []): Required<Pick<Target, 'asset' | 'state'>> {
@@ -52,18 +53,30 @@ function create({ film, type, folder, fields }: Input, views: Parameters<typeof 
   return made;
 }
 
+function keepFields({ film, type, target, fields }: Input): void {
+  const { asset, state } = target;
+  film.change('Edit asset', (p) => {
+    const named = p.assets.find((a) => a.id === asset)!.n === fields.n.trim() ? p : renameAsset(p, asset!, fields.n);
+    const next = updateAsset(named, asset!, { look: fields.look.trim() || undefined, how: fields.how.trim() || undefined, ...sizeOf(type, fields.size) });
+    return updateState(next, asset!, find(p, { asset, state }).state!.id, { wear: fields.wear.trim() || undefined });
+  });
+}
+
 export function prepare(input: Input, knobs: GenerateValues): string | { target: Target; draft: ViewDraft } {
   const { type, fields, pics, project } = input;
   let { target } = input;
   const { main } = find(project(), target);
-  if (!target.asset) {
+  if (input.fresh) {
     const wrong = checkName(input);
     if (wrong) return wrong;
   }
   if (!main && !fields.say.trim() && !input.camera) return 'Describe what the view shows.';
   if (!pics.length && !fields.look.trim() && !target.asset) return `Choose a picture, or describe the ${MADE[type as MadeType].noun}.`;
   if (!target.asset) target = { ...target, ...create(input) };
-  else target = { ...target, state: find(project(), target).state!.id };
+  else {
+    if (input.fresh) keepFields(input);
+    target = { ...target, state: find(project(), target).state!.id };
+  }
   const draft: ViewDraft = {
     ...(target.view && { id: target.view }),
     n: labelOf(fields, main, input.camera),
@@ -99,6 +112,11 @@ export function save(input: Input): string | { asset: string } {
       return type === 'Character' ? 'Make the character sheet first, or mark your picture as one.' : `Make the ${noun} first${pics.length ? '' : ', or choose a picture'}.`;
     const multi = type === 'Character' ? ('body' as const) : undefined;
     return { asset: create(input, [{ n: '', i: single, ...(multi && { multi }), ...(say && { say }) }]).asset };
+  }
+  if (input.fresh) {
+    const wrong = checkName(input);
+    if (wrong) return wrong;
+    keepFields(input);
   }
   const asset = target.asset;
   if (view) {

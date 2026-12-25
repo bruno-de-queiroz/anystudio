@@ -22,14 +22,14 @@ export function find(p: Project, t: Target) {
   return { asset, state, view, index, main };
 }
 
-export function startFields(p: Project, t: Target) {
+export function startFields(p: Project, t: Target, fresh: boolean) {
   const { asset, state, view } = find(p, t);
   return {
-    n: '',
-    size: sizeForm({}),
-    look: '',
-    how: '',
-    wear: asset ? '' : (state?.wear ?? ''),
+    n: (fresh && asset?.n) || '',
+    size: sizeForm((fresh && asset) || {}),
+    look: (fresh && asset?.look) || '',
+    how: (fresh && asset?.how) || '',
+    wear: (fresh && state?.wear) || '',
     label: view?.n ?? '',
     say: view?.say ?? '',
     forms: view?.made?.forms ?? '',

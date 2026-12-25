@@ -5,7 +5,7 @@ import { MODELS, type ModelInfo } from './models';
 import { emptyPlaceRequest, pictureRequest, type FilmFacts } from './request';
 import { sizeAt } from './size';
 import { megapixels } from '../../../model/sizes';
-import { formatSize } from '../../../model/formats';
+import { ASSET_FORMAT, formatSize } from '../../../model/formats';
 import { studioAsk, turnOf, type StudioFacts } from './studio';
 import type { MakeInput, MakePicture, Model, PictureRequest } from './types';
 
@@ -51,8 +51,7 @@ export function assetMegapixels(c: MakeInput, model: Model, film: AssetFilm): nu
 }
 
 export function assetSize(c: MakeInput, model: Model, film: AssetFilm): [number, number] {
-  const base: [number, number] = c.t === 'Background' ? formatSize(film.format) : [1344, 768];
-  return sizeAt(base, assetMegapixels(c, model, film));
+  return sizeAt(formatSize(ASSET_FORMAT), assetMegapixels(c, model, film));
 }
 
 export function asksMore(c: MakeInput, pictureMade: boolean, stored?: { look: string; wear: string; say?: string }): boolean {

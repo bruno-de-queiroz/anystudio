@@ -257,6 +257,11 @@ describe('library', () => {
     const tom = project().assets.find((a) => a.n === 'Tom')!;
     expect(tom.states[0]!.views).toHaveLength(1);
     expect(calls[0]).toContain('body qwen');
+    expect($<HTMLInputElement>('[data-ck=n]').value).toBe('Tom');
+    expect($<HTMLTextAreaElement>('[data-ck=look]').value).toBe('Old man');
+    await type('[data-ck=look]', 'Old man with a beard');
+    await button('Generate');
+    expect(project().assets.find((a) => a.n === 'Tom')).toMatchObject({ look: 'Old man with a beard', states: [{ views: [{}] }] });
   });
 
   it('knows what a folder takes', () => {

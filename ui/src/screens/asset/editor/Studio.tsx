@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, type CameraPanelProps, type CameraStageProps } from '../../../components';
 import { studioHome, studioScene, ME, type Camera, type StageFigure } from '../../../lib/stage';
-import type { Id, Layout } from '../../../model';
+import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
 import { saysJob, useFileSrc, useFilm, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
 import { roomOf, sceneOf } from '../../../stage/scene';
@@ -92,7 +92,6 @@ function Person({ layout, height, view, pose, onPose, busy }: Props) {
 function Place({ asset, state, pose, onPose, busy }: Props) {
   const room = useFilm((s) => roomOf(s.project.assets.find((a) => a.id === asset)?.states.find((x) => x.id === state)));
   const img = useFilm((s) => s.project.assets.find((a) => a.id === asset)?.states.find((x) => x.id === state)?.views[0]?.i);
-  const format = useFilm((s) => (s.project.film as { format?: string }).format);
   const job = useJobs((jobs) => jobs.find((j) => j.kind === 'place' && j.img === img));
   const jobs = useJobActions();
   const store = useFilmStore();
@@ -114,8 +113,8 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   const kept = pose?.i === img ? pose?.cam : undefined;
   const camera = kept ?? room?.cam;
   const scene = useMemo(
-    () => room && sceneOf({ camera, format, cast: [], room, who: undefined, geo: undefined, walls: false, src }),
-    [room, camera, format, src],
+    () => room && sceneOf({ camera, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src }),
+    [room, camera, src],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
   const move = (cam: Camera) => onPose({ cam, i: room.i });

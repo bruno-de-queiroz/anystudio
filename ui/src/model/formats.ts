@@ -9,6 +9,7 @@ export const FORMATS: Record<string, { name: string; size: [number, number] }> =
 };
 
 export const DEFAULT_FORMAT = '16:9';
+export const ASSET_FORMAT = '16:9'; // the pictures of assets do not follow the film
 export const QUALITIES = ['Draft', 'Final'];
 
 export const formatOf = (format: unknown) => FORMATS[String(format)] ?? FORMATS[DEFAULT_FORMAT]!;

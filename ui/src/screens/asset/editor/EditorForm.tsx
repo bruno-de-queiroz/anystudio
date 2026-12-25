@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Button, GeneratePanel, IconButton, type GenerateValues } from '../../../components';
 import { tallOf } from '../../../lib/poses';
 import { studioHome } from '../../../lib/stage';
-import { CATEGORY, diskFolder, formatOf, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type Layout, type MadeType, type View } from '../../../model';
+import { ASSET_FORMAT, CATEGORY, diskFolder, formatSize, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type Layout, type MadeType, type View } from '../../../model';
 import { useFilm, useFilmActions, useFilmStore } from '../../../state';
 import { useFiles } from '../../library/files';
 import { sizeOf } from '../sizes';
@@ -24,13 +24,14 @@ import { ViewFields } from './ViewFields';
 interface Props extends Omit<AssetEditorProps, 'type'> {
   type: AssetType;
   target: Target;
+  fresh: boolean; // it began as a new asset: its name and description stay in the form
   busy: boolean;
   error: string;
   onError: (error: string) => void;
   onGenerate: (input: Input, knobs: GenerateValues) => void;
 }
 
-export function EditorForm({ type, target, busy, error, onError, onGenerate, folder, onBack }: Props) {
+export function EditorForm({ type, target, fresh, busy, error, onError, onGenerate, folder, onBack }: Props) {
   const film = useFilmActions();
   const store = useFilmStore();
   const files = useFiles();
@@ -39,10 +40,9 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const made = type as MadeType;
   const texts = MADE[made];
   const asset = useFilm((s) => s.project.assets.find((a) => a.id === target.asset));
-  const format = useFilm((s) => (s.project.film as { format?: string }).format);
   const [start] = useState(() => {
     const p = store.get().project;
-    return { fields: startFields(p, target), pics: startPics(p, target), knobs: startKnobs(p, target, type, models), pose: startPose(p, target), isNew: !target.asset };
+    return { fields: startFields(p, target, fresh), pics: startPics(p, target), knobs: startKnobs(p, target, type, models), pose: startPose(p, target) };
   });
   const { state, view, index, main } = find(store.get().project, target);
   const [pics, setPics] = useState<Pic[]>(start.pics);
@@ -55,7 +55,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   const inStudio = useRef(false);
   const form = useForm({ defaultValues: start.fields });
 
-  const input = (): Input => ({ film, project: () => store.get().project, type, target, folder, fields: form.state.values, pics, camera: pose ?? (inStudio.current ? {} : undefined) });
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, fresh, folder, fields: form.state.values, pics, camera: pose ?? (inStudio.current ? {} : undefined) });
   const relayout = (next: Layout) => {
     if (next === layout) return;
     setLayout(next);
@@ -93,8 +93,8 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
   };
 
   const name = view ? viewName({ t: type }, state!, index) : '';
-  const title = start.isNew ? `New ${texts.noun}` : view ? `Edit ${main ? name : 'view'} of ${asset!.n}` : main ? `${asset!.n}: ${state!.n}` : `New view of ${asset!.n}`;
-  const single = !start.isNew && !main;
+  const title = !asset ? `New ${texts.noun}` : view ? `Edit ${main ? name : 'view'} of ${asset!.n}` : main ? `${asset!.n}: ${state!.n}` : `New view of ${asset!.n}`;
+  const single = !main;
   const says = single ? 'Making the view' : texts.busy;
 
   const sub = adding && (
@@ -167,7 +167,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
           </form.Subscribe>
           <div className="tw:mt-16 tw:grid tw:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] tw:gap-28">
             <form.Subscribe selector={(s) => s.values}>
-              {(v) => <ViewFields type={made} value={v} onChange={(k, x) => form.setFieldValue(k, x as never)} isNew={start.isNew} main={main} onChip={chip} disabled={busy} />}
+              {(v) => <ViewFields type={made} value={v} onChange={(k, x) => form.setFieldValue(k, x as never)} isNew={fresh} main={main} onChip={chip} disabled={busy} />}
             </form.Subscribe>
             <div>
               <References pics={pics} onChange={setPics} onAdd={() => setPicking((p) => !p)} adding={picking} placeholder={texts.use} disabled={busy} onKind={made === 'Background' && main ? setKind : undefined} />
@@ -196,7 +196,7 @@ export function EditorForm({ type, target, busy, error, onError, onGenerate, fol
             key={`${knobs.key}:${models.length}:${!!lora.choices}`}
             type={made}
             models={models}
-            size={made === 'Background' ? formatOf(format).size : [1344, 768]}
+            size={formatSize(ASSET_FORMAT)}
             values={{ ...knobs.values, loras: { ...lora.usual, ...knobs.values.loras } }}
             loraInfo={lora.info}
             loraChoices={lora.choices}
