@@ -5,6 +5,8 @@ import type { Camera, RoomBoxGeo, ScenePlace } from './types';
 
 export const PANORAMA = { width: 1536, height: 768 };
 const KEPT = 0.03; // how deep in the photo, in parts of its height, it begins to hold
+const SOFT = 0.1; // how wide, in the same parts, a view fades into the panorama
+const LOOSE = 0.7; // how much of the painting may change what is there already
 const WIDEST = 17;
 const LONGEST = 60;
 const REFERENCE = 0.5; // of the size of the view
@@ -124,6 +126,51 @@ export function onGreen(place: Pick<ScenePlace, 'cam'>, photo: Picture): Record<
   return { picture, missing };
 }
 
+export interface Laid<P = Picture> {
+  cam: Camera;
+  photo: P;
+}
+
+/* The views that were made of a room in its panorama, on the walls they show, each in the light that part of the room had. The photo of the room stays on top.
+   What is there may change only a little, the border of a view more. */
+export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo'>, photo: Picture, panorama: Picture, laid: Laid[]): Record<'picture' | 'missing', Uint8ClampedArray> {
+  const { width: W, height: H } = PANORAMA;
+  const around = new Around(place.cam, photo, panorama);
+  const { eye } = around.home;
+  const far = toWall(place.geo.box!, eye);
+  const [picture, missing] = [new Uint8ClampedArray(W * H * 4), new Uint8ClampedArray(W * H * 4).fill(255 * LOOSE)];
+  const every = (each: (at: number, d: Vec3) => void) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) each((y * W + x) * 4, around.direction(x, y, W, H));
+  };
+  every((at, d) => around.take(d, picture, at));
+  for (const { cam, photo: made } of laid) {
+    const view = new Around(cam, made);
+    const seen = new Uint8ClampedArray(W * H * 4);
+    const depth = new Float32Array(W * H);
+    const [here, there] = [[0, 0, 0], [0, 0, 0]];
+    every((at, d) => {
+      const t = far(d);
+      if (t === null || around.inPhoto(d)) return;
+      const to = [0, 1, 2].map((i) => eye[i]! + d[i]! * t - view.home.eye[i]!) as Vec3;
+      if (!view.take(to, seen, at)) return;
+      depth[at / 4] = view.depth(to);
+      for (let c = 0; c < 3; c++) {
+        here[c]! += picture[at + c]!;
+        there[c]! += seen[at + c]!;
+      }
+    });
+    const light = here.map((sum, c) => sum / (there[c] || 1));
+    depth.forEach((deep, i) => {
+      if (!deep) return;
+      const part = Math.min(1, deep / SOFT);
+      for (let c = 0; c < 3; c++) picture[i * 4 + c] = picture[i * 4 + c]! * (1 - part) + seen[i * 4 + c]! * light[c]! * part;
+      missing.fill(255 * (1 - deep), i * 4, i * 4 + 3);
+    });
+  }
+  for (let i = 3; i < missing.length; i += 4) missing[i] = 255;
+  return { picture, missing };
+}
+
 const HOLE = [1, 3, 5].map((i) => parseInt(EMPTY.slice(i, i + 2), 16)) as [number, number, number];
 
 export const isHole = (d: Uint8ClampedArray, i: number): boolean =>
@@ -181,6 +228,13 @@ const drawn = (data: Uint8ClampedArray, width: number, height: number): HTMLCanv
 export function greenPanorama(place: ScenePlace, photo: HTMLImageElement): [HTMLCanvasElement, HTMLCanvasElement] {
   const { width, height } = PANORAMA;
   const { picture, missing } = onGreen(place, pixels(photo));
+  return [drawn(picture, width, height), drawn(missing, width, height)];
+}
+
+export function viewsInPanorama(place: ScenePlace, photo: HTMLImageElement, panorama: HTMLImageElement, laid: Laid<HTMLImageElement>[]): [HTMLCanvasElement, HTMLCanvasElement] {
+  const { width, height } = PANORAMA;
+  const views = laid.map((v) => ({ cam: v.cam, photo: pixels(v.photo) }));
+  const { picture, missing } = laidIn(place, pixels(photo), pixels(panorama), views);
   return [drawn(picture, width, height), drawn(missing, width, height)];
 }
 

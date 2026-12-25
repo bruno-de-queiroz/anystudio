@@ -9,6 +9,7 @@ import { useFiles } from '../../library/files';
 import { sizeOf } from '../sizes';
 import { message } from '../changes';
 import { Making } from '../Making';
+import { usePanorama } from '../usePanorama';
 import { useLoras, useModels } from '../useModels';
 import { Versions } from '../Versions';
 import { type Input, save } from './actions';
@@ -37,6 +38,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
   const files = useFiles();
   const models = useModels();
   const lora = useLoras();
+  const panorama = usePanorama(target.asset, target.state);
   const made = type as MadeType;
   const texts = MADE[made];
   const asset = useFilm((s) => s.project.assets.find((a) => a.id === target.asset));
@@ -125,8 +127,9 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
             onClick={() => {
               const same = JSON.stringify([form.state.values, pics]) === JSON.stringify([start.fields, start.pics]);
               const done = view && same ? { asset: target.asset } : save(input());
-              if (typeof done === 'string') onError(done);
-              else onBack(done.asset);
+              if (typeof done === 'string') return onError(done);
+              if (single) panorama?.keep();
+              onBack(done.asset);
             }}
             data-a="saveC"
           >
@@ -161,6 +164,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                       pose={pose}
                       onPose={setPose}
                       onLook={(look) => (looking.current = look)}
+                      shown={main ? undefined : view}
                       busy={busy}
                     />
                   ) : undefined

@@ -6,7 +6,7 @@ import { ASSET_FORMAT, stateById, type Id } from '../model';
 import type { ViewDraft } from '../make';
 import { srcIn, type StageContext } from './context';
 import type { createFiller, FillContext } from './fill';
-import { emptyPlace, wholeRoom } from './panorama';
+import { emptyPlace, wholeRoom, withoutView } from './panorama';
 import { roomOf, sceneOf } from './scene';
 
 export interface AssetCamera {
@@ -44,7 +44,8 @@ export function createAssetShot(at: FillContext & { jobs?: StageContext['jobs'] 
     const from = stateById(project, asset, state).state;
     const seen = roomOf(from);
     if (!seen || camera?.i !== seen.i || !camera.cam || (!form.view && homeCam(camera.cam, seen.cam as Camera))) return undefined;
-    const room = at.jobs ? await wholeRoom({ ...at, jobs: at.jobs }, 'place', asset, state, seen) : seen;
+    const whole = at.jobs ? await wholeRoom({ ...at, jobs: at.jobs }, 'place', asset, state, seen) : seen;
+    const room = withoutView(whole, from, camera.cam);
     const scene = sceneOf({ camera: camera.cam, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src: srcIn(at.api, at.id) });
     const empty = await emptyPlace(at, scene, plateKey(scene.place!, camera.cam, ASSET_FORMAT), width, height);
     files['@view'] = async () => empty.view;

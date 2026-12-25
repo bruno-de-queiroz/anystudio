@@ -1,3 +1,4 @@
+import { cameraOf } from '../lib/prompts/asset-form';
 import { lensOf, ownJoints, type Joints } from '../lib/poses';
 import { facing, flatFigures, putAll, putOn, standAt, type StageFigure, type Who } from '../lib/stage';
 import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project } from '../model';
@@ -104,12 +105,14 @@ function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, pro
   return { project: tall.size ? { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) } : p, who };
 }
 
-/** The things that were found in the picture of a scenario stand in it. */
-export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots): Project {
+/** The things that were found in a view of a scenario stand in it where the view shows them. A view from an unknown camera only says that they are there. */
+export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots & { img: string }): Project {
   const found = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
   const room = roomOf(found);
-  if (!room) return p;
-  const { project, who } = standing(p, spots, room.cam, ASSET_FORMAT, p.assets.map(inFirstState));
+  const from = cameraOf(found?.views.find((v) => v.i === spots.img)) as { cam?: Cam; i?: string } | undefined;
+  const cam = spots.img === room?.i ? room.cam : from?.i === room?.i ? from?.cam : undefined;
+  if (!cam) return Object.keys(spots.at).filter((id) => !found?.props?.[id]).reduce((q, id) => pinProp(q, asset, state, id), p);
+  const { project, who } = standing(p, spots, cam, ASSET_FORMAT, p.assets.map(inFirstState));
   return editState(project, asset, state, { props: { ...found!.props, ...who } });
 }
 

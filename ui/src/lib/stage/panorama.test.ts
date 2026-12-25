@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cross, lensOf, sub, type Vec3 } from '../poses';
-import { fillHoles, isHole, lookFromHome, onGreen, PANORAMA, sameSpot, toWall, type Picture } from './panorama';
+import { fillHoles, isHole, laidIn, lookFromHome, onGreen, PANORAMA, sameSpot, toWall, type Picture } from './panorama';
 import { roomSides } from './shape';
 import type { Camera, ScenePlace } from './types';
 
@@ -32,6 +32,24 @@ describe('the whole room around the eye of its picture', () => {
     let wide = 0;
     for (let x = 0; x < W; x++) if (at(d, W, x, H / 2)[0] === 200) wide++;
     expect((wide / W) * 360).toBeCloseTo((2 * Math.atan(18 / 24) * 180) / Math.PI, -0.5);
+  });
+
+  it('lays a view on the wall it shows, in the light of the room, and holds the rest', () => {
+    const { width: W, height: H } = PANORAMA;
+    const dark = picture(W, H, () => [40, 40, 20]);
+    const striped = picture(160, 90, (x) => (x % 2 ? [240, 240, 240] : [160, 160, 160]));
+    const behind: Camera = { ...HOME, yaw: 180, lens: 50 };
+    const { picture: d, missing } = laidIn(place, red, dark, [{ cam: behind, photo: striped }]);
+    expect(at(d, W, W / 2, H / 2)).toEqual([200, 0, 0]);
+    expect(at(d, W, Math.round(W * 0.35), H / 2)).toEqual([40, 40, 20]);
+    const wall = Array.from({ length: 60 }, (_, x) => at(d, W, x, H / 2));
+    const mean = [0, 1, 2].map((c) => wall.reduce((sum, p) => sum + p[c]!, 0) / wall.length);
+    expect(mean[0]).toBeCloseTo(40, -1);
+    expect(mean[2]).toBeCloseTo(20, -1);
+    expect(new Set(wall.map((p) => p[0])).size).toBeGreaterThan(3);
+    const free = [W / 2, 5].map((x) => at(missing, W, x, H / 2)[0]!);
+    expect(free[0]).toBe(178);
+    expect(free[1]).toBeLessThan(free[0]!);
   });
 
   it('finds the wall in front of a camera, also in a room that is turned', () => {

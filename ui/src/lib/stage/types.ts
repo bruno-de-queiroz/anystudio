@@ -69,6 +69,12 @@ export interface Stander {
   views?: PropViews; // urls of single views of a prop
 }
 
+/** A picture on the walls of a closed room, where its camera saw them. */
+export interface LaidPicture {
+  url: string;
+  cam: Camera;
+}
+
 export interface StageScene {
   place: ScenePlace | null; // null: a plain room
   camera: Camera;
@@ -76,6 +82,7 @@ export interface StageScene {
   cast: Stander[];
   who: Who;
   studio?: boolean;
+  laid?: LaidPicture;
   inside?: boolean; // dragging turns the camera on its spot in the room, not around the room
   geo?: PlainGeo;
   standardSet?: boolean;

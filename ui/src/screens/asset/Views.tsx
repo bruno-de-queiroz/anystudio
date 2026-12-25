@@ -1,10 +1,12 @@
 import { memo, useState } from 'react';
-import { AddTile, Button, Fact, JobProgress, PictureStrip, Tabs, UploadButton, ZoomImage } from '../../components';
+import { AddTile, Button, cx, Fact, JobProgress, PictureStrip, Tabs, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
-import { sameShown, saysJob, useAsset, useFilm, useFilmActions, useJobs, useOverlayActions } from '../../state';
+import { sameShown, saysJob, useAsset, useAssetMore, useFilm, useFilmActions, useJobs, useOverlayActions } from '../../state';
 import { roomOf } from '../../stage';
 import { useFiles } from '../library/files';
+import { AS_TALL } from './editor/stage-size';
 import { Place, type Pose } from './editor/Studio';
+import { FoundProps } from './FoundProps';
 import { Making } from './Making';
 import { ScenarioProps } from './ScenarioProps';
 import { Versions } from './Versions';
@@ -30,6 +32,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
   const film = useFilmActions();
   const files = useFiles();
   const { toast, fail } = useOverlayActions();
+  const more = useAssetMore();
   const shown = at < found.views.length ? at : 0;
   const view = found.views[shown];
   const made = madeType(asset.t);
@@ -73,6 +76,11 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
         <Fact label="What the view shows" value={words} />
         {seed !== undefined && <Fact label="Seed" value={String(seed)} />}
       </div>
+      {scenario && more.extractProps && (
+        <Button variant="bare" icon="scan" disabled={!!reading || !!found.found?.busy} title="Find the props in the picture of this view" onClick={() => more.extractProps!(id, state, view.id).catch(fail)} data-a="extractProps">
+          Extract props
+        </Button>
+      )}
       {!busy && (
         <Button variant="bare" icon="pencil" onClick={() => onEdit(view.id)} data-a="editA">
           Edit
@@ -86,10 +94,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
       {scenario && <ScenarioProps id={id} state={state} onOpen={onAsset} />}
       {scenario && view && <Tabs label="Scenario" look="plain" tabs={TABS} value={tab} onChange={setTab} />}
       {scenario && view && tab === 'panorama' ? (
-        <div className="tw:relative">
-          <Place asset={id} state={state} pose={pose} onPose={setPose} busy={!!busy || reading?.kind === 'look'} />
-          {reading?.kind === 'look' && <JobProgress uid={reading.uid} says={saysJob(reading)} />}
-        </div>
+        <Place asset={id} state={state} pose={pose} onPose={setPose} busy={!!busy} />
       ) : (
         <>
           {!scenario && facts}
@@ -97,11 +102,11 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
             <audio controls className="tw:w-full" src={files.src(view?.i)} />
           ) : (
             <ZoomImage
-              className="tw:flex-1"
+              className={cx('tw:flex-1', scenario && AS_TALL)}
               src={files.src(view?.i)}
               alt={view ? `${asset.n}, ${name}` : asset.n}
               empty="No picture in this state yet."
-              busy={busy ? <Making says={busy} asset={id} /> : reading && <JobProgress uid={reading.uid} says={saysJob(reading)} />}
+              busy={busy ? <Making says={busy} asset={id} /> : reading && (reading.kind === 'place' || reading.img === view?.i) && <JobProgress uid={reading.uid} says={saysJob(reading)} />}
             />
           )}
           {asset.t !== 'Sound' && (
@@ -136,6 +141,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
           )}
           <Versions asset={id} state={state} view={shown} />
           {scenario && facts}
+          {scenario && view && <FoundProps id={id} state={state} img={view.i} />}
         </>
       )}
     </div>

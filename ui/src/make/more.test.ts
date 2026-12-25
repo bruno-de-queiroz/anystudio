@@ -78,7 +78,7 @@ describe('what the frame screen asks for', () => {
     const box = [0, 0, 0.5, 0.5] as [number, number, number, number];
     film.actions.result((p) => ({ ...p, assets: [...p.assets, { id: 'hut', t: 'Background', n: 'Hut', states: [{ id: 'huts', n: 'Default', views: [{ id: 'hutv', n: '', i: 'hut.png' }], room: { i: 'hut.png' } }] }] }));
     const hut = () => project().assets.find((a: any) => a.id === 'hut').states[0];
-    await finish(more.extractProps!('hut', 'huts'));
+    await finish(more.extractProps!('hut', 'huts', 'hutv'));
     expect(api.extractGraph.mock.calls).toEqual([['one', { image: 'hut.png', known: [], names: true, props: true }]]);
     film.actions.change('Found', (p) => editState(p, 'hut', 'huts', { found: { img: 'hut.png', items: [{ t: 'Prop', n: 'Lamp', keep: true, b: box }, { t: 'Prop', n: 'Rug', b: box }] } }));
     const frames = project().frames;

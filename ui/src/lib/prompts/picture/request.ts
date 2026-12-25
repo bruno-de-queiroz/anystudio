@@ -53,6 +53,20 @@ export function panoramaRequest(green: { place: string; spots: string }, { look,
   return { ...pictureRequest({ model: 'qwen', prompt: prompt.filter(Boolean).join(' '), images: [], size, seed }), ...green, soft: true };
 }
 
+/** The panorama of a room in which the views that were made of it were laid. */
+export function viewsInPanoramaRequest(laid: { place: string; spots: string }, { look, wear }: { look: string; wear: string }, size: [number, number], seed: number): PictureRequest {
+  const prompt = [
+    '<image1> is a 360° equirectangular panorama of one closed room that was put together from several pictures, and their light does not match.',
+    'Correct the lighting: the only light sources are the lamps and windows that are already in it.',
+    'Relight every part from them, brightest close to them and evenly darker with the distance, with shadows that fall away from them. Invent no new light.',
+    dot(look),
+    dot(wear),
+    'The walls, the floor and the ceiling go on from part to part without any border, each in one material and in the same art style.',
+    'Every thing stays where it is and as large as it is, and nothing is added or repeated.',
+  ];
+  return { ...pictureRequest({ model: 'qwen', prompt: prompt.filter(Boolean).join(' '), images: [], size, seed }), ...laid, soft: true };
+}
+
 /** A view of a closed room. Without it the usual words of the node are said, and they know a sky. */
 export const ROOM_VIEW =
   '<image1> is a picture of a closed room. Some parts are missing, shown in flat grey, and other parts are blurred. Behind every grey part the same solid wall, floor or ceiling goes on, without any opening: ' +

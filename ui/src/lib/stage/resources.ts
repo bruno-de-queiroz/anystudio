@@ -7,7 +7,7 @@ import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequi
 import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { decodeShape, type Shape } from './shape';
-import type { Camera, ScenePlace, StageFigure, StageScene } from './types';
+import type { Camera, LaidPicture, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
 
@@ -109,12 +109,23 @@ export class Resources {
 
   /* the walls, the floor and the ceiling of a closed room with its panorama on them */
   drawWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number): void {
-    const panorama = place.panoUrl && closedRoom(place.geo) && this.picture(place.panoUrl);
-    if (!panorama) return;
-    const key = JSON.stringify([place.panoUrl, place.geo.box]);
+    if (place.panoUrl) this.onWalls(ctx, place, place.panoUrl, cam, W, H, () => ({ around: lensOf(place.cam, 16, 9) }));
+  }
+
+  drawLaid(ctx: CanvasRenderingContext2D, place: ScenePlace, laid: LaidPicture, cam: Camera, W: number, H: number): void {
+    this.onWalls(ctx, place, laid.url, cam, W, H, ({ naturalWidth: w, naturalHeight: h }) => {
+      const around = lensOf(laid.cam, w, h);
+      return { around, thrown: [around.scale / w, around.scale / h] };
+    });
+  }
+
+  private onWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, url: string, cam: Camera, W: number, H: number, how: (picture: HTMLImageElement) => MeshDraw): void {
+    const picture = closedRoom(place.geo) && this.picture(url);
+    if (!picture) return;
+    const key = JSON.stringify([url, place.geo.box]);
     this.renderer ??= new Renderer();
-    const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.walls(place.geo.box!, panorama));
-    this.renderer.draw(ctx, m, cam, W, H, { over: true, around: lensOf(place.cam, 16, 9) });
+    const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.walls(place.geo.box!, picture));
+    this.renderer.draw(ctx, m, cam, W, H, { over: true, ...how(picture) });
   }
 
   /* false when the character has no body of its own, or it is still loading */
@@ -148,8 +159,9 @@ export class Resources {
     }
   }
 
-  async ready(scene: StageScene): Promise<void> {
+  async ready(scene: StageScene, more: string[] = []): Promise<void> {
     this.touch(scene);
+    for (const url of more) this.picture(url);
     while (this.pending.size) await Promise.all(this.pending);
     if (scene.place && !this.picture(scene.place.url)) throw new Error('The picture of the place could not be opened.');
   }

@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
+import { cameraOf } from '../../../lib/prompts/asset-form';
 import { closedRoom, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
-import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
+import { ASSET_FORMAT, type Id, type Layout, type View } from '../../../model';
 import { editState, saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
 import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom } from '../../../stage/scene';
@@ -27,6 +28,7 @@ interface Props {
   pose: Pose | undefined;
   onPose: (pose: Pose) => void;
   onLook?: (pose: Pose | undefined) => void; // from where somebody looks at a scenario without having put the camera there
+  shown?: View; // the view that is edited: its picture is laid into the panorama
   busy: boolean;
 }
 
@@ -95,7 +97,7 @@ function Person({ asset, state, layout, height, view, pose, onPose, busy }: Prop
 }
 
 /** The camera of a scenario. The props that belong to it stand where they are pinned; dragging one moves its pin. */
-export function Place({ asset, state, pose, onPose, onLook: looks, busy }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'busy'>) {
+export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'shown' | 'busy'>) {
   const assets = useFilm((s) => s.project.assets);
   const at = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
   const { cast, who } = useMemo(() => propsOf(assets, at), [assets, at]);
@@ -113,6 +115,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, busy }: Pick<
   const asked = useRef(false);
   const [texture, setTexture] = useState(true);
   const [sizes, setSizes] = useState(false);
+  const [beside, setBeside] = useState(true);
   const layers = useMemo(() => ({ texture, controlNet: false, sizes }), [texture, sizes]);
 
   useEffect(() => {
@@ -125,9 +128,11 @@ export function Place({ asset, state, pose, onPose, onLook: looks, busy }: Pick<
 
   const kept = pose?.i === img ? pose?.cam : undefined;
   const camera = kept ?? room?.cam;
+  const from = cameraOf(shown) as Pose | undefined;
+  const laid = useMemo(() => (shown && room && closedRoom(room.geo) && from?.i === room.i && from.cam ? { url: src(shown.i)!, cam: from.cam } : undefined), [shown, room, from, src]);
   const scene = useMemo(
-    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room, who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo) },
-    [room, camera, src, cast, who],
+    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room, who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), laid: beside ? laid : undefined },
+    [room, camera, src, cast, who, laid, beside],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
   const move = (cam: Camera) => onPose({ cam, i: room.i });
@@ -139,7 +144,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, busy }: Pick<
     if (found) move({ ...(found.cam as Camera) });
   };
   return (
-    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} controls={
+    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} controls={
       prop && (
         <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
           <StandingFields
@@ -164,7 +169,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, busy }: Pick<
   );
 }
 
-interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'controlNet' | 'sizes' | 'onMeasure'> {
+interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'picture' | 'controlNet' | 'sizes' | 'onMeasure'> {
   home: Camera;
   camera: Camera;
   onLens: (mm: number) => void;
@@ -173,7 +178,7 @@ interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ra
   children: (ref: Ref<StageHandle>, onLook: (look: Camera | null) => void) => ReactNode;
 }
 
-function Framed({ home, camera, onLens, busy, job, texture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
+function Framed({ home, camera, onLens, busy, job, texture, picture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
   const ref = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
   return (
@@ -186,6 +191,7 @@ function Framed({ home, camera, onLens, busy, job, texture, controlNet, sizes, o
         onLens,
         busy,
         texture,
+        picture,
         controlNet,
         sizes,
         onMeasure,

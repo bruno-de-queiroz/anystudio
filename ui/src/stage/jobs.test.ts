@@ -5,7 +5,7 @@ import { createFinish, type FinishContext } from '../state';
 import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
-import { updateState } from '../model';
+import { addView, updateState } from '../model';
 import { applyScene, swapScene } from './apply';
 import { measureBody } from './bodies';
 import type { StageContext } from './context';
@@ -13,8 +13,8 @@ import { arrange, pinProp, propsInPicture, propsInScenario, settle, syncHeights 
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
 import { fitPlace } from './measured';
-import { paintRoom } from './panorama';
-import { backgroundOf, bodyOf, propsOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved } from './scene';
+import { keepViews, paintRoom, withoutView } from './panorama';
+import { backgroundOf, bodyOf, propsOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved, type Room } from './scene';
 import { fakeApi, fakeCanvas, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
@@ -184,6 +184,22 @@ describe('the jobs', () => {
     expect(pano()).toBe('camera/room.png');
     toasts[0]!.undo!();
     expect(pano()).toBe('camera/old.png');
+    const { asset, state } = backgroundOf(stageResolved(data(), 1))!;
+    const room = () => backgroundOf(stageResolved(data(), 1))!.state.room as unknown as Room;
+    const cam = { ...ROOM.cam, yaw: 180 };
+    t.actions.result((p) => addView(p, asset.id, state.id, { n: 'The beds', i: 'beds.png', made: { camera: { cam, i: 'room.png' } } }).project);
+    const keep = () => keepViews({ ...ctx, toast: (x) => void toasts.push(x) }, asset.id, state.id);
+    const kept = keep();
+    await t.answer({ images: [{ filename: 'beds-in.png' }] });
+    await kept;
+    expect(room()).toMatchObject({ bare: 'camera/old.png', laid: ['beds.png'] });
+    expect((t.api.pictureGraph.mock.calls as unknown[][]).at(-1)![1]).toMatchObject({ soft: true, prompt: expect.stringContaining('Invent no new light. ') });
+    const now = backgroundOf(stageResolved(data(), 1))!.state;
+    expect(withoutView(room(), now, cam as never).pano).toBe('camera/old.png');
+    expect(withoutView(room(), now, ROOM.cam as never)).toEqual(room());
+    const asked = t.api.pictureGraph.mock.calls.length;
+    await keep();
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(asked);
     const out = await open(film({ open: true }));
     expect(await frameRoom({ ...out.ctx, resources }, 1)).not.toHaveProperty('pano');
     expect(out.api.pictureGraph).not.toHaveBeenCalled();
@@ -269,7 +285,7 @@ describe('the jobs', () => {
     const prop = { id: 'stove', t: 'Prop', n: 'Stove', states: [{ id: 'stoves', n: 'Default', views: [{ id: 'stovev', n: '', i: 'stove.png' }] }] } as never;
     const data = placed({}, {});
     data.assets.push(prop);
-    const out = propsInScenario(data, 'room', 'rooms', { at: { stove: { b: [0.2, 0.5, 0.15, 0.25] } } });
+    const out = propsInScenario(data, 'room', 'rooms', { img: ROOM.i, at: { stove: { b: [0.2, 0.5, 0.15, 0.25] } } });
     const pins = (p: typeof out) => propsOf(p.assets, p.assets.find((a) => a.id === 'room')!.states[0]);
     const { stove } = pins(out).who;
     const [W, H] = [1344, 768];
@@ -281,6 +297,13 @@ describe('the jobs', () => {
     const cam = { ...ROOM.cam, dist: ROOM.cam.dist * 2 };
     const fitted = fitPlace(out, updateState(out, 'room', 'rooms', { room: { ...ROOM, cam } }), 'room', 'rooms');
     expect(Math.abs(seen(cam, pins(fitted).who['stove'])[0] - seen(ROOM.cam)[0])).toBeLessThan(6);
+
+    const { yaw } = ROOM.cam;
+    const turned = { ...ROOM.cam, yaw: (yaw + 180) % 360 };
+    const spots = { img: 'back.png', at: { stove: { b: [0.2, 0.5, 0.15, 0.25] } } };
+    const from = (camera?: object) => pins(propsInScenario(addView(data, 'room', 'rooms', { n: 'Back', i: 'back.png', made: { camera } }).project, 'room', 'rooms', spots)).who['stove']!;
+    expect(Math.abs(seen(turned, from({ cam: turned, i: ROOM.i }))[0] - 0.275 * W)).toBeLessThan(6);
+    expect(from()).toMatchObject({ x: expect.any(Number), z: expect.any(Number) });
 
     expect(pins(pinProp(data, 'room', 'rooms', 'stove')).who['stove']).toMatchObject({ x: expect.any(Number), z: expect.any(Number) });
     expect(pins({ ...out, assets: out.assets.filter((a) => a.id !== 'stove') }).who).toEqual({});

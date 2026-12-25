@@ -85,6 +85,7 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
     if (place && !bare) res.drawWalls(g, place, camera, W, H);
     if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare });
   }
+  if (place && scene.laid && !bare) res.drawLaid(g, place, scene.laid, camera, W, H);
   const picture = home || (place && res.picture(place.url));
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {

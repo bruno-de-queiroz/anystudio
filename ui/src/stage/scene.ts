@@ -13,6 +13,8 @@ export interface Room {
   things?: number[][]; // where they are in the picture, 0..1
   sharp?: string; // the picture again, larger, with its things painted close up
   pano?: string; // the whole room as a panorama, painted when another camera needs it
+  bare?: string; // the panorama as it was before the views were painted into it
+  laid?: string[]; // the pictures of the views that are painted into it
 }
 
 /* the mannequin of a character, made from the sheet it was given with */
