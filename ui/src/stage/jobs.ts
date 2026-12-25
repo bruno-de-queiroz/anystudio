@@ -1,14 +1,13 @@
-import { emptyView, hash, holesOf, plateKey, type StageFigure } from '../lib/stage';
+import { hash, plateKey, type StageFigure } from '../lib/stage';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
-import { formatSize, megapixels, sizeAt, type Id, type Project, type Resolved } from '../model';
+import { formatSize, megapixels, sizeAt, stateById, type Id, type Project, type Resolved } from '../model';
 import { editState, type Toast } from '../state';
-import { busyWith, png, srcIn, type StageContext } from './context';
+import { busyWith, roll, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
 import { fitPlace } from './measured';
-import { roomOf, sceneOfFrame, stageFrame, type Room } from './scene';
+import { emptyPlace, wholeRoom } from './panorama';
+import { placeRoom, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 import { dot } from '../lib/prompts/shared';
-
-export const roll = () => 1 + Math.floor(Math.random() * (2 ** 31 - 1));
 
 export async function readPlace(ctx: StageContext, frame: number, background: Resolved): Promise<Room | undefined> {
   const known = roomOf(background.state);
@@ -25,7 +24,7 @@ export type MeasureContext = Pick<StageContext, 'id' | 'project' | 'film' | 'job
 /** Measures a place that is known already. The frames in it follow, see fitPlace. */
 export async function measureAgain({ id, project, film, jobs, api, toast }: MeasureContext, owner: number | 'place', asset: Id, state: Id): Promise<Room | undefined> {
   const was = roomOf(project().assets.find((a) => a.id === asset)?.states.find((s) => s.id === state));
-  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room'])) return undefined;
+  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room', 'pano'])) return undefined;
   const spec = { kind: 'place' as const, f: owner, img: was.i, asset, state, says: 'Measuring the place' };
   const room = await jobs.start(spec, () => api.extractGraph(id, { image: was.i, known: [], empty: true, seed: roll() }));
   if (!room) throw new Error('This place could not be measured, so it stays as it was.');
@@ -68,22 +67,31 @@ export async function setPose(ctx: StageContext, frame: number, asset: string, t
 
 export type PlaceText = (project: Project, frame: number) => string;
 
-export async function plateRequest(ctx: Omit<StageContext, 'jobs' | 'film'>, frame: number, placeText: PlaceText) {
+/** The place of a frame, all around when it is a closed room */
+export async function frameRoom(ctx: Omit<StageContext, 'film'>, frame: number): Promise<Room | undefined> {
+  const p = ctx.project();
+  const cast = stageResolved(p, frame);
+  const n = stageFrame(p, frame)?.stage?.n;
+  const room = placeRoom(p, cast, n);
+  if (!room || !n) return room;
+  const state = cast.find((r) => r.asset.id === n)?.state.id ?? stateById(p, n).state.id;
+  return wholeRoom(ctx, frame, n, state, room);
+}
+
+export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: number, placeText: PlaceText) {
+  await frameRoom(ctx, frame);
   const p = ctx.project();
   const f = stageFrame(p, frame);
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
   if (!scene.place) throw new Error('This frame has no place with a 3D shape.');
-  await ctx.resources.ready(scene);
   const film = p.film as { format?: string; fmp?: number; pm?: string; seed?: number };
   const key = plateKey(scene.place, scene.camera, String(film.format));
   const mp = Math.min(Number(film.fmp) || 2, megapixels(film.pm ?? 'qwen').at(-1)!);
   const [width, height] = sizeAt(formatSize(film.format), mp);
   const had = f?.stage?.plate?.k === key;
   const seed = had ? roll() % 1_000_000 : Number.isInteger(film.seed) && film.seed! >= 0 ? film.seed! : 21;
-  const seen = emptyView(scene, ctx.resources, width, height);
-  const view = await ctx.api.upload(ctx.id, 'camera', await png(seen), `view-${key}.png`, true);
-  const spots = await ctx.api.upload(ctx.id, 'camera', await png(holesOf(seen)), `holes-${key}.png`, true);
-  const body = { view, spots, place: scene.place.id, width, height, seed, prompt: placeText(p, frame) };
+  const empty = await emptyPlace(ctx, scene, key, width, height);
+  const body = { ...empty, width, height, seed, prompt: placeText(p, frame) || empty.prompt };
   return { body, key, ...(had ? { r: seed } : {}) };
 }
 

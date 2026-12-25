@@ -20,6 +20,8 @@ export const stageResources = (): Resources => (shared ??= retainResources());
 
 export const srcIn = (api: StageApi, film: Id) => (file: string) => api.fileSrc(film, file);
 
+export const roll = () => 1 + Math.floor(Math.random() * (2 ** 31 - 1));
+
 export const busyWith = (jobs: JobActions, frame: number | string, kinds: string[]) =>
   jobs.list().some((j) => j.f === frame && kinds.includes(j.kind));
 

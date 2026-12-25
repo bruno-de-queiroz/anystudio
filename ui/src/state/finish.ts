@@ -23,12 +23,13 @@ export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewVie
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
 export type BodyJob = { kind: 'body'; f: string; img: string; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
+export type PanoJob = { kind: 'pano'; f: number | 'place'; img: string; asset: Id; state: Id };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
 export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
-export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | RoomJob | ClipJob | LastJob | LookJob | AskJob;
+export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | RoomJob | PanoJob | ClipJob | LastJob | LookJob | AskJob;
 
 export interface FoundItem {
   t: string;
@@ -91,6 +92,8 @@ function target(job: Job): [string, string] {
   switch (job.kind) {
     case 'room':
       return ['camera', 'room'];
+    case 'pano':
+      return ['camera', 'panorama'];
     case 'clip':
       return ['clips', `${job.pv ? 'preview' : 'clip'}-${job.f}`];
     case 'sheet':
@@ -165,6 +168,10 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
           f.stage ? { stage: { ...(f.stage as object), plate: { k: job.key, i: file, ...(job.r ? { r: job.r } : {}) } } } : {},
         ),
       );
+    } else if (job.kind === 'pano') {
+      const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
+      const room = state?.room as { i: string } | undefined;
+      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, pano: file } }));
     } else if (job.kind === 'clip') {
       film.result((p) => ({
         ...p,

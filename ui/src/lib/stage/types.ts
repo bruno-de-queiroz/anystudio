@@ -38,6 +38,7 @@ export interface ScenePlace {
   id: string; // the file of the picture: it names the place in a plate key
   url: string; // the picture
   shapeUrl: string; // the fine surface, as made by the server
+  pano?: string; // the file of the whole room, all around the eye of the picture
   cam: Camera; // the camera of the picture itself
   geo: PlaceGeo;
 }

@@ -10,9 +10,9 @@ import { measureBody } from './bodies';
 import type { StageContext } from './context';
 import { arrange, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
-import { readPlace, setPose } from './jobs';
+import { frameRoom, readPlace, setPose } from './jobs';
 import { backgroundOf, bodyOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved } from './scene';
-import { fakeApi, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
+import { fakeApi, fakeCanvas, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
 // what the models saw in a real picture: a woman, and a small girl nearer to the camera, whom they took for a far adult
@@ -136,6 +136,31 @@ describe('the jobs', () => {
     await t.answer(found({ geo: { ...ROOM.geo, p: [null] }, cam: ROOM.cam }));
     expect(failed).toHaveBeenCalled();
     expect(backgroundOf(stageResolved(t.store.get().project, 1))!.state).toMatchObject({ room: ROOM });
+  });
+
+  it('paints a closed room all around once, for all its frames, and nothing outdoors', async () => {
+    fakeCanvas();
+    const inside = (more: object) => ({ ...ROOM, geo: { ...ROOM.geo, box: { x: [-300, 300], z: [-400, 500], h: 300, ...more } } });
+    const film = (more: object) => {
+      const data = placed({ mara: figure() });
+      Object.assign(data.assets[0]!.states[0]!, { room: inside(more), wear: 'At night' });
+      data.frames.push({ ...structuredClone(data.frames[0]!), id: 2 });
+      return data;
+    };
+    const resources = { ready: async () => {}, picture: () => ({ naturalWidth: 16, naturalHeight: 9 }) } as never;
+    const t = await open(film({}));
+    const ctx = { ...t.ctx, resources };
+    const both = Promise.all([frameRoom(ctx, 1), frameRoom(ctx, 2)]);
+    await t.answer({});
+    for (const room of await both) expect(room).toMatchObject({ i: 'room.png', pano: 'camera/room.png' });
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
+    expect(t.api.pictureGraph.mock.calls[0]).toMatchObject(['one', { view: expect.stringMatching(/^camera\/green-/), spots: expect.stringMatching(/^camera\/missing-/), place: 'room.png', images: [], width: 1536, height: 768, prompt: expect.stringContaining('At night.') }]);
+    await frameRoom(ctx, 1);
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
+    const out = await open(film({ open: true }));
+    expect(await frameRoom({ ...out.ctx, resources }, 1)).not.toHaveProperty('pano');
+    expect(out.api.pictureGraph).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it('knows a pose of the list, and reads any other from a picture one time', async () => {

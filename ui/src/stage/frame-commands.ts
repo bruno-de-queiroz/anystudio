@@ -2,10 +2,10 @@ import { putOn } from '../lib/stage';
 import type { Id } from '../model';
 import type { StageCommands } from '../screens/frame/stage-slot';
 import type { FilmState, ReadStore, Toast } from '../state';
-import { busyWith, type StageContext } from './context';
+import { busyWith, roll, type StageContext } from './context';
 import type { dollsFor } from './dolls';
 import { figureFields, setFrame } from './edits';
-import { measureAgain, roll, setPose } from './jobs';
+import { measureAgain, setPose } from './jobs';
 import { backgroundOf, heightOf, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
 import { readScene } from './tools';
 import type { StageHandle } from './StageView';
@@ -40,7 +40,7 @@ export function frameCommands(c: CommandContext): StageCommands {
   const now = () => stageFrame(ctx.project(), frame)!;
 
   async function regenerate() {
-    if (busyWith(ctx.jobs, frame, ['pic', 'place', 'pose', 'room'])) return;
+    if (busyWith(ctx.jobs, frame, ['pic', 'place', 'pose', 'room', 'pano'])) return;
     const before = now().stage?.plate;
     await c.paint(frame);
     const after = now().stage?.plate;

@@ -38,7 +38,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   const busy = (kinds: string[], f: number) => jobs.list().some((j) => j.f === f && kinds.includes(j.kind));
 
   async function picture(frame: number, knobs: GenerateValues) {
-    if (busy(['pic', 'place', 'pose', 'room'], frame)) return;
+    if (busy(['pic', 'place', 'pose', 'room', 'pano'], frame)) return;
     const film = working();
     const off = since();
     const { body, ...noted } = await prompts.picture(film, frame, knobs);
@@ -47,8 +47,8 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   }
 
   async function place(frame: number) {
-    if (busy(['pic', 'place', 'pose', 'room'], frame)) return;
-    const film = open();
+    if (busy(['pic', 'place', 'pose', 'room', 'pano'], frame)) return;
+    const film = working();
     const off = since();
     const { body, key, r } = await stage.place(film, frame);
     if (off()) return;
@@ -56,7 +56,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   }
 
   async function view(asset: Id, state: Id, draft: ViewDraft, keep = true) {
-    const at = open();
+    const at = working();
     const off = since();
     const { body, dir, name, made: more } = await prompts.view(at, asset, state, draft);
     if (off()) return;

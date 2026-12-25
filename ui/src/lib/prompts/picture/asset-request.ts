@@ -22,6 +22,7 @@ export interface MovedCamera {
   place: string;
   more: boolean;
   made: boolean;
+  prompt?: string;
 }
 
 export interface AssetShot {
@@ -116,7 +117,7 @@ export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): As
   const model = assetModel(c, film);
   const size = assetSize(c, model, film);
   const { moved, seed } = shot;
-  const first = moved && emptyPlaceRequest('@view', moved.place, size, seed);
+  const first = moved && emptyPlaceRequest('@view', moved.place, size, seed, moved.prompt);
   if (moved && !moved.more) return { request: first! };
   const pictures: MakePicture[] = moved ? [{ i: '@plate', use: '' }, ...(moved.made ? [] : c.pics.slice(1))] : c.pics;
   const body = bodyOf(c, pictures, shot, model);

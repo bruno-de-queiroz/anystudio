@@ -12,6 +12,11 @@ Always the same steps in the same order. A knob that is off leaves its step out,
    - `place` without `poses` given: it already shows the place with every thing in it as a cut-out, and is painted over in its own size.
    - `view` given: its holes are painted, after `place`, the good picture of the same place.
    - `spots` given: only its white parts are new, everything else stays as it is.
+
+   How the app paints a closed room from another camera:
+   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`view`, `spots`, and the photo as `place`). This panorama stays with the measured room, so *Measure again* also makes a new one.
+   - In the view of the new camera, what the photo shows stretched more than 3 to 1 becomes a hole. When the photo misses more than a third of the view, that part is laid on the walls from the panorama.
+   - `place` is then the photo and the panorama as seen from the eye of the photo towards the same spot. Outdoors there are no walls to lay it on, so there it stays the photo.
 3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out.
    - Only the part `at` is painted, enlarged to about one million pixels, and goes back with a soft edge.
    - The model gets that part, `look` (the person from the side that is seen) and `lines` (the pose). `{pose}` in the words becomes a sentence that the text model writes about `body`, the mannequin in the same pose.

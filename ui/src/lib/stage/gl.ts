@@ -1,13 +1,17 @@
 import { newCanvas, context2d } from './canvas';
-import { shade } from './colours';
+import { EMPTY, shade } from './colours';
 import { lensOf } from '../poses';
 import { clayLight, distances, triangles, vertices, type Shape } from './shape';
 import type { Camera, ScenePlace } from './types';
 
 const VERTEX =
   'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying float y;void main(){vec3 d=p-e;float z=dot(d,f);q=z;y=p.y;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
+/* w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes */
 const FRAGMENT =
-  'precision mediump float;varying vec2 v;uniform sampler2D m;uniform float o;varying float q;varying float y;void main(){if(o>0.&&(q>o||y<.15))discard;gl_FragColor=texture2D(m,v);}';
+  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;varying float q;varying float y;void main(){if(o>0.&&(q>o||y<.15))discard;vec2 a=dFdx(v)*vec2(w,1.),b=dFdy(v)*vec2(w,1.);gl_FragColor=w>0.&&dot(a,a)+dot(b,b)>3.33*(a.y*b.x-a.x*b.y)?vec4(EMPTY,1.):texture2D(m,v);}'.replace(
+    'EMPTY',
+    [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
+  );
 const NEAR = 0.35;
 const MAX_TEXTURE = 2048;
 const CLAY: Ramp = ['#2e2f33', '#8f9095', '#e4e4e6'];
@@ -24,6 +28,7 @@ export interface Mesh {
 export interface MeshDraw {
   before?: number;
   over?: boolean;
+  clean?: number; // width / height of the picture: what is stretched too far is left out
 }
 
 export class Renderer {
@@ -34,6 +39,7 @@ export class Renderer {
   constructor() {
     const g = this.canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
     if (!g) throw new Error('This browser cannot draw the place in 3D.');
+    g.getExtension('OES_standard_derivatives');
     const p = g.createProgram()!;
     for (const [type, source] of [
       [g.VERTEX_SHADER, VERTEX],
@@ -85,7 +91,7 @@ export class Renderer {
 
   draw(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
     const { canvas: v, gl: g, program: p } = this;
-    const { before = 0, over = false } = how;
+    const { before = 0, over = false, clean = 0 } = how;
     const L = lensOf(cam, W, H);
     const un = (n: string) => g.getUniformLocation(p, n);
     v.width = W;
@@ -94,6 +100,7 @@ export class Renderer {
     if (before || over) g.clearColor(0, 0, 0, 0);
     else g.clearColor(0.47, 0.475, 0.49, 1);
     g.uniform1f(un('o'), before);
+    g.uniform1f(un('w'), clean);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     g.enable(g.DEPTH_TEST);
     g.bindBuffer(g.ARRAY_BUFFER, m.vb);

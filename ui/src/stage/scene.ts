@@ -10,6 +10,7 @@ export interface Room {
   cam: Cam;
   geo: PlaceGeo;
   shape?: string;
+  pano?: string; // the whole room as a panorama, painted when another camera needs it
 }
 
 /* the mannequin of a character, made from the sheet it was given with */
@@ -126,7 +127,7 @@ export interface SceneParts {
 export function sceneOf({ camera, format, cast, room, who, geo, walls, src }: SceneParts): StageScene {
   const [width, height] = formatSize(format);
   return {
-    place: room ? { id: room.i, url: src(room.i), shapeUrl: src(room.shape!), cam: room.cam, geo: room.geo } : null,
+    place: room ? { id: room.i, url: src(room.i), shapeUrl: src(room.shape!), cam: room.cam, geo: room.geo, ...(room.pano && { pano: room.pano }) } : null,
     camera: camera ?? START_CAMERA,
     format: { width, height },
     cast: standersOf(cast, !!room, src),

@@ -43,6 +43,10 @@ export function createStageTools({ placeText, api = serverApi, resources = stage
         context.toast({ text: `The picture is in, but its 3D scene could not be updated. ${why}`, bad: true });
       });
     },
-    place: (film, frame) => plateRequest({ id: film.id, project: () => film.project, api, resources: resources() }, frame, placeText),
+    place(film, frame) {
+      if (!film.work) throw new Error('This place cannot be painted from here.');
+      const { project, jobs } = film.work;
+      return plateRequest({ id: film.id, project, jobs, api, resources: resources() }, frame, placeText);
+    },
   };
 }

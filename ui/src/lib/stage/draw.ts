@@ -74,7 +74,10 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const home = loaded && atHome(scene, loaded) ? loaded : null;
   g.fillStyle = EMPTY;
   g.fillRect(0, 0, W, H);
-  if (o.empty) return !!place && res.drawMesh(g, place, camera, W, H);
+  if (o.empty) {
+    const picture = place?.pano && res.picture(place.url);
+    return !!place && res.drawMesh(g, place, camera, W, H, picture ? { clean: picture.naturalWidth / picture.naturalHeight } : {});
+  }
   let ok = true;
   if (home) cover(g, home, W, H);
   else {

@@ -2,11 +2,11 @@ import { drawSkeleton, lensOf, skeletonOf, type SkeletonCanvas, type SkeletonFig
 import type { Size } from '../shared';
 import { atHome } from './camera';
 import { context2d, layer, newCanvas } from './canvas';
-import { EMPTY } from './colours';
 import { drawBody } from './figures';
 import { faceLeft, sheetCut, trimEdge, type Pixels } from './sheet';
 import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
+import { isHole } from './panorama';
 import type { Resources } from './resources';
 import type { Seen } from './seen';
 import { drawOne, type Spot } from './spots';
@@ -108,10 +108,7 @@ export function holesOf(view: HTMLCanvasElement): HTMLCanvasElement {
   const [v, g] = layer(view.width, view.height);
   const all = pixelsOf(view) as ImageData;
   const d = all.data;
-  const [r, green, b] = [1, 3, 5].map((i) => parseInt(EMPTY.slice(i, i + 2), 16)) as [number, number, number];
-  for (let i = 0; i < d.length; i += 4) {
-    d.fill(Math.abs(d[i]! - r) + Math.abs(d[i + 1]! - green) + Math.abs(d[i + 2]! - b) < 8 ? 255 : 0, i, i + 3);
-  }
+  for (let i = 0; i < d.length; i += 4) d.fill(isHole(d, i) ? 255 : 0, i, i + 3);
   g.putImageData(all, 0, 0);
   return v;
 }

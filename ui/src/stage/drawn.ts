@@ -9,7 +9,7 @@ import { serverApi, srcIn, stageResources, type StageApi, type StageContext } fr
 import { measureBody } from './bodies';
 import { createFiller, type FillContext } from './fill';
 import { settle } from './edits';
-import { paintPlate } from './jobs';
+import { frameRoom, paintPlate } from './jobs';
 import { factsOf } from './scene-facts';
 import { placeRoom, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 
@@ -19,14 +19,16 @@ interface Options {
   models?: typeof listModels;
 }
 
-async function placePicture(ctx: StageContext, frame: number, room: Room): Promise<string> {
-  const p = ctx.project();
+async function placePicture(ctx: StageContext, frame: number, seen: Room): Promise<string> {
+  let p = ctx.project();
   const f = stageFrame(p, frame)!;
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
   await ctx.resources.ready(scene);
   const picture = scene.place && ctx.resources.picture(scene.place.url);
-  if (!f.cam || !picture || atHome(scene, picture)) return room.i;
-  const key = plateKey({ id: room.i }, f.cam, String((p.film as { format?: string }).format));
+  if (!f.cam || !picture || atHome(scene, picture)) return seen.i;
+  const room = (await frameRoom(ctx, frame)) ?? seen;
+  p = ctx.project();
+  const key = plateKey({ id: room.i, pano: room.pano }, f.cam, String((p.film as { format?: string }).format));
   if (f.stage?.plate?.k === key) return f.stage.plate.i;
   const painted = await paintPlate(ctx, frame, () => '');
   if (!painted) throw new Error('The place was not painted.');
@@ -67,7 +69,7 @@ export function createDraw({ api = serverApi, resources = stageResources, models
         fill: (request) => filler.fill(at, frame, request, async () => place),
       };
     }
-    const { shot, fill } = createAssetShot(at, filler, wanted);
+    const { shot, fill } = createAssetShot({ ...at, jobs: film.work?.jobs }, filler, wanted);
     return { models: await known(), shot, fill };
   };
 
