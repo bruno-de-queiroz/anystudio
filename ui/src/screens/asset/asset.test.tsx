@@ -3,7 +3,7 @@ import { act, Profiler, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { calls, MadeUp, madeUp } from '../../../dev/made-up';
-import { keepVersion, updateView, type Project } from '../../model';
+import { addView, keepVersion, updateView, type Project } from '../../model';
 import { useFilm, useFilmActions, useFilmStore, type FilmActions } from '../../state';
 import { fakeBackend } from '../../state/fake';
 import { LibraryScreen } from '../library';
@@ -99,8 +99,10 @@ describe('asset page', () => {
     expect(asset('mara').look).toBe('Long hair');
     expect(calls).toEqual(['views mara home', 'views mara rain']);
     expect(project().frames[0]!.old).toBe(true);
+    await act(async () => void film.change('Add view', (p) => addView(p, 'mara', 'home', { n: 'Late', i: 'mara/late.png' }).project));
     await button('Undo the last change');
     expect(asset('mara').look).toBe('Short dark hair, round face');
+    expect(asset('mara').states[0]!.views.at(-1)!.i).toBe('mara/late.png');
   });
 
   it('a new name alone regenerates nothing, and a taken one is refused', async () => {

@@ -114,9 +114,10 @@ function versionOf(asset: Asset, s: State): Version {
 }
 
 /** The picture that a version has of this view. Versions of older films gave their views other ids. */
-export function viewIn(v: Pick<Version, 'views'>, view: View, index: number): View | undefined {
+export function viewIn(v: Pick<Version, 'views'>, views: View[], index: number): View | undefined {
   if (!index) return v.views[0];
-  return v.views.find((x) => x.id === view.id) ?? (view.n ? v.views.find((x) => x.n === view.n) : undefined);
+  const view = views[index]!;
+  return v.views.find((x) => x.id === view.id) ?? (view.n ? v.views.find((x) => x.n === view.n && !views.some((y) => y.id === x.id)) : undefined);
 }
 
 const pictures = (v: Pick<Version, 'views'>) => v.views.map((x) => x.i).join('|');
@@ -129,7 +130,7 @@ export function versionAt(s: State): number {
   if (!s.views.length) return -1;
   const exact = list.findIndex((v) => pictures(v) === pictures(s));
   if (exact >= 0) return exact;
-  return list.findIndex((v) => s.views.every((view, k) => (viewIn(v, view, k)?.i ?? (k ? view.i : undefined)) === view.i));
+  return list.findIndex((v) => s.views.every((view, k) => (viewIn(v, s.views, k)?.i ?? (k ? view.i : undefined)) === view.i));
 }
 
 function kept(asset: Asset, s: State): Version[] {
@@ -146,6 +147,7 @@ export function keepVersion(p: Project, assetId: Id, stateId: Id): Project {
   return changeState(p, assetId, stateId, (s) => ({ ...s, vers: kept(asset, s) }));
 }
 
+/** The pictures of a version. Views that it does not know, because they were added later, stay. */
 export function restoreVersion(p: Project, assetId: Id, stateId: Id, index: number): Project {
   const asset = needAsset(p, assetId);
   const v = needState(p, assetId, stateId).vers?.[index];
@@ -156,7 +158,7 @@ export function restoreVersion(p: Project, assetId: Id, stateId: Id, index: numb
       vers: kept(asset, s),
       look: v.look && v.look !== asset.look ? v.look : undefined,
       wear: v.wear,
-      views: structuredClone(v.views),
+      views: [...structuredClone(v.views), ...s.views.filter((_, k) => !viewIn(v, s.views, k))],
     }),
   );
 }
@@ -165,7 +167,7 @@ export function restoreVersion(p: Project, assetId: Id, stateId: Id, index: numb
 export function versionPictures(s: State, view: number): { images: (string | undefined)[]; current: number } {
   const shown = s.views[view];
   if (!shown) return { images: [], current: -1 };
-  const all = (s.vers ?? []).map((v) => viewIn(v, shown, view)?.i);
+  const all = (s.vers ?? []).map((v) => viewIn(v, s.views, view)?.i);
   const at = versionAt(s);
   const current = at < 0 ? all.length : at;
   all[current] = shown.i;
@@ -185,9 +187,9 @@ export function deleteVersion(p: Project, assetId: Id, stateId: Id, view: number
   const to = versionBeside(images, index);
   if (!images[index] || to < 0) throw new Error(`Version ${index} can't be deleted`);
   const shown = s.views[view]!;
-  const other = to < s.vers!.length ? viewIn(s.vers![to]!, shown, view)! : shown;
+  const other = to < s.vers!.length ? viewIn(s.vers![to]!, s.views, view)! : shown;
   const without = <T extends Pick<Version, 'views'>>(v: T): T => {
-    const old = viewIn(v, shown, view);
+    const old = viewIn(v, s.views, view);
     return old?.i === images[index] ? { ...v, views: v.views.map((x) => (x === old ? { ...structuredClone(other), id: x.id } : x)) } : v;
   };
   const next = s.vers!.map(without);

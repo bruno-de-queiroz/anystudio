@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { resolve, setState } from './links';
 import { migrate } from './migrate';
 import type { Project } from './project';
+import type { View } from './types';
 import {
   addAsset, addState, addView, deleteVersion, duplicateState, keepVersion, moveState, removeAsset,
   removeState, removeView, renameAsset, restoreVersion, updateState, updateView, versionAt, versionPictures, viewIn,
@@ -90,10 +91,26 @@ describe('states', () => {
     p = updateView(p, lamp.id, s, added.id, { i: 'lamp/close-2.png' });
     expect(versionAt(now())).toBe(-1);
     p = keepVersion(p, lamp.id, s);
-    expect(now().vers!.slice(-2).map((v) => viewIn(v, now().views.at(-1)!, now().views.length - 1)?.i)).toEqual(['lamp/close-1.png', 'lamp/close-2.png']);
+    expect(now().vers!.slice(-2).map((v) => viewIn(v, now().views, now().views.length - 1)?.i)).toEqual(['lamp/close-1.png', 'lamp/close-2.png']);
     p = deleteVersion(p, lamp.id, s, now().views.length - 1, count);
     expect(now().vers).toHaveLength(count);
     expect(now().views.at(-1)!.i).toBe('lamp/close-1.png');
+  });
+
+  test('versions: a view that was added later stays when an older one is used, and when that is deleted', () => {
+    let p = base();
+    const lamp = asset(p, 'Lamp');
+    const s = lamp.states[0]!.id;
+    const [main, side] = lamp.states[0]!.views as [View, View];
+    const now = () => asset(p, 'Lamp').states[0]!.views.map((v) => v.i);
+    p = updateView(p, lamp.id, s, side.id, { n: 'Side' });
+    p = updateView(keepVersion(p, lamp.id, s), lamp.id, s, main.id, { i: 'm2' });
+    p = addView(p, lamp.id, s, { n: 'Side', i: 'late' }).project;
+    p = restoreVersion(keepVersion(p, lamp.id, s), lamp.id, s, 0);
+    expect(now()).toEqual(['lamp/main.png', 'lamp/side.png', 'late']);
+    expect(versionPictures(asset(p, 'Lamp').states[0]!, 2).images.filter(Boolean)).toEqual(['late']);
+    p = deleteVersion(p, lamp.id, s, 0, versionPictures(asset(p, 'Lamp').states[0]!, 0).images.indexOf('m2'));
+    expect(now()).toEqual(['lamp/main.png', 'lamp/side.png', 'late']);
   });
 
   test('versions: deleting one of a view leaves those of the other views', () => {

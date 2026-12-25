@@ -65,7 +65,6 @@ export const MADE: Record<MadeType, TypeTexts> = {
     noun: 'background',
     go: 'Make background',
     busy: 'Making the background',
-    hint: 'The empty place, in the format of the film.',
     wear: 'Time of day, weather and light',
     description: 'The place, its walls or landscape, and what stands in it',
     shows: 'The whole place',

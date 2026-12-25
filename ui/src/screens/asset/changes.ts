@@ -14,12 +14,16 @@ export function remember(p: Project, id: Id): Project {
   });
 }
 
-/** Back to what was kept. States that came later stay, because frames may use them. */
+/** Back to what was kept. States and views that came later stay. */
 export function undoLast(p: Project, id: Id): Project {
   return changeAsset(p, id, (a) => {
     if (!a.before) return a;
     const added = a.states.filter((s) => !a.before!.states.some((x) => x.id === s.id));
-    return { ...a.before, states: [...a.before.states, ...added] };
+    const states = a.before.states.map((s) => {
+      const late = a.states.find((x) => x.id === s.id)?.views.filter((v) => !s.views.some((x) => x.id === v.id)) ?? [];
+      return { ...s, views: [...s.views, ...late] };
+    });
+    return { ...a.before, states: [...states, ...added] };
   });
 }
 
