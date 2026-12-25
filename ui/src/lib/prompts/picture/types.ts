@@ -31,6 +31,8 @@ export interface PersonRequest {
   body?: string;
   at: [number, number, number, number];
   words: string;
+  without?: string; // the words without the look on the face
+  strength?: number;
 }
 
 export interface FaceRef {
@@ -85,6 +87,7 @@ export interface PictureSource {
   wear: string;
   how: string;
   mood?: string; // the look on the face in this frame
+  strong?: number; // how strong that look is
   tall?: number;
   wide?: number;
   kg?: number;

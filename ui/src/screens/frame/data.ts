@@ -49,6 +49,7 @@ export type FrameData = Frame & {
   old?: boolean;
   like?: number[];
   moods?: Record<string, string>; // the look on the face of each character
+  strong?: Record<string, number>; // and how strong it is
   stage?: Stage;
   geo?: unknown;
   pf?: Record<string, string>;

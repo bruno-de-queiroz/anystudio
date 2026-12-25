@@ -41,6 +41,14 @@ def test_reading_a_picture(graphs):
     assert g["ask"]["inputs"]["images.image3"] == ["known3", 0] and g["known3"]["inputs"]["image"] == "room.png"
 
 
+def test_an_empty_place_is_measured_with_a_man(graphs):
+    g = whole(graphs.extract("What is in it?", ["place.png"], empty=True))
+    assert g["found"]["inputs"]["man"] == ["man_pose", 0] and g["man_pose"]["inputs"]["image"] == ["man_picture", 0] and g["man_pose"]["inputs"]["fov"] == ["fov", 0]
+    assert g["man_text"]["inputs"]["images.image_1"] == ["man_image1", 0] and g["man_image1"]["inputs"]["image"] == ["frame", 0]
+    assert sum(n["class_type"] == "CLIPLoader" for n in g.values()) == 1
+    assert g["space"]["inputs"]["image"] == ["frame", 0], "the place itself is measured without him"
+
+
 def test_the_readme_names_every_model_file(graphs):
     with open(os.path.join(ROOT, "README.md"), encoding="utf8") as f:
         text = f.read()

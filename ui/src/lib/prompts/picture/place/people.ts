@@ -1,3 +1,4 @@
+import { LOOK_START } from '../../../../model/knobs';
 import { dot } from '../../shared';
 import { COVERED } from '../clothes';
 import { noteOf } from '../frame';
@@ -10,9 +11,10 @@ const FROM_BEHIND = 115; // degrees away from the camera
 
 const sideSeen = (p: Person): string => `${p.turnDeg < 55 ? 0 : p.turnDeg < FROM_BEHIND ? 1 : 2}${p.looks === 'left' ? 'l' : 'r'}:${p.id}`;
 
-function personText(p: Person): string {
-  const mood = (p.a.mood || '').trim().replace(/[.\s]+$/, '');
-  const same = p.turnDeg < FROM_BEHIND ? `The same face, hair, clothes and shoes${mood && `, ${mood}`}.` : 'The same hair, clothes and shoes.';
+const moodOf = (p: Person): string => (p.turnDeg < FROM_BEHIND ? (p.a.mood || '').trim().replace(/[.\s]+$/, '') : '');
+
+function personText(p: Person, mood = ''): string {
+  const same = p.turnDeg < FROM_BEHIND ? `The same face, hair, clothes and shoes.${mood && ` The look on the face: ${mood}.`}` : 'The same hair, clothes and shoes.';
   const own = [dot(noteOf(p.a)), p.child && p.liftsClothes && COVERED];
   const alone = 'Nothing else of <image3> is seen in the picture.';
   const room = 'Keep the room and the camera of <image1>.';
@@ -38,5 +40,6 @@ export const peopleOf = (cast: Cast): PersonRequest[] =>
     lines: '@lines:' + p.id,
     ...(p.cut !== 'chest' && { body: '@body:' + p.id }),
     at: p.at,
-    words: personText(p),
+    words: personText(p, moodOf(p)),
+    ...(moodOf(p) && { without: personText(p), strength: p.a.strong ?? LOOK_START }),
   }));

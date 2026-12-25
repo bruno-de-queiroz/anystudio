@@ -37,6 +37,7 @@ export function pictureSignature(p: Project, frameId: number, model?: Model): nu
   const text = framePicture(f, 'main');
   const files = text.images.map((x) => (typeof x.i === 'string' ? film.moved?.[x.i] || x.i : x.i));
   const figures = isBlocked(p, frame, f.assets) && frame.figs ? figuresOf(p, frame, f.assets.filter((a) => a.t === 'Character')) : 0;
+  const strong = f.assets.flatMap((a) => (a.mood && a.strong !== undefined ? [a.n, a.strong] : []));
   const geo = frame.geo ? [hash(JSON.stringify(frame.geo))] : [];
-  return hash(text.text + JSON.stringify([files, frame.cam, format, figures, ...geo, ...stageParts(p, frame, format)]));
+  return hash(text.text + JSON.stringify([files, frame.cam, format, figures, ...geo, ...strong, ...stageParts(p, frame, format)]));
 }

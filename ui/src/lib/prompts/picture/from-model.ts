@@ -67,7 +67,8 @@ export function frameInput(p: Project, frameId: number): FrameInput {
   if (!frame) throw new Error(`No frame ${frameId}`);
   const resolved = resolve(p, { level: 'frame', id: frameId });
   const moods = frame.moods as Record<string, string> | undefined;
-  const assets = resolved.map((r) => ({ ...pictureSource(r), mood: moods?.[r.asset.id]?.trim() }));
+  const strong = frame.strong as Record<string, number> | undefined;
+  const assets = resolved.map((r) => ({ ...pictureSource(r), mood: moods?.[r.asset.id]?.trim(), strong: strong?.[r.asset.id] }));
   const film = p.film as Record<string, unknown>;
   const pm = film.pm as string | undefined;
   return {

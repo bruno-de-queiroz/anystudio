@@ -90,6 +90,20 @@ def test_the_camera_without_people(look):
     assert look.camera([], None, made.FOV, points=np.full_like(points, np.nan))[2] is None
 
 
+@pytest.mark.parametrize("water, table", [(5, 0), (0, .7), (5, .7)])
+def test_the_floor_is_what_people_stand_on(look, water, table):
+    """The camera is 1.6 m above a pier: the water beside it is lower, a table in front of it is higher."""
+    down, right = np.meshgrid(np.linspace(-.6, .6, 90), np.linspace(-1, 1, 160), indexing="ij")
+    high = np.full(down.shape, 1.6)
+    high[:, 100:] += water
+    high[70:, 20:60] -= table
+    z = np.where(down > .02, high / np.maximum(down, .02), 40)
+    points = np.stack([right * z, down * z, z], -1)
+    assert abs(look.floor_height(points, np.array([0., 1, 0])) + 1.6) < .03
+    cam, _, _ = look.camera([], [0, 1, 0], made.FOV, 16 / 9, points)
+    assert abs(cam["ty"] + .75 * cam["dist"] * np.sin(np.radians(cam["pitch"])) - 1.6) < .1
+
+
 def test_the_room_is_scaled_to_the_people(look):
     points, _, _ = made.room(crate=False)
     who = made.person()
@@ -97,6 +111,16 @@ def test_the_room_is_scaled_to_the_people(look):
     points[(made.HIGH / 2 + y * made.FOCAL / z).astype(int).clip(0, made.HIGH - 1), (made.WIDE / 2 + x * made.FOCAL / z).astype(int)] = who
     assert abs(look.match_scale(points / 2, [who], made.FOCAL) - 2) < .05
     assert look.match_scale(points, [], made.FOCAL) == 1
+
+
+def test_an_empty_place_is_scaled_to_the_man_painted_into_it(look):
+    points, normal, _ = made.room(crate=False)
+    up, man = look.floor_up(normal), made.person()
+    right = look.man_scale(points, man, up)
+    assert .85 < right < 1.15
+    assert look.man_scale(points / 1.5, man, up) == pytest.approx(1.5 * right, rel=.05), "the place was measured too small"
+    assert look.man_scale(points, man * 2, up) == pytest.approx(right, rel=.03), "how far away he is thought to be does not matter"
+    assert look.man_scale(points, man * [1, .1, 1], up) == 1, "somebody who does not stand says nothing"
 
 
 @pytest.fixture(scope="module")

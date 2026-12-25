@@ -234,7 +234,7 @@ async def picture(request):
             if one.get(key):
                 load(f"{key}{k}", loadable(project, [one[key]])[0])
     if crowd:
-        knobs["people"] = json.dumps([{"at": one["at"], "words": one["words"]} for one in crowd])
+        knobs["people"] = json.dumps([{key: one[key] for key in ("at", "words", "without", "strength") if key in one} for one in crowd])
         try:
             parts.read_people(knobs["people"])
         except ValueError as e:
@@ -311,7 +311,8 @@ async def extract(request):
     people = [(str(n), str(what)) for n, what in b.get("people", [])][:6]
     room = b.get("room")
     return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
-                                             room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names"))))
+                                             room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names")),
+                                             bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae"))))
 
 
 @routes.post("/anystudio/body/{id}")
@@ -443,7 +444,7 @@ class AnyStudioPicture:
                          "lifelike": (list(pipeline.LIFELIKE), {"tooltip": "A second pass for real skin, cloth and surfaces"}),
                          "faces": text('[{"name": "Mara", "what": "woman", "face": 1}]: small faces are painted again from the pictures face1 to face6'),
                          **{f"face{i}": link("The face of somebody in faces") for i in range(1, pipeline.FACES + 1)},
-                         "people": text('[{"at": [600, 200, 300, 560], "words": "Add the person from <image2> to <image1>. {pose}"}]: who is painted into the place, far to near, each in that part of it'),
+                         "people": text('[{"at": [600, 200, 300, 560], "words": "Add the person from <image2> to <image1>. {pose}"}]: who is painted into the place, far to near, each in that part of it. With "without", the words without the look on the face, "strength" says how strong that look is'),
                          **{f"look{i}": link("The person, from the side that is seen") for i in range(1, parts.PEOPLE + 1)},
                          **{f"lines{i}": link("The pose of the person as coloured lines on black, as big as the picture") for i in range(1, parts.PEOPLE + 1)},
                          **{f"body{i}": link("The pose as a mannequin, as big as the picture. It is only told in words, for {pose}") for i in range(1, parts.PEOPLE + 1)},
@@ -549,13 +550,15 @@ class AnyStudioFound:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"answer": ("STRING", {"forceInput": True})},
-                "optional": {"pose": ("MHR_POSE_DATA",), "space": ("MOGE_GEOMETRY",), "photo": ("IMAGE",), "shape": ("IMAGE",), "photo_cam": ("STRING", {"default": ""})}}
+                "optional": {"pose": ("MHR_POSE_DATA",), "space": ("MOGE_GEOMETRY",), "photo": ("IMAGE",), "shape": ("IMAGE",), "photo_cam": ("STRING", {"default": ""}),
+                             "man": ("MHR_POSE_DATA", {"tooltip": "A man of 1.75 m who was painted into the empty place"})}}
 
-    def found(self, answer, pose=None, space=None, photo=None, shape=None, photo_cam=""):
+    def found(self, answer, pose=None, space=None, photo=None, shape=None, photo_cam="", man=None):
         items = look.read(answer)
         if pose is None:
             return {"ui": {"storyboard": [json.dumps({"items": items})]}}
-        people = [p["pred_keypoints_3d"][look.JOINTS] + p["pred_cam_t"].reshape(1, 3) for p in pose["frames"][0]]
+        bodies = lambda pose: [p["pred_keypoints_3d"][look.JOINTS] + p["pred_cam_t"].reshape(1, 3) for p in pose["frames"][0]]
+        people = bodies(pose)
         fov_x = math.degrees(2 * math.atan(.5 / float(space["intrinsics"].reshape(-1, 3, 3)[0, 0, 0])))
         up = look.floor_up(space["normal"][0].cpu().numpy()) if "normal" in space else None
         # the biggest person is the centre of the set
@@ -566,7 +569,8 @@ class AnyStudioFound:
         people = [people[k] for k in order]
         image, points = space["image"][0].cpu().numpy(), space["points"][0].cpu().numpy()
         focal = .5 * image.shape[1] / math.tan(math.radians(fov_x) / 2)
-        points = points * look.match_scale(points, people, focal)
+        men = bodies(man) if man and not people and up is not None else []
+        points = points * (look.man_scale(points, men[0], up) if men else look.match_scale(points, people, focal))
         cam, figures, place = look.camera(people, up, fov_x, image.shape[1] / image.shape[0], points)
         geo = look.scene(points, image, people, focal, place, look.fixed(answer)) if place else None
         for k, figure in zip(order, figures):

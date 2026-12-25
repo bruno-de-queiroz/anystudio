@@ -166,9 +166,34 @@ def picture_models(files, nodes):
     return [{"id": k, "name": name, "posed": posed.get(k, False)} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]
 
 
-def extract(question, images, seed=None, room=None, names_only=False):
+MAN = ("Add one man, 175 cm tall, to <image1>. He stands upright on the ground, a few metres away from the camera, arms at his sides, facing the camera, his whole body from head to shoes in the picture. "
+       "He has the right size next to the doors, furniture and other things around him. Keep everything else in <image1> exactly as it is.")
+WHERE = ('Where is the man? Answer only with JSON: [{"type":"person","name":"man","box":[x1,y1,x2,y2]}]. '
+         "Box values go from 0 to 1000 across the width and height of the image. The box is around the whole body, from head to shoes.")
+
+
+def measured(g):
+    """A man of known height is painted into a copy of the empty place, so that its size can be read from him."""
+    man = _qwen(MAN, 1, 1024, 1024, 1)
+    end = man.pop("result")
+    del man["fast"], man["clip"], man["size"]
+    man["cache"]["inputs"]["model"] = ["unet", 0]
+    man["image1"] = node("ImageScaleToTotalPixels", image=["frame", 0], upscale_method="lanczos", megapixels=1.0, resolution_steps=32)
+    man["known"] = node("VAEEncode", pixels=["image1", 0], vae=["vae", 0])
+    man["sample"]["inputs"].update(latent_image=["known", 0], steps=25)
+    man["picture"] = node("SplitImageWithAlpha", image=end)  # the body model refuses a fourth channel
+    man["ask"] = think(WHERE, 120)
+    man["ask"]["inputs"]["images.image1"] = ["picture", 0]
+    man["boxes"] = node("AnyStudioBoxes", image=["picture", 0], answer=["ask", 0])
+    man["pose"] = {**g["pose"], "inputs": {**g["pose"]["inputs"], "image": ["picture", 0], "bboxes": ["boxes", 0]}}
+    own = lambda v: [f"man_{v[0]}", v[1]] if isinstance(v, list) and v[0] in man and v != ["frame", 0] else v
+    g.update({f"man_{name}": {**n, "inputs": {k: own(v) for k, v in n["inputs"].items()}} for name, n in man.items()})
+    g["found"]["inputs"]["man"] = ["man_pose", 0]
+
+
+def extract(question, images, seed=None, room=None, names_only=False, empty=False):
     """images: the frame, then the pictures of things that already have a name. room: photo, shape and camera of the place in which the camera is looked for.
-    names_only: what is in it, without bodies and camera."""
+    names_only: what is in it, without bodies and camera. empty: it is an empty place, whose size is measured with a man."""
     g = {
         "frame": node("LoadImage", image=images[0]),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
@@ -193,6 +218,8 @@ def extract(question, images, seed=None, room=None, names_only=False):
     if room:
         g["photo"], g["shape"] = node("LoadImage", image=room[0]), node("LoadImage", image=room[1])
         g["found"]["inputs"].update(photo=["photo", 0], shape=["shape", 0], photo_cam=json.dumps(room[2]))
+    if empty:
+        measured(g)
     return g
 
 

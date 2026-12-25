@@ -17,6 +17,7 @@ FULL = {"qwen": 25,  # image_qwen_image_2_1_t2i: 25 steps, euler, simple
         "klein": 16,  # image_flux3_klein_distilled_t2i: the same model without PDD, 16 steps, euler, simple, no sigma shift
         "posed": 20}  # video_minimax_h3_r2v and video_minimax_h3_fun_controlnet_union: 20 steps, res_multistep, simple
 H3_STRENGTH = 1.2  # what the H3 pose ControlNet was tried with. The knob `control` is a factor on it
+SETTLED = 3  # steps after which the place and size of a person are decided; a strong look on the face from the first step on moves them
 PERSON = 1.1e6  # pixels of the part around a person, however small it is in the picture
 H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
 
@@ -245,7 +246,7 @@ def _people(g, job, people, pictures, have):
     end = g["result"] if "result" in g else ["place", 0]
     if "result" not in g:
         g["place"] = node("ImageScale", image=job.place, upscale_method="lanczos", width=job.width, height=job.height, crop="center")
-    for k, ((x, y, w, h), says) in enumerate(people, 1):
+    for k, ((x, y, w, h), says, without, strength) in enumerate(people, 1):
         look, lines, mannequin = (pictures.get(f"{name}{k}") for name in ("look", "lines", "body"))
         if not look or not lines or ("{pose}" in says and not mannequin):
             raise ValueError(f"people: connect look{k}, lines{k} and body{k}")
@@ -265,11 +266,21 @@ def _people(g, job, people, pictures, have):
             "back": node("ImageCompositeMasked", destination=end, source=["small", 0], x=x, y=y, resize_source=False, mask=["soft", 0]),
         })
         own["text"]["inputs"].update({"resolution": 0, "images.image_2": look})
+        texts = {"text": says}
+        if without and strength != 1:  # the look on the face is what is different between the two texts, and cfg makes it stronger or weaker
+            texts["plain"] = without
+            own["plain"] = {**own["text"], "inputs": {**own["text"]["inputs"], "prompt": without}}
+            steps = lambda first, last, cfg, latent: node(
+                "KSamplerAdvanced", model=["cache", 0], positive=["text", 0], negative=["plain", 0], latent_image=[latent, 0], noise_seed=job.seed, steps=FULL["qwen"], cfg=cfg,
+                sampler_name="dpmpp_2m_sde", scheduler="simple", start_at_step=first, end_at_step=last,
+                add_noise="disable" if first else "enable", return_with_leftover_noise="disable" if first else "enable")
+            own["begin"], own["sample"] = steps(0, SETTLED, 1, "size"), steps(SETTLED, FULL["qwen"], strength, "begin")
         if "{pose}" in says:
-            own.update({"stands": cut(mannequin), "seen": enlarged(["stands", 0]), "pose": graphs.think(POSTURE, 120),
-                        "words": node("StringReplace", string=says, find="{pose}", replace=["pose", 0])})
+            own.update({"stands": cut(mannequin), "seen": enlarged(["stands", 0]), "pose": graphs.think(POSTURE, 120)})
             own["pose"]["inputs"]["images.image1"] = ["seen", 0]
-            own["text"]["inputs"]["prompt"] = ["words", 0]
+            for name, text in texts.items():
+                own[f"{name}_words"] = node("StringReplace", string=text, find="{pose}", replace=["pose", 0])
+                own[name]["inputs"]["prompt"] = [f"{name}_words", 0]
         shared = lambda name: name in ("unet", "clip", "vae", "cache") or name.startswith("own")
         named = lambda name: ("person_" if name in ("cache",) else "") + name if shared(name) else f"person{k}_{name}"
         inside = lambda v: [named(v[0]), v[1]] if isinstance(v, list) and v is not end and not isinstance(v, Outside) else v

@@ -187,6 +187,9 @@ def test_reading_a_picture(call, new_film):
     id = new_film(files=FRAME)
     g = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [{"name": "Mara", "type": "person", "image": "characters/mara/mara.png"}]})[1]
     assert '"Mara" (person)' in g["ask"]["inputs"]["prompt"] and g["known2"]["inputs"]["image"].endswith("mara.png")
+    assert "man" not in g["found"]["inputs"]
+    empty = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "empty": True})[1]
+    assert empty["found"]["inputs"]["man"] == ["man_pose", 0]
 
 
 def test_taking_a_result_into_the_film(call, new_film, comfy):

@@ -134,8 +134,16 @@ describe('frames in a real place', () => {
     const id = facts.people[0]!.id;
     const moods = { ...p, frames: p.frames.map((x) => (x.id === c.frame ? { ...x, moods: { [id]: 'a worried smile' } } : x)) };
     const text = frameAsk(frameInput(moods, c.frame), { facts, models: c.models });
-    expect(text).toContain('clothes and shoes, a worried smile.');
+    expect(text).toContain('clothes and shoes. The look on the face: a worried smile.');
     expect(pictureSignature(moods, c.frame)).not.toBe(pictureSignature(p, c.frame));
+
+    const strong = { ...moods, frames: moods.frames.map((x) => (x.id === c.frame ? { ...x, strong: { [id]: 4 } } : x)) };
+    expect(pictureSignature(strong, c.frame)).not.toBe(pictureSignature(moods, c.frame));
+    const sent = (film: Project) => frameRequest(frameInput(film, c.frame), filmOf(old.place.films[c.film]!), { facts, models: c.models }).people!.find((x) => x.lines.endsWith(id))!;
+    const plain = sent(p);
+    expect(plain).not.toHaveProperty('strength');
+    expect(sent(moods)).toMatchObject({ without: plain.words, strength: 3 });
+    expect(sent(strong)).toMatchObject({ without: plain.words, strength: 4 });
   });
 
   it('gives the old signature, so that old pictures stay up to date', () => {

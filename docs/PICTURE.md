@@ -34,7 +34,7 @@ Steps 3 and 5 put back the part they have painted. Nothing else is laid in or st
 | `place`, `spots` | IMAGE, optional | the place, and where something new belongs |
 | `view` | IMAGE, optional | the place from the wanted camera, with holes |
 | `layout` | single, grid, turntable | how the subject is shown |
-| `people` | text (JSON) | step 3: `[{"at": [x, y, width, height], "words": text}]`, far to near |
+| `people` | text (JSON) | step 3: `[{"at": [x, y, width, height], "words": text}]`, far to near. With `"without"`, the same words without the look on the face, `"strength"` (0 to 10) says how strong that look is: 0 not at all, 1 as the words alone do it. Any strength other than 1 takes about half as long again |
 | `look1`, `lines1`, `body1` ... `8` | IMAGE, optional | the pictures of each of them. `lines` and `body` are as big as the picture |
 | `lifelike` | off, people, object, place | step 4, and what it looks after |
 | `faces` | text (JSON) | step 5: who, and which `face` picture shows them |

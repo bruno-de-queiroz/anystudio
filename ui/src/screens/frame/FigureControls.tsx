@@ -1,5 +1,6 @@
-import { Button, LOOK_AROUND, NumberField, PoseControls, TextField } from '../../components';
+import { Button, LOOK_AROUND, NumberField, PoseControls, StrengthField, TextField } from '../../components';
 import { tallOf } from '../../lib/poses';
+import { LOOK_START, LOOK_STRENGTH } from '../../model/knobs';
 import { useAsset, useFilmActions, useResolved } from '../../state';
 import { useEditFrame, useF, type Standing } from './data';
 import type { StageCommands } from './stage-slot';
@@ -10,6 +11,8 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
   const asset = useAsset(sel);
   const resolved = useResolved({ level: 'frame', id }).find((r) => r.asset.id === sel);
   const mood = useF(id, (f) => f.moods?.[sel]) ?? '';
+  const strong = useF(id, (f) => f.strong?.[sel]) ?? LOOK_START;
+  const real = useF(id, (f) => !!f.stage?.n);
   const edit = useEditFrame(id);
   const film = useFilmActions();
 
@@ -39,16 +42,28 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
       onTurn={(degrees) => stand({ t: (person.t + degrees + 360) % 360, hand: 1 })}
       note={
         character && (
-          <TextField
-            label="Facial expression"
-            maxLength={120}
-            placeholder="For example: a small, worried smile"
-            disabled={busy}
-            value={mood}
-            onChange={(v) => edit((f) => ({ moods: { ...f.moods, [sel]: v }, ...(f.img && { old: true }) }), `mood:${sel}`)}
-            onBlur={film.endStep}
-            data-mood=""
-          />
+          <>
+            <TextField
+              label="Facial expression"
+              maxLength={120}
+              placeholder="For example: a small, worried smile"
+              disabled={busy}
+              value={mood}
+              onChange={(v) => edit((f) => ({ moods: { ...f.moods, [sel]: v }, ...(f.img && { old: true }) }), `mood:${sel}`)}
+              onBlur={film.endStep}
+              data-mood=""
+            />
+            {mood.trim() && real && (
+              <StrengthField
+                label="Strength"
+                range={LOOK_STRENGTH}
+                value={strong}
+                onChange={(v) => edit((f) => ({ strong: { ...f.strong, [sel]: v }, ...(f.img && { old: true }) }), `strong:${sel}`)}
+                reason={busy ? 'Wait until the pose is ready' : undefined}
+                data-strong=""
+              />
+            )}
+          </>
         )
       }
     >

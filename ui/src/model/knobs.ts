@@ -29,6 +29,9 @@ export const KNOBS = {
 
 export const STRENGTH = { min: 0, max: 2, step: 0.05 };
 
+export const LOOK_STRENGTH = { min: 0, max: 8, step: 0.5 };
+export const LOOK_START = 3;
+
 export const NO_FIGURES = 'It cannot follow the figures';
 
 export type Knob = keyof typeof KNOBS;

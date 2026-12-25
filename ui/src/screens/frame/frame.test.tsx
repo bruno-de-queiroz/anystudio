@@ -108,8 +108,14 @@ describe('frame screen', () => {
     });
     expect(drew.PictureStage).toBeUndefined();
     expect(frame()).toMatchObject({ moods: { mara: 'A smile' }, old: true });
+    const strength = q<HTMLInputElement>('[data-strong] input[type="number"]');
+    expect(strength.value).toBe('3');
+    await type(strength, '5');
+    expect(frame()).toMatchObject({ strong: { mara: 5 } });
+    await act(async () => void film.undo());
     await act(async () => void film.undo());
     expect(frame().moods).toBeUndefined();
+    expect(document.querySelector('[data-strong]')).toBeNull();
   });
 
   it('has no box for a description, and shows what the image model receives', async () => {

@@ -155,6 +155,22 @@ FLIP = np.array([1., -1., -1.])  # the models' y down, z forward to y up, z towa
 BONES = [(0, 1), (1, 2), (2, 3), (3, 4), (1, 5), (5, 6), (6, 7), (2, 8), (5, 11), (8, 11), (1, 8), (1, 11), (8, 9), (9, 10), (11, 12), (12, 13)]
 
 
+def floor_height(points, up):
+    """How high the ground in front of the camera is, along up; below the camera it is negative. Most of what is seen there lies on it: what lies
+    lower, such as the water under a pier, is no floor, and a table top is only one when nothing below it is seen as much."""
+    near = points[len(points) // 2:].reshape(-1, 3)
+    near = near[np.isfinite(near).all(-1)] * FLIP
+    near = near[np.linalg.norm(near, axis=1) < 15] @ up
+    near = near[near < -.2]
+    if len(near) < 50:
+        return None
+    count, edges = np.histogram(near, np.arange(near.min() - .05, .06, .05))
+    count = np.convolve(count, np.ones(3), "same")
+    at = np.flatnonzero(count >= .4 * count.max())[0]
+    at += np.argmax(count[at:at + 4])
+    return float(np.median(near[np.abs(near - edges[at:at + 2].mean()) < .075]))
+
+
 def camera(people, up, fov_x, aspect=16 / 9, points=None):
     """people: joints 14x3 in camera space, metres; the first decides which way is front. points: the picture's point map.
     Returns the camera, the figures and (base, ground), which turns camera space into set space."""
@@ -177,9 +193,8 @@ def camera(people, up, fov_x, aspect=16 / 9, points=None):
         if not len(near):
             return {"lens": round(lens)}, [], None
         middle = np.array([0, 0, -min(5., max(1., float(np.median(near[:, 2]))))])
-        low = points[h // 2:].reshape(-1, 3)
-        low = low[np.isfinite(low).all(-1)] * FLIP @ up
-        feet = float(np.percentile(low, 10)) if seen and len(low) else float(middle @ up) - 1.2
+        feet = floor_height(points, up) if seen else None
+        feet = float(middle @ up) - 1.2 if feet is None else feet
         left = np.array([1., 0., 0.])
     left = unit(left - up * (left @ up))
     base = np.stack([left, up, np.cross(left, up)])  # camera space to set space
@@ -205,6 +220,17 @@ def match_scale(points, people, focal):
                 ratios.append(z / points[v, u, 2])
     s = float(np.median(ratios)) if len(ratios) > 3 else 1.
     return s if .2 < s < 5 else 1.
+
+
+def man_scale(points, man, up):
+    """What makes an empty place fit a man of 1.75 m who was painted into it: the camera has to be as high above his feet as above the floor."""
+    floor = floor_height(points, up)
+    high = np.asarray(man, np.float64) * FLIP @ up
+    nose, feet = high[0], high[[10, 13]].mean()
+    if floor is None or nose - feet < .8:  # he does not stand
+        return 1.
+    s = (1.54 * -feet / (nose - feet) + .08) / -floor
+    return float(s) if .3 < s < 3 else 1.
 
 
 def scene(points, image, people, focal, place, parts=(), wide=56):

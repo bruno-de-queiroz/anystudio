@@ -109,7 +109,7 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
     if (room || !img || asked.current || jobs.list().some((j) => j.kind === 'place' && j.img === img)) return;
     asked.current = true;
     jobs
-      .start({ kind: 'place', f: 'place', img, asset, state }, () => serverApi.extractGraph(store.get().id!, { image: img, known: [] }))
+      .start({ kind: 'place', f: 'place', img, asset, state }, () => serverApi.extractGraph(store.get().id!, { image: img, known: [], empty: true }))
       .catch((e: unknown) => fail(message(e)));
   }, [room, img, asset, state, jobs, store, fail]);
 

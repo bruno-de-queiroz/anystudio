@@ -145,17 +145,20 @@ def read_faces(text):
 
 
 def read_people(text):
-    """[((x, y, width, height), words)] from the JSON of the knob, in the order in which they are painted."""
+    """[((x, y, width, height), words, without, strength)] from the JSON of the knob, in the order in which they are painted.
+    without: the words without the look on the face, and strength: how far the picture goes from these to words."""
     like = 'It looks like [{"at": [600, 200, 300, 560], "words": "Add the person from <image2> to <image1>. {pose}"}]'
     if not str(text or "").strip():
         return []
     try:
         items = json.loads(text)
-        out = [(tuple(int(v) for v in item["at"]), str(item["words"])) for item in items]
+        out = [(tuple(int(v) for v in item["at"]), str(item["words"]), str(item.get("without") or ""), float(item.get("strength", 1))) for item in items]
     except (ValueError, KeyError, TypeError):
         raise ValueError(f"people could not be read. {like}") from None
-    if len(out) > PEOPLE or any(len(at) != 4 or min(at) < 0 or min(at[2:]) < 1 for at, _ in out):
+    if len(out) > PEOPLE or any(len(at) != 4 or min(at) < 0 or min(at[2:]) < 1 for at, *_ in out):
         raise ValueError(f"people must be a list of at most {PEOPLE}, each with a part of the picture. {like}")
+    if any(not 0 <= strength <= 10 for *_, strength in out):
+        raise ValueError(f"The strength of a look goes from 0 to 10. {like}")
     return out
 
 

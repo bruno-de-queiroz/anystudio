@@ -437,14 +437,31 @@ def test_people_are_painted_one_after_the_other(pl, have):
     size = g["person1_size"]["inputs"]
     assert size["width"] % 32 == size["height"] % 32 == 0 and size["width"] * size["height"] == pytest.approx(1.1e6, rel=.05)
     text = g["person1_text"]["inputs"]
-    assert text["prompt"] == ["person1_words", 0] and text["images.image_2"] == L("look1.png") and text["images.image_3"] == ["person1_image3", 0]
-    assert g["person1_words"]["inputs"] == {"string": ADD, "find": "{pose}", "replace": ["person1_pose", 0]} and g["person1_stands"]["inputs"]["image"] == L("body1.png")
+    assert text["prompt"] == ["person1_text_words", 0] and text["images.image_2"] == L("look1.png") and text["images.image_3"] == ["person1_image3", 0]
+    assert g["person1_text_words"]["inputs"] == {"string": ADD, "find": "{pose}", "replace": ["person1_pose", 0]} and g["person1_stands"]["inputs"]["image"] == L("body1.png")
     assert "person2_pose" not in g and g["person2_text"]["inputs"]["prompt"] == "Only the face."
     assert [g[f"person{k}_sample"]["inputs"]["seed"] for k in (1, 2)] == [7, 7]
     assert [sum(n["class_type"] == kind for n in g.values()) for kind in ("UNETLoader", "CLIPLoader", "VAELoader", "QwenImage21Cache", "KSampler")] == [1, 1, 1, 1, 2]
     links = {v[0] for n in g.values() for v in n["inputs"].values() if isinstance(v, list) and not isinstance(v, pl.Outside)}
     assert links <= set(g)
     assert not any(g["person2_soft"]["inputs"][side] for side in ("left", "top", "right", "bottom")), "the edge of the picture is not soft"
+
+
+def test_the_look_on_a_face_has_a_strength(pl, have):
+    crowd = lambda **more: json.dumps([{"at": [0, 0, 900, 900], "words": "Add, angry. {pose}", "without": "Add. {pose}", **more}])
+    build = lambda text: pl.build("qwen", "", 1920, 1088, 7, place=L("p"), people=text, people_images=drawn(), have=have)[0]
+    g = build(crowd(strength=3))
+    sample = g["person1_sample"]["inputs"]
+    assert sample["cfg"] == 3 and sample["positive"] == ["person1_text", 0] and sample["negative"] == ["person1_plain", 0]
+    begin = g["person1_begin"]["inputs"]
+    assert begin["cfg"] == 1 and begin["end_at_step"] == sample["start_at_step"] > 0 and sample["latent_image"] == ["person1_begin", 0], "the pose is decided first"
+    assert (begin["add_noise"], sample["add_noise"]) == ("enable", "disable")
+    assert [g[f"person1_{name}_words"]["inputs"]["string"] for name in ("text", "plain")] == ["Add, angry. {pose}", "Add. {pose}"]
+    assert g["person1_plain"]["inputs"] == {**g["person1_text"]["inputs"], "prompt": ["person1_plain_words", 0]}
+    for same in (crowd(), crowd(strength=1)):
+        assert "person1_plain" not in build(same) and build(same)["person1_sample"]["inputs"]["cfg"] == 1
+    with pytest.raises(ValueError, match="0 to 10"):
+        build(crowd(strength=11))
 
 
 def test_people_come_after_the_things(pl, have):

@@ -14,7 +14,7 @@ export async function readPlace(ctx: StageContext, frame: number, background: Re
   if (busyWith(ctx.jobs, frame, ['pic', 'look', 'place', 'pose'])) return undefined;
   const img = background.views[0]!.i;
   const spec = { kind: 'place' as const, f: frame, img, asset: background.asset.id, state: background.state.id, says: 'Reading the place' };
-  const room = await ctx.jobs.start(spec, () => ctx.api.extractGraph(ctx.id, { image: img, known: [] }));
+  const room = await ctx.jobs.start(spec, () => ctx.api.extractGraph(ctx.id, { image: img, known: [], empty: true }));
   return room as Room | undefined;
 }
 
