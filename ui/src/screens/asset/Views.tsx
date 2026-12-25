@@ -1,11 +1,11 @@
-import { memo } from 'react';
-import { AddTile, Button, Fact, PictureStrip, UploadButton, ZoomImage } from '../../components';
+import { memo, useState } from 'react';
+import { AddTile, Button, Fact, JobProgress, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
-import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
+import { saysJob, useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
 import { Making } from './Making';
+import { usePanorama } from './usePanorama';
 import { Versions } from './Versions';
-import { WholeRoom } from './WholeRoom';
 
 interface Props {
   id: Id;
@@ -15,6 +15,8 @@ interface Props {
   onView: (at: number) => void;
   onEdit: (view?: Id) => void;
 }
+
+const OVER = 'tw:text-sm tw:leading-[18px]!';
 
 export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
   const asset = useAsset(id)!;
@@ -32,6 +34,9 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
       .map((a) => a.id),
   );
   const assets = useFilm((s) => s.project.assets);
+  const panorama = usePanorama(id, state);
+  const [around, setAround] = useState(false);
+  const room = shown === 0 ? panorama : undefined;
 
   const add = (i: string, n = '') => {
     film.change('Add view', (p) => addView(p, id, state, { n, i }).project);
@@ -73,7 +78,27 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
       {asset.t === 'Sound' ? (
         <audio controls className="tw:w-full" src={files.src(view?.i)} />
       ) : (
-        <ZoomImage className="tw:flex-1" src={files.src(view?.i)} alt={view ? `${asset.n}, ${name}` : asset.n} empty="No picture in this state yet." busy={busy && <Making says={busy} asset={id} />} />
+        <ZoomImage
+          className="tw:flex-1"
+          src={files.src(room && around ? room.file : view?.i)}
+          alt={room && around ? `${asset.n}, the whole room` : view ? `${asset.n}, ${name}` : asset.n}
+          empty={room && around ? 'Not painted yet. This happens when a frame first looks at the room from another camera.' : 'No picture in this state yet.'}
+          busy={busy ? <Making says={busy} asset={id} /> : room?.job && around && <JobProgress uid={room.job.uid} says={saysJob(room.job)} />}
+          tools={
+            room && (
+              <>
+                {around && (
+                  <Button variant="over" className={OVER} onClick={room.paint} data-a="paintRoom">
+                    {room.file ? 'Paint again' : 'Paint now'}
+                  </Button>
+                )}
+                <Button variant="over" className={OVER} onClick={() => setAround(!around)} data-a="around">
+                  {around ? 'See picture' : 'See panorama'}
+                </Button>
+              </>
+            )
+          }
+        />
       )}
       {asset.t !== 'Sound' && (
         <PictureStrip
@@ -82,7 +107,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
           data-strip=""
           items={found.views.map((v, n) => ({ src: files.src(v.i), label: viewName(asset, found, n) }))}
           current={shown}
-          onPick={onView}
+          onPick={(n) => (setAround(false), onView(n))}
           pickName={(n) => `Show view ${n + 1}`}
           remove={(n) => (n ? { icon: 'x', label: `Take out view ${n + 1}`, run: () => takeOut(n) } : undefined)}
         >
@@ -106,7 +131,6 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
         </div>
       )}
       <Versions asset={id} state={state} view={shown} />
-      {asset.t === 'Background' && <WholeRoom asset={id} state={state} busy={!!busy} />}
     </div>
   );
 });

@@ -3,7 +3,7 @@ import { act, Profiler, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { calls, MadeUp, madeUp } from '../../../dev/made-up';
-import { addView, keepVersion, updateView, type Project } from '../../model';
+import { addView, keepVersion, updateState, updateView, type Project } from '../../model';
 import { useFilm, useFilmActions, useFilmStore, type FilmActions } from '../../state';
 import { fakeBackend } from '../../state/fake';
 import { LibraryScreen } from '../library';
@@ -159,6 +159,25 @@ describe('asset page', () => {
     expect(calls.join()).toContain('remove mara/face.png');
     await click('[data-strip] [aria-label="Show view 1"]');
     expect(shown()).toHaveLength(2);
+  });
+
+  it('shows the panorama of a closed room in the place of its picture', async () => {
+    await mount(<AssetScreen asset="flat" onClose={() => {}} />);
+    const shown = () => decodeURIComponent($<HTMLImageElement>('[data-views] [role=group] img')?.src ?? '').match(/[\w-]+\.png/)?.[0];
+    const measure = (open: boolean, pano?: string) =>
+      act(async () => void film.change('Measure', (p) => updateState(p, 'flat', 'day', { room: { i: 'flat/day.png', shape: 'shape.png', cam: {}, geo: { w: 1, h: 1, p: [], box: { open } }, pano } })));
+    expect($('[data-a=around]')).toBeNull();
+    await measure(true);
+    expect($('[data-a=around]')).toBeNull();
+    await measure(false);
+    await button('See panorama');
+    expect(shown()).toBeUndefined();
+    expect($('[data-a=paintRoom]').textContent).toBe('Paint now');
+    await measure(false, 'camera/panorama.png');
+    expect(shown()).toBe('panorama.png');
+    expect($('[data-a=paintRoom]').textContent).toBe('Paint again');
+    await button('See picture');
+    expect(shown()).toBe('day.png');
   });
 
   it('shows the references of the version in use in the editor', async () => {

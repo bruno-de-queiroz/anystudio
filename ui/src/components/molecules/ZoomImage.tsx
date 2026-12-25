@@ -6,12 +6,13 @@ export interface ZoomImageProps extends DataProps {
   alt: string;
   empty?: string;
   busy?: ReactNode;
+  tools?: ReactNode;
   className?: string;
 }
 
 const MOST = 8;
 
-export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomImageProps) {
+export function ZoomImage({ src, alt, empty, busy, tools, className, ...rest }: ZoomImageProps) {
   const box = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -99,13 +100,18 @@ export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomIma
         )}
         {busy}
       </div>
-      {src && !busy && (
+      {(src || tools) && !busy && (
         <div ref={bar} className="tw:absolute tw:right-8 tw:bottom-8 tw:flex tw:gap-6">
-          <IconButton icon="minus" look="over" label="Zoom out" onClick={() => zoom(0.8)} data-z="out" />
-          <IconButton icon="plus" look="over" label="Zoom in" onClick={() => zoom(1.25)} data-z="in" />
-          <Button variant="over" className="tw:text-sm tw:leading-[18px]!" title="Show the whole picture" onClick={fit} data-z="fit">
-            Fit
-          </Button>
+          {tools}
+          {src && (
+            <>
+              <IconButton icon="minus" look="over" label="Zoom out" onClick={() => zoom(0.8)} data-z="out" />
+              <IconButton icon="plus" look="over" label="Zoom in" onClick={() => zoom(1.25)} data-z="in" />
+              <Button variant="over" className="tw:text-sm tw:leading-[18px]!" title="Show the whole picture" onClick={fit} data-z="fit">
+                Fit
+              </Button>
+            </>
+          )}
         </div>
       )}
     </div>
