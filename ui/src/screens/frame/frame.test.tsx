@@ -142,6 +142,12 @@ describe('frame screen', () => {
     expect(picture).toHaveBeenCalledWith(1, expect.objectContaining({ model: 'qwen', seed: 21, faces: true, control: 1 }));
   });
 
+  it('paints a frame without a description', async () => {
+    await act(async () => film.editFrame(1, { ask: '' }));
+    await click('[data-a="gen"]');
+    expect(picture).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a new seed in the film', async () => {
     await click('[aria-label="New seed"]');
     expect((store.get().project.film as { seed?: number }).seed).toBeTypeOf('number');

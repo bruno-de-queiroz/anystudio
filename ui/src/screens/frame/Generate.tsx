@@ -17,7 +17,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const models = useQuery(modelsQuery()).data;
   const loras = useQuery(lorasQuery()).data;
   const busy = !!useFrameJob(id, 'picture');
-  const has = useF(id, (f) => !!(f.ask ?? '').trim());
   const madeIn = useF(id, (f) => (f.img ? f.pf?.[f.img] : undefined));
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');
   const only = usePainters(id, models);
@@ -37,11 +36,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       film: { ...p.film, pm: v.model, fmp: v.mp, seed: v.seed, noFaces: v.faces ? undefined : true, control: v.control, loras: v.loras },
     }));
 
-  const hint = !has
-    ? 'Describe the picture first'
-    : madeIn && madeIn !== format
-      ? `This picture was made in ${madeIn}, so it is cropped here`
-      : undefined;
+  const hint = madeIn && madeIn !== format ? `This picture was made in ${madeIn}, so it is cropped here` : undefined;
 
   return (
     <GeneratePanel
@@ -52,7 +47,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       values={values}
       onChange={keep}
       onGenerate={(v) => make.picture(id, v).catch(fail)}
-      disabled={!has || busy}
+      disabled={busy}
       hint={hint}
       only={only}
       loraInfo={lora.info}

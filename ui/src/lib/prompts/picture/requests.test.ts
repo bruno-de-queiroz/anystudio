@@ -89,6 +89,16 @@ describe('frames in a real place', () => {
     expect(frameRequest(f, filmOf(old.place.films[c.film]!), stage)).toEqual(sent(withIds(p, c.body)));
   });
 
+  it('asks for the people and the place also without a description', () => {
+    for (const [, c] of cases) {
+      const f = { ...frameInput(projects[c.film]!, c.frame), ask: '' };
+      const text = frameAsk(f, { facts: factsOf(projects[c.film]!, c.facts), models: c.models });
+      for (const person of c.facts.people) expect(text).toContain(person.id);
+      expect(text).toMatch(/place/);
+      expect(text).not.toMatch(/undefined|What happens:|\s\./);
+    }
+  });
+
   it('gives the old signature, so that old pictures stay up to date', () => {
     for (const [, c] of cases) {
       const p = projects[c.film]!;
