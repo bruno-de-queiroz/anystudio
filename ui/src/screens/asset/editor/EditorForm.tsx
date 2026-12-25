@@ -18,7 +18,7 @@ import { EditorStage } from './EditorStage';
 import { RefPicker } from './RefPicker';
 import { References } from './References';
 import { STUDIO_RATIO } from './stage-size';
-import { Studio } from './Studio';
+import { Studio, type Pose } from './Studio';
 import { ViewFields } from './ViewFields';
 
 interface Props extends Omit<AssetEditorProps, 'type'> {
@@ -53,9 +53,10 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
   const [layout, setLayout] = useState(start.knobs.layout);
   const [pose, setPose] = useState(start.pose);
   const inStudio = useRef(false);
+  const looking = useRef<Pose | undefined>(undefined); // what the camera view of a scenario shows is what is made
   const form = useForm({ defaultValues: start.fields });
 
-  const input = (): Input => ({ film, project: () => store.get().project, type, target, fresh, folder, fields: form.state.values, pics, camera: pose ?? (inStudio.current ? {} : undefined) });
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, fresh, folder, fields: form.state.values, pics, camera: looking.current ?? pose ?? (inStudio.current ? {} : undefined) });
   const relayout = (next: Layout) => {
     if (next === layout) return;
     setLayout(next);
@@ -141,7 +142,13 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                 empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
                 busy={busy && <Making says={says} asset={target.asset} />}
                 ratio={made === 'Background' ? undefined : STUDIO_RATIO}
-                onCamera={(open) => (inStudio.current = open && made === 'Character')}
+                scenario={made === 'Background'}
+                first={made === 'Background' && !main && !view ? 'camera' : 'picture'}
+                onCamera={(open) => {
+                  inStudio.current = open && made === 'Character';
+                  if (looking.current) setPose(looking.current);
+                  looking.current = undefined;
+                }}
                 camera={
                   made === 'Character' || (made === 'Background' && state?.views[0]) ? (
                     <Studio
@@ -153,6 +160,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                       view={main ? '' : v.label}
                       pose={pose}
                       onPose={setPose}
+                      onLook={(look) => (looking.current = look)}
                       busy={busy}
                     />
                   ) : undefined
@@ -200,7 +208,10 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
               current.current = values;
               relayout(values.layout);
             }}
-            onGenerate={(values) => onGenerate(input(), values)}
+            onGenerate={(values) => {
+              if (looking.current) setPose(looking.current);
+              onGenerate(input(), values);
+            }}
             disabled={busy}
             hint={single ? undefined : texts.hint}
           />

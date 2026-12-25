@@ -33,8 +33,8 @@ export function ViewFields({ type, value: v, onChange, isNew, main, onChip, disa
         <>
           <TextField label="Label" maxLength={40} placeholder="A short name for this view" value={v.label} onChange={(x) => onChange('label', x)} disabled={disabled} data-ck="vn" />
           <div>
-            <TextAreaField label="What the view shows" maxLength={300} placeholder={main ? texts.shows : 'For example: sitting on a chair, seen from the left'} value={v.say} onChange={(x) => onChange('say', x)} disabled={disabled} data-ck="say" />
-            {!main && (
+            <TextAreaField label="What the view shows" maxLength={300} placeholder={main ? texts.shows : type === 'Background' ? 'What to add there: for example a bunk bed, a metal locker and a small window' : 'For example: sitting on a chair, seen from the left'} value={v.say} onChange={(x) => onChange('say', x)} disabled={disabled} data-ck="say" />
+            {!main && texts.views.length > 0 && (
               <div className="tw:mt-6 tw:flex tw:flex-wrap tw:gap-6">
                 {texts.views.map(([name, words, multi]) => (
                   <Button key={name} small disabled={disabled} onClick={() => onChip(name, words, multi)} data-a="vWord">

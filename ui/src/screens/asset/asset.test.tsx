@@ -161,23 +161,21 @@ describe('asset page', () => {
     expect(shown()).toHaveLength(2);
   });
 
-  it('shows the panorama of a closed room in the place of its picture', async () => {
+  it('shows the panorama of a closed room in the corner of its camera view', async () => {
     await mount(<AssetScreen asset="flat" onClose={() => {}} />);
-    const shown = () => decodeURIComponent($<HTMLImageElement>('[data-views] [role=group] img')?.src ?? '').match(/[\w-]+\.png/)?.[0];
+    const shown = () => decodeURIComponent($<HTMLImageElement>('[data-panorama] img')?.src ?? '').match(/[\w-]+\.png/)?.[0];
     const measure = (open: boolean, pano?: string) =>
-      act(async () => void film.change('Measure', (p) => updateState(p, 'flat', 'day', { room: { i: 'flat/day.png', shape: 'shape.png', cam: {}, geo: { w: 1, h: 1, p: [], box: { open } }, pano } })));
-    expect($('[data-a=around]')).toBeNull();
+      act(async () => void film.change('Measure', (p) => updateState(p, 'flat', 'day', { room: { i: 'flat/day.png', shape: 'shape.png', cam: { yaw: 0, pitch: 8, dist: 5, lens: 35 }, geo: { w: 1, h: 1, p: [], box: { open, x: [-300, 300], z: [-300, 300], h: 250 } }, pano } })));
     await measure(true);
-    expect($('[data-a=around]')).toBeNull();
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role=tab]')].find((x) => x.textContent === 'Panorama')!.click());
+    expect($('canvas[aria-label="Camera view"]')).toBeTruthy();
+    expect($('[data-panorama]')).toBeNull();
     await measure(false);
-    await button('See panorama');
     expect(shown()).toBeUndefined();
-    expect($('[data-a=paintRoom]').textContent).toBe('Paint now');
+    expect($('[data-a=paintRoom]').textContent).toBe('Paint panorama');
     await measure(false, 'camera/panorama.png');
     expect(shown()).toBe('panorama.png');
     expect($('[data-a=paintRoom]').textContent).toBe('Paint again');
-    await button('See picture');
-    expect(shown()).toBe('day.png');
   });
 
   it('lists the props of a scenario, for each of its states', async () => {

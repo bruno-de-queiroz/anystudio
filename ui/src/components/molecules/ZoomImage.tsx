@@ -6,18 +6,15 @@ export interface ZoomImageProps extends DataProps {
   alt: string;
   empty?: string;
   busy?: ReactNode;
-  tools?: ReactNode; // bottom middle, at the same place for every picture
-  corner?: ReactNode; // top right
   className?: string;
 }
 
 const MOST = 8;
 
-export function ZoomImage({ src, alt, empty, busy, tools, corner, className, ...rest }: ZoomImageProps) {
+export function ZoomImage({ src, alt, empty, busy, className, ...rest }: ZoomImageProps) {
   const box = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const top = useRef<HTMLDivElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
   const free = !busy;
   const seat = () => {
@@ -27,9 +24,6 @@ export function ZoomImage({ src, alt, empty, busy, tools, corner, className, ...
     const k = Math.min(w / iw, h / ih);
     bar.current.style.right = `${(w - iw * k) / 2 + 8}px`;
     bar.current.style.bottom = `${(h - ih * k) / 2 + 8}px`;
-    if (!top.current) return;
-    top.current.style.right = bar.current.style.right;
-    top.current.style.top = bar.current.style.bottom;
   };
   const paint = () => {
     const { s, x, y } = view.current;
@@ -105,12 +99,6 @@ export function ZoomImage({ src, alt, empty, busy, tools, corner, className, ...
         )}
         {busy}
       </div>
-      {corner && !busy && (
-        <div ref={top} className="tw:absolute tw:top-8 tw:right-8">
-          {corner}
-        </div>
-      )}
-      {tools && !busy && <div className="tw:absolute tw:bottom-8 tw:left-1/2 tw:-translate-x-1/2">{tools}</div>}
       {src && !busy && (
         <div ref={bar} className="tw:absolute tw:right-8 tw:bottom-8 tw:flex tw:gap-6">
           <IconButton icon="minus" look="over" label="Zoom out" onClick={() => zoom(0.8)} data-z="out" />

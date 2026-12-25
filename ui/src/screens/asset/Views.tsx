@@ -1,13 +1,18 @@
 import { memo, useState } from 'react';
-import { AddTile, Button, cx, Fact, JobProgress, PictureStrip, UploadButton, ZoomImage } from '../../components';
+import { AddTile, Button, Fact, JobProgress, PictureStrip, Tabs, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
 import { sameShown, saysJob, useAsset, useFilm, useFilmActions, useJobs, useOverlayActions } from '../../state';
+import { roomOf } from '../../stage';
 import { useFiles } from '../library/files';
 import { Place, type Pose } from './editor/Studio';
 import { Making } from './Making';
 import { ScenarioProps } from './ScenarioProps';
-import { usePanorama } from './usePanorama';
 import { Versions } from './Versions';
+
+const TABS = [
+  { id: 'panorama', label: 'Panorama', icon: 'camera' as const },
+  { id: 'views', label: 'Views', icon: 'image' as const },
+];
 
 interface Props {
   id: Id;
@@ -18,8 +23,6 @@ interface Props {
   onEdit: (view?: Id) => void;
   onAsset: (asset: Id) => void;
 }
-
-const OVER = 'tw:text-sm tw:leading-[18px]!';
 
 export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Props) => {
   const asset = useAsset(id)!;
@@ -37,11 +40,9 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
       .map((a) => a.id),
   );
   const assets = useFilm((s) => s.project.assets);
-  const room = usePanorama(id, state);
-  const [look, setLook] = useState<'picture' | 'panorama' | 'camera'>('picture');
+  const [tab, setTab] = useState(roomOf(found) && !shown && !busy ? 'panorama' : 'views');
   const [pose, setPose] = useState<Pose>();
   const scenario = asset.t === 'Background';
-  const around = look === 'panorama';
   const reading = useJobs((jobs) => jobs.find((j) => (j.kind === 'look' || j.kind === 'place') && j.asset === id && j.state === state), sameShown);
 
   const add = (i: string, n = '') => {
@@ -65,92 +66,78 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
   const seed = (view?.made as { seed?: number } | undefined)?.seed;
   const name = view ? viewName(asset, found, shown) : '';
 
+  const facts = view && made && (
+    <section className="tw:flex tw:items-start tw:gap-18 tw:border-t tw:border-line tw:pt-12">
+      <div className="tw:grid tw:min-w-0 tw:flex-1 tw:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] tw:gap-13">
+        <Fact label="Label" value={name} />
+        <Fact label="What the view shows" value={words} />
+        {seed !== undefined && <Fact label="Seed" value={String(seed)} />}
+      </div>
+      {!busy && (
+        <Button variant="bare" icon="pencil" onClick={() => onEdit(view.id)} data-a="editA">
+          Edit
+        </Button>
+      )}
+    </section>
+  );
+
   return (
     <div className="tw:flex tw:flex-[1_0_auto]! tw:flex-col tw:gap-12" data-views={state}>
-      {view && made && (
-        <section className="tw:flex tw:items-start tw:gap-18 tw:border-t tw:border-line tw:pt-12">
-          <div className="tw:grid tw:min-w-0 tw:flex-1 tw:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] tw:gap-13">
-            <Fact label="Label" value={name} />
-            <Fact label="What the view shows" value={words} />
-            {seed !== undefined && <Fact label="Seed" value={String(seed)} />}
-          </div>
-          {!busy && (
-            <Button variant="bare" icon="pencil" onClick={() => onEdit(view.id)} data-a="editA">
-              Edit
-            </Button>
-          )}
-        </section>
-      )}
-      {asset.t === 'Sound' ? (
-        <audio controls className="tw:w-full" src={files.src(view?.i)} />
-      ) : scenario && view && look === 'camera' ? (
-        <Place
-          asset={id}
-          state={state}
-          pose={pose}
-          onPose={setPose}
-          busy={!!busy}
-          corner={
-            <Button variant="over" className={OVER} onClick={() => setLook('picture')} data-a="seePicture">
-              See picture
-            </Button>
-          }
-        />
-      ) : (
-        <ZoomImage
-          className="tw:flex-1"
-          src={files.src(room && around ? room.file : view?.i)}
-          alt={room && around ? `${asset.n}, the whole room` : view ? `${asset.n}, ${name}` : asset.n}
-          empty={room && around ? 'Not painted yet. This happens when a frame first looks at the room from another camera.' : 'No picture in this state yet.'}
-          busy={busy ? <Making says={busy} asset={id} /> : reading ? <JobProgress uid={reading.uid} says={saysJob(reading)} /> : room?.job && around && <JobProgress uid={room.job.uid} says={saysJob(room.job)} />}
-          corner={
-            room && around && (
-              <Button variant="over" className={OVER} onClick={room.paint} data-a="paintRoom">
-                {room.file ? 'Paint again' : 'Paint now'}
-              </Button>
-            )
-          }
-          tools={
-            room && (
-              <Button variant="over" className={cx(OVER, 'tw:w-120 tw:justify-center')} onClick={() => setLook(around ? 'picture' : 'panorama')} data-a="around">
-                {around ? 'See picture' : 'See panorama'}
-              </Button>
-            )
-          }
-        />
-      )}
-      {asset.t !== 'Sound' && (
-        <PictureStrip
-          title="Views"
-          note={`${found.views.length} of ${MAX_VIEWS}`}
-          data-strip=""
-          items={found.views.map((v, n) => ({ src: files.src(v.i), label: viewName(asset, found, n) }))}
-          current={shown}
-          onPick={(n) => (setLook('picture'), onView(n))}
-          pickName={(n) => `Show view ${n + 1}`}
-          remove={(n) => (n ? { icon: 'x', label: `Take out view ${n + 1}`, run: () => takeOut(n) } : undefined)}
-        >
-          {!full && made && (
-            <AddTile label={found.views.length ? 'Add a view' : MADE[made].go} className="tw:h-76 tw:w-132" disabled={!!busy} onClick={() => onEdit()} data-a="vNew" />
-          )}
-          {!full && <UploadButton look="tile" label="Upload" onFiles={(f) => void upload(f)} data-vadd="" />}
-        </PictureStrip>
-      )}
-      {!full && others.length > 0 && (
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-8">
-          <small className="tw:text-xs tw:text-dim">Also in this folder</small>
-          {others.map((other) => {
-            const a = assets.find((x) => x.id === other)!;
-            return (
-              <Button key={other} variant="bare" icon="plus" onClick={() => add(a.states[0]!.views[0]!.i, a.n.replace(asset.n, '').replace(/^[\s,.:-]+/, ''))} data-a="vUse">
-                {a.n}
-              </Button>
-            );
-          })}
+      {scenario && <ScenarioProps id={id} state={state} onOpen={onAsset} />}
+      {scenario && view && <Tabs label="Scenario" look="plain" tabs={TABS} value={tab} onChange={setTab} />}
+      {scenario && view && tab === 'panorama' ? (
+        <div className="tw:relative">
+          <Place asset={id} state={state} pose={pose} onPose={setPose} busy={!!busy || reading?.kind === 'look'} />
+          {reading?.kind === 'look' && <JobProgress uid={reading.uid} says={saysJob(reading)} />}
         </div>
+      ) : (
+        <>
+          {!scenario && facts}
+          {asset.t === 'Sound' ? (
+            <audio controls className="tw:w-full" src={files.src(view?.i)} />
+          ) : (
+            <ZoomImage
+              className="tw:flex-1"
+              src={files.src(view?.i)}
+              alt={view ? `${asset.n}, ${name}` : asset.n}
+              empty="No picture in this state yet."
+              busy={busy ? <Making says={busy} asset={id} /> : reading && <JobProgress uid={reading.uid} says={saysJob(reading)} />}
+            />
+          )}
+          {asset.t !== 'Sound' && (
+            <PictureStrip
+              title="Views"
+              note={`${found.views.length} of ${MAX_VIEWS}`}
+              data-strip=""
+              items={found.views.map((v, n) => ({ src: files.src(v.i), label: viewName(asset, found, n) }))}
+              current={shown}
+              onPick={onView}
+              pickName={(n) => `Show view ${n + 1}`}
+              remove={(n) => (n ? { icon: 'x', label: `Take out view ${n + 1}`, run: () => takeOut(n) } : undefined)}
+            >
+              {!full && made && (
+                <AddTile label={found.views.length ? 'Add a view' : MADE[made].go} className="tw:h-76 tw:w-132" disabled={!!busy} onClick={() => onEdit()} data-a="vNew" />
+              )}
+              {!full && <UploadButton look="tile" label="Upload" onFiles={(f) => void upload(f)} data-vadd="" />}
+            </PictureStrip>
+          )}
+          {!full && others.length > 0 && (
+            <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-8">
+              <small className="tw:text-xs tw:text-dim">Also in this folder</small>
+              {others.map((other) => {
+                const a = assets.find((x) => x.id === other)!;
+                return (
+                  <Button key={other} variant="bare" icon="plus" onClick={() => add(a.states[0]!.views[0]!.i, a.n.replace(asset.n, '').replace(/^[\s,.:-]+/, ''))} data-a="vUse">
+                    {a.n}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          <Versions asset={id} state={state} view={shown} />
+          {scenario && facts}
+        </>
       )}
-      {scenario && <ScenarioProps id={id} state={state} onOpen={onAsset} onCamera={look === 'camera' ? undefined : () => setLook('camera')} />}
-      <Versions asset={id} state={state} view={shown} />
     </div>
   );
 });

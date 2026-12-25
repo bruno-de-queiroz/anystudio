@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { IconButton, type DataProps } from '../atoms';
+import { cx, IconButton, type DataProps } from '../atoms';
 import { ReferenceItem, SectionHeader, type Reference } from '../molecules';
 import { AssetGrid } from './AssetGrid';
 
 export interface ReferenceListProps extends DataProps {
   title: string;
   place?: string;
+  small?: boolean;
   items: Reference[];
   adding?: boolean;
   onToggleAdd?: () => void;
@@ -16,7 +17,7 @@ export interface ReferenceListProps extends DataProps {
   onHow?: (id: string, how: string) => void;
 }
 
-export function ReferenceList({ title, place, items, adding, onToggleAdd, picker, onOpen, onRemove, onState, onHow, ...rest }: ReferenceListProps) {
+export function ReferenceList({ title, place, small, items, adding, onToggleAdd, picker, onOpen, onRemove, onState, onHow, ...rest }: ReferenceListProps) {
   const list = items.map((r) => (
     <ReferenceItem
       key={r.id}
@@ -43,7 +44,7 @@ export function ReferenceList({ title, place, items, adding, onToggleAdd, picker
       </SectionHeader>
       {adding && picker}
       {items.length > 0 && (
-        <AssetGrid className="tw:mt-2! tw:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]! tw:gap-x-12! tw:gap-y-14!">
+        <AssetGrid className={cx('tw:mt-2!', small ? 'tw:grid-cols-[repeat(auto-fill,84px)]! tw:gap-10!' : 'tw:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]! tw:gap-x-12! tw:gap-y-14!')}>
           {list}
         </AssetGrid>
       )}

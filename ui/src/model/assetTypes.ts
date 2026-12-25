@@ -72,11 +72,7 @@ export const MADE: Record<MadeType, TypeTexts> = {
     description: 'The place, its walls or landscape, and what stands in it',
     shows: 'The whole place',
     use: 'How to use it: only the boat',
-    views: [
-      ['The other way', 'Seen from the opposite end of the place, looking back'],
-      ['From above', 'Seen from high up in a corner, looking down'],
-      ['A detail', 'A close look at one corner of the place'],
-    ],
+    views: [], // the camera says where a view looks
   },
 };
 

@@ -1,5 +1,5 @@
 import { dot, tallOf } from '../shared';
-import { makeAsk, viewAsk } from './asset';
+import { makeAsk, placedAsk, viewAsk } from './asset';
 import { isDrawn, lively } from './lifelike';
 import { MODELS, type ModelInfo } from './models';
 import { emptyPlaceRequest, pictureRequest, type FilmFacts } from './request';
@@ -90,7 +90,7 @@ function posedBody(c: MakeInput, pictures: MakePicture[], studio: StudioFacts, m
 function bodyOf(c: MakeInput, pictures: MakePicture[], shot: AssetShot, model: Model): Body {
   const studio = studioFor(c, shot.studio);
   if (studio) return posedBody(c, pictures, studio, model);
-  const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
+  const ask = c.view && !shot.moved ? viewAsk(c) : c.view && c.say?.trim() ? placedAsk(c, pictures) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
   return { ask, images: pictures.map((p) => (c.t === 'Background' ? lookAt(p) : p.i)) };
 }
 

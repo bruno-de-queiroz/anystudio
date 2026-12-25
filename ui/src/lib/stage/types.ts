@@ -76,6 +76,7 @@ export interface StageScene {
   cast: Stander[];
   who: Who;
   studio?: boolean;
+  inside?: boolean; // dragging turns the camera on its spot in the room, not around the room
   geo?: PlainGeo;
   standardSet?: boolean;
 }

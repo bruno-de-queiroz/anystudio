@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { StageSize, Tabs, ZoomImage } from '../../../components';
 import { EDITOR_STAGE } from './stage-size';
 
-const VIEWS = [
+const stageTabs = (scenario: boolean) => [
   { id: 'picture', label: 'Picture', icon: 'image' as const },
-  { id: 'camera', label: 'Camera', icon: 'camera' as const },
+  { id: 'camera', label: scenario ? 'Panorama' : 'Camera', icon: 'camera' as const },
 ];
 
 interface Props {
@@ -14,11 +14,13 @@ interface Props {
   busy?: ReactNode;
   camera?: ReactNode;
   ratio?: number;
+  scenario?: boolean;
+  first?: 'picture' | 'camera';
   onCamera: (open: boolean) => void;
 }
 
-export function EditorStage({ src, alt, empty, busy, camera, ratio, onCamera }: Props) {
-  const [view, setView] = useState('picture');
+export function EditorStage({ src, alt, empty, busy, camera, ratio, scenario = false, first = 'picture', onCamera }: Props) {
+  const [view, setView] = useState<string>(first);
   const shown =
     camera && view === 'camera' ? (
       <>
@@ -36,7 +38,7 @@ export function EditorStage({ src, alt, empty, busy, camera, ratio, onCamera }: 
         <Tabs
           label="View"
           look="plain"
-          tabs={VIEWS}
+          tabs={stageTabs(scenario)}
           value={view}
           onChange={(id) => {
             setView(id);

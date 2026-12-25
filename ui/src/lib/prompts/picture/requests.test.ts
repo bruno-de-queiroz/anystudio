@@ -238,6 +238,25 @@ describe('new assets, views and face sheets', () => {
   });
 });
 
+describe('a new view of a scenario', () => {
+  const view = { id: 'v2', t: 'Background', main: 'hall.png', look: '', wear: '', one: false } as unknown as MakeInput['view'];
+  const form = { t: 'Background', n: 'Hall', look: '', wear: '', say: 'a bunk bed and a locker', pics: [{ i: 'hall.png', use: '' }], view } as unknown as MakeInput;
+  const film = { format: '16:9' } as Parameters<typeof assetRequest>[1];
+
+  it('is painted from its camera first, then the text is added to it', () => {
+    const { first, request } = assetRequest(form, film, { seed: 1, moved: { place: 'a hall', more: true, made: false } });
+    expect(first!.view).toBe('@view');
+    expect(request.images).toEqual(['@plate']);
+    expect(request.prompt).toContain('Add to it: a bunk bed and a locker.');
+  });
+
+  it('is only what the camera sees when there is no text', () => {
+    const { first, request } = assetRequest({ ...form, say: '' }, film, { seed: 1, moved: { place: 'a hall', more: false, made: false } });
+    expect(first).toBeUndefined();
+    expect(request.view).toBe('@view');
+  });
+});
+
 describe('make all views again', () => {
   it.each(old.remakes.cases.map((c, k) => [k, c] as const))('case %i sends what the old app sent', (_k, c) => {
     const film = old.remakes.films[c.film]!;

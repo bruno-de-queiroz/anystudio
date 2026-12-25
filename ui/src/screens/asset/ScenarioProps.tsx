@@ -10,11 +10,10 @@ interface Props {
   id: Id;
   state: Id;
   onOpen: (asset: Id) => void;
-  onCamera?: () => void;
 }
 
-/** The props of a scenario in one state: found in its picture or added by hand. Where they stand is set in its camera view. */
-export const ScenarioProps = memo(function ScenarioProps({ id, state, onOpen, onCamera }: Props) {
+/** The props of a scenario in one state: found in its picture or added by hand. Where they stand is set in its panorama. */
+export const ScenarioProps = memo(function ScenarioProps({ id, state, onOpen }: Props) {
   const at = useAsset(id)!.states.find((s) => s.id === state)!;
   const props = useFilm((s) => s.project.assets.filter((a) => a.t === 'Prop'), shallow);
   const reading = useJobs((jobs) => jobs.some((j) => (j.kind === 'look' || j.kind === 'place') && j.asset === id && j.state === state));
@@ -43,6 +42,7 @@ export const ScenarioProps = memo(function ScenarioProps({ id, state, onOpen, on
       <ReferenceList
         title="Props in this scenario"
         place="scenario"
+        small
         items={items}
         adding={adding}
         onToggleAdd={() => setAdding(!adding)}
@@ -59,16 +59,11 @@ export const ScenarioProps = memo(function ScenarioProps({ id, state, onOpen, on
         onOpen={onOpen}
         onRemove={remove}
       />
-      <div className="tw:flex tw:flex-wrap tw:gap-8">
-        {more.extractProps && (
-          <Button icon="scan" disabled={!at.views[0] || reading || !!found?.busy} onClick={() => more.extractProps!(id, state).catch(fail)} data-a="extractProps">
-            Extract props
-          </Button>
-        )}
-        <Button icon="camera" disabled={!at.views[0] || !onCamera} title="Move the props to where they stand in this scenario" onClick={onCamera} data-a="pinProps">
-          Place in camera
+      {more.extractProps && (
+        <Button icon="scan" disabled={!at.views[0] || reading || !!found?.busy} onClick={() => more.extractProps!(id, state).catch(fail)} data-a="extractProps">
+          Extract props
         </Button>
-      </div>
+      )}
       {found && (
         <FoundList
           {...found}

@@ -61,6 +61,12 @@ function placeAsk(c: MakeInput): string {
   return `${body} Nobody is in the picture.`;
 }
 
+/** A part of a place as its camera sees it in the panorama, and what comes into it. */
+export function placedAsk(c: MakeInput, pics: MakeInput['pics']): string {
+  const others = pics.slice(1).map((p, k) => (p.use.trim() ? `Use <image${k + 2}> for this: ${dot(p.use)}` : `<image${k + 2}> shows how something in it looks.`));
+  return `Edit <image1>. It shows one part of an empty place. Add to it: ${dot(c.say)} ${others.join(' ')} Everything is added one time, in its real size, standing on the floor or hanging on the walls, in the same light and art style, with soft shadows. Keep the camera, the walls, the floor, the ceiling and everything else of <image1> exactly as they are. Nobody is in the picture, no text.`;
+}
+
 export function viewAsk(c: MakeInput): string {
   const view = c.view!;
   const base = view.t === 'Prop' ? '' : view.wear.trim();

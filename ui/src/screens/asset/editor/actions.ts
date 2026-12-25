@@ -70,6 +70,7 @@ export function prepare(input: Input, knobs: GenerateValues): string | { target:
     const wrong = checkName(input);
     if (wrong) return wrong;
   }
+  if (type === 'Background' && !main && !target.view && !input.camera) return 'Turn the camera to where this view looks. The text then says what to add there.';
   if (!main && !fields.say.trim() && !input.camera) return 'Describe what the view shows.';
   if (!pics.length && !fields.look.trim() && !target.asset) return `Choose a picture, or describe the ${MADE[type as MadeType].noun}.`;
   if (!target.asset) target = { ...target, ...create(input) };

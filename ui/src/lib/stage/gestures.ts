@@ -1,5 +1,5 @@
 import { lensOf } from '../poses';
-import { orbit, slide } from './camera';
+import { orbit, slide, turnHere } from './camera';
 import { follow } from './pointer';
 import { dragOnFloor, pullGrip } from './pulls';
 import type { Resources } from './resources';
@@ -85,7 +85,7 @@ export function press(host: GestureHost, e: PointerEvent): () => void {
       const c = state.look ?? { ...state.scene.camera };
       state.look = v.shiftKey
         ? slide(c, v.clientX - px, v.clientY - py, b.width, b.height)
-        : orbit(c, v.clientX - px, v.clientY - py);
+        : (state.scene.inside ? turnHere : orbit)(c, v.clientX - px, v.clientY - py);
       px = v.clientX;
       py = v.clientY;
       return true;

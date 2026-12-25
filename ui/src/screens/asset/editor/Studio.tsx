@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
-import { studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
+import { closedRoom, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
 import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
 import { editState, saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
 import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom } from '../../../stage/scene';
 import { message } from '../changes';
+import { PanoramaThumb } from '../PanoramaThumb';
 import { EDITOR_STAGE, STUDIO_RATIO } from './stage-size';
 
 export interface Pose {
@@ -25,6 +26,7 @@ interface Props {
   view: string;
   pose: Pose | undefined;
   onPose: (pose: Pose) => void;
+  onLook?: (pose: Pose | undefined) => void; // from where somebody looks at a scenario without having put the camera there
   busy: boolean;
 }
 
@@ -93,7 +95,7 @@ function Person({ asset, state, layout, height, view, pose, onPose, busy }: Prop
 }
 
 /** The camera of a scenario. The props that belong to it stand where they are pinned; dragging one moves its pin. */
-export function Place({ asset, state, pose, onPose, busy, corner }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'busy'> & { corner?: ReactNode }) {
+export function Place({ asset, state, pose, onPose, onLook: looks, busy }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'busy'>) {
   const assets = useFilm((s) => s.project.assets);
   const at = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
   const { cast, who } = useMemo(() => propsOf(assets, at), [assets, at]);
@@ -124,7 +126,7 @@ export function Place({ asset, state, pose, onPose, busy, corner }: Pick<Props, 
   const kept = pose?.i === img ? pose?.cam : undefined;
   const camera = kept ?? room?.cam;
   const scene = useMemo(
-    () => room && sceneOf({ camera, format: ASSET_FORMAT, cast, room, who, geo: undefined, walls: false, src }),
+    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room, who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo) },
     [room, camera, src, cast, who],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
@@ -137,7 +139,7 @@ export function Place({ asset, state, pose, onPose, busy, corner }: Pick<Props, 
     if (found) move({ ...(found.cam as Camera) });
   };
   return (
-    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={corner} controls={
+    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} controls={
       prop && (
         <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
           <StandingFields
@@ -153,7 +155,10 @@ export function Place({ asset, state, pose, onPose, busy, corner }: Pick<Props, 
       )
     }>
       {(ref, onLook) => (
-        <StageView ref={ref} onLook={onLook} onCamera={move} onFigures={pin} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
+        <>
+          <StageView ref={ref} onLook={(look) => (onLook(look), looks?.(look ? { cam: look, i: room.i } : undefined))} onCamera={move} onFigures={pin} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
+          {asset && state && <PanoramaThumb asset={asset} state={state} />}
+        </>
       )}
     </Framed>
   );

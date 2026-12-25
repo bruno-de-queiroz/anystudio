@@ -6,7 +6,7 @@ import { sampleSheetPixels } from '../../../scripts/sample-sheet-pixels.mjs';
 import { lensOf, gripsOf } from '../poses';
 import { drawRoom } from './backdrop';
 import { Cache } from './cache';
-import { aimAt, atHome, homeCam, orbit, plateKey, zoom } from './camera';
+import { aimAt, atHome, homeCam, orbit, plateKey, turnHere, zoom } from './camera';
 import { cutPixels } from './cutPixels';
 import { drawSizes } from './draw';
 import { hiddenBy, onFloor } from './facts';
@@ -135,6 +135,10 @@ describe('placing and the camera', () => {
 
   test('the moves of the camera stay in their limits', () => {
     expect(orbit(CAMERAS.home, 100, 1000)).toMatchObject({ yaw: 330, pitch: 60 });
+    const back = turnHere(CAMERAS.home, 900, 0);
+    const [was, now] = [CAMERAS.home, back].map((c) => lensOf(c, 16, 9));
+    now!.eye.forEach((v, i) => expect(v).toBeCloseTo(was!.eye[i]!, 2));
+    expect(now!.forward[2]).toBeCloseTo(-was!.forward[2], 2);
     expect(zoom(CAMERAS.home, 5000).dist).toBe(+(5.2 * Math.exp(120 * 0.0012)).toFixed(2));
     expect(zoom({ ...CAMERAS.home, dist: 0.8 }, -120).dist).toBe(0.8);
   });
