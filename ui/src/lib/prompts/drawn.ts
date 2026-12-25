@@ -4,7 +4,7 @@ import type { Film } from '../../make/tools';
 import type { Id, Project } from '../../model';
 import type { AssetShot, MakeInput, ModelInfo, PictureRequest, SceneFacts } from './picture';
 
-export type Wanted = { frame: number; knobs: GenerateValues } | { asset: Id; state: Id; draft: ViewDraft };
+export type Wanted = { frame: number; knobs: GenerateValues; read?: boolean } | { asset: Id; state: Id; draft: ViewDraft };
 
 export type Shot = Pick<AssetShot, 'studio' | 'moved'>;
 

@@ -1,5 +1,5 @@
 import { tallOf } from '../lib/poses';
-import type { PlainGeo, PlaceGeo, Stander, StageFigure, StageScene, Who } from '../lib/stage';
+import type { PlainGeo, PlaceGeo, Stander, StageScene, Who } from '../lib/stage';
 import { formatSize, type Frame, type Project, type Resolved } from '../model';
 import { resolvedAt } from '../state';
 
@@ -18,17 +18,13 @@ export interface StageData {
   sel?: string;
   n?: string;
   mine?: number;
-  first?: number;
   follow?: number; // it goes on from a clip: its people come from its picture
-  was?: Who;
   plate?: { k: number; i: string; r?: number };
-  spots?: { k: string; w: Record<string, string> };
 }
 
 export type StageFrame = Frame & {
   img?: string;
   seen?: string;
-  ask?: string;
   cam?: Cam;
   old?: boolean;
   made?: Record<string, string>;
@@ -121,5 +117,3 @@ export function sceneOfFrame(p: Project, frame: number, src: (file: string) => s
     src,
   });
 }
-
-export const figureCm = (p: StageFigure) => Math.round(p.h * 100);

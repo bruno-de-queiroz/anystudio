@@ -44,7 +44,7 @@ const Stage = () => {
 
 const picture = vi.fn(async () => {});
 const preview = vi.fn(async () => {});
-const make = { picture, preview, words: () => 'the words', stop: async () => {} } as unknown as Make;
+const make = { picture, preview, received: async () => 'the words', stop: async () => {} } as unknown as Make;
 
 let root: Root;
 let box: HTMLElement;
@@ -98,15 +98,29 @@ const since = async (run: () => Promise<unknown>) => {
 const section = (t: string) => q(`[data-type="${t}"]`);
 
 describe('frame screen', () => {
-  it('typing the prompt draws neither references nor the picture, and is one undo step', async () => {
-    const field = q<HTMLTextAreaElement>('[data-gp]');
-    expect(await since(() => type(field, 'A'))).toEqual({});
-    expect(await since(() => type(field, 'Ab'))).toEqual({});
-    expect(frame().ask).toBe('Ab');
-    expect((await since(() => act(async () => void film.editFrame(1, { img: undefined })))).PictureStage).toBeGreaterThan(0);
+  it('typing how a face looks draws neither references nor the picture, and is one undo step', async () => {
+    await act(async () => film.editFrame(1, { stage: { n: 'flat', sel: 'mara', who: { mara: { x: 0, z: 0, t: 0, h: 1.7 } } } }));
+    await click('[role="tab"][data-t="cam"]');
+    const field = q<HTMLInputElement>('[data-mood]');
+    const drew = await since(async () => {
+      await type(field, 'A');
+      await type(field, 'A smile');
+    });
+    expect(drew.PictureStage).toBeUndefined();
+    expect(frame()).toMatchObject({ moods: { mara: 'A smile' }, old: true });
     await act(async () => void film.undo());
-    await act(async () => void film.undo());
-    expect(frame().ask).toBe('Mara sits by the window and looks at the lamp.');
+    expect(frame().moods).toBeUndefined();
+  });
+
+  it('has no box for a description, and shows what the image model receives', async () => {
+    expect(document.querySelector('[data-gp]')).toBeNull();
+    await act(async () => {
+      const box = q<HTMLDetailsElement>('[data-received]');
+      box.open = true;
+      box.dispatchEvent(new Event('toggle'));
+    });
+    await act(async () => new Promise((done) => setTimeout(done, 200)));
+    expect(q('[data-received]').textContent).toContain('the words');
   });
 
   it('shows everything it uses, also what an earlier film had on the scene or the film', () => {
@@ -142,12 +156,6 @@ describe('frame screen', () => {
     expect(picture).toHaveBeenCalledWith(1, expect.objectContaining({ model: 'qwen', seed: 21, faces: true, control: 1 }));
   });
 
-  it('paints a frame without a description', async () => {
-    await act(async () => film.editFrame(1, { ask: '' }));
-    await click('[data-a="gen"]');
-    expect(picture).toHaveBeenCalledTimes(1);
-  });
-
   it('keeps a new seed in the film', async () => {
     await click('[aria-label="New seed"]');
     expect((store.get().project.film as { seed?: number }).seed).toBeTypeOf('number');
@@ -156,12 +164,11 @@ describe('frame screen', () => {
   it('gives the 3D view its slot and changes the lens', async () => {
     await click('[role="tab"][data-t="cam"]');
     expect(slot.frame).toBe(1);
-    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), readPicture: vi.fn(), findAgain: vi.fn(), regeneratePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
+    const commands = { back: vi.fn(), put: vi.fn(), reset: vi.fn(), undo: vi.fn(), readPicture: vi.fn(), regeneratePlace: vi.fn(), pose: vi.fn(), place: vi.fn(), lookAt: vi.fn() };
     await act(async () => {
       slot.provide(commands);
       slot.report({ looking: true, staged: true, ownPlace: true, canUndo: true });
     });
-    await act(async () => film.editFrame(1, { ask: '' }));
     await click('[data-a="readPicture"]');
     expect(commands.readPicture).toHaveBeenCalled();
     await act(async () => slot.report({ looking: true, staged: false, ownPlace: false, canUndo: false }));

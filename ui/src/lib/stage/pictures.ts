@@ -2,10 +2,13 @@ import { drawSkeleton, jointsOf, lensOf, placeFigure, skeletonOf, JOINT, type Sk
 import type { Size } from '../shared';
 import { atHome } from './camera';
 import { context2d, layer, newCanvas } from './canvas';
+import { drawDoll } from './doll';
+import { sheetCut } from './sheet';
 import { cover, drawStage } from './draw';
 import { castOf, hiddenBy, type Cast } from './facts';
 import type { Resources } from './resources';
-import { drawOne, type Spot } from './spots';
+import { seenAs } from './seen';
+import { behind, drawOne, type Spot } from './spots';
 import type { StageScene } from './types';
 
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
@@ -24,12 +27,43 @@ export function drawLines(g: CanvasRenderingContext2D, figures: SkeletonFigure[]
   drawSkeleton(g as SkeletonCanvas, figures, thickness);
 }
 
-export function poseMap(scene: StageScene, res: Resources, cast: Cast, W: number, H: number, things = false): HTMLCanvasElement {
+export function poseMap(scene: StageScene, res: Resources, cast: Cast, W: number, H: number): HTMLCanvasElement {
   const [v, g] = layer(W, H);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  if (things) for (const q of [...cast.big, ...cast.small].sort((a, b) => b.z - a.z)) g.drawImage(drawOne(q, scene, res, W, H), 0, 0);
   drawLines(g, skeletonIn(scene, res, cast.P, W, H), lineWidthOf(W, H));
+  return v;
+}
+
+function mirrored(picture: HTMLCanvasElement): HTMLCanvasElement {
+  const [v, g] = layer(picture.width, picture.height);
+  g.scale(-1, 1);
+  g.drawImage(picture, -picture.width, 0);
+  return v;
+}
+
+const BLUR = 0.027; // of a person's height: sharp ones are copied as paper dolls instead of painted
+
+/* who and what is where: every person as a body in the look of their own picture */
+async function castMap(scene: StageScene, res: Resources, cast: Cast, W: number, H: number): Promise<HTMLCanvasElement> {
+  const [v, g] = layer(W, H);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  for (const q of cast.S) {
+    if (!q.body) {
+      g.drawImage(drawOne(q, scene, res, W, H), 0, 0);
+      continue;
+    }
+    const seen = seenAs(scene.camera, q.p);
+    const cut = sheetCut(await res.cutOutsLoaded(q.a.picture!), seen.view, seen.left);
+    if (!cut) continue;
+    const [v, x] = layer(W, H);
+    drawDoll(x, lensOf(scene.camera, W, H), q.body, cut.flip ? mirrored(cut.picture) : cut.picture, cut.view, W, H);
+    behind(x, q.z, scene, res, W, H);
+    g.filter = `blur(${((BLUR * q.p.h * lensOf(scene.camera, W, H).scale) / q.z).toFixed(1)}px)`;
+    g.drawImage(v, 0, 0);
+    g.filter = 'none';
+  }
   return v;
 }
 
@@ -123,10 +157,9 @@ export async function nodePictures(scene: StageScene, res: Resources, size: Size
   await res.ready(scene);
   const { width: W, height: H } = size;
   const cast = castOf(scene, res, W, H);
-  const poses = poseMap(scene, res, cast, W, H);
   return {
-    poses,
-    map: cast.P.length < cast.S.length ? poseMap(scene, res, cast, W, H, true) : poses,
+    poses: poseMap(scene, res, cast, W, H),
+    map: await castMap(scene, res, cast, W, H),
     spots: spotsMask(scene, res, cast, W, H),
     joints: skeletonIn(scene, res, cast.P, W, H),
     cast,

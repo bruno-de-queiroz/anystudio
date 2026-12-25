@@ -11,7 +11,6 @@ import {
   pictureSignature,
   viewAsk,
   viewOf,
-  type FrameMode,
   type ImageRef,
   type MakeInput,
 } from '.';
@@ -62,17 +61,16 @@ describe('frame pictures', () => {
     expect(cases.length).toBeGreaterThan(100);
   });
 
-  it.each(cases.map((c, k) => [k, c] as const))('frame case %i matches the old text, references and request', (_k, c) => {
+  it.each(cases.map((c, k) => [k, c] as const))('frame case %i keeps the old settings, and leaves out the words of the frame and its camera', (_k, c) => {
     const p = migrated[c.film]!;
     const f = frameInput(p, frameIdOf(p, c.frame));
-    const q = framePicture(f);
-    expect(q.text).toBe(c.text);
-    expect(q.images.map((x) => x.n)).toEqual(c.names);
     const req = frameRequest(f, filmFacts(c.film));
-    expect(req.prompt).toBe(c.text);
-    expect(req.images).toEqual(sameAsOld(c.body.images, p));
     const { images: _images, ...rest } = c.body;
     expect({ width: req.width, height: req.height, model: req.model, seed: req.seed, faces: req.faces }).toEqual(rest);
+    expect(req.prompt).toBe(framePicture(f).text);
+    expect(req.prompt).not.toMatch(/Camera: \d/);
+    if (f.ask.trim()) expect(req.prompt).not.toContain(f.ask.trim());
+    if (f.blocked) expect(req.images[0]).toBe('@view');
   });
 
   it('gives the same signature', () => {
@@ -83,18 +81,12 @@ describe('frame pictures', () => {
     }
   });
 
-  it('gives the same text in every mode', () => {
-    const modes: FrameMode[] = ['one', 'apart', 'grid', 'main'];
-    for (const c of cases.filter((x) => x.modes && Object.keys(x.modes).length)) {
+  it('gives the same text to the signature', () => {
+    for (const c of cases.filter((x) => x.modes?.main)) {
       const p = migrated[c.film]!;
-      const f = frameInput(p, frameIdOf(p, c.frame));
-      for (const m of modes) {
-        const old = c.modes![m]!;
-        const q = framePicture(f, m);
-        expect(q.text, `mode ${m}`).toBe(old.text);
-        expect(q.images.map((x) => x.n), `mode ${m} names`).toEqual(old.names);
-        expect(q.images.map((x) => x.i), `mode ${m} references`).toEqual(sameAsOld(old.images, p));
-      }
+      const q = framePicture(frameInput(p, frameIdOf(p, c.frame)), 'main');
+      expect(q.text).toBe(c.modes!.main!.text);
+      expect(q.images.map((x) => x.i)).toEqual(sameAsOld(c.modes!.main!.images, p));
     }
   });
 });
@@ -162,23 +154,6 @@ describe('known differences', () => {
 });
 
 describe('wardrobe in words', () => {
-  it('says the clothes of each person in the sentence with its picture', () => {
-    let checked = 0;
-    for (const c of recorded.frames) {
-      const p = migrated[c.film]!;
-      const f = frameInput(p, frameIdOf(p, c.frame), 'words');
-      const text = framePicture(f, 'one').text;
-      for (const a of f.assets.filter((x) => x.t === 'Character' && x.wear)) {
-        const sentence = text.split(/(?<=\.)\s+/).find((x) => x.startsWith(`${a.n} is the person in the picture`));
-        if (!sentence) continue;
-        checked++;
-        expect(sentence).toContain(`wearing ${a.wear.replace(/\.$/, '')}`);
-        expect(text).not.toContain('Wardrobe:');
-      }
-    }
-    expect(checked).toBeGreaterThan(10);
-  });
-
   it('says the clothes of a sheet with its picture, not in a list', () => {
     const c = recorded.assets.find((x) => x.kind === 'make' && x.c.t === 'Character' && x.c.wear && x.c.pics.length > 0 && x.c.pics[0]!.use.trim() === '')!;
     const text = makeAsk({ ...c.c, cm: 0, w: 0, kg: 0, wardrobe: 'words' });

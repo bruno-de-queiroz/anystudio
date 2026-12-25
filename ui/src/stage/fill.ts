@@ -1,5 +1,5 @@
 import {
-  drawRoom, hash, nodePictures, onePicture, studioPose,
+  drawRoom, hash, nodePictures, onePicture, sheetCut, studioPose,
   type Blocked, type NodePictures, type StageScene, type TurnMode,
 } from '../lib/stage';
 import { Cache } from '../lib/stage/cache';
@@ -74,11 +74,10 @@ export function createFiller() {
     if (!view?.i) throw new Error('A person of this frame has no picture yet.');
     if (p.assets.find((a) => a.id === asset)?.t !== 'Character' || view.multi === '') return view.i;
     const cuts = await ctx.resources.cutOutsLoaded(ctx.api.fileSrc(ctx.id, view.i));
-    if (!cuts.length) return view.i;
-    const k = cuts.length < 3 ? 0 : side;
-    const flip = k === 1 && left;
-    const name = `one-${hash(origin(p, view.i))}${k ? `-${k}${flip ? 'l' : ''}` : ''}.png`;
-    return send(ctx, name, () => onePicture(cuts[k]!, flip));
+    const cut = sheetCut(cuts, (['front', 'side', 'back'] as const)[side]!, left);
+    if (!cut) return view.i;
+    const name = `one-${hash(origin(p, view.i))}-${cuts.indexOf(cut.picture)}${cut.flip ? 'r' : ''}.png`;
+    return send(ctx, name, () => onePicture(cut.picture, cut.flip));
   }
 
   function blocks(ctx: FillContext, frame: number): Promise<string> {

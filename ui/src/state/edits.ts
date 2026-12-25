@@ -91,7 +91,7 @@ export function addFrame(p: Project, sc: number, at: number, from?: Frame): { pr
   const id = p.nextId;
   const base: Record<string, unknown> = from
     ? { ...from }
-    : { links: [], ask: '', dur: 3 };
+    : { links: [], dur: 3 };
   for (const k of PICTURE_FIELDS) delete base[k];
   const frames = [...p.frames];
   frames.splice(at, 0, { ...base, id, sc } as Frame);

@@ -1,4 +1,4 @@
-import { cameraWords, dot, kindOf, list, sizeSay, tallOf, upFirst, wearing, withNote } from '../shared';
+import { cameraWords, dot, kindOf, list, sizeSay, tallOf, upFirst, withNote } from '../shared';
 import { blockedText } from './blocked';
 import { sideOf } from './camera';
 import type { FaceRef, FrameInput, ImageRef, LikeSource, Model, PictureSource, SourceView } from './types';
@@ -36,7 +36,7 @@ const manyViews = (a: PictureSource): SourceView[] => (a.vs.length ? viewsOf(a) 
 
 function fitView(f: FrameInput, a: PictureSource): SourceView & { side: string } {
   const views = viewsOf(a).filter((v) => !v.multi);
-  const side = sideOf(f, a.n, f.turns[a.id]);
+  const side = sideOf(f.cam, f.turns[a.id]);
   const near = /close-up/.test(cameraWords(f.cam, f.aspect));
   const order = side === 'front' ? (near ? ['face', 'front'] : ['front']) : [side];
   for (const w of order as (keyof typeof LOOKS)[]) {
@@ -48,8 +48,10 @@ function fitView(f: FrameInput, a: PictureSource): SourceView & { side: string }
 
 export const noteOf = (a: PictureSource): string => (a.how || '').trim();
 
+export const moodOf = (a: PictureSource): string => (a.mood ? `The face of ${a.n}: ${dot(a.mood)}` : '');
+
 const sizeNote = (a: PictureSource): string => {
-  const size = (a.t === 'Character' || a.t === 'Prop') && sizeSay(a);
+  const size = a.t === 'Prop' && sizeSay(a);
   return size ? ` ${a.n} ${size}.` : '';
 };
 
@@ -79,7 +81,7 @@ class FrameWords {
     readonly mode: FrameMode,
     readonly sets: boolean,
   ) {
-    this.over = !!f.blocked && (mode === 'main' || !f.free);
+    this.over = !!f.blocked;
   }
 
   pic(i: ImageRef, n: string): string {
@@ -100,9 +102,6 @@ class FrameWords {
   person(a: PictureSource): void {
     const views = this.mode === 'main' ? [] : manyViews(a);
     const fit = this.mode === 'one' && views.length ? fitView(this.f, a) : null;
-    const words = this.f.wardrobe === 'words' && !!a.wear;
-    const kept = words ? 'same face and hair' : KEEP;
-    const clothes = words ? `, ${wearing(a.wear)}` : '';
     if (fit && fit.i !== a.i) {
       const shown = this.pic(fit.i, a.n + ', ' + fit.n);
       const tail =
@@ -110,8 +109,8 @@ class FrameWords {
           ? ', seen from behind: same hair and clothes.'
           : fit.side === 'side'
             ? ', seen from the side: same face, hair and clothes.'
-            : `: ${kept}.`;
-      this.put(a, `${a.n} is the person in the picture ${shown}${clothes}${tail}`);
+            : `: ${KEEP}.`;
+      this.put(a, `${a.n} is the person in the picture ${shown}${tail}`);
     } else if (views.length && this.mode === 'apart') {
       this.put(a, `${a.n} is the person in ${this.each(a, views)}: ${KEEP}.`);
     } else if (views.length && this.mode === 'grid') {
@@ -120,10 +119,11 @@ class FrameWords {
       const numbered = views.map((x, i) => `number ${i + 1} is ${x.n || (i ? 'another view' : 'the main view')}`).join(', ');
       this.put(a, `${a.n} is the one person in the reference sheet ${tag}: ${numbered}. ${upFirst(KEEP)}.`);
     } else if (this.mode === 'one' && !a.one) {
-      this.put(a, `${a.n} is the person in the picture ${this.pic(`@one:${a.id}`, a.n)}${clothes}: ${kept}.`);
+      this.put(a, `${a.n} is the person in the picture ${this.pic(`@one:${a.id}`, a.n)}: ${KEEP}.`);
     } else {
-      this.put(a, `${a.n} is the person in the ${a.one ? 'picture' : 'character sheet'} ${this.pic(a.i, a.n)}${clothes}: ${kept}.`);
+      this.put(a, `${a.n} is the person in the ${a.one ? 'picture' : 'character sheet'} ${this.pic(a.i, a.n)}: ${KEEP}.`);
     }
+    this.out.push(moodOf(a));
   }
 
   background(a: PictureSource): void {
@@ -174,9 +174,9 @@ function aboveAll(pics: PictureSource[]): string {
 
 export function frameText(f: FrameInput, mode: FrameMode, sets: boolean): FrameText {
   const w = new FrameWords(f, mode, sets);
-  const camera = f.free && mode !== 'main' ? '' : `Camera: ${f.cam.lens} mm, ${cameraWords(f.cam, f.aspect)}.`;
   if (w.over) w.out.push(blockedText(w));
-  w.out.push(dot(f.ask || ''), camera);
+  // what marks a picture as out of date also knows the words of old films
+  if (mode === 'main') w.out.push(dot(f.ask), `Camera: ${f.cam.lens} mm, ${cameraWords(f.cam, f.aspect)}.`);
   const pics = f.assets.filter((a) => a.i && PICTURE_KINDS.includes(a.t));
   const by = (t: string) => pics.filter((a) => a.t === t);
   by('Character').forEach((a) => w.person(a));
@@ -203,7 +203,7 @@ export function faceRefs(f: FrameInput): FaceRef[] {
   }));
 }
 
-const modeOf = (f: FrameInput): FrameMode => (f.blocked && !f.free ? 'one' : MODE_OF_MODEL[f.model]);
+const modeOf = (f: FrameInput): FrameMode => (f.blocked ? 'one' : MODE_OF_MODEL[f.model]);
 
 export function framePicture(f: FrameInput, mode: FrameMode = modeOf(f)): FrameText {
   const first = frameText(f, mode, mode !== 'main' && mode !== 'one');

@@ -45,7 +45,7 @@ function sceneAfter(f: StageFrame, img: string): Partial<StageFrame> {
   const at = cam && still ? { img, cam: { ...cam } } : undefined;
   if (!f.stage?.n) return { cam, at };
   const who: StageData['who'] = {};
-  for (const [id, { hand: _hand, ...figure }] of Object.entries(f.stage.who)) who[id] = structuredClone({ ...figure, said: 1 });
+  for (const [id, { hand: _hand, ...figure }] of Object.entries(f.stage.who)) who[id] = structuredClone(figure);
   return { cam, at, stage: { n: f.stage.n, who, out: f.stage.out, sel: '', follow: 1 } };
 }
 

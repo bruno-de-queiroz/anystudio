@@ -43,7 +43,6 @@ export interface ScenePlace {
 
 export interface StageFigure extends Figure {
   hand?: number;
-  said?: number;
   ph?: number;
   away?: number;
 }

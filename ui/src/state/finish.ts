@@ -25,7 +25,7 @@ export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
-export type AskJob = { kind: 'where' | 'pose'; f: number | 'place'; says: string };
+export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
 export type JobSpec = PictureJob | SheetJob | PlaceJob | RoomJob | ClipJob | LastJob | LookJob | AskJob;
 
@@ -179,8 +179,6 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     switch (job.kind) {
       case 'pose':
         return (JSON.parse(said(entry, 'found') ?? '{}') as { items?: { fig?: unknown }[] }).items?.find((x) => x.fig)?.fig;
-      case 'where':
-        return said(entry, 'said') ?? '';
       case 'place':
         return place(job, entry, context);
       case 'look':

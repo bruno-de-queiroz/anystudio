@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { memo, useMemo } from 'react';
 import { lorasQuery, modelsQuery } from '../../api/queries';
-import { CheckField, GeneratePanel, type GenerateValues } from '../../components';
+import { GeneratePanel, type GenerateValues } from '../../components';
 import { pictureSettings } from '../../lib/prompts/settings';
 import { useMake } from '../../make';
 import { formatSize, loraPanel } from '../../model';
-import { useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '../../state';
-import { useEditFrame, useF } from './data';
+import { useFilm, useFilmActions, useFilmStore, useFrameJob, useOverlayActions, useResolved } from '../../state';
+import { useF } from './data';
 import { usePainters } from './usePainters';
 
 export const Generate = memo(function Generate({ id }: { id: number }) {
@@ -20,9 +20,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const madeIn = useF(id, (f) => (f.img ? f.pf?.[f.img] : undefined));
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');
   const only = usePainters(id, models);
-  const blocks = useF(id, (f) => !!(f.geo || f.stage?.mine));
-  const free = useF(id, (f) => !!f.free);
-  const edit = useEditFrame(id);
 
   const list = useMemo(() => (models ?? []).map((m) => ({ id: m.id, name: m.name, poses: m.posed })), [models]);
   const lora = useMemo(() => loraPanel(loras), [loras]);
@@ -36,7 +33,12 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       film: { ...p.film, pm: v.model, fmp: v.mp, seed: v.seed, noFaces: v.faces ? undefined : true, control: v.control, loras: v.loras },
     }));
 
-  const hint = madeIn && madeIn !== format ? `This picture was made in ${madeIn}, so it is cropped here` : undefined;
+  const unseen = useResolved({ level: 'frame', id }).filter((r) => r.asset.t === 'Character' && !r.views[0]?.i);
+  const hint = unseen.length
+    ? `${unseen.map((r) => (r.asset.states.length > 1 ? `${r.asset.n} (${r.state.n})` : r.asset.n)).join(', ')} ${unseen.length > 1 ? 'have' : 'has'} no picture yet, so the image model does not get ${unseen.length > 1 ? 'them' : 'it'}`
+    : madeIn && madeIn !== format
+      ? `This picture was made in ${madeIn}, so it is cropped here`
+      : undefined;
 
   return (
     <GeneratePanel
@@ -53,11 +55,6 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       loraInfo={lora.info}
       loraChoices={lora.choices}
       seedTip="The same number paints the same picture again. Change it for another version of this film's frames."
-      extra={
-        blocks && (
-          <CheckField look="button" label="Keep camera and blocks" checked={!free} onChange={(on) => edit(() => ({ free: on ? undefined : true }))} data-keepb="" />
-        )
-      }
     />
   );
 });

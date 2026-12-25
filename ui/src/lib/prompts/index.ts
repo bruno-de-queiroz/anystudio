@@ -3,9 +3,9 @@ import type { ViewDraft } from '../../make';
 import { clipPrompts } from '../../make/clips';
 import type { Film, Prompts } from '../../make/tools';
 import type { GenerateValues } from '../../components/organisms';
-import { frameById, type Id, type Project } from '../../model';
+import { frameById, type Frame, type Id, type Project } from '../../model';
 import { assetFilm, draftsOf, facesFor, fileOfView, formOf, freshPics } from './asset-form';
-import type { Draw } from './drawn';
+import type { Draw, Drawn } from './drawn';
 import { assetModel, assetRequest, assetSize, frameAsk, frameInput, framePictures, frameRequest, pictureSignature, type FrameInput, type Model, type PictureRequest } from './picture';
 import { realPlace } from './picture/figures';
 import { pictureSettings } from './settings';
@@ -27,6 +27,12 @@ const chosen = (request: PictureRequest, knobs: GenerateValues): PictureRequest 
   loras: knobs.loras[request.model] ?? [],
 });
 
+function stageOf(p: Project, frame: Frame, got: Drawn) {
+  if (!realPlace(p, frame)) return undefined;
+  if (!got.scene) throw new Error('The 3D scene of this frame could not be measured.');
+  return { facts: got.scene, models: got.models ?? [] };
+}
+
 async function emptyPlace(film: Film, body: PictureRequest): Promise<string> {
   if (!film.work) throw new Error('This place cannot be painted from here.');
   const spec = { kind: 'room' as const, f: 'place', key: String(body.view), says: 'Finishing the place from this camera' };
@@ -41,9 +47,7 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
     const p = got.project ?? film.project;
     const at = frameOf(p, frame);
     const format = (p.film as { format?: string }).format ?? '16:9';
-    const real = !!realPlace(p, at);
-    if (real && !got.scene) throw new Error('The 3D scene of this frame could not be measured.');
-    const stage = real ? { facts: got.scene!, models: got.models ?? [] } : undefined;
+    const stage = stageOf(p, at, got);
     const input = inputOf(p, frame, knobs);
     const request = frameRequest(input, { format, seed: knobs.seed, megapixels: knobs.mp }, stage);
     return {
@@ -52,8 +56,14 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
       fmt: format,
       used: framePictures(input, stage),
       seed: knobs.seed,
-      keep: real || (!at.free && !!(at.geo || (at.figs as unknown[] | undefined)?.length)),
+      keep: !!stage || !!(at.geo || (at.figs as unknown[] | undefined)?.length),
     };
+  }
+
+  async function received(film: Film, frame: number) {
+    const p = film.project;
+    const knobs = pictureSettings(p);
+    return frameAsk(inputOf(p, frame, knobs), stageOf(p, frameOf(p, frame), await drawn(film, { frame, knobs, read: true })));
   }
 
   async function view(film: Film, asset: Id, state: Id, draft: ViewDraft) {
@@ -74,11 +84,7 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
     ...clipPrompts,
     picture,
     view,
+    received,
     views: draftsOf,
-    words(project, what) {
-      if ('frame' in what) return frameAsk(inputOf(project, what.frame, pictureSettings(project)));
-      const form = formOf(project, what.asset, what.state, what.draft);
-      return assetRequest(form, assetFilm(project), { seed: what.draft.knobs.seed }).request.prompt;
-    },
   };
 }

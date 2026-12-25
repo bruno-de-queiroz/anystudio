@@ -43,14 +43,15 @@ export function floorNear(place: ScenePlace, u: number, v: number, taken: [numbe
   return at;
 }
 
-export function freeSpot(place: ScenePlace | null, who: Who, k: number): [number, number] {
+export function freeSpot(place: ScenePlace | null, who: Who, k: number, seenBy?: Camera): [number, number] {
   const taken = Object.values(who).map((p): [number, number] => [p.x, p.z]);
-  const spot = place && floorNear(place, 0.5 + [0, -0.17, 0.17, -0.3, 0.3, -0.08][k % 6]!, 0.8 - 0.04 * (k % 3), taken);
+  const near = (from?: Camera) => place && floorNear(place, 0.5 + [0, -0.17, 0.17, -0.3, 0.3, -0.08][k % 6]!, 0.8 - 0.04 * (k % 3), taken, from);
+  const spot = near(seenBy) || near();
   return spot || [((k % 3) - 1) * 0.7, 0];
 }
 
 export function putOn(scene: Pick<StageScene, 'place' | 'camera' | 'who'>, name: string, height: number): Who {
-  const [x, z] = freeSpot(scene.place, scene.who, Object.keys(scene.who).length);
+  const [x, z] = freeSpot(scene.place, scene.who, Object.keys(scene.who).length, scene.camera);
   const figure = { x: +x.toFixed(2), z: +z.toFixed(2), y: 0, t: facing(scene.camera, x, z), h: height };
   return { ...scene.who, [name]: figure };
 }

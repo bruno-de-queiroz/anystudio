@@ -118,7 +118,7 @@ describe('what the frame screen asks for', () => {
     expect(project().frames).toHaveLength(4);
     expect([frame().end.to, frame(1).img, project().trans[1].text]).toEqual([frame(1).id, raw, 'Continues without a cut']);
     expect(go).toHaveBeenCalledWith(frame(1).id, 1);
-    expect(frame(1)).toMatchObject({ cam: { yaw: 40 }, stage: { n: 'place', follow: 1, who: { ann: { x: 1, said: 1 } } } });
+    expect(frame(1)).toMatchObject({ cam: { yaw: 40 }, stage: { n: 'place', follow: 1, who: { ann: { x: 1 } } } });
     expect(frame(1).stage.who.ann.hand).toBeUndefined();
     expect(readScene).toHaveBeenCalledWith(frame(1).id, expect.objectContaining({ id: 'one' }), true);
     expect(toast.mock.calls[0]![0].text).toContain('goes on from frame 1 without a cut');

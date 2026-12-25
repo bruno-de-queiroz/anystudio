@@ -31,7 +31,6 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
   const edit = useEditFrame(id);
   const lens = useF(id, (f) => f.cam?.lens ?? 35) ?? 35;
   const bare = useFilm((s) => !!(s.project.film as { bare?: boolean }).bare);
-  const has = useF(id, (f) => !!(f.ask ?? '').trim());
   const img = useF(id, (f) => !!f.img);
   const figures = useF(id, (f) => !!f.stage);
 
@@ -51,9 +50,6 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
       corner={
         <>
           {canUndo && <IconButton icon="undo" look="over" label="Undo the last change to a figure (Ctrl+Z)" disabled={busy || !commands} onClick={() => commands?.undo()} data-a="dollBack" />}
-          {staged && has && (
-            <IconButton icon="again" look="over" label="Find other places and poses for everybody" disabled={busy || !commands} onClick={() => commands?.findAgain()} data-a="whereAgain" />
-          )}
           <IconButton icon="scanPerson" look="over" label="Read the camera and the people from the picture again" disabled={!img || busy || !commands} onClick={() => commands?.readPicture()} data-a="readPicture" />
         </>
       }

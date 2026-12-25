@@ -1,4 +1,4 @@
-export type JobKind = 'pic' | 'look' | 'place' | 'room' | 'where' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'room' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;
@@ -20,7 +20,7 @@ export type JobPart = 'picture' | 'clip' | 'pv' | 'film';
 
 export function jobOf(jobs: Job[], frame: number, part?: JobPart, clipStart = frame): Job | undefined {
   const mine = (kinds: JobKind[]) => jobs.find((j) => kinds.includes(j.kind) && j.f === frame);
-  const picture = () => mine(['room', 'place', 'where']) ?? mine(['pic', 'look']);
+  const picture = () => mine(['room', 'place']) ?? mine(['pic', 'look']);
   if (part === 'picture') return picture();
   return (
     mine(['last']) ??
@@ -50,7 +50,6 @@ const FAILED: Partial<Record<JobKind, string>> = {
   clip: 'The clip could not be made.',
   look: 'This picture could not be read.',
   place: 'The place could not be read.',
-  where: 'The places to stand could not be found.',
   room: 'The place could not be finished from this camera.',
 };
 

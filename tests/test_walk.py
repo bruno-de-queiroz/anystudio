@@ -18,10 +18,10 @@ def frame_of(pack, id, n=0):
 
 def test_a_frame_gets_its_picture(studio, pack, comfy):
     page, id = studio.open(film(), {}, "#/frame/1")
-    page.get_by_label("What the picture shows").fill("A nurse waits at a window")
+    assert not page.get_by_label("What the picture shows").count(), "the camera and the assets say it all"
     page.click("[data-a=gen]")
     until(page, lambda: frame_of(pack, id).get("img"), "no picture")
-    assert "A nurse waits at a window" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
+    assert "blocked" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"] or "block model" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
 
 
 def test_a_new_character_from_a_frame(studio, pack, comfy):
@@ -42,7 +42,6 @@ def test_a_new_character_from_a_frame(studio, pack, comfy):
 
 def test_a_changed_film_note_asks_to_make_the_pictures_again(studio, pack, comfy):
     page, id = studio.open(film(), {}, "#/frame/1")
-    page.get_by_label("What the picture shows").fill("A nurse waits at a window")
     page.click("[data-a=gen]")
     until(page, lambda: frame_of(pack, id).get("img"), "no picture")
     first = frame_of(pack, id)["img"]
@@ -62,8 +61,9 @@ def test_people_stand_in_a_real_place(studio, pack, comfy):
     page.click("[data-a=gen]")
     until(page, lambda: (frame_of(pack, id).get("stage") or {}).get("who") and frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
     who = frame_of(pack, id)["stage"]["who"]
-    assert len(who) == 1 and all(p.get("said") for p in who.values()), "the first picture puts everybody in the place"
-    assert "poses" in str(comfy.made("picture")[-1]) and "Mara is cooking" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
+    assert len(who) == 1, "everybody is in the place without a word"
+    prompt = comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
+    assert "camera/map-" in str(comfy.made("picture")[-1]) and "Mara is the person from <image" in prompt and "Mara is cooking" not in prompt
 
 
 def test_a_preview_and_its_deletion(studio, pack, comfy):

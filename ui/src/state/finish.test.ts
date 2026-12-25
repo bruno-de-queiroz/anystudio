@@ -100,10 +100,9 @@ describe('what a finished job does', () => {
     expect(toast.mock.calls[0]![0].text).toContain('camera could not be found');
   });
 
-  it('gives a pose and the places to stand to whoever asked, and keeps a joined film', async () => {
+  it('gives a pose to whoever asked, and keeps a joined film', async () => {
     const { run, film, project } = await setup();
     expect(await run({ kind: 'pose', f: 1 }, { items: [{ t: 'x' }, { fig: [[1]] }] })).toEqual([[1]]);
-    expect(await run({ kind: 'where', f: 1 }, '[]', 'said')).toBe('[]');
     keepFilm(film.actions, { filename: 'f.mp4', subfolder: 's', type: 'output', seconds: 3 }, 'k', 'Draft');
     expect(project().film.last).toMatchObject({ filename: 'f.mp4', key: 'k', q: 'Draft' });
   });

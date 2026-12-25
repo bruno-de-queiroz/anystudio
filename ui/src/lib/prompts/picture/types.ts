@@ -77,6 +77,7 @@ export interface PictureSource {
   look: string;
   wear: string;
   how: string;
+  mood?: string; // the look on the face in this frame
   tall?: number;
   wide?: number;
   kg?: number;
@@ -104,8 +105,7 @@ export interface FrameInput {
   id: number;
 
   number: number;
-  ask: string;
-  free: boolean;
+  ask: string; // of old films: it only tells whether their pictures are up to date
   cam: Camera;
   aspect: number;
   art: LookWords;
@@ -118,7 +118,6 @@ export interface FrameInput {
   faces: PictureSource[];
   noFaces: boolean;
   model: Model;
-  wardrobe: Wardrobe;
 }
 
 export interface MakePicture {

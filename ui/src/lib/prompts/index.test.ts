@@ -72,20 +72,11 @@ describe('picture', () => {
     const p = { ...base, frames: base.frames.map((f, i) => (i ? f : { ...f, stage: { n: flat.id, who: {} } })) };
     const person = {
       id: mara.id,
-      heightM: 1.7,
       centreX: 0.5,
-      depthM: 3,
-      floor: [0, 0] as [number, number],
-      standDepthM: 3,
       turnDeg: 0,
       looks: 'left' as const,
+      child: false,
       liftsClothes: false,
-      hidden: 'none' as const,
-      onFloor: true,
-      seen: { middleX: 0.5, topY: 0.2, bottomY: 0.9 },
-      span: [0.4, 0.6] as [number, number],
-      pose: 'stands',
-      head: { neckDeg: 0, awayDeg: 0, elevationDeg: 45 },
     };
     const scene = { place: 'flat/main.png', people: [person], things: [], joints: [] };
     const { made, asked } = drawing({ scene, models: [{ id: 'qwen', posed: true }] });
@@ -113,7 +104,6 @@ describe('view', () => {
     expect(got).toMatchObject({ dir: 'props/lamp', name: 'lamp-from-the-back' });
     expect(got.body).toMatchObject({ seed: 7, model: 'klein', loras: knobs.loras.klein });
     expect((got.body as { prompt: string }).prompt).toContain('Seen from behind');
-    expect(made.words(p, { asset: lamp.id, state: state.id, draft })).toBe((got.body as { prompt: string }).prompt);
   });
 
   it('makes the views again as the old app did', async () => {
@@ -192,9 +182,9 @@ describe('clips, the film and Run', () => {
     expect(prompts.plan(long)).toMatchObject({ clips: [], pictures: [], says: 'A clip is longer than 15 seconds. Use a hard cut inside it.' });
   });
 
-  it('shows the words of a frame with its references', () => {
+  it('shows the words of a frame with its references', async () => {
     const p = film();
-    expect(prompts.words(p, { frame: p.frames[0]!.id })).toContain('<image1>  ');
+    await expect(prompts.received(open(p), p.frames[0]!.id)).resolves.toContain('<image1>  ');
   });
 });
 

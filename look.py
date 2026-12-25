@@ -351,23 +351,3 @@ def fill(a, hole):
         if len(ok) and len(bad):
             for k in range(3):
                 a[r, bad, k] = np.interp(bad, ok, a[r, ok, k])
-
-
-def spots(count, behind=(), floor=()):
-    """The question that names what is around everybody. behind: the numbers of those whose legs furniture hides. floor: of those who are on the floor and seen down to it."""
-    hidden = "".join(f"\nNumber {n} is on the far side of the furniture on which its line ends: begin with "+ '"behind the ..." and name that furniture.' for n in behind)
-    hidden += "".join(f"\nNumber {n} is on the floor, not on or behind furniture: begin with "+ '"on the floor between the ..." and name the two things whose lower ends are nearest to the dot.' for n in floor)
-    entries = ", ".join(f'{{"n": {n}, "where": "..."}}' for n in range(1, count + 1))
-    return f"""The first picture is a photo of a place. The second picture is the same photo with {count} red marks, numbered from 1 to {count}, one for each person who will be there. The red line is as tall as the person up to the shoulders, and the red dot at its lower end is where the feet are.
-For every number say in one short phrase of 8 to 20 words where that person is, by the big, fixed things right around the red dot. Name the nearest thing on either side of the dot, for example "on the floor between the ... and the ...", without the words left and right. Name only things you clearly see in the first picture, and say nothing about numbers, marks, lines or people.{hidden}
-Answer only with JSON, with exactly {count} entries: [{entries}]"""
-
-
-def where(who, ask, poses=()):
-    """The question that finds a place to stand for everybody. who: name and what they are."""
-    listed = ", ".join(f'"{k}" ({n.lower()})' for k, n in poses)
-    people = "\n".join(f"- {n} ({what})" for n, what in who)
-    return f"""This picture shows an empty place. These people will be added to it:
-{people}
-What happens: "{ask}"
-Where does each of them stand? Choose a free spot on the floor that fits what they do: beside or behind the thing they use, never on top of furniture, not in front of each other, and well inside the picture. Say also which pose fits what each person does at this moment, one of: {listed}. Answer with JSON only: [{{"name": "...", "box": [left, top, right, bottom], "pose": "..."}}]. The box is the box of the whole body from the head to the feet, also the part that furniture in front hides, in numbers from 0 to 1000."""

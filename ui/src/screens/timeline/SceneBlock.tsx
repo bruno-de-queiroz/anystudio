@@ -31,7 +31,7 @@ export const SceneBlock = memo(function SceneBlock({ id }: { id: number }) {
       const p = store.get().project;
       const before = p.frames[at - 1];
       const links = before?.sc === id ? before.links.filter((l) => p.assets.some((a) => a.id === l.a && KEPT.includes(a.t))) : [];
-      const from = { id: 0, sc: id, links, cam: { ...NEW_CAM }, ask: '', dur: 3 } as unknown as Frame;
+      const from = { id: 0, sc: id, links, cam: { ...NEW_CAM }, dur: 3 } as unknown as Frame;
       go.frame(film.addFrame(id, at, from));
     },
     [film, store, go, id],

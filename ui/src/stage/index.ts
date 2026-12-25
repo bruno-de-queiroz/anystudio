@@ -7,7 +7,7 @@ export { createStageTools, type StageToolsOptions } from './tools';
 export { createFiller, type Drawn, type FillContext } from './fill';
 export { drawThumbnail } from './thumbnail';
 export { FrameThumb } from './FrameThumb';
-export { paintPlate, plateRequest, nameSpots, poseFrom, type PlaceText } from './jobs';
+export { paintPlate, plateRequest, poseFrom, type PlaceText } from './jobs';
 export { sceneOfFrame } from './scene';
 export { serverApi, stageResources, type StageApi, type StageContext } from './context';
 

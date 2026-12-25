@@ -92,7 +92,7 @@ function FakeMake({ children, wait }: { children: ReactNode; wait?: () => Promis
   again: async () => {},
   run: no,
       stop: no,
-      words: () => '',
+      received: async () => '',
       views: async (asset, state) => {
         calls.push(`views ${asset} ${state}`);
         await wait?.();

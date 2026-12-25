@@ -3,7 +3,7 @@ import { Tabs } from '../../components';
 import { CameraView } from './CameraView';
 import { Generate } from './Generate';
 import { PictureTab, type PictureMode } from './PictureTab';
-import { PromptForm } from './PromptForm';
+import { Received } from './Received';
 
 export type FrameTab = 'pic' | 'cam';
 
@@ -31,7 +31,7 @@ export const PictureColumn = memo(function PictureColumn({ id, tab, onTab, stage
         {tab === 'cam' ? (
           <CameraView id={id} stage={stage}>
             <div className="tw:min-w-0">
-              <PromptForm id={id} />
+              <Received id={id} />
             </div>
           </CameraView>
         ) : (

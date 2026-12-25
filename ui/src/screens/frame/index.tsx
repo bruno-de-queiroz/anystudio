@@ -1,6 +1,7 @@
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import { Columns } from '../../components/organisms';
-import { useFilm } from '../../state';
+import { useFilm, useFilmStore } from '../../state';
+import { frameOf } from './data';
 import { Drawings } from './Drawings';
 import { Notes } from './Notes';
 import { PictureColumn, type FrameTab } from './PictureColumn';
@@ -16,7 +17,8 @@ export interface FrameScreenProps {
 }
 
 const Screen = memo(function Screen({ id, tab: start, stage }: FrameScreenProps) {
-  const [tab, setTab] = useState<FrameTab>(start === 'cam' ? 'cam' : 'pic');
+  const store = useFilmStore();
+  const [tab, setTab] = useState<FrameTab>(() => (start === 'cam' || !frameOf(store.get().project, id)?.img ? 'cam' : 'pic'));
   const toCamera = useCallback(() => setTab('cam'), []);
   return (
     <Columns

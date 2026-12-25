@@ -5,7 +5,7 @@ import { applyScene, cameraKnown, swapScene } from './apply';
 import { busyWith, serverApi, stageResources, type StageApi } from './context';
 import { plateRequest, type PlaceText } from './jobs';
 import { backgroundOf, heightOf, roomOf, stageFrame, stageResolved } from './scene';
-import { kindOf } from './words';
+import { kindOf } from '../lib/prompts/shared';
 import type { Resources } from '../lib/stage';
 
 /** Who may be in the picture, in words: with their pictures beside it, the model is less exact about where they are. */

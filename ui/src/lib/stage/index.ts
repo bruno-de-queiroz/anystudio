@@ -18,5 +18,6 @@ export {
   onePicture,
   type NodePictures,
 } from './pictures';
+export { sheetCut } from './sheet';
 export { ME, studioScene, studioHome, studioPose, dollsOf, drawTurntable, type StudioInput, type TurnMode } from './studio';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

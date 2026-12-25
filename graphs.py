@@ -106,21 +106,6 @@ def think(question, length, seed=None):
     return {"class_type": "TextGenerateV2", "inputs": ask}
 
 
-def where(question, image, marked=None, seed=None):
-    """Asks the vision model where people would stand in a place, or, with a second picture in which their spots are marked, what is around them."""
-    g = {
-        "frame": node("LoadImage", image=image),
-        "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
-        "ask": think(question, 700, seed),
-        "said": node("AnyStudioSaid", answer=["ask", 0]),
-    }
-    g["ask"]["inputs"]["images.image1"] = ["frame", 0]
-    if marked:
-        g["marked"] = node("LoadImage", image=marked)
-        g["ask"]["inputs"]["images.image2"] = ["marked", 0]
-    return g
-
-
 FACES = ("picture", "picture_fast", "picture_clip", "picture_vae", "body")
 
 

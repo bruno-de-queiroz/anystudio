@@ -129,6 +129,6 @@ describe('make', () => {
     expect(fail.mock.calls[0]![0].message).toBe('TODO_prompts.picture is not written yet');
     await make.place(1);
     expect(fail.mock.calls[1]![0].message).toBe('TODO_stage.place is not written yet');
-    expect(make.words({ frame: 1 })).toBe('');
+    await expect(make.received(1)).resolves.toBe('');
   });
 });

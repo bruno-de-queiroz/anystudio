@@ -10,7 +10,7 @@ import { aimAt, atHome, homeCam, orbit, plateKey, zoom } from './camera';
 import { cutPixels } from './cutPixels';
 import { hiddenBy, onFloor } from './facts';
 import { bodyOf, drawBody } from './figures';
-import { flatFigures, floorNear, putOn } from './placing';
+import { facing, flatFigures, floorNear, putOn } from './placing';
 import { dragOnFloor } from './pulls';
 import type { Resources } from './resources';
 import { seenAs } from './seen';
@@ -115,7 +115,12 @@ describe('placing and the camera', () => {
     let who: Who = {};
     const heights = { Mara: 1.7, Ben: 1.7, Crate: 0.3, Lamp: 0.3 };
     for (const [name, h] of Object.entries(heights)) who = putOn({ ...scene, who }, name, h);
-    expect(who).toEqual(old.putOn);
+    expect(who.Mara).toEqual(old.putOn.Mara);
+    const all = Object.values(who);
+    for (const [i, a] of all.entries()) {
+      expect(a.t).toBe(facing(scene.camera, a.x, a.z));
+      for (const b of all.slice(0, i)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.5);
+    }
   });
 
   test.each(cameras)('%s: home, plate name and "look here"', (name, camera) => {

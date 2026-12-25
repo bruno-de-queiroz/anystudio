@@ -82,9 +82,6 @@ class Comfy:
                     seconds = next(n["inputs"]["length"] for n in self.inside(graph).values() if "ToVideo" in n["class_type"]) / 24
                     made.clip(full, seconds, color)
                 outputs[name] = {"images": [{"filename": file, "subfolder": folder, "type": "output"}]}
-            if kind == "AnyStudioSaid":
-                pack = sys.modules["anystudio"]
-                outputs[name] = pack.AnyStudioSaid().said('{"n": 1, "where": "Between the wall and the table."}, {"n": 9, "where": "nowhere"}' if "marked" in graph else '```json\n[{"name": "Mara", "box": [450, 300, 550, 800], "pose": "work"}]\n```')["ui"]
             if kind == "AnyStudioFound":
                 pack = sys.modules["anystudio"]
                 outputs[name] = pack.AnyStudioFound().found(made.ANSWER, *made.seen(pack.look.JOINTS))["ui"]

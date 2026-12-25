@@ -42,7 +42,7 @@ function inRoom(p: Project, f: StageFrame, place: string, figs: NonNullable<Stag
   const angle = ((camera.yaw - seen.yaw) * Math.PI) / 180;
   const [s, c] = [Math.sin(angle), Math.cos(angle)];
   const turnedFigs = figs.map(({ n, j }) => ({ n, j: j.map(([x, y, z]) => [x! * c + z! * s, y!, z! * c - x! * s]) }));
-  const { follow: _follow, first: _first, was: _was, ...stage } = f.stage ?? { who: {} };
+  const { follow: _follow, ...stage } = f.stage ?? { who: {} };
   const had: Who = {};
   for (const [id, { hand: _hand, ...figure }] of Object.entries(stage.who)) had[id] = figure;
   for (const r of stageResolved(p, f.id))

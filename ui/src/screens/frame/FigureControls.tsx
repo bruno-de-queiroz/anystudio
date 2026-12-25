@@ -1,4 +1,4 @@
-import { Button, LOOK_AROUND, NumberField, PoseControls } from '../../components';
+import { Button, LOOK_AROUND, NumberField, PoseControls, TextField } from '../../components';
 import { tallOf } from '../../lib/poses';
 import { useAsset, useFilmActions, useResolved } from '../../state';
 import { useEditFrame, useF, type Standing } from './data';
@@ -9,6 +9,7 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
   const person = useF(id, (f) => f.stage?.who[sel]);
   const asset = useAsset(sel);
   const resolved = useResolved({ level: 'frame', id }).find((r) => r.asset.id === sel);
+  const mood = useF(id, (f) => f.moods?.[sel]) ?? '';
   const edit = useEditFrame(id);
   const film = useFilmActions();
 
@@ -36,6 +37,20 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
       waiting={!commands}
       onPose={character ? (words, again) => commands?.pose(sel, words, again) : undefined}
       onTurn={(degrees) => stand({ t: (person.t + degrees + 360) % 360, hand: 1 })}
+      note={
+        character && (
+          <TextField
+            label="Facial expression"
+            maxLength={120}
+            placeholder="For example: a small, worried smile"
+            disabled={busy}
+            value={mood}
+            onChange={(v) => edit((f) => ({ moods: { ...f.moods, [sel]: v }, ...(f.img && { old: true }) }), `mood:${sel}`)}
+            onBlur={film.endStep}
+            data-mood=""
+          />
+        )
+      }
     >
         <NumberField
           inline

@@ -26,7 +26,8 @@ export interface Make {
   changedBy(before: Project): Changed;
   again(changed: Changed): Promise<void>;
   stop(uid?: string): Promise<void>;
-  words(what: { frame: number } | { asset: Id; state: Id; draft: ViewDraft }): string;
+  /** What the image model gets for a frame as it is now: its text and the names of its pictures. */
+  received(frame: number): Promise<string>;
 }
 
 const Context = createContext<Make | null>(null);

@@ -15,12 +15,12 @@ const Row = memo(({ asset, state, frame, onOpen }: RowProps) => {
   const number = useFilm((s) => s.project.frames.findIndex((f) => f.id === frame) + 1);
   const { n, states } = useAsset(asset)!;
   const film = useFilmActions();
-  const words = String(found?.action || found?.script || found?.ask || '').trim();
+  const words = String(found?.action || found?.script || '').trim();
   return (
     <li className="tw:flex tw:items-center tw:gap-8" data-used={frame}>
       <Button variant="bare" title={`Open frame ${number}`} className="tw:flex tw:min-w-0 tw:flex-1 tw:gap-12 tw:text-left" onClick={() => onOpen(frame)}>
         <b className="tw:flex-none tw:text-ink">Frame {number}</b>
-        <span className="tw:truncate">{words || 'No description yet'}</span>
+        <span className="tw:truncate">{words}</span>
       </Button>
       {states.length > 1 && (
         <StateSelect name={`${n} in frame ${number}`} states={states} value={state} onChange={(s) => film.setState({ level: 'frame', id: frame }, asset, s)} small className="tw:w-auto! tw:max-w-[46%] tw:flex-none" />

@@ -7,8 +7,8 @@ import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
 import { applyScene, swapScene } from './apply';
 import type { StageContext } from './context';
-import { arrange, syncHeights } from './edits';
-import { placeSaid, readPlace, setPose, standWhere, whereAgain } from './jobs';
+import { arrange, settle, syncHeights } from './edits';
+import { readPlace, setPose } from './jobs';
 import { backgroundOf, stageFrame, stageResolved } from './scene';
 import { fakeApi, figure, ROOM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
@@ -39,7 +39,6 @@ async function open(data = stageFilm()) {
   return { ctx, api, stage, store, actions, backend, context, answer, frame: () => stageFrame(store.get().project, 1)! };
 }
 
-const said = (value: unknown) => ({ said: { storyboard: [typeof value === 'string' ? value : JSON.stringify(value)] } });
 const found = (value: unknown) => ({ found: { storyboard: [JSON.stringify(value)] } });
 const placed = (who: object, more: object = {}) => stageFilm({ img: 'frame.png', stage: { n: 'room', who, sel: '', ...more } });
 
@@ -47,10 +46,19 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('the stage of a frame', () => {
-  it('starts in the place of its background, and everybody comes with the first figures', () => {
+  it('starts in the place of its background with everybody in it, in the pose they had', () => {
     const p = arrange(stageFilm(), 1);
-    expect(stageFrame(p, 1)!.stage).toMatchObject({ n: 'room', who: {}, first: 1 });
+    expect(stageFrame(p, 1)!.stage).toMatchObject({ n: 'room', who: { mara: { h: 1.6 } } });
     expect(arrange(p, 1)).toBe(p);
+    const sat = arrange(stageFilm({ stage: { n: 'other', who: { mara: figure({ x: 3, ps: 'sit', ph: 1 }) }, sel: '' } }), 1);
+    expect(stageFrame(sat, 1)!.stage!.who['mara']).toMatchObject({ ps: 'sit', ph: 1 });
+    expect(stageFrame(sat, 1)!.stage!.who['mara']!.x).not.toBe(3);
+  });
+
+  it('gives the painter the figures of a plain room that nobody touched', () => {
+    const p = settle(arrange(stageFilm(), 1, true), 1);
+    expect(stageFrame(p, 1)).toMatchObject({ stage: { mine: 1 }, figs: [{ n: 'mara' }] });
+    expect(settle(p, 1)).toBe(p);
   });
 
   it('is a plain room without a shape, with the characters in it', () => {
@@ -77,35 +85,6 @@ describe('the jobs', () => {
     await expect(reading).resolves.toMatchObject({ i: 'room.png', shape: expect.stringMatching(/^camera\/shape-/) });
     await readPlace(t.ctx, 1, background());
     expect(t.api.extractGraph).toHaveBeenCalledTimes(1);
-  });
-
-  it('puts people where the vision model says, without a step, and asks only once', async () => {
-    const t = await open(placed({ mara: figure() }));
-    const placing = standWhere(t.ctx, 1, {});
-    await t.answer(said('Here: [{"name": "mara", "box": [200, 100, 400, 900], "pose": "walk"}]'));
-    await expect(placing).resolves.toBe(true);
-    expect(t.frame().stage!.who['mara']).toMatchObject({ said: 1, ps: 'walk' });
-    expect(t.frame().stage!.who['mara']!.x).toBeLessThan(0);
-    expect(t.store.get().undo).toBeUndefined();
-    await expect(standWhere(t.ctx, 1, {})).resolves.toBe(false);
-    expect(t.api.whereGraph).toHaveBeenCalledTimes(1);
-  });
-
-  it('finds another place in one step, and leaves all as before when there is none', async () => {
-    const t = await open(placed({ mara: figure({ said: 1 }) }));
-    const again = whereAgain(t.ctx, 1);
-    await t.answer(said('[{"name": "Mara", "box": [600, 100, 800, 900], "pose": "stand"}]'));
-    await again;
-    expect(t.frame().stage!.who['mara']!.x).toBeGreaterThan(0);
-    t.actions.undo();
-    expect(t.frame().stage!.who['mara']).toMatchObject({ x: 0, said: 1 });
-    expect(t.store.get().undo).toBeUndefined();
-
-    const none = whereAgain(t.ctx, 1);
-    const failed = expect(none).rejects.toThrow('No other places');
-    await t.answer(said('nothing'));
-    await failed;
-    expect(t.frame().stage!.who['mara']).toMatchObject({ x: 0, said: 1 });
   });
 
   it('knows a pose of the list, and reads any other from a picture one time', async () => {
@@ -192,11 +171,12 @@ describe('the jobs', () => {
   });
 
   it('puts nobody right behind somebody else', () => {
-    const who = { mara: figure({ x: 99, z: 99 }), kid: figure({ x: 99, z: 99, h: 1 }) };
-    const answer = '[{"name": "mara", "box": [450, 100, 550, 800], "pose": "stand"}, {"name": "kid", "box": [450, 300, 550, 600], "pose": "stand"}]';
-    const out = placeSaid(ROOM, who, ['mara', 'kid'], (id) => id, answer);
+    const data = stageFilm();
+    data.assets.push({ ...data.assets[1]!, id: 'kid', n: 'Kid', states: [{ ...data.assets[1]!.states[0]!, id: 'kids' }] });
+    data.frames[0]!.links!.push({ a: 'kid', s: 'kids' });
+    const { who } = stageFrame(arrange(data, 1), 1)!.stage!;
     const lens = lensOf(ROOM.cam, 1344, 768);
-    const [a, b] = [out['mara']!, out['kid']!].map((p) => lens.toScreen([p.x, 0.5, p.z])[0]);
+    const [a, b] = [who['mara']!, who['kid']!].map((p) => lens.toScreen([p.x, 0.5, p.z])[0]);
     expect(Math.abs(a! - b!)).toBeGreaterThan(60);
   });
 });

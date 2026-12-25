@@ -40,7 +40,6 @@ export interface Next {
 
 export type FrameData = Frame & {
   img?: string;
-  ask?: string;
   script?: string;
   action?: string;
   dur?: number;
@@ -49,9 +48,9 @@ export type FrameData = Frame & {
   v?: number;
   old?: boolean;
   like?: number[];
+  moods?: Record<string, string>; // the look on the face of each character
   stage?: Stage;
   geo?: unknown;
-  free?: boolean;
   pf?: Record<string, string>;
   used?: Record<string, { i: string; n: string }[]>;
   dws?: Drawing[];

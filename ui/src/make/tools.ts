@@ -1,7 +1,7 @@
 import type { GenerateValues } from '../components/organisms';
 import type { Id, Project, Recipe } from '../model';
 import { todoStageTools, type FilmActions, type JobActions, type StageTools } from '../state';
-import type { Make, ViewDraft } from '.';
+import type { ViewDraft } from '.';
 
 export interface Film {
   id: Id;
@@ -57,7 +57,7 @@ export interface Prompts {
   /** Asked after every change by the header, so it must be quick. */
   plan(project: Project): Plan;
   changedBy(before: Project, after: Project): Changed;
-  words(project: Project, what: Parameters<Make['words']>[0]): string;
+  received(film: Film, frame: number): Promise<string>;
 }
 
 export interface Stage extends StageTools {
@@ -84,7 +84,7 @@ export const todoPrompts: Prompts = {
     join: false,
   }),
   changedBy: () => ({ pictures: [], previews: [], clips: [] }),
-  words: () => '',
+  received: async () => '',
 };
 
 export const todoStage: Stage = { ...todoStageTools, place: async () => todo('TODO_stage.place')() };

@@ -62,9 +62,8 @@ const withIds = (p: Project, body: Body): Body =>
 function factsOf(p: Project, s: SceneFacts): SceneFacts {
   return {
     ...s,
-    people: s.people.map((q) => ({ ...q, id: idOf(p, q.id) })),
-    things: s.things.map((q) => ({ ...q, id: idOf(p, q.id), ...(q.heldBy && { heldBy: idOf(p, q.heldBy) }) })),
-    ...(s.around && { around: Object.fromEntries(Object.entries(s.around).map(([n, words]) => [idOf(p, n), words])) }),
+    people: s.people.map((q) => ({ ...q, id: idOf(p, q.id), child: false })),
+    things: s.things.map((q) => ({ ...q, id: idOf(p, q.id) })),
   };
 }
 
@@ -80,23 +79,43 @@ describe('frames in a real place', () => {
     expect(new Set(cases.map(([, c]) => c.facts.people.length)).size).toBe(7);
   });
 
-  it.each(cases)('case %i sends what the old app sent', (_k, c) => {
+  it.each(cases)('case %i sends the pictures and settings the old app sent, and the map', (_k, c) => {
     const p = projects[c.film]!;
     const f = frameInput(p, c.frame);
     const stage = { facts: factsOf(p, c.facts), models: c.models };
-    const shown = c.text + (c.names.length ? '\n\n' + c.names.map((n, i) => `<image${i + 1}>  ${n}`).join('\n') : '');
-    expect(frameAsk(f, stage)).toBe(shown);
-    expect(frameRequest(f, filmOf(old.place.films[c.film]!), stage)).toEqual(sent(withIds(p, c.body)));
+    const { prompt, images, ...rest } = frameRequest(f, filmOf(old.place.films[c.film]!), stage);
+    const { prompt: _prompt, images: _images, ...was } = sent(withIds(p, c.body)) as PictureRequest;
+    expect(rest).toEqual(was);
+    expect(images.includes('@map')).toBe(frameWay(f, stage) !== 'empty');
+    for (const n of prompt.matchAll(/<image(\d+)>/g)) expect(Number(n[1])).toBeLessThanOrEqual(images.length + (rest.model === 'pimage' ? 1 : 0));
   });
 
-  it('asks for the people and the place also without a description', () => {
+  it('names everybody, and says nothing that the pictures show', () => {
     for (const [, c] of cases) {
-      const f = { ...frameInput(projects[c.film]!, c.frame), ask: '' };
-      const text = frameAsk(f, { facts: factsOf(projects[c.film]!, c.facts), models: c.models });
-      for (const person of c.facts.people) expect(text).toContain(person.id);
-      expect(text).toMatch(/place/);
-      expect(text).not.toMatch(/undefined|What happens:|\s\./);
+      const p = projects[c.film]!;
+      const f = frameInput(p, c.frame);
+      const facts = factsOf(p, c.facts);
+      const text = frameAsk(f, { facts, models: c.models });
+      for (const person of facts.people) {
+        const a = f.assets.find((x) => x.id === person.id);
+        if (a) expect(text).toContain(a.n);
+      }
+      const own = [...f.assets.map((a) => a.how), ...Object.values(f.art), ...Object.values(f.photo), ...f.likes.map((g) => g.how)].reduce<string>((t, w) => (w ? t.replaceAll(w.trim().replace(/[.\s]*$/, ''), '') : t), text);
+      expect(own).not.toMatch(/\d cm\b|\d mm\b|Camera:|on the (left|right)|far (left|right)|in the middle|% from|stands|sits|kneels|facing the|wearing|What happens/);
+      expect(text).not.toMatch(/undefined|\s\./);
+      if (f.ask) expect(text).not.toContain(f.ask);
     }
+  });
+
+  it('says the look on a face with the person it belongs to', () => {
+    const [, c] = cases.find(([, x]) => x.facts.people.length === 2)!;
+    const p = projects[c.film]!;
+    const facts = factsOf(p, c.facts);
+    const id = facts.people[0]!.id;
+    const moods = { ...p, frames: p.frames.map((x) => (x.id === c.frame ? { ...x, moods: { [id]: 'a worried smile' } } : x)) };
+    const text = frameAsk(frameInput(moods, c.frame), { facts, models: c.models });
+    expect(text).toContain(`The face of ${p.assets.find((a) => a.id === id)!.n}: a worried smile.`);
+    expect(pictureSignature(moods, c.frame)).not.toBe(pictureSignature(p, c.frame));
   });
 
   it('gives the old signature, so that old pictures stay up to date', () => {
@@ -117,24 +136,6 @@ describe('frames in a real place', () => {
     }
   });
 
-  it('keeps the clothes with the person when they are said in words', () => {
-    let checked = 0;
-    for (const [, c] of cases) {
-      const p = projects[c.film]!;
-      const f = frameInput(p, c.frame, 'words');
-      const stage = { facts: factsOf(p, c.facts), models: c.models };
-      const sentences = frameAsk(f, stage).split(/\n|(?<=[.:])\s+/);
-      for (const person of stage.facts.people) {
-        const a = f.assets.find((x) => x.id === person.id);
-        if (!a?.wear) continue;
-        const own = sentences.find((s) => s.includes(a.n) && /<image\d+>/.test(s) && s.includes('wearing '));
-        expect(own, `${a.n} in ${frameWay(f, stage)}`).toContain(`wearing ${a.wear.replace(/\.$/, '')}`);
-        checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(50);
-  });
-
   it('finishes the empty place from a moved camera', () => {
     for (const c of old.plates) {
       const { width, height, seed } = c.body as PictureRequest;
@@ -146,13 +147,14 @@ describe('frames in a real place', () => {
 describe('frames over a blocked room', () => {
   const projects = old.blocked.films.map((f) => migrate(f));
 
-  it.each(old.blocked.cases.map((c, k) => [k, c] as const))('case %i sends what the old app sent', (_k, c) => {
+  it.each(old.blocked.cases.map((c, k) => [k, c] as const))('case %i is painted over its blocks, with the pictures the old app sent', (_k, c) => {
     const p = projects[c.film]!;
     const f = frameInput(p, c.frame);
     const q = framePicture(f);
-    expect(q.text).toBe(c.text);
-    expect(q.images.map((x) => x.n)).toEqual(c.names);
-    expect(frameRequest(f, filmOf(old.blocked.films[c.film]!))).toEqual(sent(withIds(p, { ...c.body, prompt: c.text })));
+    expect(q.text).not.toMatch(/Camera: \d|undefined/);
+    const request = frameRequest(f, filmOf(old.blocked.films[c.film]!));
+    expect(request.images[0]).toBe('@view');
+    if (!p.frames.find((x) => x.id === c.frame)!.free) expect(request).toEqual(sent(withIds(p, { ...c.body, prompt: q.text })));
     expect(pictureSignature(p, c.frame)).toBe(c.sig);
   });
 });
@@ -173,7 +175,9 @@ describe('new assets, views and face sheets', () => {
     const form: MakeInput = { ...rest, cm: Number(c.c.cm) || 0, w: Number(c.c.w) || 0, kg: Number(c.c.kg) || 0, ...(view && { view: viewOf(p, idOf(p, view)) }) };
     const { first, request } = assetRequest(form, assetFilm(old.assets.films[c.film]!), { seed, ...c.extra });
     const got = [...(first ? [first] : []), ...(first === request ? [] : [request])];
-    expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, b))));
+    const wide = rest.t === 'Background' && { width: got[0]!.width, height: got[0]!.height };
+    if (wide) expect(wide.width / wide.height).toBeCloseTo(1.75, 1);
+    expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, { ...b, ...wide }))));
   });
 
   it('asks for words when the old app did', () => {

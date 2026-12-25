@@ -245,21 +245,6 @@ async def picture(request):
     return web.json_response(graph)
 
 
-@routes.post("/anystudio/where/{id}")
-@api
-async def where(request):
-    project, b = request.match_info["id"], await request.json()
-    who = [(str(n), str(what)) for n, what in b["who"]][:8]
-    return web.json_response(graphs.where(look.where(who, str(b["ask"]), [(str(k), str(n)) for k, n in b.get("poses", [])][:40]), loadable(project, [b["image"]])[0], seed=int(b.get("seed") or 0)))
-
-
-@routes.post("/anystudio/spots/{id}")
-@api
-async def spots(request):
-    project, b = request.match_info["id"], await request.json()
-    return web.json_response(graphs.where(look.spots(min(6, max(1, int(b["count"]))), *([int(n) for n in b.get(k, [])][:6] for k in ("behind", "floor"))), *loadable(project, [b["image"], b["marked"]])))
-
-
 @routes.post("/anystudio/pose/{id}")
 @api
 async def pose(request):
@@ -583,21 +568,6 @@ class AnyStudioFound:
         return {"ui": {"storyboard": [json.dumps(out)]}}
 
 
-class AnyStudioSaid:
-    """The answer of the vision model, for the app."""
-    CATEGORY = "video/AnyStudio/parts"
-    FUNCTION = "said"
-    OUTPUT_NODE = True
-    RETURN_TYPES = ()
-
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {"answer": ("STRING", {"forceInput": True})}}
-
-    def said(self, answer):
-        return {"ui": {"storyboard": [answer]}}
-
-
 class AnyStudioHead:
     """The head of one person, big enough to paint the face again."""
     CATEGORY = "video/AnyStudio/parts"
@@ -731,12 +701,12 @@ class AnyStudioSkeleton:
 
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound,
-                       "AnyStudioSaid": AnyStudioSaid, "AnyStudioSkeleton": AnyStudioSkeleton, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
+                       "AnyStudioSkeleton": AnyStudioSkeleton, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip")  # people see the three nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioSaid": "AnyStudio answer", "AnyStudioSkeleton": "AnyStudio poses for a ControlNet",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioSkeleton": "AnyStudio poses for a ControlNet",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",
                               "AnyStudioFollow": "AnyStudio follow a head", "AnyStudioFaces": "AnyStudio put the faces of a clip back"}

@@ -59,6 +59,15 @@ export function spotAt(spots: Spot[], x: number, y: number): Spot | undefined {
   return [...spots].reverse().find((q) => x > q.x - 3 && x < q.x + q.w + 3 && y > q.y && y < q.y + q.h);
 }
 
+/* takes away what the place has in front of it */
+export function behind(k: CanvasRenderingContext2D, z: number, scene: StageScene, res: Resources, W: number, H: number): void {
+  if (z <= 0.8 || !scene.place) return;
+  const [m, g] = layer(W, H);
+  if (!res.drawMesh(g, scene.place, scene.camera, W, H, { before: z - 0.1 })) return;
+  k.globalCompositeOperation = 'destination-out';
+  k.drawImage(m, 0, 0, W, H, 0, 0, W, H);
+}
+
 export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H: number, tone: Rgb = WHITE): HTMLCanvasElement {
   const [y, k] = layer(W, H);
   if (q.body) drawBody(k, lensOf(scene.camera, W, H), q.body, W, H);
@@ -72,13 +81,7 @@ export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H
     k.fillStyle = PLAIN_PROP;
     k.fillRect(q.x, q.y, q.w, q.h);
   }
-  if (q.z > 0.8 && scene.place) {
-    const [m, g] = layer(W, H);
-    if (res.drawMesh(g, scene.place, scene.camera, W, H, { before: q.z - 0.1 })) {
-      k.globalCompositeOperation = 'destination-out';
-      k.drawImage(m, 0, 0, W, H, 0, 0, W, H);
-    }
-  }
+  behind(k, q.z, scene, res, W, H);
   return y;
 }
 

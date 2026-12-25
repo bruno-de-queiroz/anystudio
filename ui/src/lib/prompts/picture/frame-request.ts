@@ -42,10 +42,7 @@ export function frameAsk(f: FrameInput, stage?: Stage): string {
   return q.text + (q.images.length ? '\n\n' + q.images.map((x, i) => `<image${i + 1}>  ${x.n}`).join('\n') : '');
 }
 
-function refsOf(text: FrameText, facts: SceneFacts): FrameText['images'][number]['i'][] {
-  const map = facts.things.length ? '@map' : '@poses';
-  return text.images.map((x) => (x.i === '@stage' ? facts.place : x.i === '@map' ? map : x.i));
-}
+const refsOf = (text: FrameText, facts: SceneFacts) => text.images.map((x) => (x.i === '@stage' ? facts.place : x.i));
 
 /** The pictures of the film that a frame is made from. The 3D view of a place counts as its background. */
 export function framePictures(f: FrameInput, stage?: Stage): UsedPicture[] {

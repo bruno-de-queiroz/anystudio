@@ -1,6 +1,6 @@
 import type { StageContext } from './context';
-import { arrange, begin, syncHeights } from './edits';
-import { readPlace, standWhere } from './jobs';
+import { arrange, syncHeights } from './edits';
+import { readPlace } from './jobs';
 import { backgroundOf, roomOf, stageResolved } from './scene';
 
 const unreadable = new Set<string>();
@@ -30,14 +30,4 @@ export async function arrangeFrame(ctx: StageContext, frame: number, quietly: Qu
     }
   }
   run();
-}
-
-/** The first picture of a frame puts everybody where its text wants them. */
-export async function placeEverybody(ctx: StageContext, frame: number): Promise<void> {
-  if (!backgroundOf(stageResolved(ctx.project(), frame))) return;
-  await arrangeFrame(ctx, frame);
-  const started = begin(ctx.project(), frame) !== ctx.project();
-  if (!started) return;
-  ctx.film.result((p) => begin(p, frame));
-  await standWhere(ctx, frame).catch((e: unknown) => console.warn(e));
 }

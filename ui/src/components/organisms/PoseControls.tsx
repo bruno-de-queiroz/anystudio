@@ -18,13 +18,15 @@ export interface PoseControlsProps {
   waiting?: boolean;
   onPose?: (words: string, again?: boolean) => void;
   onTurn: (degrees: number) => void;
+  note?: ReactNode;
   children?: ReactNode;
 }
 
-export function PoseControls({ figure, label, busy, waiting, onPose, onTurn, children }: PoseControlsProps) {
+export function PoseControls({ figure, label, busy, waiting, onPose, onTurn, note, children }: PoseControlsProps) {
   return (
     <div className="tw:grid tw:gap-10" data-stg="">
       {onPose && <PoseForm key={`${label}:${figure.say ?? figure.ps ?? ''}:${!!figure.j}`} figure={figure} label={label} busy={busy || waiting} onPose={onPose} />}
+      {note}
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-8">
         <span className="tw:text-dim">Turn</span>
         <IconButton icon="undo" label="Turn left" disabled={busy} onClick={() => onTurn(-45)} data-a="stageTurn" data-t="-45" />

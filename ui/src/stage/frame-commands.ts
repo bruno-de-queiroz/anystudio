@@ -4,8 +4,8 @@ import type { StageCommands } from '../screens/frame/stage-slot';
 import type { FilmState, ReadStore, Toast } from '../state';
 import { busyWith, type StageContext } from './context';
 import type { dollsFor } from './dolls';
-import { begin, figureFields, setFrame } from './edits';
-import { roll, setPose, standWhere, whereAgain } from './jobs';
+import { figureFields, setFrame } from './edits';
+import { roll, setPose } from './jobs';
 import { heightOf, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
 import { readScene } from './tools';
 import type { StageHandle } from './StageView';
@@ -36,26 +36,11 @@ export function stepBack({ ctx, frame, dolls }: CommandContext) {
 }
 
 export function frameCommands(c: CommandContext): StageCommands {
-  const { ctx, frame, dolls, toast, fail } = c;
+  const { ctx, frame, toast, fail } = c;
   const now = () => stageFrame(ctx.project(), frame)!;
-  const quiet: StageContext = { ...ctx, film: { ...ctx.film, result: (edit) => dolls.quietly(() => ctx.film.result(edit)) } };
-  const undoable = (step: number | undefined, text: string) =>
-    step !== undefined && toast({ text, undo: () => void ctx.film.undoStep(step) });
-
-  async function findAgain() {
-    const f = now();
-    if (f.stage?.first) {
-      dolls.quietly(() => ctx.film.result((p) => begin(p, frame)));
-      await standWhere(quiet, frame);
-    } else {
-      const chosen = ctx.project().assets.find((a) => a.id === f.stage?.sel && a.t === 'Character');
-      const step = await whereAgain(ctx, frame);
-      undoable(step, chosen ? `${chosen.n} has a new place and pose` : 'Everybody has a new place and pose');
-    }
-  }
 
   async function regenerate() {
-    if (busyWith(ctx.jobs, frame, ['pic', 'place', 'where', 'pose', 'room'])) return;
+    if (busyWith(ctx.jobs, frame, ['pic', 'place', 'pose', 'room'])) return;
     const before = now().stage?.plate;
     await c.paint(frame);
     const after = now().stage?.plate;
@@ -85,7 +70,6 @@ export function frameCommands(c: CommandContext): StageCommands {
     },
     undo: () => stepBack(c),
     readPicture: () => void readScene(frame, ctx, ctx.api, { seed: roll(), search: true })?.catch(fail),
-    findAgain: () => void findAgain().catch(fail),
     regeneratePlace: () => void regenerate().catch(fail),
     pose: (asset, words, again) => void setPose(ctx, frame, asset, words, again).catch(fail),
     place,

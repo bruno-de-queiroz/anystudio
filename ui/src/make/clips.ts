@@ -24,6 +24,7 @@ import { pictureSignature } from '../lib/prompts/picture/signature';
 import { pictureSettings } from '../lib/prompts/settings';
 import { hash } from '../lib/stage/hash';
 import type { Project } from '../model';
+import { resolve } from '../model/links';
 import { formatSize } from '../model/formats';
 import { isOutdated } from '../state/selectors';
 import type { ClipInfo } from '../screens/frame/more';
@@ -71,7 +72,7 @@ function planNow(project: Project): Plan {
   const all = clipsOf(p);
   const { clips, previews } = runPlan(p);
   const bad = clips.find((c) => overLimit(p, c));
-  const stale = clips.flat().filter((f) => !!String(f.ask ?? '').trim() && (!f.img || isOutdated(project, f, signatureOf)));
+  const stale = clips.flat().filter((f) => (f.img ? isOutdated(project, f, signatureOf) : resolve(project, { level: 'frame', id: f.id }).some((r) => r.views[0]?.i)));
   const join = !clips.length && !!all.length && (p.film.last as { key?: string } | undefined)?.key !== filmKey(p);
   const says = !all.length
     ? 'Add a frame to begin'

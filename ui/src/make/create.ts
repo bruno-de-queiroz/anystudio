@@ -38,7 +38,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   const busy = (kinds: string[], f: number) => jobs.list().some((j) => j.f === f && kinds.includes(j.kind));
 
   async function picture(frame: number, knobs: GenerateValues) {
-    if (busy(['pic', 'place', 'where', 'pose', 'room'], frame)) return;
+    if (busy(['pic', 'place', 'pose', 'room'], frame)) return;
     const film = working();
     const off = since();
     const { body, ...noted } = await prompts.picture(film, frame, knobs);
@@ -47,7 +47,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
   }
 
   async function place(frame: number) {
-    if (busy(['pic', 'place', 'where', 'pose', 'room'], frame)) return;
+    if (busy(['pic', 'place', 'pose', 'room'], frame)) return;
     const film = open();
     const off = since();
     const { body, key, r } = await stage.place(film, frame);
@@ -170,7 +170,7 @@ export function createMake({ film, store, jobs, prompts, stage, api, toast, fail
       running.set({ says: undefined });
       await told(() => jobs.stopAll());
     },
-    words: (what) => prompts.words(store.get().project, what),
+    received: (frame) => prompts.received(open(), frame),
   };
   return { make, running: running as ReadStore<Running> };
 }

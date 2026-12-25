@@ -5,7 +5,7 @@ import { useFilmActions, useFilmStore, useFrameJob, useOverlayActions } from '..
 import { BigPicture } from './BigPicture';
 import { ChooseImage } from './ChooseImage';
 import { useMore } from './more';
-import { PromptForm } from './PromptForm';
+import { Received } from './Received';
 
 export type PictureMode = 'gen' | 'pick';
 
@@ -42,7 +42,7 @@ export const PictureTab = memo(function PictureTab({ id, mode, onMode }: { id: n
       >
         <UploadButton look="segment" label="Upload" disabled={busy} onFiles={take} data-up="N" />
       </Segmented>
-      {mode === 'pick' ? <ChooseImage id={id} busy={busy} /> : <PromptForm id={id} />}
+      {mode === 'pick' ? <ChooseImage id={id} busy={busy} /> : <Received id={id} />}
     </>
   );
 });

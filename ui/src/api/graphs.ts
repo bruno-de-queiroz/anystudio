@@ -9,8 +9,6 @@ const build = (route: string) => (film: string, body: object) => get(graph, at(r
 export const pictureGraph = build('picture');
 export const clipGraph = build('clip');
 export const extractGraph = build('extract');
-export const whereGraph = build('where');
-export const spotsGraph = build('spots');
 export const poseGraph = build('pose');
 
 export async function collect(film: string, body: { prompt: string; folder: string; name: string }): Promise<string> {

@@ -4,7 +4,7 @@ import type { Resolved } from '../../../model/types';
 import { figureFacts } from './figures';
 import { MODELS } from './models';
 import { aspectOf } from './size';
-import type { FrameInput, LightWords, LikeSource, LookWords, Model, PictureSource, ViewOf, Wardrobe } from './types';
+import type { FrameInput, LightWords, LikeSource, LookWords, Model, PictureSource, ViewOf } from './types';
 
 export function pictureSource(r: Resolved): PictureSource {
   const [main, ...others] = r.views;
@@ -62,18 +62,18 @@ function likesOf(p: Project, frame: Frame): LikeSource[] {
   return out;
 }
 
-export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'picture'): FrameInput {
+export function frameInput(p: Project, frameId: number): FrameInput {
   const frame = p.frames.find((f) => f.id === frameId);
   if (!frame) throw new Error(`No frame ${frameId}`);
   const resolved = resolve(p, { level: 'frame', id: frameId });
-  const assets = resolved.map(pictureSource);
+  const moods = frame.moods as Record<string, string> | undefined;
+  const assets = resolved.map((r) => ({ ...pictureSource(r), mood: moods?.[r.asset.id]?.trim() }));
   const film = p.film as Record<string, unknown>;
   const pm = film.pm as string | undefined;
   return {
     id: frame.id,
     number: p.frames.indexOf(frame) + 1,
     ask: (frame.ask as string | undefined) ?? '',
-    free: !!frame.free,
     cam: frame.cam as FrameInput['cam'],
     aspect: aspectOf(String(film.format ?? '16:9')),
     art: lookWords(p, frame),
@@ -85,7 +85,6 @@ export function frameInput(p: Project, frameId: number, wardrobe: Wardrobe = 'pi
     noFaces: !!film.noFaces,
     model: MODELS.includes(pm as Model) ? (pm as Model) : DEFAULT_MODEL,
     ...figureFacts(p, frame, assets),
-    wardrobe,
   };
 }
 

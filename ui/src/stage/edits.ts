@@ -46,6 +46,8 @@ function wearPose(figure: StageFigure, was: StageFigure | undefined): StageFigur
   return { ...figure, ...kept };
 }
 
+const dressed = (who: Who, was: Who): Who => Object.fromEntries(Object.entries(who).map(([id, figure]) => [id, wearPose(figure, was[id])]));
+
 function everybody(p: Project, frame: number, stage: StageData): Who {
   const cast = stageResolved(p, frame);
   const room = placeRoom(p, cast, stage.n);
@@ -88,21 +90,15 @@ function plainRoom(p: Project, frame: number): Project {
   const cam = home ? (f.cam ?? START_CAMERA) : START_CAMERA;
   const next = setFrame(p, frame, { cam: { ...cam, ty: cam.ty ?? 0.95 } });
   const stage: StageData = { n: '', who: {}, sel: '', ...(home && f.stage?.mine ? { mine: 1 } : {}) };
-  let who = everybody(next, frame, stage);
-  for (const id of Object.keys(who)) who = { ...who, [id]: wearPose(who[id]!, was[id]) };
+  let who = dressed(everybody(next, frame, stage), was);
   if (home) who = asInPicture(next, f, who);
   return setFrame(next, frame, { stage: { ...stage, who } });
 }
 
-export function begin(p: Project, frame: number): Project {
-  const stage = stageFrame(p, frame)?.stage;
-  if (!stage?.first) return p;
-  const { first: _first, was = {}, ...rest } = stage;
-  const who = everybody(p, frame, rest);
-  const dressed: Who = {};
-  for (const [id, figure] of Object.entries(who))
-    dressed[id] = stage.who[id] ? { ...figure, hand: 1 } : wearPose(figure, was[id]);
-  return setFrame(p, frame, { stage: { ...rest, who: dressed } });
+/** A frame without a real place is painted over its plain room, also when nobody has touched it. */
+export function settle(p: Project, frame: number): Project {
+  const f = stageFrame(p, frame);
+  return !f?.stage || f.stage.n || f.stage.mine || f.geo ? p : setFrame(p, frame, figureFields(p, frame, f.stage.who));
 }
 
 export function arrange(p: Project, frame: number, plain = false): Project {
@@ -113,12 +109,12 @@ export function arrange(p: Project, frame: number, plain = false): Project {
     const room = roomOf(background.state);
     if (!room) return p;
     if (f.stage?.n !== background.asset.id) {
-      const stage: StageData = { n: background.asset.id, who: {}, sel: '', first: 1, was: f.stage?.who ?? {} };
-      return setFrame(p, frame, { stage, cam: { ...room.cam } });
+      const stage: StageData = { n: background.asset.id, who: {}, sel: '' };
+      const there = setFrame(p, frame, { stage, cam: { ...room.cam } });
+      return setFrame(there, frame, { stage: { ...stage, who: dressed(everybody(there, frame, stage), f.stage?.who ?? {}) } });
     }
   } else if (!f.stage || f.stage.n) return plainRoom(p, frame);
   const stage = stageFrame(p, frame)!.stage!;
-  if (stage.first) return p;
   const who = everybody(p, frame, stage);
   return who === stage.who ? p : setFrame(p, frame, flatIfMine(p, frame, { ...stage, who }));
 }
