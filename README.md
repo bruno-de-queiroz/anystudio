@@ -76,7 +76,7 @@ Always needed:
 | minimax_h3_audio_vae_fp32 | vae | 0.6 GB | same |
 | qwen3vl_8b_int8_convrot (reads pictures) | text_encoders | 9.4 GB | [Comfy-Org/Qwen-Image-2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | sam_3d_body_dinov3_int8_convrot | detection | 2.0 GB | [Comfy-Org/sam-3d-body](https://huggingface.co/Comfy-Org/sam-3d-body) |
-| moge_2_vitl_normal_fp16 | geometry_estimation | 0.7 GB | [Comfy-Org/MoGe](https://huggingface.co/Comfy-Org/MoGe) |
+| moge_3_vitg_fp16 | geometry_estimation | 2.5 GB | [Comfy-Org/MoGe](https://huggingface.co/Comfy-Org/MoGe) |
 
 At least one picture model. The app lists the ones that are installed:
 

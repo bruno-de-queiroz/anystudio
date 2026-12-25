@@ -26,7 +26,7 @@ MODELS = {
     "h3_control": "minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
     "h3_vae": "minimax_h3_video_vae_int8_convrot.safetensors",
     "body": "sam_3d_body_dinov3_int8_convrot.safetensors",
-    "depth": "moge_2_vitl_normal_fp16.safetensors",
+    "depth": "moge_3_vitg_fp16.safetensors",
     "h3_audio_vae": "minimax_h3_audio_vae_fp32.safetensors",
 }
 SPEED = "speed"  # the role of a LoRA that makes few steps possible

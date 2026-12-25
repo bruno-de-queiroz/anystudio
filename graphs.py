@@ -213,7 +213,7 @@ def extract(question, images, seed=None, room=None, names_only=False, empty=Fals
         "boxes": node("AnyStudioBoxes", image=["frame", 0], answer=["ask", 0]),
         "depth": node("LoadMoGeModel", model_name=MODELS["depth"]),
         "space": node("MoGeInference", moge_model=["depth", 0], image=["frame", 0], resolution_level=9, fov_x_degrees=0, batch_size=1,
-                      force_projection=True, apply_mask=True, refine_steps=0),
+                      force_projection=True, apply_mask=True, refine_steps=3),
         "fov": node("MoGeGeometryToFOV", moge_geometry=["space", 0], axis="vertical", unit="degrees"),
         "body": node("SAM3DBody_Loader", model_file=MODELS["body"]),
         "pose": node("SAM3DBody_Predict", sam3d_body_model=["body", 0], image=["frame", 0], bboxes=["boxes", 0], run_hand_refinement=False,
