@@ -62,7 +62,7 @@ function everybody(p: Project, frame: number, stage: StageData): Who {
   );
 }
 
-function asInPicture(p: Project, frame: StageFrame, who: Who): Who {
+export function asInPicture(p: Project, frame: StageFrame, who: Who): Who {
   const out = { ...who };
   for (const [id, figure] of Object.entries(who)) {
     const name = p.assets.find((a) => a.id === id)?.n;

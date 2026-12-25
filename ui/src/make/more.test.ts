@@ -80,6 +80,7 @@ describe('what the frame screen asks for', () => {
     const { more, finish, film, frame, project, go, api, toast } = await setup();
     const key = clipPrompts.preview({ id: 'one', project: project() }, 1) as { key: string };
     film.actions.result((p) => ({ ...p, film: { ...p.film, renders: { [key.key]: 'clips/preview-1.mp4' } } }));
+    film.actions.editFrame(1, { at: { img: frame().img, cam: { yaw: 40, pitch: 8, dist: 5.2, lens: 35 } }, stage: { n: 'place', sel: '', who: { ann: { x: 1, z: 0, y: 0, t: 0, h: 1.7, hand: 1 } } } });
     await finish(more.continueClip!(1));
     expect(frame().next).toMatchObject({ fmt: '16:9', L: [] });
     expect(api.pictureGraph).toHaveBeenCalledOnce();
@@ -90,6 +91,9 @@ describe('what the frame screen asks for', () => {
     expect(project().frames).toHaveLength(4);
     expect([frame().end.to, frame(1).img, project().trans[1].text]).toEqual([frame(1).id, raw, 'Continues without a cut']);
     expect(go).toHaveBeenCalledWith(frame(1).id, 1);
+    expect(frame(1)).toMatchObject({ cam: { yaw: 40 }, stage: { n: 'place', follow: 1, who: { ann: { x: 1, said: 1 } } } });
+    expect(frame(1).stage.who.ann.hand).toBeUndefined();
+    expect(api.extractGraph).toHaveBeenCalledWith('one', expect.objectContaining({ image: raw, known: [], people: expect.any(Array) }));
     expect(toast.mock.calls[0]![0].text).toContain('goes on from frame 1 without a cut');
     await finish(more.changeEnd!(1));
     expect(frame().next.L).toEqual([{ i: raw }]);

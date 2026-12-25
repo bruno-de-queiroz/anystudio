@@ -1,6 +1,6 @@
 import { castOf, emptyView, facing, floorNear, freeSpot, hash, hiddenBy, inOrder, legsHidden, onFloor, plateKey, type Resources, type StageFigure, type StageScene, type Who } from '../lib/stage';
 import { newCanvas, context2d } from '../lib/stage/canvas';
-import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
+import { ownJoints, POSE_LIBRARY, type Camera, type Joints } from '../lib/poses';
 import { formatSize, megapixels, sizeAt, type Project, type Resolved } from '../model';
 import { busyWith, png, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
@@ -29,7 +29,7 @@ function toPlace(p: Project, frame: number) {
   });
 }
 
-export function placeSaid(room: Room, who: Who, asked: string[], names: (id: string) => string, answer: string): Who {
+export function placeSaid(room: Room, who: Who, asked: string[], names: (id: string) => string, answer: string, camera = room.cam): Who {
   const list = listIn(answer);
   const out: Who = { ...who };
   const taken = Object.entries(who).filter(([id, p]) => p.hand || !asked.includes(id)).map(([, p]): [number, number] => [p.x, p.z]);
@@ -41,7 +41,9 @@ export function placeSaid(room: Room, who: Who, asked: string[], names: (id: str
     if (figure.hand) continue;
     const box = got?.box;
     if (Array.isArray(box) && box.length === 4 && box.every(Number.isFinite)) {
-      const spot = floorNear({ id: room.i, url: '', shapeUrl: '', cam: room.cam, geo: room.geo }, (box[0] + box[2]) / 2000, box[3] / 1000, taken);
+      const near = (seenBy?: Camera) =>
+        floorNear({ id: room.i, url: '', shapeUrl: '', cam: room.cam, geo: room.geo }, (box[0] + box[2]) / 2000, box[3] / 1000, taken, seenBy);
+      const spot = near(camera) ?? near();
       if (spot) {
         [figure.x, figure.z] = spot;
         figure.t = facing(room.cam, figure.x, figure.z);
@@ -110,7 +112,7 @@ export async function standWhere(ctx: StageContext, frame: number, o: { seed?: n
   const asked = people.map((r) => r.asset.id).filter((id) => now.who[id]);
   if (!asked.length) return false;
   const names = (id: string) => people.find((r) => r.asset.id === id)!.asset.n;
-  const placed = placeSaid(room, now.who, asked, names, answer);
+  const placed = placeSaid(room, now.who, asked, names, answer, f!.cam);
   if (o.again) ctx.film.change('Find other places', (q) => setFrame(q, frame, figureFields(q, frame, placed)), { merge: stepOf(frame, o.seed) });
   else ctx.film.result((q) => (stageFrame(q, frame)?.stage ? setFrame(q, frame, { stage: { ...stageFrame(q, frame)!.stage!, who: placed } }) : q));
   return listIn(answer).length > 0;

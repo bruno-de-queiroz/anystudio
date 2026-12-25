@@ -6,11 +6,21 @@ export function facing(cam: Camera, x: number, z: number): number {
   return Math.round(((Math.atan2(e[0] - x, e[2] - z) * 180) / Math.PI + 360) % 360);
 }
 
-export function floorNear(place: ScenePlace, u: number, v: number, taken: [number, number][] = []): [number, number] | null {
+const SIDE_BY_SIDE = 0.45;
+
+/** How far apart two spots look for a camera at this eye: 0 when one is right behind the other. */
+function aside(eye: number[], a: [number, number], b: [number, number]): number {
+  const [ax, az, bx, bz] = [a[0] - eye[0]!, a[1] - eye[2]!, b[0] - eye[0]!, b[1] - eye[2]!];
+  return Math.abs(ax * bz - az * bx) / Math.max(Math.hypot(ax, az), Math.hypot(bx, bz));
+}
+
+/** seenBy: the camera for which nobody may stand right behind or in front of somebody else. */
+export function floorNear(place: ScenePlace, u: number, v: number, taken: [number, number][] = [], seenBy?: Camera): [number, number] | null {
   const G = place.geo;
   const w = G.w + 1;
   const h = G.h + 1;
   const e = lensOf(place.cam, 16, 9).eye;
+  const eye = seenBy && lensOf(seenBy, 16, 9).eye;
   const flat = (q: number[] | null | undefined): q is number[] => !!q && Math.abs(q[1]!) < 9;
   let best = 9;
   let at: [number, number] | null = null;
@@ -21,6 +31,7 @@ export function floorNear(place: ScenePlace, u: number, v: number, taken: [numbe
       const x = q[0]! / 100;
       const z = q[2]! / 100;
       if (Math.hypot(e[0] - x, e[2] - z) < 1.5 || taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.55)) continue;
+      if (eye && taken.some((t) => aside(eye, t, [x, z]) < SIDE_BY_SIDE)) continue;
       let all = true;
       for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]] as const) if (!flat(G.p[(r + j) * w + c + i])) all = false;
       const d = Math.hypot(1.6 * (c / (w - 1) - u), r / (h - 1) - v) + (all ? 0 : 0.12);

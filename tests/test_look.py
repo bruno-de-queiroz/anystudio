@@ -25,6 +25,18 @@ def test_the_question_names_what_is_known(look):
     assert 'image 2 is "Mara" (person); image 3 is "Old room" (place)' in text
 
 
+def test_the_question_names_who_is_in_the_picture(look):
+    assert "Mara (woman), Ivo (small boy). Use exactly these names" in look.question([], [("Mara", "woman"), ("Ivo", "small boy")])
+
+
+def test_one_body_is_not_given_to_two_people(look):
+    body = np.array([[500 + 10 * (i % 3), 100 + 40 * i] for i in range(14)], float)
+    girl = body * [1, .4] + [0, 500]
+    boxes = [[.47, .15, .1, .8], [.47, .6, .1, .3]]
+    assert look.twins([body, girl], boxes, 1000, 700) == set()
+    assert look.twins([body, body + 3], boxes, 1000, 700) == {1} and look.twins([body, body + 3], boxes[::-1], 1000, 700) == {0}
+
+
 @pytest.mark.parametrize("text, names", [
     ("Sure! ```json\n" + json.dumps([item()]) + "\n```", ["Mara"]),
     (json.dumps([item(), item(name="Ivo", box=(500, 0, 900, 900))])[:-30], ["Mara"]),  # cut off in the middle

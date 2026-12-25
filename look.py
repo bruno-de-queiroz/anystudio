@@ -14,8 +14,8 @@ FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ce
 KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
 
 
-def question(known):
-    """known: [(name, type)] in the order their pictures follow the frame."""
+def question(known, people=()):
+    """known: [(name, type)] in the order their pictures follow the frame. people: [(name, what they are)] who are in it."""
     ask = ("Image 1 is a frame of a film. List what is in image 1 as a JSON array and nothing else. "
            'Each item: {"type":"person" or "object" or "place","name":"short name, at most 4 words","look":"what it looks like, at most 20 words","box":[x1,y1,x2,y2]}. '
            "Box values go from 0 to 1000 across the width and height of image 1. List every person, each once, with the box around the whole body. "
@@ -28,6 +28,8 @@ def question(known):
                 + "; ".join(f'image {i} is "{n}" ({t})' for i, (n, t) in enumerate(known, 2))
                 + ". Before you name anything, compare image 1 with these images: hair, face, age and clothes for a person, walls, windows and floor for a place. "
                 "The camera and the pose may differ. When it is the same person, place or object, copy that name exactly. Only something that matches none of them gets a new name.")
+    if people:
+        ask += " These people are in it: " + ", ".join(f"{n} ({what})" for n, what in people) + ". Use exactly these names for them, each once."
     return ask
 
 
@@ -107,6 +109,23 @@ def overlap(p, q):
 def boxes(items, width, height):
     return [{"x": round(b[0] * width), "y": round(b[1] * height), "width": max(2, round(b[2] * width)), "height": max(2, round(b[3] * height))}
             for b in (i["b"] for i in items if i["t"] == "Character")]
+
+
+def twins(people, boxes, width, height):
+    """Which people got the body of somebody else: two boxes over each other can give the same body twice. It belongs to the box that it fills best.
+    people: joints in the picture, boxes: as in read."""
+    def fits(k):
+        x, y, w, h = boxes[k]
+        (a, b), (c, d) = np.min(people[k], 0) / (width, height), np.max(people[k], 0) / (width, height)
+        return overlap([x, y, w, h], [a, b, c - a, d - b])
+
+    out = set()
+    for i in range(len(people)):
+        for k in range(i):
+            tall = np.ptp(np.asarray(people[i])[:, 1])
+            if np.abs(np.asarray(people[i]) - people[k]).mean() < .1 * tall:
+                out.add(min((i, k), key=fits))
+    return out
 
 
 def unit(v):

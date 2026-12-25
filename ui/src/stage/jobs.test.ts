@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lensOf } from '../lib/poses';
 import { createFinish, type FinishContext } from '../state';
 import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
@@ -7,10 +8,15 @@ import { createJobs } from '../state/jobs';
 import { applyScene } from './apply';
 import type { StageContext } from './context';
 import { arrange, syncHeights } from './edits';
-import { readPlace, setPose, standWhere, whereAgain } from './jobs';
+import { placeSaid, readPlace, setPose, standWhere, whereAgain } from './jobs';
 import { backgroundOf, stageFrame, stageResolved } from './scene';
 import { fakeApi, figure, ROOM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
+
+// what the models saw in a real picture: a woman, and a small girl nearer to the camera, whom they took for a far adult
+const SEEN = { yaw: 20.7, pitch: 20.2, dist: 4.4, lens: 29, ty: 0.76 };
+const ADULT = [[0.428, 1.411, 0.528], [0.385, 1.32, 0.366], [0.219, 1.283, 0.335], [0.185, 1.025, 0.348], [0.172, 0.797, 0.433], [0.532, 1.27, 0.321], [0.584, 1.021, 0.298], [0.642, 0.856, 0.466], [0.29, 0.816, 0.338], [0.275, 0.423, 0.307], [0.271, 0.068, 0.214], [0.428, 0.812, 0.353], [0.422, 0.426, 0.434], [0.427, 0.06, 0.392]];
+const CHILD = [[0.056, 0.268, -0.357], [0.063, 0.084, -0.269], [0.204, 0.055, -0.231], [0.266, -0.164, -0.212], [0.281, -0.184, -0.417], [-0.081, 0.04, -0.232], [-0.137, -0.181, -0.231], [-0.138, -0.179, -0.441], [0.113, -0.397, -0.291], [0.106, -0.739, -0.378], [0.118, -1.044, -0.362], [-0.011, -0.396, -0.286], [-0.043, -0.737, -0.37], [-0.068, -1.042, -0.354]];
 
 async function open(data = stageFilm()) {
   const backend = fakeBackend({ one: data });
@@ -130,5 +136,30 @@ describe('the jobs', () => {
     const p = placed({ mara: figure() });
     const out = applyScene(p, 1, { cam: { lens: 85, yaw: 40 }, items: [] });
     expect(stageFrame(out, 1)).toMatchObject({ seen: 'frame.png', cam: { lens: 35 } });
+  });
+
+  it('puts the people of the last picture of a clip where they stand in it, seen from the same camera', () => {
+    const camera = { yaw: 22, pitch: 21, dist: 6.12, lens: 35, ty: 0.754, tx: -1.351, tz: 0.415 };
+    const data = placed({ mara: figure(), kid: figure({ h: 1.03 }) }, { follow: 1 });
+    data.assets.push({ ...data.assets[1]!, id: 'kid', n: 'Kid', states: [{ ...data.assets[1]!.states[0]!, id: 'kids' }] });
+    data.film.format = '1.85:1';
+    Object.assign(data.frames[0]!, { cam: camera, links: [...data.frames[0]!.links!, { a: 'kid', s: 'kids' }] });
+    const out = stageFrame(applyScene(data, 1, { cam: SEEN, items: [{ t: 'Character', n: 'Mara', fig: ADULT }, { t: 'Character', n: 'Kid', fig: CHILD }] }), 1)!;
+    const { mara, kid } = out.stage!.who;
+    expect(out.cam).toEqual(camera);
+    expect(out.stage!.follow).toBeUndefined();
+    expect([mara!.ps, kid!.ps]).toEqual(['pic', 'pic']);
+    const lens = lensOf(camera, 1376, 736);
+    expect(lens.toScreen([kid!.x, 0, kid!.z])[2]).toBeLessThan(lens.toScreen([mara!.x, 0, mara!.z])[2] - 0.5);
+    for (const [who, x] of [[mara!, 752], [kid!, 720]] as const) expect(Math.abs(lens.toScreen([who.x, who.h / 2, who.z])[0] - x)).toBeLessThan(40);
+  });
+
+  it('puts nobody right behind somebody else', () => {
+    const who = { mara: figure({ x: 99, z: 99 }), kid: figure({ x: 99, z: 99, h: 1 }) };
+    const answer = '[{"name": "mara", "box": [450, 100, 550, 800], "pose": "stand"}, {"name": "kid", "box": [450, 300, 550, 600], "pose": "stand"}]';
+    const out = placeSaid(ROOM, who, ['mara', 'kid'], (id) => id, answer);
+    const lens = lensOf(ROOM.cam, 1344, 768);
+    const [a, b] = [out['mara']!, out['kid']!].map((p) => lens.toScreen([p.x, 0.5, p.z])[0]);
+    expect(Math.abs(a! - b!)).toBeGreaterThan(60);
   });
 });

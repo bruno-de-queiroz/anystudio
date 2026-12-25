@@ -1,5 +1,6 @@
 import {
   baseOf,
+  facesOf,
   heldKey,
   previewFileOf,
   pvKey,
@@ -11,6 +12,7 @@ import {
 import { hash } from '../lib/stage/hash';
 import { formatOf, resolve, type Frame, type Project } from '../model';
 import { addPicture } from '../state/edits';
+import type { StageData, StageFrame } from '../stage/scene';
 import { asClips, frameAndClip } from './clips';
 import type { MoreDeps } from './more';
 
@@ -35,6 +37,16 @@ interface End {
 
 const RESTORE =
   'Restore <image1> as a sharp, finished picture. Keep everything exactly where it is: the same camera and framing, the same place, the same light and colours, the same art style, and every person in the same position, size, pose, gaze and expression. Remove blur, noise, smearing and compression marks, and repair unclear faces, hands and edges. Add nothing new.';
+
+/** The clip starts on the picture of the frame, so the new frame has the camera of that picture, and everybody in the same place. */
+function sceneAfter(f: StageFrame, img: string): Partial<StageFrame> {
+  const cam = structuredClone(f.at?.img === f.img ? f.at?.cam : f.cam);
+  const at = cam && { img, cam: { ...cam } };
+  if (!f.stage?.n) return { cam, at };
+  const who: StageData['who'] = {};
+  for (const [id, { hand: _hand, ...figure }] of Object.entries(f.stage.who)) who[id] = structuredClone({ ...figure, said: 1 });
+  return { cam, at, stage: { n: f.stage.n, who, out: f.stage.out, sel: '', follow: 1 } };
+}
 
 function sheets(p: Project, frame: number) {
   return resolve(p, { level: 'frame', id: frame })
@@ -122,7 +134,7 @@ export function createNext(deps: MoreDeps) {
       id: newId,
       sc: f.sc,
       links: structuredClone(f.links ?? []),
-      cam: structuredClone(f.cam),
+      ...sceneAfter(f as StageFrame, x.i),
       d: structuredClone({ ...d, photo, sound }),
       img: null,
       dur: 3,
@@ -149,8 +161,11 @@ export function createNext(deps: MoreDeps) {
   }
 
   async function look(frame: number, img: string) {
-    const { id } = open();
-    await jobs.start({ kind: 'look', f: frame, img, auto: true }, () => api.extractGraph(id, { image: img, known: [], seed: 0 }));
+    const { id, project } = open();
+    const p = asClips(project);
+    // named in words: with their pictures beside it, the model is less exact about where they are
+    const people = facesOf(p, [frameAndClip(p, frame).f]).map((a) => [a.name, a.what]);
+    await jobs.start({ kind: 'look', f: frame, img, auto: true }, () => api.extractGraph(id, { image: img, known: [], people, seed: 0 }));
   }
 
   async function nextUse(frame: number) {

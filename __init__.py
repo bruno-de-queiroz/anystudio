@@ -319,7 +319,8 @@ async def clip(request):
 async def extract(request):
     project, b = request.match_info["id"], await request.json()
     known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:6]
-    return web.json_response(graphs.extract(look.question(known), loadable(project, [b["image"], *(k["image"] for k in b["known"][:6])]), int(b.get("seed") or 0)))
+    people = [(str(n), str(what)) for n, what in b.get("people", [])][:6]
+    return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:6])]), int(b.get("seed") or 0)))
 
 
 @routes.post("/anystudio/collect/{id}")
@@ -554,7 +555,9 @@ class AnyStudioFound:
         up = look.floor_up(space["normal"][0].cpu().numpy()) if "normal" in space else None
         # the biggest person is the centre of the set
         who = [i for i, x in enumerate(items) if x["t"] == "Character"][:len(people)]
-        order = sorted(range(len(who)), key=lambda k: -items[who[k]]["b"][2] * items[who[k]]["b"][3])
+        height, width = space["image"].shape[1:3]
+        twins = look.twins([look.np.asarray(p["pred_keypoints_2d"])[look.JOINTS] for p in pose["frames"][0][:len(who)]], [items[i]["b"] for i in who], width, height)
+        order = sorted((k for k in range(len(who)) if k not in twins), key=lambda k: -items[who[k]]["b"][2] * items[who[k]]["b"][3])
         people = [people[k] for k in order]
         image, points = space["image"][0].cpu().numpy(), space["points"][0].cpu().numpy()
         focal = .5 * image.shape[1] / math.tan(math.radians(fov_x) / 2)

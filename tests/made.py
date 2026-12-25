@@ -164,7 +164,9 @@ def seen(joints, people=None):
     for p in people if people is not None else [person()]:
         keys = np.zeros((70, 3))
         keys[joints] = p - np.array([0, 0, 3.])
-        poses.append({"pred_keypoints_3d": keys, "pred_cam_t": np.array([0, 0, 3.])})
+        flat = np.zeros((70, 2))
+        flat[joints] = p[:, :2] * FOCAL / p[:, 2:] + np.array([WIDE, image.shape[0]]) / 2
+        poses.append({"pred_keypoints_3d": keys, "pred_keypoints_2d": flat, "pred_cam_t": np.array([0, 0, 3.])})
     lens = np.eye(3) * FOCAL / WIDE
     return {"frames": [poses]}, {"points": tensor(points[None]), "normal": tensor(normal[None]), "image": tensor(image[None]), "intrinsics": tensor(lens[None])}
 

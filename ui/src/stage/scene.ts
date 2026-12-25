@@ -19,6 +19,7 @@ export interface StageData {
   n?: string;
   mine?: number;
   first?: number;
+  follow?: number; // it goes on from a clip: its people come from its picture
   was?: Who;
   plate?: { k: number; i: string; r?: number };
   spots?: { k: string; w: Record<string, string> };
