@@ -100,8 +100,11 @@ async def project_get(request):
 @api
 async def project_put(request):
     data = await request.json()
+    project = request.match_info["id"]
     async with lock:
-        return web.json_response({"rev": store.save(request.match_info["id"], data)})
+        rev = store.save(project, data)
+    PromptServer.instance.send_sync("anystudio.saved", {"film": project, "rev": rev})
+    return web.json_response({"rev": rev})
 
 
 def finished():

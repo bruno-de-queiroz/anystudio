@@ -60,6 +60,8 @@ export function createSaver(backend: Backend, current: () => Project, status: (s
 
   return {
     flush,
+    /** Another window saved this film, and nothing here would be lost by taking that. */
+    behind: (now: number) => now > rev && !flying && !blocked && !dirty(),
     touched() {
       if (blocked || film === null) return;
       status('unsaved');

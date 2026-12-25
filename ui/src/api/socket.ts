@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 export const RECONNECT_DELAY = 2000;
 
-const message = z.looseObject({
+const saved = z.looseObject({ type: z.literal('anystudio.saved'), data: z.looseObject({ film: z.string(), rev: z.number() }) });
+
+const progress = z.looseObject({
   type: z.enum(['execution_start', 'progress', 'progress_state', 'anystudio.steps']),
   data: z.looseObject({
     prompt_id: z.string(),
@@ -13,6 +15,7 @@ const message = z.looseObject({
     steps: z.record(z.string(), z.number()).optional(),
   }),
 });
+const message = z.union([saved, progress]);
 export type SocketMessage = z.infer<typeof message>;
 
 const url = (clientId: string) =>

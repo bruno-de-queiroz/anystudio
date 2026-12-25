@@ -100,7 +100,8 @@ export async function generate(make: Make, project: () => Project, target: Targe
 export function save(input: Input): string | { asset: string } {
   const { type, fields, pics, target, project, film } = input;
   const { state, view, main } = find(project(), target);
-  const single = pics.length === 1 ? pics[0]!.i : undefined;
+  const chosen = pics.length === 1 ? pics[0]!.i : undefined;
+  const single = view?.made?.pics?.some((p) => p.i === chosen) ? undefined : chosen; // what it was made from is not its picture
   const n = labelOf(fields, main);
   const say = fields.say.trim() || undefined;
   const noun = MADE[type as MadeType].noun;

@@ -25,4 +25,6 @@ export interface Backend {
   queue(): Promise<string[]>;
   cancel(prompts: string[]): Promise<void>;
   onProgress(listener: (e: ProgressEvent) => void): () => void;
+  /** A window saved the film, this one or another. */
+  onSaved(listener: (film: Id, rev: number) => void): () => void;
 }

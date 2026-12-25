@@ -20,10 +20,23 @@ export function withDefaults(p: Project): Project {
 
 export function serverBackend(client: string = clientId()): Backend {
   const listeners = new Set<(e: ProgressEvent) => void>();
+  const savers = new Set<(film: Id, rev: number) => void>();
   let close: (() => void) | undefined;
-  const heard = ({ type, data }: api.SocketMessage) => {
+  const heard = (m: api.SocketMessage) => {
+    if (m.type === 'anystudio.saved') return savers.forEach((l) => l(m.data.film, m.data.rev));
+    const { type, data } = m;
     const { prompt_id: id, value, max, node, nodes, steps } = data;
     listeners.forEach((l) => l({ type, id, value, max, node: node ?? undefined, nodes, steps }));
+  };
+  const join = <T,>(all: Set<T>, listener: T) => {
+    all.add(listener);
+    close ??= api.listen(client, heard);
+    return () => {
+      all.delete(listener);
+      if (listeners.size || savers.size) return;
+      close?.();
+      close = undefined;
+    };
   };
 
   return {
@@ -42,15 +55,7 @@ export function serverBackend(client: string = clientId()): Backend {
       await api.removeQueued(prompts);
       for (const id of prompts) await api.interrupt(id);
     },
-    onProgress(listener) {
-      listeners.add(listener);
-      close ??= api.listen(client, heard);
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size) return;
-        close?.();
-        close = undefined;
-      };
-    },
+    onProgress: (listener) => join(listeners, listener),
+    onSaved: (listener) => join(savers, listener),
   };
 }

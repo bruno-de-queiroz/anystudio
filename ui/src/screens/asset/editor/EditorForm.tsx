@@ -118,24 +118,19 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
           <p className="tw:m-0 tw:flex-1 tw:text-bad" role="alert">
             {error}
           </p>
-          <form.Subscribe selector={(s) => s.values}>
-            {(v) =>
-              JSON.stringify([v, pics]) === JSON.stringify([start.fields, start.pics]) ? null : (
-                <Button
-                  variant="go"
-                  disabled={busy}
-                  onClick={() => {
-                    const done = save(input());
-                    if (typeof done === 'string') onError(done);
-                    else onBack(done.asset);
-                  }}
-                  data-a="saveC"
-                >
-                  Save {single ? 'view' : texts.noun}
-                </Button>
-              )
-            }
-          </form.Subscribe>
+          <Button
+            variant="go"
+            disabled={busy}
+            onClick={() => {
+              const same = JSON.stringify([form.state.values, pics]) === JSON.stringify([start.fields, start.pics]);
+              const done = view && same ? { asset: target.asset } : save(input());
+              if (typeof done === 'string') onError(done);
+              else onBack(done.asset);
+            }}
+            data-a="saveC"
+          >
+            Save {single ? 'view' : texts.noun}
+          </Button>
         </div>
         <div className="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:px-20 tw:py-12">
           <form.Subscribe selector={(s) => s.values}>

@@ -19,7 +19,8 @@ export function FilmProvider({ backend, children }: { backend: Backend; children
   useEffect(() => {
     const hide = () => void film.actions.flush();
     addEventListener('pagehide', hide);
-    return () => removeEventListener('pagehide', hide);
+    const stop = film.actions.follow();
+    return () => (stop(), removeEventListener('pagehide', hide));
   }, [film]);
   return <Context value={film}>{children}</Context>;
 }

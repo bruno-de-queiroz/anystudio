@@ -8,11 +8,13 @@ export interface FakeBackend extends Backend {
   done: Record<string, HistoryEntry>;
   offline: boolean;
   emit(e: ProgressEvent): void;
+  saveElsewhere(id: string, data: object): void;
   finish(id: string, status?: string, error?: string): void;
 }
 
 export function fakeBackend(films: Record<string, object> = {}): FakeBackend {
   const listeners = new Set<(e: ProgressEvent) => void>();
+  const savers = new Set<(film: string, rev: number) => void>();
   let next = 0;
   const fake: FakeBackend = {
     films: structuredClone(films) as Record<string, any>,
@@ -22,6 +24,11 @@ export function fakeBackend(films: Record<string, object> = {}): FakeBackend {
     done: {},
     offline: false,
     emit: (e: ProgressEvent) => listeners.forEach((l) => l(e)),
+    saveElsewhere(id: string, data: object) {
+      const rev = (fake.films[id].rev ?? 0) + 1;
+      fake.films[id] = { ...structuredClone(data), rev };
+      savers.forEach((l) => l(id, rev));
+    },
     finish(id: string, status = 'success', error?: string) {
       fake.queued = fake.queued.filter((x) => x !== id);
       const messages: HistoryEntry['status']['messages'] = error
@@ -58,6 +65,10 @@ export function fakeBackend(films: Record<string, object> = {}): FakeBackend {
     onProgress(listener: (e: ProgressEvent) => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    onSaved(listener) {
+      savers.add(listener);
+      return () => void savers.delete(listener);
     },
   };
   return fake;

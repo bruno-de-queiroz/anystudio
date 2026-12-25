@@ -191,6 +191,22 @@ describe('saving', () => {
     expect(store.get().status).toBe('saved');
   });
 
+  it('takes what another window saved, but never over a change of its own', async () => {
+    const { actions, backend, store, project } = await open();
+    actions.follow();
+    const theirs = (ask: string) => ({ ...structuredClone(backend.films.one), frames: backend.films.one.frames.map((f: object) => ({ ...f, ask })) });
+    backend.saveElsewhere('one', theirs('theirs'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(project().frames[0]!.ask).toBe('theirs');
+    actions.editFrame(1, { ask: 'mine' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect([store.get().status, backend.films.one.frames[0].ask]).toEqual(['saved', 'mine']);
+    actions.editFrame(1, { ask: 'more' });
+    backend.saveElsewhere('one', theirs('late'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(project().frames[0]!.ask).toBe('more');
+  });
+
   it('saves over the other version when asked, and saves on after it', async () => {
     const { actions, backend, store } = await open();
     backend.films.one.rev = 7;

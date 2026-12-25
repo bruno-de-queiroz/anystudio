@@ -61,10 +61,10 @@ export function createFilm(backend: Backend) {
   };
   const undo = () => jump(history.undo(store.get().project));
 
-  async function load(id: Id) {
+  async function load(id: Id, only = () => true) {
     const mine = ++opening;
     const got = read(await backend.load(id));
-    if (mine !== opening) return;
+    if (mine !== opening || !only()) return;
     history.clear();
     saver.start(id, got.rev, got.project);
     store.set({ id, project: got.project, undo: undefined, redo: undefined });
@@ -144,6 +144,11 @@ export function createFilm(backend: Backend) {
       const { id } = store.get();
       if (id !== null) await load(id);
     },
+    /** Another window saved the film: this one goes on from there. */
+    follow: () =>
+      backend.onSaved((id, rev) => {
+        if (id === store.get().id && saver.behind(rev)) void load(id, () => saver.behind(rev));
+      }),
     keepMine: saver.overwrite,
     flush: saver.flush,
     async saved(): Promise<boolean> {
