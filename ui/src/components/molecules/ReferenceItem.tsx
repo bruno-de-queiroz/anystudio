@@ -11,19 +11,20 @@ export interface Reference extends TileInfo {
 
 export interface ReferenceItemProps extends DataProps {
   item: Reference;
+  place?: string; // where it can be taken out of
   onOpen: () => void;
   onRemove?: () => void;
   onState?: (stateId: string) => void;
   onHow?: (how: string) => void;
 }
 
-export function ReferenceItem({ item: r, onOpen, onRemove, onState, onHow, ...rest }: ReferenceItemProps) {
+export function ReferenceItem({ item: r, place = 'frame', onOpen, onRemove, onState, onHow, ...rest }: ReferenceItemProps) {
   return (
     <AssetTile
       asset={r}
       title="Look closer"
       onPick={onOpen}
-      corner={onRemove && { icon: 'x', label: `Take ${r.name} out of this frame`, tip: 'Take out', onClick: onRemove }}
+      corner={onRemove && { icon: 'x', label: `Take ${r.name} out of this ${place}`, tip: 'Take out', onClick: onRemove }}
       note={onHow && { label: `How to use ${r.name} in this frame`, value: r.how ?? '', onChange: onHow, inherited: r.hint, props: { 'data-how': r.id } }}
       {...rest}
     >

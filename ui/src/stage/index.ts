@@ -10,6 +10,7 @@ export { measureBody } from './bodies';
 export { FrameThumb } from './FrameThumb';
 export { paintPlate, plateRequest, measureAgain, poseFrom, type PlaceText } from './jobs';
 export { paintRoom } from './panorama';
+export { pinProp } from './edits';
 export { roomOf, sceneOfFrame } from './scene';
 export { serverApi, stageResources, type StageApi, type StageContext } from './context';
 

@@ -48,6 +48,15 @@ export const versionSchema = obj({
   views: z.array(viewSchema),
 });
 
+const pinSchema = obj({ x: z.number(), y: z.number().optional(), z: z.number(), t: z.number().optional(), h: z.number() });
+
+const foundSchema = obj({
+  img: z.string(),
+  busy: z.string().optional(),
+  eye: z.number().nullish(),
+  items: z.array(obj({ t: assetTypeSchema, n: z.string(), keep: z.boolean().optional(), look: z.string().optional(), b: z.tuple([z.number(), z.number(), z.number(), z.number()]), z: z.number().optional() })),
+});
+
 export const stateSchema = obj({
   ...size,
   id: idSchema,
@@ -59,6 +68,8 @@ export const stateSchema = obj({
   vers: z.array(versionSchema).optional(),
   room: z.looseObject({ i: z.string() }).optional(),
   body: z.looseObject({ i: z.string() }).optional(),
+  props: z.record(idSchema, pinSchema).optional(), // where the props of a scenario stand in it
+  found: foundSchema.optional(), // what was seen in its picture, until it is used or dismissed
 });
 
 export const assetSchema = obj({

@@ -6,6 +6,7 @@ export interface JobProgressProps extends DataProps {
   uid?: string;
   says: string;
   over?: boolean;
+  small?: boolean;
 }
 
 export function JobProgress({ uid, ...rest }: JobProgressProps) {

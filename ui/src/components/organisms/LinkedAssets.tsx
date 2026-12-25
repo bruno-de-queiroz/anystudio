@@ -1,14 +1,15 @@
 import { useRouter } from '@tanstack/react-router';
 import { memo, useState, type ReactNode } from 'react';
 import type { DataProps } from '../atoms';
-import { holderOf, type AssetType, type FramePlace, type Place, type Resolved } from '../../model';
-import { changedSince, resolvedAt, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useResolved, useSelectionActions } from '../../state';
+import { holderOf, typeName, type AssetType, type FramePlace, type Place, type Resolved } from '../../model';
+import { changedSince, makes, resolvedAt, sameShown, saysJob, shallow, useAssetMore, useFileSrc, useFilm, useFilmActions, useJobs, useResolved, useSelectionActions } from '../../state';
 import { AssetPicker } from './AssetPicker';
+import { JobProgress } from './JobProgress';
 import { ReferenceList } from './ReferenceList';
 import type { Reference, TileInfo } from '../molecules';
 
 const KINDS: [AssetType, string][] = [
-  ['Character', 'Characters'], ['Background', 'Backgrounds'], ['Prop', 'Props'], ['Light', 'Light'],
+  ['Character', 'Characters'], ['Background', 'Scenarios'], ['Prop', 'Props'], ['Light', 'Light'],
   ['Style', 'Styles'], ['Sound', 'Sounds'], ['Map', 'Maps'], ['Other', 'Other'],
 ];
 const NOTED: AssetType[] = ['Character', 'Background', 'Prop', 'Light', 'Style'];
@@ -45,6 +46,11 @@ export const LinkedAssets = memo(function LinkedAssets({ at, before, className, 
   );
 });
 
+export function AssetBusy({ asset, state }: { asset: string; state: string }) {
+  const job = useJobs((jobs) => jobs.find((j) => makes(j, asset, state)), sameShown);
+  return job ? <JobProgress uid={job.uid} says={saysJob(job)} small data-busy={asset} /> : null;
+}
+
 const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetType; title: string }) {
   const src = useFileSrc();
   const film = useFilmActions();
@@ -69,6 +75,7 @@ const Group = memo(function Group({ at, type, title }: { at: Place; type: AssetT
     ...tile(r, src),
     notes: r.views.length > 1 ? [`${r.views.length} views`] : [],
     warning: changed.includes(r.asset.id) ? `${r.asset.n} has changed. The picture of this frame still shows the former version. Generate it again to use the new one.` : undefined,
+    busy: <AssetBusy asset={r.asset.id} state={r.state.id} />,
     states: r.asset.states,
     stateId: r.state.id,
     how: own[r.asset.id],
@@ -107,7 +114,7 @@ function Picker({ at, type, done }: { at: FramePlace; type: AssetType; done: () 
     done();
   };
   const extra = [
-    ...(NEW.includes(type) && more.newAsset ? [{ label: `New ${type.toLowerCase()}`, onClick: () => more.newAsset!(type, add) }] : []),
+    ...(NEW.includes(type) && more.newAsset ? [{ label: `New ${typeName(type).toLowerCase()}`, onClick: () => more.newAsset!(type, add) }] : []),
     ...(more.library ? [{ label: 'Library or file', onClick: () => more.library!(type, add) }] : []),
   ];
   if (asset)

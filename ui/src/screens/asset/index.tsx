@@ -2,13 +2,12 @@ import { useRouter } from '@tanstack/react-router';
 import { memo, useCallback, useState } from 'react';
 import { IconButton } from '../../components';
 import type { Id } from '../../model';
-import { useAsset, useFilm, useJobs, useSelection, useSelectionActions } from '../../state';
+import { makes, useAsset, useFilm, useJobs, useSelection, useSelectionActions } from '../../state';
 import { kindOf } from '../library/tile';
 import { AssetFields } from './AssetFields';
 import { DeleteAsset } from './DeleteAsset';
 import { AssetEditor } from './editor/AssetEditor';
 import { KeptIn } from './KeptIn';
-import { makes } from './Making';
 import { StateFields } from './StateFields';
 import { StateTabs } from './StateTabs';
 import { UsedIn } from './UsedIn';
@@ -32,6 +31,13 @@ function useOpen(asset: Id, onLeave?: () => void) {
       },
       [router, over, asset],
     ),
+    asset: useCallback(
+      (id: Id) => {
+        if (router) void router.navigate({ to: '/asset/$asset', params: { asset: id } });
+        else selection.openAsset(id);
+      },
+      [router, selection],
+    ),
     frame: useCallback(
       (frame: number) => {
         onLeave?.();
@@ -44,7 +50,7 @@ function useOpen(asset: Id, onLeave?: () => void) {
 }
 
 const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
-  const { state: openState, frame: openFrame } = useOpen(asset, onLeave);
+  const { state: openState, frame: openFrame, asset: openAsset } = useOpen(asset, onLeave);
   const n = useAsset(asset)!.n;
   const kind = useFilm((s) => kindOf(s.project.assets.find((a) => a.id === asset)!));
   const first = useFilm((s) => s.project.assets.find((a) => a.id === asset)!.states[0]!.id);
@@ -55,7 +61,7 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
     pick(state);
   }
   const chosen = useFilm((s) => (s.project.assets.find((a) => a.id === asset)!.states.some((x) => x.id === picked) ? picked! : first));
-  const [editing, edit] = useState<{ view?: Id }>();
+  const [editing, edit] = useState<{ view?: Id; had: number }>();
   const [shown, show] = useState({ state: chosen, at: 0 });
   const [started, setWorking] = useState<string>();
   const making = useJobs((jobs) => jobs.some((j) => makes(j, asset, chosen)));
@@ -78,9 +84,14 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
     }
   }, []);
   const onView = useCallback((at: number) => show({ state: chosen, at }), [chosen]);
-  const onEdit = useCallback((view?: Id) => edit({ view }), []);
+  const count = useFilm((s) => s.project.assets.find((a) => a.id === asset)!.states.find((x) => x.id === chosen)!.views.length);
+  const onEdit = useCallback((view?: Id) => edit({ view, had: count }), [count]);
+  const onBack = () => {
+    if (count > editing!.had) onView(count - 1);
+    edit(undefined);
+  };
 
-  if (editing) return <AssetEditor asset={asset} state={chosen} view={editing.view} onBack={() => edit(undefined)} />;
+  if (editing) return <AssetEditor asset={asset} state={chosen} view={editing.view} onBack={onBack} />;
 
   return (
     <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:p-20" data-place="asset" data-asset={asset} data-state={chosen}>
@@ -103,7 +114,7 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
         <div className="tw:flex tw:min-h-0 tw:flex-col tw:gap-12 tw:overflow-auto tw:rounded-lg tw:bg-bg tw:px-16 tw:pt-6 tw:pb-16 tw:*:flex-none">
           <StateTabs asset={asset} state={chosen} onChoose={choose} />
           <StateFields id={asset} state={chosen} busy={!!working} work={work}>
-            <Views id={asset} state={chosen} busy={working} at={shown.state === chosen ? shown.at : 0} onView={onView} onEdit={onEdit} />
+            <Views id={asset} state={chosen} busy={working} at={shown.state === chosen ? shown.at : 0} onView={onView} onEdit={onEdit} onAsset={openAsset} />
           </StateFields>
         </div>
       </div>

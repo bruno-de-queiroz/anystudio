@@ -8,7 +8,8 @@ type Empty = [AssetType, string][];
 export const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled';
 export const categoryOf = (a: Asset): AssetType => (a as Kept).cat || a.t;
 export const folderOf = (a: Asset): string => (a as Kept).dir || a.n;
-export const diskFolder = (a: Asset) => `${slug(CATEGORY[categoryOf(a)])}/${slug(folderOf(a))}`;
+export const diskCategory = (cat: AssetType): string => (cat === 'Background' ? 'backgrounds' : slug(CATEGORY[cat]));
+export const diskFolder = (a: Asset) => `${diskCategory(categoryOf(a))}/${slug(folderOf(a))}`;
 
 const emptyOf = (p: Project): Empty => (p as { empty?: Empty }).empty ?? [];
 

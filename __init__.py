@@ -328,7 +328,7 @@ async def extract(request):
     known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:KNOWN]
     people = [(str(n), str(what)) for n, what in b.get("people", [])][:6]
     room = b.get("room")
-    return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
+    return web.json_response(graphs.extract(look.PROPS if b.get("props") else look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
                                              room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names")),
                                              bool(b.get("empty")), bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae"))))
 
@@ -440,7 +440,7 @@ class AnyStudio:
 class AnyStudioPicture:
     """Every picture of the app. It builds its own workflow from the model and the knobs, see pipeline.py and docs/PICTURE.md."""
     CATEGORY = "video/AnyStudio"
-    DESCRIPTION = "Paints a character, prop, background or frame with a local picture model, from a text and reference pictures."
+    DESCRIPTION = "Paints a character, prop, scenario or frame with a local picture model, from a text and reference pictures."
     FUNCTION = "make"
     RETURN_TYPES = ("IMAGE",)
     RETURN_NAMES = ("picture",)

@@ -4,7 +4,7 @@ export const ASSET_TYPES: AssetType[] = ['Character', 'Background', 'Prop', 'Sty
 
 export const CATEGORY: Record<AssetType, string> = {
   Character: 'Characters',
-  Background: 'Backgrounds',
+  Background: 'Scenarios',
   Prop: 'Props',
   Style: 'Styles',
   Light: 'Light',
@@ -12,6 +12,9 @@ export const CATEGORY: Record<AssetType, string> = {
   Map: 'Maps',
   Other: 'Other',
 };
+
+/* a type as it is called on the screen */
+export const typeName = (t: string): string => (t === 'Background' ? 'Scenario' : t);
 
 export type MadeType = 'Character' | 'Prop' | 'Background';
 
@@ -62,9 +65,9 @@ export const MADE: Record<MadeType, TypeTexts> = {
     ],
   },
   Background: {
-    noun: 'background',
-    go: 'Make background',
-    busy: 'Making the background',
+    noun: 'scenario',
+    go: 'Make scenario',
+    busy: 'Making the scenario',
     wear: 'Time of day, weather and light',
     description: 'The place, its walls or landscape, and what stands in it',
     shows: 'The whole place',

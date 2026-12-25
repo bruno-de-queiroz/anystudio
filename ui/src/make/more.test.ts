@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { editState } from '../state/edits';
 import { createFilm } from '../state/film';
 import { fakeBackend } from '../state/fake';
 import { createJobs } from '../state/jobs';
@@ -70,6 +71,24 @@ describe('what the frame screen asks for', () => {
     expect(sheet.mock.calls).toEqual([[lamp.id, lamp.states[0].id]]);
     film.actions.undo();
     expect(project().assets.some((a: any) => a.n === 'Lamp')).toBe(false);
+  });
+
+  it('finds the props of a scenario and keeps them in it, not in a frame', async () => {
+    const { sheet, more, finish, film, project, api } = await setup();
+    const box = [0, 0, 0.5, 0.5] as [number, number, number, number];
+    film.actions.result((p) => ({ ...p, assets: [...p.assets, { id: 'hut', t: 'Background', n: 'Hut', states: [{ id: 'huts', n: 'Default', views: [{ id: 'hutv', n: '', i: 'hut.png' }], room: { i: 'hut.png' } }] }] }));
+    const hut = () => project().assets.find((a: any) => a.id === 'hut').states[0];
+    await finish(more.extractProps!('hut', 'huts'));
+    expect(api.extractGraph.mock.calls).toEqual([['one', { image: 'hut.png', known: [], names: true, props: true }]]);
+    film.actions.change('Found', (p) => editState(p, 'hut', 'huts', { found: { img: 'hut.png', items: [{ t: 'Prop', n: 'Lamp', keep: true, b: box }, { t: 'Prop', n: 'Rug', b: box }] } }));
+    const frames = project().frames;
+    await finish(more.useProps!('hut', 'huts'));
+    const lamp = project().assets.find((a: any) => a.n === 'Lamp');
+    expect(lamp.states[0].views[0].i).toBe('props/lamp/Lamp.png');
+    expect(project().assets.some((a: any) => a.n === 'Rug')).toBe(false);
+    expect(hut().found).toBeUndefined();
+    expect(project().frames).toBe(frames);
+    expect(sheet.mock.calls).toEqual([[lamp.id, lamp.states[0].id]]);
   });
 
   it('takes over the state that was seen, and reads the figures again when other people are in it', async () => {

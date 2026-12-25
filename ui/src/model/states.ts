@@ -30,7 +30,7 @@ function changeState(p: Project, assetId: Id, stateId: Id, change: (s: State) =>
 const tidy = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-export type StateFields = Partial<Pick<State, 'n' | 'wear' | 'note' | 'look' | 'tall' | 'wide' | 'kg' | 'room'>>;
+export type StateFields = Partial<Pick<State, 'n' | 'wear' | 'note' | 'look' | 'tall' | 'wide' | 'kg' | 'room' | 'props' | 'found'>>;
 
 function freeName(asset: Asset, name: string): string {
   const taken = new Set(asset.states.map((s) => s.n));

@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { Button, ConfirmDialog, SectionHeader, TextField, UploadButton } from '../../components';
-import { addAsset, addFolder, assetsIn, CATEGORY, foldersOf, MADE, madeType, removeFolder, slug, type AssetType } from '../../model';
+import { addAsset, addFolder, assetsIn, CATEGORY, diskCategory, foldersOf, MADE, madeType, removeFolder, slug, type AssetType } from '../../model';
 import { useFilm, useFilmActions, useFilmStore } from '../../state';
 import { useFiles } from './files';
 import type { Place } from './Tree';
@@ -28,7 +28,7 @@ const AddFile = memo(({ cat, dir }: Place) => {
     if (t.includes(' ')) return setError(t);
     setBusy(true);
     try {
-      const i = await files.upload(`${slug(CATEGORY[cat])}/${slug(dir)}`, file!, n + file!.name.slice(file!.name.lastIndexOf('.')));
+      const i = await files.upload(`${diskCategory(cat)}/${slug(dir)}`, file!, n + file!.name.slice(file!.name.lastIndexOf('.')));
       const fields = { t: t as AssetType, n, cat, dir, team: cat === 'Map' };
       film.change('Add file', (p) => addAsset(p, fields, [{ n: '', i }]).project);
       setName('');
@@ -63,7 +63,7 @@ const NewFolder = memo(({ cat, onGo }: { cat: AssetType; onGo: (to: Place) => vo
     if (!n) return setError('Give the folder a name.');
     if (foldersOf(store.get().project, cat).some((d) => slug(d) === slug(n))) return setError('That folder already exists.');
     try {
-      await files.makeFolder(`${slug(CATEGORY[cat])}/${slug(n)}`);
+      await files.makeFolder(`${diskCategory(cat)}/${slug(n)}`);
     } catch (e) {
       return setError(message(e));
     }
@@ -134,7 +134,7 @@ export const Side = memo(({ cat, dir, onGo, onNew }: Place & { onGo: (to: Place)
       <div>
         <SectionHeader title="On your disk" />
         <p className="tw:m-0 tw:text-xs tw:wrap-anywhere tw:text-dim">
-          ComfyUI/input/storyboard/{film}/{slug(CATEGORY[cat])}/{dir ? `${slug(dir)}/` : ''}
+          ComfyUI/input/storyboard/{film}/{diskCategory(cat)}/{dir ? `${slug(dir)}/` : ''}
         </p>
       </div>
     </aside>

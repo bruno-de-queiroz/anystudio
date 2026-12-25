@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { CheckField, Field, Select } from '../../components';
-import { ASSET_TYPES, CATEGORY, categoryOf, folderOf, foldersOf, moveToFolder, slug, type AssetType, type Id, type Project } from '../../model';
+import { ASSET_TYPES, CATEGORY, categoryOf, diskCategory, folderOf, foldersOf, moveToFolder, slug, type AssetType, type Id, type Project } from '../../model';
 import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
 import { changeAsset, type Kept } from './changes';
@@ -21,7 +21,7 @@ export const KeptIn = memo(({ id }: { id: Id }) => {
     setMoving(true);
     try {
       for (const was of new Set(asset.states.flatMap((s) => s.views.map((v) => v.i)))) {
-        const now = await files.move(was, `${slug(CATEGORY[cat])}/${slug(dir)}`);
+        const now = await files.move(was, `${diskCategory(cat)}/${slug(dir)}`);
         film.result((p) => renamed(p, was, now));
       }
       film.result((p) => moveToFolder(p, id, cat, dir));

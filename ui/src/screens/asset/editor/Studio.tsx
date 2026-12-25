@@ -1,10 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, type CameraPanelProps, type CameraStageProps } from '../../../components';
-import { studioHome, studioScene, ME, type Camera, type StageFigure } from '../../../lib/stage';
+import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
+import { studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
 import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
-import { saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
+import { editState, saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
-import { bodyOf, roomOf, sceneOf, sizeOfRoom } from '../../../stage/scene';
+import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom } from '../../../stage/scene';
 import { message } from '../changes';
 import { EDITOR_STAGE, STUDIO_RATIO } from './stage-size';
 
@@ -92,9 +92,15 @@ function Person({ asset, state, layout, height, view, pose, onPose, busy }: Prop
   );
 }
 
-function Place({ asset, state, pose, onPose, busy }: Props) {
-  const room = useFilm((s) => roomOf(s.project.assets.find((a) => a.id === asset)?.states.find((x) => x.id === state)));
-  const img = useFilm((s) => s.project.assets.find((a) => a.id === asset)?.states.find((x) => x.id === state)?.views[0]?.i);
+/** The camera of a scenario. The props that belong to it stand where they are pinned; dragging one moves its pin. */
+export function Place({ asset, state, pose, onPose, busy, corner }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'busy'> & { corner?: ReactNode }) {
+  const assets = useFilm((s) => s.project.assets);
+  const at = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
+  const { cast, who } = useMemo(() => propsOf(assets, at), [assets, at]);
+  const [picked, pick] = useState('');
+  const prop = cast.find((r) => r.asset.id === picked)?.asset;
+  const room = roomOf(at);
+  const img = at?.views[0]?.i;
   const job = useJobs((jobs) => jobs.find((j) => j.kind === 'place' && j.img === img));
   const jobs = useJobActions();
   const store = useFilmStore();
@@ -118,20 +124,36 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   const kept = pose?.i === img ? pose?.cam : undefined;
   const camera = kept ?? room?.cam;
   const scene = useMemo(
-    () => room && sceneOf({ camera, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src }),
-    [room, camera, src],
+    () => room && sceneOf({ camera, format: ASSET_FORMAT, cast, room, who, geo: undefined, walls: false, src }),
+    [room, camera, src, cast, who],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
   const move = (cam: Camera) => onPose({ cam, i: room.i });
+  const pin = (figures: Who, merge?: string) => film.change('Move prop', (p) => editState(p, asset!, state!, { props: figures }), { merge });
+  const turn = (figure: Partial<StageFigure>, merge?: string) => pin({ ...who, [picked]: { ...who[picked]!, ...figure } }, merge);
   const measure = async () => {
     if (!asset || !state) return;
     const found = await measureAgain({ id: store.get().id!, project: () => store.get().project, film, jobs, api: serverApi, toast }, 'place', asset, state);
     if (found) move({ ...(found.cam as Camera) });
   };
   return (
-    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job}>
+    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={corner} controls={
+      prop && (
+        <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
+          <StandingFields
+            tall={who[picked]!.h}
+            above={who[picked]!.y ?? 0}
+            tip={`Saved with ${prop.n}, for every scenario and frame`}
+            busy={busy}
+            onTall={(tall) => film.editAsset(picked, { tall }, { merge: `tall:${picked}` })}
+            onAbove={(y) => turn({ y }, `above:${picked}`)}
+            onOut={() => pin(Object.fromEntries(Object.entries(who).filter(([id]) => id !== picked)))}
+          />
+        </PoseControls>
+      )
+    }>
       {(ref, onLook) => (
-        <StageView ref={ref} onLook={onLook} onCamera={move} scene={scene} layers={layers} selected="" busy={busy} resources={resources} className="tw:w-full" />
+        <StageView ref={ref} onLook={onLook} onCamera={move} onFigures={pin} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
       )}
     </Framed>
   );

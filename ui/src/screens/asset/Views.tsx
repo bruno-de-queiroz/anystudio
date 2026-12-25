@@ -1,9 +1,11 @@
 import { memo, useState } from 'react';
 import { AddTile, Button, cx, Fact, JobProgress, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
-import { saysJob, useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
+import { sameShown, saysJob, useAsset, useFilm, useFilmActions, useJobs, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
+import { Place, type Pose } from './editor/Studio';
 import { Making } from './Making';
+import { ScenarioProps } from './ScenarioProps';
 import { usePanorama } from './usePanorama';
 import { Versions } from './Versions';
 
@@ -14,11 +16,12 @@ interface Props {
   at: number;
   onView: (at: number) => void;
   onEdit: (view?: Id) => void;
+  onAsset: (asset: Id) => void;
 }
 
 const OVER = 'tw:text-sm tw:leading-[18px]!';
 
-export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
+export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Props) => {
   const asset = useAsset(id)!;
   const found = asset.states.find((s) => s.id === state)!;
   const film = useFilmActions();
@@ -34,9 +37,12 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
       .map((a) => a.id),
   );
   const assets = useFilm((s) => s.project.assets);
-  const panorama = usePanorama(id, state);
-  const [around, setAround] = useState(false);
-  const room = shown === 0 ? panorama : undefined;
+  const room = usePanorama(id, state);
+  const [look, setLook] = useState<'picture' | 'panorama' | 'camera'>('picture');
+  const [pose, setPose] = useState<Pose>();
+  const scenario = asset.t === 'Background';
+  const around = look === 'panorama';
+  const reading = useJobs((jobs) => jobs.find((j) => (j.kind === 'look' || j.kind === 'place') && j.asset === id && j.state === state), sameShown);
 
   const add = (i: string, n = '') => {
     film.change('Add view', (p) => addView(p, id, state, { n, i }).project);
@@ -77,13 +83,26 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
       )}
       {asset.t === 'Sound' ? (
         <audio controls className="tw:w-full" src={files.src(view?.i)} />
+      ) : scenario && view && look === 'camera' ? (
+        <Place
+          asset={id}
+          state={state}
+          pose={pose}
+          onPose={setPose}
+          busy={!!busy}
+          corner={
+            <Button variant="over" className={OVER} onClick={() => setLook('picture')} data-a="seePicture">
+              See picture
+            </Button>
+          }
+        />
       ) : (
         <ZoomImage
           className="tw:flex-1"
           src={files.src(room && around ? room.file : view?.i)}
           alt={room && around ? `${asset.n}, the whole room` : view ? `${asset.n}, ${name}` : asset.n}
           empty={room && around ? 'Not painted yet. This happens when a frame first looks at the room from another camera.' : 'No picture in this state yet.'}
-          busy={busy ? <Making says={busy} asset={id} /> : room?.job && around && <JobProgress uid={room.job.uid} says={saysJob(room.job)} />}
+          busy={busy ? <Making says={busy} asset={id} /> : reading ? <JobProgress uid={reading.uid} says={saysJob(reading)} /> : room?.job && around && <JobProgress uid={room.job.uid} says={saysJob(room.job)} />}
           corner={
             room && around && (
               <Button variant="over" className={OVER} onClick={room.paint} data-a="paintRoom">
@@ -93,7 +112,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
           }
           tools={
             room && (
-              <Button variant="over" className={cx(OVER, 'tw:w-120 tw:justify-center')} onClick={() => setAround(!around)} data-a="around">
+              <Button variant="over" className={cx(OVER, 'tw:w-120 tw:justify-center')} onClick={() => setLook(around ? 'picture' : 'panorama')} data-a="around">
                 {around ? 'See picture' : 'See panorama'}
               </Button>
             )
@@ -107,7 +126,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
           data-strip=""
           items={found.views.map((v, n) => ({ src: files.src(v.i), label: viewName(asset, found, n) }))}
           current={shown}
-          onPick={(n) => (setAround(false), onView(n))}
+          onPick={(n) => (setLook('picture'), onView(n))}
           pickName={(n) => `Show view ${n + 1}`}
           remove={(n) => (n ? { icon: 'x', label: `Take out view ${n + 1}`, run: () => takeOut(n) } : undefined)}
         >
@@ -130,6 +149,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
           })}
         </div>
       )}
+      {scenario && <ScenarioProps id={id} state={state} onOpen={onAsset} onCamera={look === 'camera' ? undefined : () => setLook('camera')} />}
       <Versions asset={id} state={state} view={shown} />
     </div>
   );

@@ -1,6 +1,6 @@
 import { lensOf, tallOf, type Joints } from '../lib/poses';
 import type { PlainGeo, PlaceGeo, Stander, StageScene, Who } from '../lib/stage';
-import { formatSize, type Frame, type Project, type Resolved } from '../model';
+import { formatSize, type Asset, type Frame, type Project, type Resolved, type State } from '../model';
 import { resolvedAt } from '../state';
 
 export type Cam = StageScene['camera'];
@@ -91,6 +91,11 @@ export function placeRoom(p: Project, cast: Resolved[], n: string | undefined): 
   return roomOf(linked?.state ?? p.assets.find((a) => a.id === n)?.states[0]);
 }
 
+export function inFirstState(asset: Asset): Resolved {
+  const state = asset.states[0]!;
+  return { asset, state, how: '', views: state.views, look: state.look ?? asset.look ?? '', wear: state.wear ?? '', tall: state.tall ?? asset.tall };
+}
+
 export const heightOf = (r: Resolved): number => tallOf({ tall: r.tall, t: r.asset.t, look: r.look, wear: r.wear });
 
 const PROP_SIDES = { side: 'From the side', back: 'From the back', above: 'From above' } as const;
@@ -114,6 +119,13 @@ export function standersOf(cast: Resolved[], real: boolean, src: (file: string) 
       }
       return stander;
     });
+}
+
+/** The props of a scenario, and where they stand in it. Their height is the one of the prop itself. */
+export function propsOf(assets: Asset[], state: State | undefined): { cast: Resolved[]; who: Who } {
+  const pins: Who = state?.props ?? {};
+  const cast = assets.filter((a) => a.t === 'Prop' && pins[a.id]).map(inFirstState);
+  return { cast, who: Object.fromEntries(cast.map((r) => [r.asset.id, { ...pins[r.asset.id]!, h: heightOf(r) }])) };
 }
 
 export interface SceneParts {

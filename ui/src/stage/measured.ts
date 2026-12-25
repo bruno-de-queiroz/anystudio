@@ -48,5 +48,8 @@ export function fitPlace(before: Project, after: Project, asset: Id, state: Id):
       ...(f.img && { old: true }),
     };
   });
-  return { ...after, frames };
+  const assets = after.assets.map((a) =>
+    a.id !== asset ? a : { ...a, states: a.states.map((s) => (s.id === state && s.props ? { ...s, props: people(s.props) } : s)) },
+  );
+  return { ...after, assets, frames };
 }

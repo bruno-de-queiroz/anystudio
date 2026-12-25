@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Button, IconButton, Input } from '../atoms';
+import { NumberField } from '../molecules';
 import { LOOK_AROUND } from './CameraPanel';
 import { POSE_LIBRARY, poseOf } from '../../lib/poses';
 
@@ -35,6 +36,31 @@ export function PoseControls({ figure, label, busy, waiting, onPose, onTurn, not
       </div>
       <small className="tw:text-xs tw:text-dim">{onPose ? 'Describe any pose in your own words, or drag the yellow points: the one on the face turns the head. Drag the body to move the person.' : LOOK_AROUND}</small>
     </div>
+  );
+}
+
+export interface StandingFieldsProps {
+  tall: number;
+  above: number;
+  tip: string;
+  busy?: boolean;
+  onTall: (metres: number) => void;
+  onAbove: (metres: number) => void;
+  onOut: () => void;
+  children?: ReactNode;
+}
+
+/** How high somebody or something is and stands, for the controls of its figure. */
+export function StandingFields({ tall, above, tip, busy, onTall, onAbove, onOut, children }: StandingFieldsProps) {
+  return (
+    <>
+      <NumberField inline label="Height" unit="cm" min={1} max={250} title={tip} disabled={busy} value={Math.round(tall * 100)} onChange={(cm) => cm && onTall(cm / 100)} data-sth="h" />
+      <NumberField inline label="Above the floor" unit="cm" min={0} max={250} disabled={busy} value={Math.round(above * 100)} onChange={(cm) => cm !== '' && cm >= 0 && onAbove(cm / 100)} data-sth="y" />
+      {children}
+      <Button disabled={busy} onClick={onOut} data-a="stageOut">
+        Take out
+      </Button>
+    </>
   );
 }
 

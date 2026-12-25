@@ -1,7 +1,7 @@
 import type { Stage } from '../make/tools';
 import type { Resolved } from '../model';
 import type { FinishContext } from '../state';
-import { propsInPicture } from './edits';
+import { propsInPicture, propsInScenario } from './edits';
 import { applyScene, cameraKnown, swapScene } from './apply';
 import { busyWith, serverApi, stageResources, type StageApi } from './context';
 import { plateRequest, type PlaceText } from './jobs';
@@ -39,6 +39,7 @@ export function createStageTools({ placeText, api = serverApi, resources = stage
     swapScene,
     fitPlace,
     propsInPicture: (project, frame) => propsInPicture(project, frame),
+    propsInScenario,
     readScene(frame, context, again) {
       readScene(frame, context, api, again ? { seed: 0 } : undefined)?.catch((e: unknown) => {
         const why = e instanceof Error ? e.message : String(e);

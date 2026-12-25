@@ -5,14 +5,16 @@ import { createFinish, type FinishContext } from '../state';
 import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
+import { updateState } from '../model';
 import { applyScene, swapScene } from './apply';
 import { measureBody } from './bodies';
 import type { StageContext } from './context';
-import { arrange, propsInPicture, settle, syncHeights } from './edits';
+import { arrange, pinProp, propsInPicture, propsInScenario, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
+import { fitPlace } from './measured';
 import { paintRoom } from './panorama';
-import { backgroundOf, bodyOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved } from './scene';
+import { backgroundOf, bodyOf, propsOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved } from './scene';
 import { fakeApi, fakeCanvas, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
@@ -261,6 +263,27 @@ describe('the jobs', () => {
     expect(left).toEqual({});
     expect(syncHeights(out)).toBe(out);
     expect(propsInPicture({ ...data, frames: data.frames.map((f) => ({ ...f, img: 'other.png' })) }, 1)).toMatchObject({ frames: [{ stage: { who: { mara: {} } } }] });
+  });
+
+  it('keeps the found things in the scenario, and a new measure of it takes them along', () => {
+    const prop = { id: 'stove', t: 'Prop', n: 'Stove', states: [{ id: 'stoves', n: 'Default', views: [{ id: 'stovev', n: '', i: 'stove.png' }] }] } as never;
+    const data = placed({}, {});
+    data.assets.push(prop);
+    const out = propsInScenario(data, 'room', 'rooms', { at: { stove: { b: [0.2, 0.5, 0.15, 0.25] } } });
+    const pins = (p: typeof out) => propsOf(p.assets, p.assets.find((a) => a.id === 'room')!.states[0]);
+    const { stove } = pins(out).who;
+    const [W, H] = [1344, 768];
+    const seen = (cam: typeof ROOM.cam, p = stove!) => lensOf(cam, W, H).toScreen([p.x, p.y ?? 0, p.z]);
+    expect(Math.abs(seen(ROOM.cam)[0] - 0.275 * W)).toBeLessThan(6);
+    expect(Math.abs(seen(ROOM.cam)[1] - 0.75 * H)).toBeLessThan(6);
+    expect(out.frames).toEqual(data.frames);
+
+    const cam = { ...ROOM.cam, dist: ROOM.cam.dist * 2 };
+    const fitted = fitPlace(out, updateState(out, 'room', 'rooms', { room: { ...ROOM, cam } }), 'room', 'rooms');
+    expect(Math.abs(seen(cam, pins(fitted).who['stove'])[0] - seen(ROOM.cam)[0])).toBeLessThan(6);
+
+    expect(pins(pinProp(data, 'room', 'rooms', 'stove')).who['stove']).toMatchObject({ x: expect.any(Number), z: expect.any(Number) });
+    expect(pins({ ...out, assets: out.assets.filter((a) => a.id !== 'stove') }).who).toEqual({});
   });
 
   it('looks for the camera of a chosen picture in the real place, and keeps the scene of each picture', async () => {

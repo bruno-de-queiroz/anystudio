@@ -12,8 +12,8 @@
 
 Rules:
 
-1. One asset is in a frame in one state. Assets are added and taken out in a frame, never in a scene or the film. A new frame starts with the characters, background, light and style of the frame before it in its scene. A film that still has assets on the film or a scene gets them moved into its frames when it is opened.
-2. A frame has one background.
+1. One asset is in a frame in one state. Assets are added and taken out in a frame, never in a scene or the film. A new frame starts with the characters, scenario, light and style of the frame before it in its scene. A film that still has assets on the film or a scene gets them moved into its frames when it is opened.
+2. A frame has one scenario. In the data its type is still `Background`, and its files are in `backgrounds/`. The props that belong to a scenario, and where they stand, are kept on its state (`props`).
 3. What the models get about an asset comes from its state: views, look, size, and the wardrobe as text that names the picture it belongs to.
 4. Changing a state makes the pictures of the frames that link to it out of date, and no others.
 5. Versions belong to a state. Deleting a state that is in use asks which state takes its place.

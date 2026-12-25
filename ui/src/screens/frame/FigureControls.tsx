@@ -1,4 +1,4 @@
-import { Button, LOOK_AROUND, NumberField, PoseControls, StrengthField, TextField } from '../../components';
+import { Button, LOOK_AROUND, PoseControls, StandingFields, StrengthField, TextField } from '../../components';
 import { tallOf } from '../../lib/poses';
 import { LOOK_START, LOOK_STRENGTH } from '../../model/knobs';
 import { useAsset, useFilmActions, useResolved } from '../../state';
@@ -67,29 +67,22 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
         )
       }
     >
-        <NumberField
-          inline
-          label="Height"
-          unit="cm"
-          min={1}
-          max={250}
-          title={`Saved with ${asset.n}, for every frame`}
-          disabled={busy}
-          value={Math.round(tall * 100)}
-          onChange={(cm) => {
-            if (!cm) return;
-            film.editAsset(sel, { tall: cm / 100 }, { merge: `tall:${sel}` });
-            stand({ h: cm / 100 });
-          }}
-          data-sth="h"
-        />
-        <NumberField inline label="Above the floor" unit="cm" min={0} max={250} disabled={busy} value={Math.round((person.y ?? 0) * 100)} onChange={(cm) => cm !== '' && cm >= 0 && stand({ y: cm / 100 })} data-sth="y" />
+      <StandingFields
+        tall={tall}
+        above={person.y ?? 0}
+        tip={`Saved with ${asset.n}, for every frame`}
+        busy={busy}
+        onTall={(h) => {
+          film.editAsset(sel, { tall: h }, { merge: `tall:${sel}` });
+          stand({ h });
+        }}
+        onAbove={(y) => stand({ y })}
+        onOut={() => stand(null)}
+      >
         <Button disabled={busy || !commands} onClick={() => commands?.lookAt(sel)} data-a="stageAim">
           Look here
         </Button>
-        <Button disabled={busy} onClick={() => stand(null)} data-a="stageOut">
-          Take out
-        </Button>
+      </StandingFields>
     </PoseControls>
   );
 }

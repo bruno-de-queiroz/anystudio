@@ -91,6 +91,16 @@ describe('what a finished job does', () => {
     expect(stage.readScene).toHaveBeenCalledWith(1, expect.anything());
   });
 
+  it('keeps the props that were found in a scenario on its state, each with its own name', async () => {
+    const { project, run } = await setup();
+    const prop = (n: string) => ({ t: 'Prop', n, look: '', b: [0.1, 0.2, 0.3, 0.4] });
+    await run({ kind: 'look', asset: 'kitchen', state: 'day', img: 'k/day.png' }, { eye: 1.5, items: [prop('chair'), { t: 'Background', n: 'Kitchen' }, prop('chair')] });
+    const [day, night] = project().assets[0]!.states;
+    expect(day!.found).toMatchObject({ img: 'k/day.png', eye: 1.5, items: [{ n: 'chair', keep: true }, { n: 'chair 2' }] });
+    expect(day!.found!.items).toHaveLength(2);
+    expect(night!.found).toBeUndefined();
+  });
+
   it('knows a character in one of its states, and says when a picture shows another place', async () => {
     const { frame, run, film, toast } = await setup();
     const state = (id: string, n: string) => ({ id, n, views: [{ id: `${id}v`, n: '', i: `${id}.png` }] });

@@ -197,6 +197,8 @@ def test_reading_a_picture(call, new_film):
     assert "man" not in g["found"]["inputs"]
     empty = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "empty": True})[1]
     assert empty["found"]["inputs"]["man"] == ["man_pose", 0]
+    props = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "names": True, "props": True})[1]
+    assert "furniture" in props["ask"]["inputs"]["prompt"] and '"person"' not in props["ask"]["inputs"]["prompt"] and "pose" not in props
 
 
 def test_taking_a_result_into_the_film(call, new_film, comfy):

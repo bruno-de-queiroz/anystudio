@@ -1,6 +1,6 @@
 # One node makes every picture
 
-Characters, props, backgrounds, their views and frames are all painted by one ComfyUI node, **AnyStudio Picture** (`AnyStudioPicture`). It builds its own sub-graph from the model and the knobs. There is no other way to make a picture: no second route, no special graph for frames.
+Characters, props, scenarios, their views and frames are all painted by one ComfyUI node, **AnyStudio Picture** (`AnyStudioPicture`). It builds its own sub-graph from the model and the knobs. There is no other way to make a picture: no second route, no special graph for frames.
 
 ## The pipeline
 
@@ -15,7 +15,7 @@ Always the same steps in the same order. A knob that is off leaves its step out,
 
    How the app paints a closed room from another camera:
    - Once for each place, its photo is enlarged three times and the things that were found while measuring are painted again close up, one by one (`/anystudio/sharp`). A camera that goes near them then sees clear doors and edges. A mistake in the photo itself, like a handle that touches nothing, stays: correct the photo.
-   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`place` and `spots`). Only the middle of the photo is kept to the last step, its border is released earlier and earlier (`soft`), so that no line is left around it. This panorama stays with the measured room, so *Measure again* also makes a new one. On the page of the background, *See panorama* shows it and *Paint again* makes another one.
+   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`place` and `spots`). Only the middle of the photo is kept to the last step, its border is released earlier and earlier (`soft`), so that no line is left around it. This panorama stays with the measured room, so *Measure again* also makes a new one. On the page of the scenario, *See panorama* shows it and *Paint again* makes another one.
    - In the view of the new camera, what the photo shows stretched more than 3 to 1 becomes a hole. When the photo misses more than a third of the view, that part is laid on the walls from the panorama.
    - `place` is then the photo and the panorama as seen from the eye of the photo towards the same spot. Outdoors there are no walls to lay it on, so there it stays the photo.
 3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out.
@@ -56,7 +56,7 @@ Output: `IMAGE`. Saving is left to a normal Save Image node, so the node also wo
 
 The node knows nothing about characters or frames. Which knobs make sense is one table in the app:
 
-| Knob | Character | Prop | Background | Frame |
+| Knob | Character | Prop | Scenario | Frame |
 |---|---|---|---|---|
 | Model, size, seed, references | yes | yes | yes | yes |
 | LoRAs: on or off, strength | yes | yes | yes | yes |

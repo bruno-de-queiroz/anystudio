@@ -1,8 +1,9 @@
 import { lensOf, ownJoints, type Joints } from '../lib/poses';
-import { facing, flatFigures, putAll, standAt, type StageFigure, type Who } from '../lib/stage';
-import { formatSize, type Project } from '../model';
+import { facing, flatFigures, putAll, putOn, standAt, type StageFigure, type Who } from '../lib/stage';
+import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project } from '../model';
+import { editState } from '../state';
 import {
-  backgroundOf, heightOf, placeRoom, roomOf, stageFrame, stageResolved, standersOf, START_CAMERA,
+  backgroundOf, heightOf, inFirstState, placeRoom, roomOf, stageFrame, stageResolved, standersOf, START_CAMERA,
   type Cam, type StageData, type StageFrame,
 } from './scene';
 
@@ -83,26 +84,52 @@ export function asInPicture(p: Project, frame: StageFrame, who: Who): Who {
   return out;
 }
 
+export interface Spots {
+  eye?: number | null;
+  at: Record<string, { b: number[]; z?: number }>;
+}
+
+/** Things stand exactly where the picture of this camera shows them. One without a height gets the height it has there. */
+function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, props: { asset: Asset; tall?: number }[]): { project: Project; who: Who } {
+  const [W, H] = formatSize(format);
+  const who: Who = {};
+  const tall = new Map<string, number>();
+  for (const { asset, tall: known } of props) {
+    const spot = asset.t === 'Prop' && at[asset.id];
+    const stands = spot && standAt(cam, W, H, spot.b, { tall: known, far: spot.z && (eye ? (spot.z * lensOf(cam, W, H).eye[1]) / eye : spot.z) });
+    if (!stands) continue;
+    who[asset.id] = { ...stands, t: facing(cam, stands.x, stands.z) };
+    if (!known) tall.set(asset.id, stands.h);
+  }
+  return { project: tall.size ? { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) } : p, who };
+}
+
+/** The things that were found in the picture of a scenario stand in it. */
+export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots): Project {
+  const found = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
+  const room = roomOf(found);
+  if (!room) return p;
+  const { project, who } = standing(p, spots, room.cam, ASSET_FORMAT, p.assets.map(inFirstState));
+  return editState(project, asset, state, { props: { ...found!.props, ...who } });
+}
+
+/** A prop comes into a scenario, on a free spot of its floor. */
+export function pinProp(p: Project, asset: Id, state: Id, prop: Id): Project {
+  const at = p.assets.find((a) => a.id === asset)!.states.find((s) => s.id === state)!;
+  const room = roomOf(at);
+  const place = room ? { id: room.i, url: '', shapeUrl: '', cam: room.cam, geo: room.geo } : null;
+  const height = heightOf(inFirstState(p.assets.find((a) => a.id === prop)!));
+  return editState(p, asset, state, { props: putOn({ place, camera: room?.cam ?? START_CAMERA, who: at.props ?? {} }, prop, height) });
+}
+
 /** The things that were found in the picture of a frame, exactly where they are in it. cam: the camera of that picture. */
 export function propsInPicture(p: Project, frame: number, cam?: Cam): Project {
   const f = stageFrame(p, frame);
   const seen = cam ?? (f?.at?.img === f?.img ? f?.at?.cam : undefined);
   if (!f?.stage?.n || !f.spots || f.spots.img !== f.img || !seen) return p;
-  const { eye, at } = f.spots;
-  const [W, H] = formatSize((p.film as { format?: string }).format);
-  const who = { ...f.stage.who };
-  const out = { ...f.stage.out };
-  const tall = new Map<string, number>();
-  for (const { asset, tall: known } of stageResolved(p, frame)) {
-    const spot = asset.t === 'Prop' && at[asset.id];
-    const stands = spot && standAt(seen, W, H, spot.b, { tall: known, far: spot.z && (eye ? (spot.z * lensOf(seen, W, H).eye[1]) / eye : spot.z) });
-    if (!stands) continue;
-    who[asset.id] = { ...stands, t: facing(seen, stands.x, stands.z) };
-    delete out[asset.id];
-    if (!known) tall.set(asset.id, stands.h);
-  }
-  const sized = { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) };
-  return setFrame(sized, frame, { stage: { ...f.stage, who, out } });
+  const { project, who } = standing(p, f.spots, seen, (p.film as { format?: string }).format, stageResolved(p, frame));
+  const out = Object.fromEntries(Object.entries(f.stage.out ?? {}).filter(([id]) => !who[id]));
+  return setFrame(project, frame, { stage: { ...f.stage, who: { ...f.stage.who, ...who }, out } });
 }
 
 function plainRoom(p: Project, frame: number): Project {

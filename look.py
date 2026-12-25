@@ -10,7 +10,7 @@ from PIL import Image
 
 # nose, neck, right shoulder/elbow/wrist, left shoulder/elbow/wrist, right hip/knee/ankle, left hip/knee/ankle (MHR70 numbers)
 JOINTS = [0, 69, 6, 8, 41, 5, 7, 62, 10, 12, 14, 9, 11, 13]
-FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ceiling|light|sunlight|shadows?)$", re.I)  # part of the place, not props
+FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ceiling|beams?|light|sunlight|shadows?)$", re.I)  # part of the place, not props
 WHERE = re.compile(r"(,? *\b(sitting|standing|hanging|resting|leaning|lying|placed|mounted|positioned|located|set)|,) +(up +)?(on|onto|against|near|next to|by|beside|in|at|from|under|above|below|behind|in front of)\b.*$", re.I)
 ON_TOP = re.compile(r",? *\bwith [\w -]{1,30} on (top|it)\b", re.I)
 KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
@@ -18,6 +18,13 @@ KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
 
 STATES = (' A name like "Ann / Wet" is Ann in the state Wet: the same person can be there in several states, with other clothes, hair, skin or build. '
           "Take the one that looks most like the person in image 1. List each person only once.")
+
+
+PROPS = ('Image 1 is an empty place of a film. List the things in it as a JSON array and nothing else. Each item: {"type":"object","name":"short name, at most 4 words",'
+         '"look":"what it looks like by itself, at most 20 words: shape, parts, material and colours; not where it is or what is next to it","box":[x1,y1,x2,y2]}. '
+         "Box values go from 0 to 1000 across the width and height of image 1, and the box goes around the whole thing. "
+         "List at most 12, the large ones first: each piece of furniture and each thing that could be carried out of the place and used as a prop, also what hangs on a wall or stands on another thing. "
+         "List each thing once and give each its own name. Do not list what is built in: walls, windows, doors, floor, ceiling, beams, stairs. Do not list light, shadows or people.")
 
 
 def question(known, people=()):

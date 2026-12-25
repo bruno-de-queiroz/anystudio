@@ -26,7 +26,7 @@ export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
-export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
+export type LookJob = { kind: 'look'; f?: number; asset?: Id; state?: Id; img: string; auto?: boolean };
 export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
 export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | RoomJob | PanoJob | ClipJob | LastJob | LookJob | AskJob;
@@ -56,8 +56,10 @@ export interface StageTools {
   fitPlace(before: Project, after: Project, asset: Id, state: Id): Project;
   /** The things that were found in the picture of a frame go to where they are in it. */
   propsInPicture(project: Project, frame: number): Project;
+  /** The same for the picture of a scenario: they stay in it, for every frame. */
+  propsInScenario(project: Project, asset: Id, state: Id, spots: { eye?: number | null; at: Record<string, { b: number[]; z?: number }> }): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -137,6 +139,18 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
 
   function scene(job: Job, entry: HistoryEntry, context: FinishContext) {
     const answer = said(entry, 'found');
+    if (job.asset && answer) {
+      const read = JSON.parse(answer) as ReadScene;
+      const seen = new Map<string, number>();
+      const items = read.items.filter((x) => x.t === 'Prop').map((x) => {
+        const { n } = namedState(context.project(), x.t, x.n);
+        const k = (seen.get(n) ?? 0) + 1;
+        seen.set(n, k);
+        return { ...x, n: k > 1 ? `${n} ${k}` : n, keep: true };
+      });
+      context.film.result((p) => editState(p, job, { found: { img: job.img, eye: read.eye, items } }));
+      return undefined;
+    }
     const frame = frameById(context.project(), job.f);
     if (!frame || !answer) return undefined;
     const read = JSON.parse(answer) as ReadScene;
@@ -146,7 +160,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         context.film.result((p) => stage.applyScene(p, frame.id, read));
         const now = frameById(context.project(), job.f);
         if (read.room && (now?.at as { img?: string } | undefined)?.img !== job.img)
-          context.toast({ text: 'This picture does not look like the background of the frame, so its camera could not be found. The 3D scene stays as it was.', bad: true });
+          context.toast({ text: 'This picture does not look like the scenario of the frame, so its camera could not be found. The 3D scene stays as it was.', bad: true });
       }
       return undefined;
     }

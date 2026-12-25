@@ -10,6 +10,7 @@ export interface TileInfo {
   sound?: boolean;
   notes?: string[];
   warning?: string;
+  busy?: ReactNode;
 }
 
 export interface AssetTileProps extends DataProps {
@@ -49,6 +50,7 @@ export function AssetTile({ asset, on, mark = on ? 'In' : undefined, disabled, t
         ))}
       </button>
       {asset.warning && <Warning text={asset.warning} />}
+      {asset.busy}
       {note && (
         <div className="tw:pointer-events-none tw:absolute tw:inset-x-0 tw:top-0 tw:flex tw:aspect-16/10 tw:items-end tw:justify-end tw:p-3" data-thumb="">
           <span className="tw:pointer-events-auto">

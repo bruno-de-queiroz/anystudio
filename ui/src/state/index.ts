@@ -12,7 +12,7 @@ export type { Changed, ChangeOptions, FilmActions, FilmState } from './film';
 export type { SaveStatus } from './saver';
 export type { Selection } from './selection';
 export type { Dialog, Toast } from './overlay';
-export { jobOf, saysJob, type Job, type JobKind } from './job';
+export { jobOf, makes, sameShown, saysJob, type Job, type JobKind } from './job';
 export type { JobActions, Storage } from './jobs';
 export * from './FilmProvider';
 export * from './SelectionProvider';

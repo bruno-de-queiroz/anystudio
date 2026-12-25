@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Button, GeneratePanel, IconButton, type GenerateValues } from '../../../components';
 import { tallOf } from '../../../lib/poses';
 import { studioHome } from '../../../lib/stage';
-import { ASSET_FORMAT, CATEGORY, diskFolder, formatSize, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type Layout, type MadeType, type View } from '../../../model';
+import { ASSET_FORMAT, diskCategory, diskFolder, formatSize, MADE, MAX_REFERENCES, slug, viewName, type AssetType, type Layout, type MadeType, type View } from '../../../model';
 import { useFilm, useFilmActions, useFilmStore } from '../../../state';
 import { useFiles } from '../../library/files';
 import { sizeOf } from '../sizes';
@@ -74,7 +74,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
     if (pics.length + files.length > MAX_REFERENCES) onError(`Up to ${MAX_REFERENCES} pictures. Take one out first.`);
   };
   const upload = async (list: File[]) => {
-    const into = asset ? diskFolder(asset) : `${slug(CATEGORY[type])}/${slug(form.state.values.n)}`;
+    const into = asset ? diskFolder(asset) : `${diskCategory(type)}/${slug(form.state.values.n)}`;
     try {
       const done: string[] = [];
       for (const file of list.slice(0, MAX_REFERENCES)) done.push(await files.upload(into, file));

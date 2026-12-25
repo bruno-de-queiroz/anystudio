@@ -1,3 +1,6 @@
+import type { Id } from '../model';
+import type { NewView } from './views';
+
 export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'sharp' | 'pano' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
@@ -27,6 +30,11 @@ export function jobOf(jobs: Job[], frame: number, part?: JobPart, clipStart = fr
     (part ? undefined : picture()) ??
     jobs.find((j) => (j.pv ? j.f === frame && part !== 'film' : j.kind === 'clip' && part !== 'pv' && j.f === clipStart))
   );
+}
+
+export function makes(j: Job, asset?: Id, state?: Id): boolean {
+  const put = j.put as NewView | undefined;
+  return j.kind === 'sheet' && (!asset || put?.asset === asset) && (!state || put?.state === state);
 }
 
 const SHOWN = ['uid', 'kind', 'pv', 'on', 'going', 'finishing', 'says', 'auto'];

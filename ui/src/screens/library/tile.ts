@@ -1,5 +1,5 @@
 import type { TileInfo } from '../../components';
-import type { Asset } from '../../model';
+import { typeName, type Asset } from '../../model';
 
 export function tileOf(asset: Asset, src: (path?: string) => string | undefined, notes?: string[]): TileInfo {
   const main = asset.states[0]!.views[0];
@@ -18,5 +18,5 @@ export function kindOf(asset: Asset): string {
   const main = asset.states[0]!.views[0];
   if (asset.t === 'Character') return main?.multi === '' ? 'Character, one picture' : 'Character sheet';
   if (asset.t === 'Prop' && (main?.made as { sheet?: unknown } | undefined)?.sheet) return 'Prop sheet';
-  return asset.t;
+  return typeName(asset.t);
 }

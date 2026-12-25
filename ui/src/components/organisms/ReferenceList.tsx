@@ -5,6 +5,7 @@ import { AssetGrid } from './AssetGrid';
 
 export interface ReferenceListProps extends DataProps {
   title: string;
+  place?: string;
   items: Reference[];
   adding?: boolean;
   onToggleAdd?: () => void;
@@ -15,11 +16,12 @@ export interface ReferenceListProps extends DataProps {
   onHow?: (id: string, how: string) => void;
 }
 
-export function ReferenceList({ title, items, adding, onToggleAdd, picker, onOpen, onRemove, onState, onHow, ...rest }: ReferenceListProps) {
+export function ReferenceList({ title, place, items, adding, onToggleAdd, picker, onOpen, onRemove, onState, onHow, ...rest }: ReferenceListProps) {
   const list = items.map((r) => (
     <ReferenceItem
       key={r.id}
       item={r}
+      place={place}
       onOpen={() => onOpen(r.id)}
       onRemove={onRemove && (() => onRemove(r.id))}
       onState={onState && ((s) => onState(r.id, s))}

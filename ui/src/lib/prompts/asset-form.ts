@@ -1,6 +1,6 @@
 import type { ViewDraft } from '../../make';
 import type { GenerateValues } from '../../components/organisms';
-import { assetById, CATEGORY, slug, stateById, type AssetType, type Id, type Project, type View } from '../../model';
+import { assetById, diskCategory, slug, stateById, type AssetType, type Id, type Project, type View } from '../../model';
 import { seedOfFilm } from '../../model/seed';
 import { assetMegapixels, assetModel, factsOf, remakeForms, viewOf, type AssetFilm, type MakeInput, type ModelInfo } from './picture';
 
@@ -49,7 +49,7 @@ export function assetFilm(p: Project, models?: ModelInfo[]): AssetFilm {
 export function fileOfView(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): { dir: string; name: string } {
   const asset = assetById(p, assetId)!;
   const { cat, dir } = asset as { cat?: string; dir?: string };
-  const folder = `${slug(CATEGORY[(cat || asset.t) as AssetType] ?? asset.t)}/${slug(dir || asset.n)}`;
+  const folder = `${diskCategory((cat || asset.t) as AssetType)}/${slug(dir || asset.n)}`;
   if (!isMainDraft(p, assetId, stateId, draft)) {
     const label = draft.n.trim() || draft.say?.trim().slice(0, 40) || 'View';
     return { dir: folder, name: `${slug(asset.n)}-${slug(label)}` };

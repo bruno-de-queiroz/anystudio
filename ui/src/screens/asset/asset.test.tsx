@@ -180,6 +180,20 @@ describe('asset page', () => {
     expect(shown()).toBe('day.png');
   });
 
+  it('lists the props of a scenario, for each of its states', async () => {
+    await mount(<AssetScreen asset="flat" onClose={() => {}} />);
+    const props = () => project().assets.find((a) => a.id === 'flat')!.states[0]!.props ?? {};
+    await click('[aria-label="Add to Props in this scenario"]');
+    const [prop] = project().assets.filter((a) => a.t === 'Prop');
+    await click(`[data-scenario-props] [title="Add ${prop!.n}"]`);
+    expect(Object.keys(props())).toEqual([prop!.id]);
+    expect(project().assets.find((a) => a.id === 'flat')!.states[1]?.props).toBeUndefined();
+    await click(`[aria-label="Take ${prop!.n} out of this scenario"]`);
+    expect(props()).toEqual({});
+    act(() => void film.undo());
+    expect(Object.keys(props())).toEqual([prop!.id]);
+  });
+
   it('shows the references of the version in use in the editor', async () => {
     await page();
     const pics = (i: string) => ({ pics: [{ i, use: 'The face' }] });

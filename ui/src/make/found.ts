@@ -1,10 +1,10 @@
-import { addAsset, CATEGORY, link, resolve, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
-import { knownFor } from '../state';
+import { addAsset, diskCategory, link, resolve, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
+import { editState, knownFor } from '../state';
 import type { MoreDeps } from './more';
 
 const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
 
-export const newFolder = (type: AssetType, name: string) => `${slug(CATEGORY[type])}/${slug(name)}`;
+export const newFolder = (type: AssetType, name: string) => `${diskCategory(type)}/${slug(name)}`;
 
 interface Item {
   t: AssetType;
@@ -27,8 +27,12 @@ export function createFound(deps: MoreDeps) {
   const { film, store, jobs, api, media, stage, sheet, toast } = deps;
   const open = () => ({ id: store.get().id!, project: store.get().project });
   const frameAt = (p: Project, id: number) => p.frames.find((f) => f.id === id) as Pictured | undefined;
+  const stateAt = (p: Project, asset: Id, state: Id) => p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
   const found = (frame: number, edit: (f: Found | undefined) => Found | undefined) =>
     film.result((p) => ({ ...p, frames: p.frames.map((f) => (f.id === frame ? { ...f, found: edit((f as Pictured).found) } : f)) }));
+
+  const foundIn = (asset: Id, state: Id, edit: (f: Found | undefined) => Found | undefined) =>
+    film.result((p) => editState(p, asset, state, { found: edit(stateAt(p, asset, state)?.found) }));
 
   const read = (frame: number, again?: boolean) => stage.readScene(frame, { id: open().id, project: () => open().project, film, jobs, toast }, again);
 
@@ -47,6 +51,83 @@ export function createFound(deps: MoreDeps) {
     if (!img || jobs.list().some((j) => j.kind === 'look' && j.f === frame)) return;
     found(frame, () => undefined);
     await jobs.start({ kind: 'look', f: frame, img }, () => api.extractGraph(id, { image: img, known: knownFor(project, frame), names: true }));
+  }
+
+  async function extractProps(asset: Id, state: Id) {
+    const { id, project } = open();
+    const at = stateAt(project, asset, state);
+    const img = at?.views[0]?.i;
+    if (!img || jobs.list().some((j) => (j.kind === 'look' || j.kind === 'place') && j.asset === asset && j.state === state)) return;
+    foundIn(asset, state, () => undefined);
+    if (at.room?.i !== img && !(await jobs.start({ kind: 'place', f: 'place', img, asset, state, says: 'Reading the place' }, () => api.extractGraph(id, { image: img, known: [], empty: true })))) return;
+    await jobs.start({ kind: 'look', asset, state, img }, () => api.extractGraph(id, { image: img, known: [], names: true, props: true }));
+  }
+
+  function ticked(F: Found, project: Project): Item[] {
+    const kept = F.items.filter((x) => x.keep);
+    if (kept.some((x) => !x.n.trim())) throw new Error('Needs a name');
+    const twin =
+      kept.find((x, i) => kept.findIndex((y) => y.n === x.n) < i) ?? kept.find((x) => project.assets.some((a) => a.n === x.n && a.t !== x.t));
+    if (twin) throw new Error(`${twin.n} is used twice. Give each its own name.`);
+    return kept;
+  }
+
+  interface Made {
+    x: Item;
+    file: string;
+  }
+
+  /** Undefined when another film was opened meanwhile. */
+  async function picturesOf(kept: Item[], F: Found, img: string): Promise<Made[] | undefined> {
+    const { id, project } = open();
+    const made: Made[] = [];
+    for (const x of kept) {
+      if (project.assets.some((a) => a.n === x.n)) continue;
+      made.push({ x, file: await pictureOf(x, F, img) });
+      if (store.get().id !== id) return undefined;
+    }
+    return made;
+  }
+
+  function withNew(p: Project, made: Made[]): Project {
+    let out = p;
+    for (const { x, file } of made) {
+      if (out.assets.some((a) => a.n === x.n)) continue;
+      const view = { n: '', i: file, ...(x.t === 'Character' ? { multi: '' as const } : {}) };
+      out = addAsset(out, { t: x.t, n: x.n, look: x.look }, [view]).project;
+    }
+    return out;
+  }
+
+  const spotsOf = (p: Project, F: Found, kept: Item[]) => ({
+    eye: F.eye,
+    at: Object.fromEntries(kept.filter((x) => x.t === 'Prop').map(({ n, b, z }) => [p.assets.find((a) => a.n === n)!.id, { b, z }])),
+  });
+
+  function sheetsFor(made: Made[]) {
+    for (const { x } of made) {
+      const asset = x.t === 'Prop' && store.get().project.assets.find((a) => a.n === x.n);
+      if (asset) sheet(asset.id, asset.states[0]!.id);
+    }
+  }
+
+  async function useProps(asset: Id, state: Id) {
+    const { project } = open();
+    const F = stateAt(project, asset, state)?.found;
+    if (!F || F.busy) return;
+    const kept = ticked(F, project);
+    foundIn(asset, state, (now) => now && { ...now, busy: 'Saving what you ticked' });
+    try {
+      const made = await picturesOf(kept, F, F.img);
+      if (!made) return;
+      film.change('Use what was found', (p) => {
+        const out = withNew(p, made);
+        return stage.propsInScenario(editState(out, asset, state, { found: undefined }), asset, state, spotsOf(out, F, kept));
+      });
+      sheetsFor(made);
+    } finally {
+      if (stateAt(store.get().project, asset, state)?.found?.busy) foundIn(asset, state, (now) => now && { ...now, busy: undefined });
+    }
   }
 
   async function pictureOf(x: Item, F: Found, frameImg: string): Promise<string> {
@@ -70,33 +151,20 @@ export function createFound(deps: MoreDeps) {
   }
 
   async function useFound(frame: number) {
-    const { id, project } = open();
+    const { project } = open();
     const f = frameAt(project, frame);
     const F = f?.found;
     if (!f?.img || !F || F.busy) return;
-    const kept = F.items.filter((x) => x.keep);
-    if (kept.some((x) => !x.n.trim())) throw new Error('Needs a name');
-    const twin =
-      kept.find((x, i) => kept.findIndex((y) => y.n === x.n) < i) ?? kept.find((x) => project.assets.some((a) => a.n === x.n && a.t !== x.t));
-    if (twin) throw new Error(`${twin.n} is used twice. Give each its own name.`);
+    const kept = ticked(F, project);
     found(frame, (now) => now && { ...now, busy: 'Saving what you ticked' });
     try {
-      const made: { x: Item; file: string }[] = [];
-      for (const x of kept) {
-        if (project.assets.some((a) => a.n === x.n)) continue;
-        made.push({ x, file: await pictureOf(x, F, f.img) });
-        if (store.get().id !== id) return;
-      }
+      const made = await picturesOf(kept, F, f.img);
+      if (!made) return;
       const cast = () => JSON.stringify(resolve(store.get().project, { level: 'frame', id: frame }).filter((r) => r.asset.t !== 'Prop').map((r) => r.asset.id).sort());
       const before = cast();
       film.change('Use what was found', (p) => {
         const at = { level: 'frame', id: frame } as const;
-        let out = p;
-        for (const { x, file } of made) {
-          if (out.assets.some((a) => a.n === x.n)) continue;
-          const view = { n: '', i: file, ...(x.t === 'Character' ? { multi: '' as const } : {}) };
-          out = addAsset(out, { t: x.t, n: x.n, look: x.look }, [view]).project;
-        }
+        let out = withNew(p, made);
         const all = (type: AssetType) => kept.filter((x) => x.t === type).map((x) => ({ asset: out.assets.find((a) => a.n === x.n)!, state: x.s }));
         const who = all('Character');
         for (const r of resolve(out, at))
@@ -106,18 +174,15 @@ export function createFound(deps: MoreDeps) {
           const known = asset.states.some((s) => s.id === state) ? state : undefined;
           if (!now || (known && now.state.id !== known)) out = link(out, at, asset.id, known);
         }
-        const spots = { img: F.img, eye: F.eye, at: Object.fromEntries(kept.filter((x) => x.t === 'Prop').map(({ n, b, z }) => [out.assets.find((a) => a.n === n)!.id, { b, z }])) };
+        const spots = { img: F.img, ...spotsOf(out, F, kept) };
         return stage.propsInPicture({ ...out, frames: out.frames.map((g) => (g.id === frame ? { ...g, found: undefined, spots } : g)) }, frame);
       });
       if (cast() !== before) read(frame, true);
-      for (const { x } of made) {
-        const asset = x.t === 'Prop' && store.get().project.assets.find((a) => a.n === x.n);
-        if (asset) sheet(asset.id, asset.states[0]!.id);
-      }
+      sheetsFor(made);
     } finally {
       if (frameAt(store.get().project, frame)?.found?.busy) found(frame, (now) => now && { ...now, busy: undefined });
     }
   }
 
-  return { choosePicture, extract, useFound };
+  return { choosePicture, extract, useFound, extractProps, useProps };
 }
