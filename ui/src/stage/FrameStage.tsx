@@ -8,20 +8,20 @@ import { useBodies } from './bodies';
 import { dollsFor } from './dolls';
 import { figureFields, setFrame } from './edits';
 import { frameCommands, stepBack, type CommandContext } from './frame-commands';
-import { stageFrame } from './scene';
+import { sizeOfRoom, stageFrame } from './scene';
 import { StageView, type StageHandle } from './StageView';
 import { useArrange } from './useArrange';
 import { useFrameScene, useOwnPlace } from './useFrameScene';
 import { useStageContext } from './useStageContext';
 
 export const FrameStage = memo(function FrameStage({ api }: { api?: StageApi }) {
-  const { frame, busy, controlNet, report, provide } = useStageSlot();
-  return <Frame key={frame} frame={frame} busy={busy} controlNet={controlNet} report={report} provide={provide} api={api} />;
+  const { frame, busy, controlNet, sizes, report, provide } = useStageSlot();
+  return <Frame key={frame} frame={frame} busy={busy} controlNet={controlNet} sizes={sizes} report={report} provide={provide} api={api} />;
 });
 
 type Props = ReturnType<typeof useStageSlot> & { api?: StageApi };
 
-const Frame = memo(function Frame({ frame, busy, controlNet, report, provide, api }: Props) {
+const Frame = memo(function Frame({ frame, busy, controlNet, sizes, report, provide, api }: Props) {
   const ctx = useStageContext(api);
   const store = useFilmStore();
   const make = useMake();
@@ -41,7 +41,7 @@ const Frame = memo(function Frame({ frame, busy, controlNet, report, provide, ap
   useEffect(() => provide(frameCommands(context)), [provide, context]);
 
   const ownPlace = useOwnPlace(scene, ctx.resources);
-  const layers = useMemo<Layers>(() => ({ texture: !bare, controlNet }), [bare, controlNet]);
+  const layers = useMemo<Layers>(() => ({ texture: !bare, controlNet, sizes }), [bare, controlNet, sizes]);
   const events = useMemo(() => {
     const now = () => stageFrame(ctx.project(), frame)!;
     return {
@@ -63,7 +63,7 @@ const Frame = memo(function Frame({ frame, busy, controlNet, report, provide, ap
     };
   }, [ctx, frame, fail]);
 
-  useEffect(() => report({ looking, staged: !!room, ownPlace, canUndo: dolls.canUndo() }));
+  useEffect(() => report({ looking, staged: !!room, ownPlace, canUndo: dolls.canUndo(), measured: room && sizeOfRoom(room) }));
 
   return (
     <StageView

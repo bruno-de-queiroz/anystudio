@@ -11,6 +11,7 @@ import type { Camera, StageScene } from './types';
 export interface DrawOptions {
   texture?: boolean;
   empty?: boolean;
+  sizes?: boolean;
   marks?: { selected: string };
 }
 
@@ -35,6 +36,33 @@ function tag(g: CanvasRenderingContext2D, W: number, text: string, x: number, y:
   g.fillText(text, x + W / 120, y + W / 78);
 }
 
+const metres = (m: number) => `${m.toFixed(2)} m`;
+
+export function drawSizes(g: CanvasRenderingContext2D, scene: StageScene, W: number, H: number): void {
+  const lens = lensOf(scene.camera, W, H);
+  const tags: [number, number, number][] = [];
+  for (const [name, x, z, height] of scene.place?.geo.sizes ?? []) {
+    const [foot, top] = [lens.toScreen([x, 0, z]), lens.toScreen([x, height, z])];
+    if (foot[2] < 0.1 || top[2] < 0.1) continue;
+    g.beginPath();
+    for (const [px, py] of [foot, top]) {
+      g.moveTo(px - W / 160, py);
+      g.lineTo(px + W / 160, py);
+    }
+    g.moveTo(foot[0], foot[1]);
+    g.lineTo(top[0], top[1]);
+    g.lineWidth = W / 400;
+    g.strokeStyle = GRIP_FILL;
+    g.stroke();
+    const text = `${name} ${metres(height)}`;
+    const wide = text.length * (W / 95) + W / 60;
+    let y = top[1];
+    while (tags.some(([ox, oy, other]) => Math.abs(ox - top[0]) < (wide + other) / 2 && Math.abs(oy - y) < W / 38)) y -= W / 38;
+    tags.push([top[0], y, wide]);
+    tag(g, W, text, top[0], y, false);
+  }
+}
+
 export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Resources, o: DrawOptions = {}): boolean {
   const { place, camera } = scene;
   const W = canvas.width;
@@ -57,8 +85,9 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {
     g.drawImage(drawOne(q, scene, res, W, H, tone), 0, 0);
-    if (o.marks && !scene.studio) tag(g, W, q.a.label ?? q.a.name, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
+    if (o.marks && !scene.studio) tag(g, W, `${q.a.label ?? q.a.name}${o.sizes ? ` ${metres(scene.who[q.a.name]!.h)}` : ''}`, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
   }
+  if (o.sizes) drawSizes(g, scene, W, H);
   if (o.marks)
     for (const q of gripsIn(scene, o.marks.selected, W, H)) {
       g.beginPath();

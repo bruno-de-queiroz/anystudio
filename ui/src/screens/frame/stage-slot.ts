@@ -19,12 +19,14 @@ export interface StageReport {
   staged: boolean;
   ownPlace: boolean;
   canUndo: boolean;
+  measured?: string; // the size of the place in words
 }
 
 export interface StageSlot {
   frame: number;
   busy: boolean;
   controlNet: boolean;
+  sizes: boolean;
   report(state: StageReport): void;
   provide(commands: StageCommands): () => void;
 }

@@ -8,6 +8,7 @@ import { drawRoom } from './backdrop';
 import { Cache } from './cache';
 import { aimAt, atHome, homeCam, orbit, plateKey, zoom } from './camera';
 import { cutPixels } from './cutPixels';
+import { drawSizes } from './draw';
 import { hiddenBy, onFloor } from './facts';
 import { bodyOf, drawBody } from './figures';
 import { facing, flatFigures, floorNear, putOn } from './placing';
@@ -17,7 +18,7 @@ import { seenAs } from './seen';
 import { clayLight, decodeShape, distances, triangles, vertices } from './shape';
 import { spotsOf } from './spots';
 import { dollsOf, studioScene, ME } from './studio';
-import type { Camera, Who } from './types';
+import type { Camera, StageScene, Who } from './types';
 
 const old = JSON.parse(readFileSync(new URL('./old-results.json', import.meta.url), 'utf8'));
 const short = (value: unknown) => createHash('sha1').update(JSON.stringify(value)).digest('hex');
@@ -153,6 +154,18 @@ describe('drawing, as a list of canvas calls', () => {
       drawRoom(canvas, camera, kind === 'set', kind === 'geo' ? PLAIN_GEO : null);
       expect(short(calls), name).toBe(old.room[`${kind} ${name}`]);
     }
+  });
+
+  test('how high the things in a place are, where the camera sees them', () => {
+    const { calls, g } = log();
+    g.measureText = () => ({ width: 40 }) as TextMetrics;
+    const scene = newScene(CAMERAS.home);
+    const camera = { yaw: 0, pitch: 8, dist: 5, lens: 35 };
+    const place = { geo: { sizes: [['door', 0, 0, 2.04], ['chair', 0.1, 0, 2.04], ['chair behind the camera', 0, 9, 0.9]] } };
+    drawSizes(g, { ...scene, camera, place } as unknown as StageScene, 960, 540);
+    const said = (calls as [string, string, number, number][]).filter(([what]) => what === 'fillText');
+    expect(said.map(([, says]) => says)).toEqual(['door 2.04 m', 'chair 2.04 m']);
+    expect(said[0]![3] - said[1]![3]).toBeGreaterThan(960 / 40);
   });
 
   test.each(cameras)('%s: a figure', (name, camera) => {

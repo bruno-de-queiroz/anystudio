@@ -171,9 +171,21 @@ MAN = ("Add one man, 175 cm tall, to <image1>. He stands upright on the ground, 
 WHERE = ('Where is the man? Answer only with JSON: [{"type":"person","name":"man","box":[x1,y1,x2,y2]}]. '
          "Box values go from 0 to 1000 across the width and height of the image. The box is around the whole body, from head to shoes.")
 
+KNOWN = ("Which things in this picture stand on the ground and have a real height that everybody knows? For example a door, a chair, a table, a bench, a car, a bed, a stove, a barrel. "
+         'Answer only with a JSON list of at most 8, each separate and seen from top to bottom: [{"name":"door","cm":205,"box":[x1,y1,x2,y2]}]. '
+         '"cm" is how high such a thing really is, from the ground to its top. Box values go from 0 to 1000 across the width and height of the image, and the box ends exactly at the top and at the ground. '
+         "Leave out things that do not stand on the ground, are cut off, or can have any size, such as trees, rocks, houses and boats.")
+
+
+def known(g):
+    """An empty place is measured with the things in it that have a known height."""
+    g["known"] = think(KNOWN, 700)
+    g["known"]["inputs"]["images.image1"] = ["frame", 0]
+    g["found"]["inputs"]["known"] = ["known", 0]
+
 
 def measured(g, seed):
-    """A man of known height is painted into a copy of the empty place, so that its size can be read from him."""
+    """A man of known height is painted into a copy of the empty place, as one more thing to measure it with."""
     man = _qwen(MAN, 1, 1024, 1024, seed or 1)
     end = man.pop("result")
     del man["fast"], man["clip"], man["size"]
@@ -191,9 +203,9 @@ def measured(g, seed):
     g["found"]["inputs"]["man"] = ["man_pose", 0]
 
 
-def extract(question, images, seed=None, room=None, names_only=False, empty=False):
+def extract(question, images, seed=None, room=None, names_only=False, empty=False, man=False):
     """images: the frame, then the pictures of things that already have a name. room: photo, shape and camera of the place in which the camera is looked for.
-    names_only: what is in it, without bodies and camera. empty: it is an empty place, whose size is measured with a man."""
+    names_only: what is in it, without bodies and camera. empty: it is an empty place, whose size is measured, also with a painted man."""
     g = {
         "frame": node("LoadImage", image=images[0]),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
@@ -219,6 +231,8 @@ def extract(question, images, seed=None, room=None, names_only=False, empty=Fals
         g["photo"], g["shape"] = node("LoadImage", image=room[0]), node("LoadImage", image=room[1])
         g["found"]["inputs"].update(photo=["photo", 0], shape=["shape", 0], photo_cam=json.dumps(room[2]))
     if empty:
+        known(g)
+    if man:
         measured(g, seed)
     return g
 

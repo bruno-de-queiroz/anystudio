@@ -39,7 +39,7 @@ export interface FoundItem {
 export interface ReadScene {
   cam?: { lens?: number; yaw?: number | null; [key: string]: unknown };
   items: FoundItem[];
-  geo?: { w: number; h: number; p: unknown[]; box?: unknown };
+  geo?: { w: number; h: number; p: unknown[]; box?: unknown; sizes?: unknown[] };
   shape?: string;
   room?: { cam: ReadScene['cam'] | null }; // the camera in the real place, null when the picture shows another one
   [key: string]: unknown;
@@ -110,8 +110,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     const state = asset?.states.find((s) => s.id === job.state);
     if (!geo || cam?.yaw == null || (state?.room && !geo.p.some(Boolean))) return undefined;
     const shape = scene.shape ? await upload(id, 'camera', base64(scene.shape), `shape-${nameOf(scene.shape)}.png`, true) : '';
-    const { w, h, p, box } = geo;
-    const room = { i: job.img as string, cam, geo: { w, h, p, box }, shape };
+    const { w, h, p, box, sizes } = geo;
+    const room = { i: job.img as string, cam, geo: { w, h, p, box, ...(sizes && { sizes }) }, shape };
     if (asset && state?.views[0]?.i === job.img) film.result((now) => stage.fitPlace(now, editState(now, job, { room }), asset.id, state!.id));
     return room;
   }

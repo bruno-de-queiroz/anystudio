@@ -165,8 +165,8 @@ def floor_height(points, up):
     if len(near) < 50:
         return None
     count, edges = np.histogram(near, np.arange(near.min() - .05, .06, .05))
-    count = np.convolve(count, np.ones(3), "same")
-    at = np.flatnonzero(count >= .4 * count.max())[0]
+    wide = np.convolve(count, np.ones(3), "same")
+    at = np.flatnonzero(wide >= .4 * wide.max())[0]
     at += np.argmax(count[at:at + 4])
     return float(np.median(near[np.abs(near - edges[at:at + 2].mean()) < .075]))
 
@@ -222,15 +222,44 @@ def match_scale(points, people, focal):
     return s if .2 < s < 5 else 1.
 
 
-def man_scale(points, man, up):
-    """What makes an empty place fit a man of 1.75 m who was painted into it: the camera has to be as high above his feet as above the floor."""
+def known_things(text, up, focal, w, h):
+    """Things whose real height everybody knows: [(name, height in metres, height compared with the camera's, ray to the foot)]."""
+    out = []
+    for x in raw(text):
+        try:
+            name, high, (a, b, c, d) = str(x["name"]).strip()[:24], float(x["cm"]) / 100, (float(v) / 1000 for v in x["box"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not name or not .3 <= high <= 3 or not .01 < c - a < .5 or d > .99 or b < .01:  # cut off, or no single thing
+            continue
+        top, foot = (np.array([((a + c) / 2 - .5) * w / focal, (v - .5) * h / focal, 1.]) * FLIP for v in (b, d))
+        slope = lambda ray: ray @ up / np.linalg.norm(ray - up * (ray @ up))
+        if slope(foot) < -.03 and slope(top) > slope(foot):
+            out.append((name, high, 1 - slope(top) / slope(foot), foot))
+    return out
+
+
+def place_scale(points, up, man, things):
+    """What makes an empty place fit real life. The depth model, a painted man of 1.75 m and every known thing each say how high the camera is
+    above the floor. Each of them is sometimes far off, so the middle one counts."""
     floor = floor_height(points, up)
-    high = np.asarray(man, np.float64) * FLIP @ up
-    nose, feet = high[0], high[[10, 13]].mean()
-    if floor is None or nose - feet < .8:  # he does not stand
+    if floor is None:
         return 1.
-    s = (1.54 * -feet / (nose - feet) + .08) / -floor
-    return float(s) if .3 < s < 3 else 1.
+    eyes = [-floor, *(high / part for _, high, part, _ in things)]
+    if man is not None:
+        height = np.asarray(man, np.float64) * FLIP @ up
+        nose, feet = height[0], height[[10, 13]].mean()
+        if nose - feet > .8:  # he stands
+            eyes.append(1.54 * -feet / (nose - feet) + .08)
+    s = float(np.median(eyes)) / -floor
+    return s if .2 < s < 5 else 1.
+
+
+def sizes(things, up, place):
+    """How high the known things are in the place as it was measured: [name, x, z, height], metres in set space."""
+    base, ground = place
+    eye = -ground @ up
+    return [[name, *(round(float(v), 2) for v in (base @ (foot * eye / -(foot @ up) - ground))[[0, 2]]), round(float(part * eye), 2)] for name, _, part, foot in things]
 
 
 def scene(points, image, people, focal, place, parts=(), wide=56):

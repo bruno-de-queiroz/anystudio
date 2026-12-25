@@ -61,9 +61,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     const view = state.view();
     const size = viewSize(view, canvas.width);
     canvas.height = size.height; /* also resets the drawing state */
-    const { texture, controlNet } = props.layers;
+    const { texture, controlNet, sizes } = props.layers;
     try {
-      drawStage(canvas, view, res, { texture, marks: { selected: state.selected } });
+      drawStage(canvas, view, res, { texture, sizes, marks: { selected: state.selected } });
       if (controlNet) drawPoseOver(canvas, view, res, texture);
       if (state.look) drawCameraOutline(canvas, state.scene.camera, state.look);
       if (props.turntable) drawTurntable(props.turntable.canvas, state.scene, props.turntable.mode, res, controlNet);

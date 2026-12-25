@@ -4,7 +4,7 @@ import { studioHome, studioScene, ME, type Camera, type StageFigure } from '../.
 import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
 import { saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
-import { bodyOf, roomOf, sceneOf } from '../../../stage/scene';
+import { bodyOf, roomOf, sceneOf, sizeOfRoom } from '../../../stage/scene';
 import { message } from '../changes';
 import { EDITOR_STAGE, STUDIO_RATIO } from './stage-size';
 
@@ -104,7 +104,8 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   const [resources] = useState(stageResources);
   const asked = useRef(false);
   const [texture, setTexture] = useState(true);
-  const layers = useMemo(() => ({ texture, controlNet: false }), [texture]);
+  const [sizes, setSizes] = useState(false);
+  const layers = useMemo(() => ({ texture, controlNet: false, sizes }), [texture, sizes]);
 
   useEffect(() => {
     if (room || !img || asked.current || jobs.list().some((j) => j.kind === 'place' && j.img === img)) return;
@@ -128,7 +129,7 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
     if (found) move({ ...(found.cam as Camera) });
   };
   return (
-    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job}>
+    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job}>
       {(ref, onLook) => (
         <StageView ref={ref} onLook={onLook} onCamera={move} scene={scene} layers={layers} selected="" busy={busy} resources={resources} className="tw:w-full" />
       )}
@@ -136,7 +137,7 @@ function Place({ asset, state, pose, onPose, busy }: Props) {
   );
 }
 
-interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'controlNet' | 'onMeasure'> {
+interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'controlNet' | 'sizes' | 'onMeasure'> {
   home: Camera;
   camera: Camera;
   onLens: (mm: number) => void;
@@ -145,7 +146,7 @@ interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ra
   children: (ref: Ref<StageHandle>, onLook: (look: Camera | null) => void) => ReactNode;
 }
 
-function Framed({ home, camera, onLens, busy, job, texture, controlNet, onMeasure, children, ...stage }: FramedProps) {
+function Framed({ home, camera, onLens, busy, job, texture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
   const ref = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
   return (
@@ -159,6 +160,7 @@ function Framed({ home, camera, onLens, busy, job, texture, controlNet, onMeasur
         busy,
         texture,
         controlNet,
+        sizes,
         onMeasure,
         looking,
         onBack: () => ref.current?.lookBack(),

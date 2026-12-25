@@ -31,6 +31,7 @@ export interface PlaceGeo extends PlainGeo {
   w: number; // the points are a grid of (w + 1) x (h + 1), in centimetres
   h: number;
   p: (number[] | null)[];
+  sizes?: [name: string, x: number, z: number, height: number][]; // things with a known height, as they were measured, in metres
 }
 
 export interface ScenePlace {
@@ -79,4 +80,5 @@ export interface StageScene {
 export interface Layers {
   texture: boolean; // off: the bare shapes, like clay
   controlNet: boolean; // the pose lines over the view
+  sizes?: boolean; // how high people and things are, in metres
 }

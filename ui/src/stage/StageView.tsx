@@ -35,8 +35,8 @@ export const StageView = memo(function StageView(props: StageViewProps) {
 
   useEffect(() => stage.current?.listen(events));
 
-  const { texture, controlNet } = layers;
-  useEffect(() => stage.current?.update({ layers: { texture, controlNet } }), [texture, controlNet]);
+  const { texture, controlNet, sizes } = layers;
+  useEffect(() => stage.current?.update({ layers: { texture, controlNet, sizes } }), [texture, controlNet, sizes]);
   useEffect(() => stage.current?.update({ scene, selected, busy }), [scene, selected, busy]);
   useEffect(() => {
     stage.current?.update({ turntable: turntable ? { canvas: small.current!, mode: turntable } : null });

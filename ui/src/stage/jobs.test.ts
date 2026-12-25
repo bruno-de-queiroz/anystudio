@@ -11,7 +11,7 @@ import type { StageContext } from './context';
 import { arrange, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
 import { readPlace, setPose } from './jobs';
-import { backgroundOf, bodyOf, sceneOfFrame, stageFrame, stageResolved } from './scene';
+import { backgroundOf, bodyOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved } from './scene';
 import { fakeApi, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
 
@@ -120,6 +120,13 @@ describe('the jobs', () => {
     toasts[0]!.undo!();
     expect(t.frame().cam).toEqual(ROOM_CAM);
     expect(t.frame().stage!.who['mara']!.x).toBeCloseTo(0.5, 1);
+  });
+
+  it('says how big a place is, and says nothing of a room outdoors', () => {
+    const box = { x: [-300, 400], z: [-500, 480], h: 310 };
+    const room = (more: object) => ({ ...ROOM, cam: { ...ROOM_CAM, ty: 0.5 }, geo: { ...ROOM.geo, box: { ...box, ...more } } }) as never;
+    expect(sizeOfRoom(room({}))).toBe('The camera is 1.02 m above the floor. The room is about 7.0 by 9.8 m, and 3.1 m high.');
+    expect(sizeOfRoom(room({ open: true }))).toBe('The camera is 1.02 m above the floor.');
   });
 
   it('keeps a place as it was when it could not be measured', async () => {

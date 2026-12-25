@@ -312,7 +312,7 @@ async def extract(request):
     room = b.get("room")
     return web.json_response(graphs.extract(look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
                                              room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names")),
-                                             bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae"))))
+                                             bool(b.get("empty")), bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae"))))
 
 
 @routes.post("/anystudio/body/{id}")
@@ -551,9 +551,10 @@ class AnyStudioFound:
     def INPUT_TYPES(cls):
         return {"required": {"answer": ("STRING", {"forceInput": True})},
                 "optional": {"pose": ("MHR_POSE_DATA",), "space": ("MOGE_GEOMETRY",), "photo": ("IMAGE",), "shape": ("IMAGE",), "photo_cam": ("STRING", {"default": ""}),
-                             "man": ("MHR_POSE_DATA", {"tooltip": "A man of 1.75 m who was painted into the empty place"})}}
+                             "man": ("MHR_POSE_DATA", {"tooltip": "A man of 1.75 m who was painted into the empty place"}),
+                             "known": ("STRING", {"forceInput": True, "tooltip": "Things in the empty place and how high they really are"})}}
 
-    def found(self, answer, pose=None, space=None, photo=None, shape=None, photo_cam="", man=None):
+    def found(self, answer, pose=None, space=None, photo=None, shape=None, photo_cam="", man=None, known=None):
         items = look.read(answer)
         if pose is None:
             return {"ui": {"storyboard": [json.dumps({"items": items})]}}
@@ -569,10 +570,13 @@ class AnyStudioFound:
         people = [people[k] for k in order]
         image, points = space["image"][0].cpu().numpy(), space["points"][0].cpu().numpy()
         focal = .5 * image.shape[1] / math.tan(math.radians(fov_x) / 2)
-        men = bodies(man) if man and not people and up is not None else []
-        points = points * (look.man_scale(points, men[0], up) if men else look.match_scale(points, people, focal))
+        empty = known is not None and not people and up is not None
+        things = look.known_things(known, up, focal, image.shape[1], image.shape[0]) if empty else []
+        points = points * (look.place_scale(points, up, next(iter(bodies(man)), None) if man else None, things) if empty else look.match_scale(points, people, focal))
         cam, figures, place = look.camera(people, up, fov_x, image.shape[1] / image.shape[0], points)
         geo = look.scene(points, image, people, focal, place, look.fixed(answer)) if place else None
+        if geo:
+            geo["sizes"] = look.sizes(things, up, place)
         for k, figure in zip(order, figures):
             items[who[k]]["fig"] = figure
         out = {"items": items, "cam": cam, "floor": up is not None, "geo": geo, "shape": look.shape(points, place) if place else None}

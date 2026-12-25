@@ -12,6 +12,7 @@ export interface CameraPanelProps extends DataProps {
   lensLocked?: boolean;
   texture?: { on: boolean; onChange: (on: boolean) => void };
   controlNet?: { on: boolean; onChange: (on: boolean) => void };
+  sizes?: { on: boolean; onChange: (on: boolean) => void; says?: string };
   onRegeneratePlace?: () => void;
   onMeasure?: () => void;
   looking: boolean;
@@ -22,7 +23,7 @@ export interface CameraPanelProps extends DataProps {
 }
 
 export function CameraPanel(p: CameraPanelProps) {
-  const { lens, onLens, busy, lensLocked, texture, controlNet, onRegeneratePlace, onMeasure, looking, onBack, onPut, onReset, children, ...rest } = p;
+  const { lens, onLens, busy, lensLocked, texture, controlNet, sizes, onRegeneratePlace, onMeasure, looking, onBack, onPut, onReset, children, ...rest } = p;
   const lenses = [...new Set([...LENSES, lens])].sort((a, b) => a - b);
   const small = 'tw:justify-center tw:px-4! tw:py-5! tw:text-sm tw:whitespace-nowrap';
   return (
@@ -43,6 +44,8 @@ export function CameraPanel(p: CameraPanelProps) {
         {controlNet && (
           <CheckField look="panel" label="ControlNet" title="The poses as the picture model gets them" checked={controlNet.on} onChange={controlNet.onChange} data-net="" />
         )}
+        {sizes && <CheckField look="panel" label="Sizes" title="How high people and things are in this place" checked={sizes.on} onChange={sizes.onChange} data-sizes="" />}
+        {sizes?.on && sizes.says && <small className="tw:basis-full tw:text-xs tw:text-dim">{sizes.says}</small>}
         {onRegeneratePlace && (
           <Button icon="again" className="tw:basis-full tw:justify-center" title="Paint the place from this camera again, without people" disabled={busy} onClick={onRegeneratePlace}>
             Regenerate place

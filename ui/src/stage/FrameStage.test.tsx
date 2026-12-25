@@ -45,6 +45,7 @@ const slot: StageSlot = {
   frame: 1,
   busy: false,
   controlNet: false,
+  sizes: false,
   report: (state) => void (report = state),
   provide: (given) => {
     commands = given;

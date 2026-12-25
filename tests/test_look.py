@@ -113,14 +113,50 @@ def test_the_room_is_scaled_to_the_people(look):
     assert look.match_scale(points, [], made.FOCAL) == 1
 
 
-def test_an_empty_place_is_scaled_to_the_man_painted_into_it(look):
+def seen_at(things):
+    """The answer of the vision model for things that stand on the floor of the made-up room: (name, cm, x, z, real height)."""
+    v = lambda y, z: 1000 * (.5 + y * made.FOCAL / z / made.HIGH)
+    u = lambda x, z: 1000 * (.5 + x * made.FOCAL / z / made.WIDE)
+    return json.dumps([{"name": n, "cm": cm, "box": [u(x - .2, z), v(1.2 - high, z), u(x + .2, z), v(1.2, z)]} for n, cm, x, z, high in things])
+
+
+def test_an_empty_place_gets_the_size_that_most_things_in_it_speak_for(look):
     points, normal, _ = made.room(crate=False)
     up, man = look.floor_up(normal), made.person()
-    right = look.man_scale(points, man, up)
-    assert .85 < right < 1.15
-    assert look.man_scale(points / 1.5, man, up) == pytest.approx(1.5 * right, rel=.05), "the place was measured too small"
-    assert look.man_scale(points, man * 2, up) == pytest.approx(right, rel=.03), "how far away he is thought to be does not matter"
-    assert look.man_scale(points, man * [1, .1, 1], up) == 1, "somebody who does not stand says nothing"
+    known = lambda *things: look.known_things(seen_at(things), up, made.FOCAL, made.WIDE, made.HIGH)
+    door, chair, table = ("door", 205, 1, 3.5, 2.05), ("chair", 90, -1, 3.8, .9), ("table", 75, 0, 3.5, .75)
+    right = look.place_scale(points, up, man, known(door, chair, table))
+    assert .9 < right < 1.1
+    assert look.place_scale(points / 1.5, up, man, known(door, chair, table)) == pytest.approx(1.5 * right, rel=.05), "the depth was too small"
+    wrong = ("bench", 220, -1, 3.5, .6)
+    assert look.place_scale(points, up, man * [1, .5, 1], known(door, chair, table, wrong)) == pytest.approx(right, rel=.1), "one that is far off does not matter"
+    assert look.place_scale(points, up, None, []) == 1
+
+
+def test_things_that_say_nothing_about_the_size_are_left_out(look):
+    up = look.floor_up(made.room()[1])
+    names = lambda text: [n for n, *_ in look.known_things(text, up, made.FOCAL, made.WIDE, made.HIGH)]
+    box = lambda *b, cm=100: json.dumps([{"name": "x", "cm": cm, "box": b}])
+    assert names(box(400, 400, 500, 800)) == ["x"]
+    assert not names(box(0, 500, 1000, 800)) and not names(box(400, 400, 500, 1000)) and not names(box(400, 100, 500, 300)) and not names(box(400, 400, 500, 800, cm=900))
+    assert not names("no JSON") and not names('[{"name": "door"}, 5]')
+
+
+def test_an_empty_place_is_measured_also_when_no_man_was_found_in_it(pack, look):
+    _, space = made.seen(look.JOINTS)
+    nobody = {"frames": [[]]}
+    place = '[{"type": "place", "name": "Room", "box": [0, 0, 1000, 1000]}]'
+    out = json.loads(pack.AnyStudioFound().found(place, nobody, space, man=nobody, known=seen_at([("door", 205, 1, 3.5, 2.05)]))["ui"]["storyboard"][0])
+    assert out["geo"]["sizes"][0][0] == "door" and out["cam"]["lens"]
+
+
+def test_the_sizes_of_known_things_are_told_where_they_stand(look):
+    points, normal, _ = made.room(crate=False)
+    up = look.floor_up(normal)
+    _, _, place = look.camera([], up, made.FOV, 16 / 9, points)
+    (name, x, z, high), (_, x2, z2, _) = look.sizes(look.known_things(seen_at([("door", 205, 1, 3.5, 1.9), ("chair", 90, -1, 3.8, .9)]), up, made.FOCAL, made.WIDE, made.HIGH), up, place)
+    assert name == "door" and high == pytest.approx(1.9, abs=.1), "as it is in the place, not as it should be"
+    assert x - x2 == pytest.approx(2, abs=.15) and z - z2 == pytest.approx(.3, abs=.15)
 
 
 @pytest.fixture(scope="module")

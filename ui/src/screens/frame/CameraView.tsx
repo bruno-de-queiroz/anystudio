@@ -22,8 +22,9 @@ function createView() {
 
 export const CameraView = memo(function CameraView({ id, stage, children }: { id: number; stage?: ReactNode; children?: ReactNode }) {
   const [view] = useState(createView);
-  const { looking, staged, ownPlace, canUndo, commands } = useStoreValue(view.store, (s) => s, shallow);
+  const { looking, staged, ownPlace, canUndo, measured, commands } = useStoreValue(view.store, (s) => s, shallow);
   const [net, setNet] = useState(false);
+  const [sizes, setSizes] = useState(false);
   const [who, setWho] = useState(false);
   const film = useFilmActions();
   const job = useFrameJob(id, 'picture');
@@ -35,8 +36,8 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
   const figures = useF(id, (f) => !!f.stage);
 
   const slot = useMemo<StageSlot>(
-    () => ({ frame: id, busy, controlNet: net, report: view.report, provide: view.provide }),
-    [id, busy, net, view],
+    () => ({ frame: id, busy, controlNet: net, sizes, report: view.report, provide: view.provide }),
+    [id, busy, net, sizes, view],
   );
   const setLens = useCallback(
     (mm: number) => edit((f) => ({ cam: { yaw: 30, pitch: 12, dist: 5.2, ...f.cam, lens: mm }, ...(f.img && { old: true }) })),
@@ -60,6 +61,7 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
         busy,
         texture: staged ? { on: !bare, onChange: (on) => film.editFilm({ bare: on ? undefined : true }) } : undefined,
         controlNet: staged ? { on: net, onChange: setNet } : undefined,
+        sizes: staged ? { on: sizes, onChange: setSizes, says: measured } : undefined,
         onRegeneratePlace: ownPlace ? () => commands?.regeneratePlace() : undefined,
         onMeasure: staged ? () => commands?.measurePlace() : undefined,
         looking,

@@ -1,4 +1,4 @@
-import { tallOf, type Joints } from '../lib/poses';
+import { lensOf, tallOf, type Joints } from '../lib/poses';
 import type { PlainGeo, PlaceGeo, Stander, StageScene, Who } from '../lib/stage';
 import { formatSize, type Frame, type Project, type Resolved } from '../model';
 import { resolvedAt } from '../state';
@@ -52,6 +52,13 @@ export const backgroundOf = (cast: Resolved[]) => cast.find((r) => r.asset.t ===
 export function roomOf(state: { views: { i: string }[]; room?: unknown } | undefined): Room | undefined {
   const room = state?.room as Room | undefined;
   return room?.shape && room.geo && room.i === state!.views[0]?.i ? room : undefined;
+}
+
+export function sizeOfRoom({ cam, geo }: Room): string {
+  const camera = `The camera is ${lensOf(cam, 16, 9).eye[1].toFixed(2)} m above the floor.`;
+  if (!geo.box || geo.box.open) return camera;
+  const [wide, deep] = [geo.box.x, geo.box.z].map(([from, to]) => ((to - from) / 100).toFixed(1));
+  return `${camera} The room is about ${wide} by ${deep} m, and ${(geo.box.h / 100).toFixed(1)} m high.`;
 }
 
 export function bodyOf(state: { views: { i: string }[]; body?: unknown } | undefined): Body | undefined {
