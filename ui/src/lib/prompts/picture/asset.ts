@@ -61,10 +61,18 @@ function placeAsk(c: MakeInput): string {
   return `${body} Nobody is in the picture.`;
 }
 
-/** A part of a place as its camera sees it in the panorama, and what comes into it. */
-export function placedAsk(c: MakeInput, pics: MakeInput['pics']): string {
+/** A part of a place as its camera sees it in the panorama, in the style of the film and with what comes into it. The style is only taken over when it is said first. */
+export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string): string {
   const others = pics.slice(1).map((p, k) => (p.use.trim() ? `Use <image${k + 2}> for this: ${dot(p.use)}` : `<image${k + 2}> shows how something in it looks.`));
-  return `Edit <image1>. It shows one part of an empty place. Add to it: ${dot(c.say)} ${others.join(' ')} Everything is added one time, in its real size, standing on the floor or hanging on the walls, in the same light and art style, with soft shadows. Keep the camera, the walls, the floor, the ceiling and everything else of <image1> exactly as they are. Nobody is in the picture, no text.`;
+  return [
+    style ? `${style} Repaint <image1> in this art style, the whole picture.` : 'Edit <image1>.',
+    'Everything in it stays where it is: the same camera, walls, corners, floor and ceiling.',
+    said?.trim() && `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and stands on the floor or hangs on the walls.`,
+    ...others,
+    'Nobody is in the picture, no text.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function viewAsk(c: MakeInput): string {

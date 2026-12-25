@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { CheckField, Field, Select } from '../../components';
-import { ASSET_TYPES, CATEGORY, categoryOf, diskCategory, folderOf, foldersOf, moveToFolder, slug, type AssetType, type Id, type Project } from '../../model';
+import { ASSET_TYPES, CATEGORY, categoryOf, diskCategory, folderOf, foldersOf, madeType, moveToFolder, slug, type AssetType, type Id, type Project } from '../../model';
 import { useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
 import { changeAsset, type Kept } from './changes';
@@ -47,6 +47,9 @@ export const KeptIn = memo(({ id }: { id: Id }) => {
         />
       </Field>
       <CheckField label="Send to H3 as a reference" checked={!asset.team} onChange={(on) => film.change('Edit asset', (p) => changeAsset(p, id, (a) => ({ ...a, team: !on })))} data-rsend="" />
+      {madeType(asset.t) && (
+        <CheckField label="Use Film Visual Style" checked={!asset.ownStyle} onChange={(on) => film.change('Edit asset', (p) => changeAsset(p, id, (a) => ({ ...a, ownStyle: !on })))} data-style="" />
+      )}
     </>
   );
 });

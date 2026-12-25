@@ -33,14 +33,14 @@ export function formOf(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): 
   };
 }
 
-export function assetFilm(p: Project, models?: ModelInfo[]): AssetFilm {
+export function assetFilm(p: Project, assetId: Id, models?: ModelInfo[]): AssetFilm {
   const film = p.film as { format?: string; pm?: string; mp?: number; art?: { world?: string; style?: string } };
   return {
     format: film.format ?? '16:9',
     model: film.pm,
     placeMegapixels: film.mp,
     world: film.art?.world,
-    style: film.art?.style,
+    style: assetById(p, assetId)!.ownStyle ? undefined : film.art?.style,
     hasStyleAsset: p.assets.some((a) => a.t === 'Style'),
     models,
   };
@@ -74,7 +74,7 @@ export function draftsOf(p: Project, assetId: Id, stateId: Id): ViewDraft[] {
   if (!state.views.length) return [];
   const { main, views } = remakeForms(p, assetId, stateId);
   const old = state.views[0]!.i;
-  const film = assetFilm(p);
+  const film = assetFilm(p, assetId);
   const { t } = main;
   return [{ id: state.views[0]!.id, form: main }, ...views].map(({ id, form }) => {
     const view = state.views.find((v) => v.id === id)!;

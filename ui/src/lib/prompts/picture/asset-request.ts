@@ -90,12 +90,12 @@ function posedBody(c: MakeInput, pictures: MakePicture[], studio: StudioFacts, m
 function bodyOf(c: MakeInput, pictures: MakePicture[], shot: AssetShot, model: Model): Body {
   const studio = studioFor(c, shot.studio);
   if (studio) return posedBody(c, pictures, studio, model);
-  const ask = c.view && !shot.moved ? viewAsk(c) : c.view && c.say?.trim() ? placedAsk(c, pictures) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
+  const ask = c.view && !shot.moved ? viewAsk(c) : makeAsk({ ...c, pics: pictures, ...(c.view && { view: undefined, t: 'Background' as const }) });
   return { ask, images: pictures.map((p) => (c.t === 'Background' ? lookAt(p) : p.i)) };
 }
 
 function artOf(c: MakeInput, pictures: number, film: AssetFilm): string {
-  if (pictures) return c.t === 'Background' ? '' : `Keep the art style of <image1>.${c.t === 'Prop' ? ` ${dot(film.style)}` : ''}`;
+  if (pictures) return `${c.t === 'Background' ? '' : 'Keep the art style of <image1>.'} ${dot(film.style)}`;
   return [c.t === 'Character' ? '' : dot(film.world), dot(film.style)].filter(Boolean).join(' ');
 }
 
@@ -117,15 +117,16 @@ export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): As
   const model = assetModel(c, film);
   const size = assetSize(c, model, film);
   const { moved, seed } = shot;
+  const style = dot(film.style);
   const first = moved && emptyPlaceRequest('@view', moved.place, size, seed, moved.prompt);
-  if (moved && !moved.more) return { request: first! };
+  if (moved && !moved.more && !style) return { request: first! };
   const pictures: MakePicture[] = moved ? [{ i: '@plate', use: '' }, ...(moved.made ? [] : c.pics.slice(1))] : c.pics;
   const body = bodyOf(c, pictures, shot, model);
   const drawn = isDrawn(film.style, film.hasStyleAsset);
   const life = lively(c, model, film.models, drawn);
   const request = pictureRequest({
     model,
-    prompt: promptOf(c, body, pictures.length, film, life.words),
+    prompt: moved && (c.view || !moved.more) ? placedAsk(c.view ? c.say : '', pictures, style) : promptOf(c, body, pictures.length, film, life.words),
     images: body.images,
     size,
     seed,

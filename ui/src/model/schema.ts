@@ -79,6 +79,7 @@ export const assetSchema = obj({
   n: z.string(),
   look: z.string().optional(),
   how: z.string().optional(),
+  ownStyle: z.boolean().optional(), // its pictures do not get the visual style of the film
   states: z.array(stateSchema).min(1),
 });
 

@@ -71,7 +71,7 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
     draft.pics = freshPics(p, asset, state, draft);
     const form = formOf(p, asset, state, draft);
     const got = await drawn(film, { asset, state, draft });
-    const about = assetFilm(p, got.models);
+    const about = assetFilm(p, asset, got.models);
     const shot = await got.shot?.(form, assetSize(form, assetModel(form, about), about));
     const { first, request } = assetRequest(form, about, { seed: draft.knobs.seed, ...shot });
     const plate = first && first !== request ? await emptyPlace(film, await got.fill(chosen(first, draft.knobs))) : undefined;

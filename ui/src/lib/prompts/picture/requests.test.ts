@@ -220,11 +220,12 @@ describe('new assets, views and face sheets', () => {
     const p = projects[c.film]!;
     const { view, seed, ...rest } = c.c;
     const form: MakeInput = { ...rest, cm: Number(c.c.cm) || 0, w: Number(c.c.w) || 0, kg: Number(c.c.kg) || 0, ...(view && { view: viewOf(p, idOf(p, view)) }) };
+    const { style } = assetFilm(old.assets.films[c.film]!);
     const { first, request } = assetRequest(form, assetFilm(old.assets.films[c.film]!), { seed, ...c.extra });
-    const got = [...(first ? [first] : []), ...(first === request ? [] : [request])];
+    const repainted = c.extra.moved && !c.extra.moved.more && style; // since then a place from another camera is painted again in the style of the film
+    const got = [...(first ? [first] : []), ...(first === request || repainted ? [] : [request])];
     const wide = rest.t === 'Background' && { width: got[0]!.width, height: got[0]!.height };
     if (wide) expect(wide.width / wide.height).toBeCloseTo(1.75, 1);
-    const { style } = assetFilm(old.assets.films[c.film]!);
     expect(got).toEqual(c.bodies.map((b) => sent(withIds(p, { ...b, ...(b.prompt && { prompt: sinceThen(b.prompt, rest.t, style) }), ...wide, ...('view' in b && { spots: '@holes' }) }))));
   });
 
@@ -247,13 +248,19 @@ describe('a new view of a scenario', () => {
     const { first, request } = assetRequest(form, film, { seed: 1, moved: { place: 'a hall', more: true, made: false } });
     expect(first!.view).toBe('@view');
     expect(request.images).toEqual(['@plate']);
-    expect(request.prompt).toContain('Add to it: a bunk bed and a locker.');
+    expect(request.prompt).toContain('in exactly the number that is said, and nothing of it is there again: a bunk bed and a locker.');
   });
 
   it('is only what the camera sees when there is no text', () => {
     const { first, request } = assetRequest({ ...form, say: '' }, film, { seed: 1, moved: { place: 'a hall', more: false, made: false } });
     expect(first).toBeUndefined();
     expect(request.view).toBe('@view');
+  });
+
+  it('is painted again in the visual style of the film, also without a text', () => {
+    const { first, request } = assetRequest({ ...form, say: '' }, { ...film, style: 'Oil painting' }, { seed: 1, moved: { place: 'a hall', more: false, made: false } });
+    expect(first!.view).toBe('@view');
+    expect(request.prompt).toMatch(/^Oil painting\. Repaint <image1> in this art style/);
   });
 });
 

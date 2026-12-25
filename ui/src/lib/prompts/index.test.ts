@@ -107,6 +107,18 @@ describe('view', () => {
     expect((got.body as { prompt: string }).prompt).toContain('Seen from behind');
   });
 
+  it('gives every view the visual style of the film, but not one that has its own', async () => {
+    const base = film();
+    const p = { ...base, film: { ...base.film, art: { style: 'Oil painting' } } } as Project;
+    for (const name of ['Lamp', 'Mara', 'Flat']) {
+      const { id, states } = assetNamed(p, name);
+      const draft = { n: 'New', say: 'Seen from behind', pics: [{ i: states[0]!.views[0]!.i, use: '' }], knobs };
+      const said = async (q: Project) => ((await drawing().made.view(open(q), id, states[0]!.id, draft)).body as { prompt: string }).prompt;
+      expect(await said(p)).toContain('Oil painting.');
+      expect(await said({ ...p, assets: p.assets.map((a) => (a.id === id ? { ...a, ownStyle: true } : a)) })).not.toContain('Oil painting');
+    }
+  });
+
   it('makes the views again as the old app did', async () => {
     const old = JSON.parse(readFileSync(new URL('./picture/old-requests.json', import.meta.url), 'utf8')) as {
       remakes: { films: unknown[]; cases: { film: number; asset: string; bodies: { prompt: string; images: string[]; seed: number; model: string; width: number; lifelike?: string }[] }[] };
