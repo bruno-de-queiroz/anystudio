@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { lensOf, type Vec3 } from '../poses';
+import { cross, lensOf, sub, type Vec3 } from '../poses';
 import { fillHoles, isHole, lookFromHome, onGreen, PANORAMA, sameSpot, toWall, type Picture } from './panorama';
+import { roomSides } from './shape';
 import type { Camera, ScenePlace } from './types';
 
 const HOLE = [0x78, 0x79, 0x7d, 255];
@@ -61,5 +62,17 @@ describe('the whole room around the eye of its picture', () => {
     expect(lens).toBeCloseTo((35 * far) / 4);
     expect(at(lookFromHome(place, red, all, HOME, 32, 18), 32, 16, 9)).toEqual([200, 0, 0]);
     expect(at(lookFromHome(place, red, all, { ...HOME, yaw: 180 }, 32, 18), 32, 16, 9)).toEqual([250, 250, 250]);
+  });
+
+  it('turns all sides of the room to the inside', () => {
+    const { P, index } = roomSides({ ...box, a: 30 });
+    const dots = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = index.slice(i, i + 3).map((k) => P[k]!) as [Vec3, Vec3, Vec3];
+      const inside = sub([0, 1.5, 0], a);
+      dots.push(cross(sub(b, a), sub(c, a)).reduce((n, v, k) => n + v * inside[k]!, 0));
+    }
+    expect(dots).toHaveLength(12);
+    expect(dots.every((d) => d > 0)).toBe(true);
   });
 });

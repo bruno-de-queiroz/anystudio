@@ -127,7 +127,7 @@ export interface SceneParts {
 export function sceneOf({ camera, format, cast, room, who, geo, walls, src }: SceneParts): StageScene {
   const [width, height] = formatSize(format);
   return {
-    place: room ? { id: room.i, url: src(room.i), shapeUrl: src(room.shape!), cam: room.cam, geo: room.geo, ...(room.pano && { pano: room.pano }) } : null,
+    place: room ? { id: room.i, url: src(room.i), shapeUrl: src(room.shape!), cam: room.cam, geo: room.geo, ...(room.pano && { pano: room.pano, panoUrl: src(room.pano) }) } : null,
     camera: camera ?? START_CAMERA,
     format: { width, height },
     cast: standersOf(cast, !!room, src),

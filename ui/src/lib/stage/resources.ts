@@ -4,6 +4,7 @@ import { cutOuts } from './cutouts';
 import { lensOf } from '../poses';
 import { FIGURE_COLOURS } from './colours';
 import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
+import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { decodeShape, type Shape } from './shape';
 import type { Camera, ScenePlace, StageFigure, StageScene } from './types';
@@ -106,6 +107,16 @@ export class Resources {
     return true;
   }
 
+  /* the walls, the floor and the ceiling of a closed room with its panorama on them */
+  drawWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number): void {
+    const panorama = place.panoUrl && closedRoom(place.geo) && this.picture(place.panoUrl);
+    if (!panorama) return;
+    const key = JSON.stringify([place.panoUrl, place.geo.box]);
+    this.renderer ??= new Renderer();
+    const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.walls(place.geo.box!, panorama));
+    this.renderer.draw(ctx, m, cam, W, H, { over: true, around: lensOf(place.cam, 16, 9) });
+  }
+
   /* false when the character has no body of its own, or it is still loading */
   drawPerson(ctx: CanvasRenderingContext2D, url: string | undefined, p: StageFigure, order: number, cam: Camera, W: number, H: number): boolean {
     const body = url && p.b && this.later(this.bodies, url, () => loadMannequin(url));
@@ -127,6 +138,7 @@ export class Resources {
     if (scene.place) {
       this.picture(scene.place.url);
       this.shape(scene.place.shapeUrl);
+      if (scene.place.panoUrl) this.picture(scene.place.panoUrl);
     }
     for (const a of scene.cast) {
       if (a.body && scene.who[a.name]) this.later(this.bodies, a.body, () => loadMannequin(a.body!));

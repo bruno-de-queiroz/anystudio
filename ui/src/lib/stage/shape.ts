@@ -1,4 +1,5 @@
 import { add, cross, len, sub, unit, type Vec3 } from '../poses';
+import type { RoomBoxGeo } from './types';
 
 export interface Shape {
   w: number;
@@ -23,6 +24,14 @@ export function distances(P: (Vec3 | null)[], eye: Vec3): number[] {
 
 export function tears(distance: number[], w: number): boolean {
   return Math.min(...distance) > 0 && Math.max(...distance) / Math.min(...distance) < 1 + (0.05 * 256) / w;
+}
+
+/* The six sides of a room in metres, two triangles each. They turn clockwise as seen from outside, so that a wall in front of the room can be left out. */
+export function roomSides({ a = 0, x, z, h }: RoomBoxGeo): { P: Vec3[]; index: number[] } {
+  const [s, c] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
+  const P = [0, h].flatMap((y) => [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]].map(([u, v]): Vec3 => [(u! * c + v! * s) / 100, y / 100, (v! * c - u! * s) / 100]));
+  const sides = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]] as const;
+  return { P, index: sides.flatMap(([i, j, k, l]) => [i, j, k, i, k, l]) };
 }
 
 /* The squares that hold together, as their first point, and two triangles for each */

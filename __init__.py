@@ -229,6 +229,8 @@ async def picture(request):
     if who:
         knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
     crowd = b.get("people") or []
+    if b.get("seam"):
+        knobs["seam"] = str(b["seam"])
     if b.get("front"):
         knobs["front_words"] = str(b["front_words"])
     for k, one in enumerate(crowd, 1):
@@ -452,6 +454,7 @@ class AnyStudioPicture:
                          **{f"body{i}": link("The pose as a mannequin, as big as the picture. It is only told in words, for {pose}") for i in range(1, parts.PEOPLE + 1)},
                          "front": link("Things in front of the people or in their hands, on black, as big as the picture"), "front_spots": link("White where these things are"),
                          "front_words": text("What is said about them, once they are laid over the people in <image1>"),
+                         "seam": text("With view and spots, a second pass: the edge of spots is wiped in <image1> and painted again, so that no line is left. What is said about it"),
                          "drawn": ("BOOLEAN", {"default": False, "tooltip": "The picture is drawn or painted, so lifelike keeps its art style"}),
                          "drawn_pose": ("BOOLEAN", {"default": False, "tooltip": "A reference is a drawn skeleton as big as the picture (Flux 3 Klein)"})},
             "hidden": {"unique_id": "UNIQUE_ID"},

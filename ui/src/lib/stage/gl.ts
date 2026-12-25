@@ -1,14 +1,14 @@
 import { newCanvas, context2d } from './canvas';
 import { EMPTY, shade } from './colours';
-import { lensOf } from '../poses';
-import { clayLight, distances, triangles, vertices, type Shape } from './shape';
-import type { Camera, ScenePlace } from './types';
+import { lensOf, type Lens } from '../poses';
+import { clayLight, distances, roomSides, triangles, vertices, type Shape } from './shape';
+import type { Camera, RoomBoxGeo, ScenePlace } from './types';
 
 const VERTEX =
-  'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying float y;void main(){vec3 d=p-e;float z=dot(d,f);q=z;y=p.y;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
-/* w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes */
+  'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying vec3 g;void main(){vec3 d=p-e;float z=dot(d,f);q=z;g=p;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
+/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes */
 const FRAGMENT =
-  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;varying float q;varying float y;void main(){if(o>0.&&(q>o||y<.15))discard;vec2 a=dFdx(v)*vec2(w,1.),b=dFdy(v)*vec2(w,1.);gl_FragColor=w>0.&&dot(a,a)+dot(b,b)>3.33*(a.y*b.x-a.x*b.y)?vec4(EMPTY,1.):texture2D(m,v);}'.replace(
+  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h;varying float q;varying vec3 g;void main(){if(o>0.&&(q>o||g.y<.15))discard;if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(w,1.),b=dFdy(v)*vec2(w,1.);gl_FragColor=w>0.&&dot(a,a)+dot(b,b)>3.33*(a.y*b.x-a.x*b.y)?vec4(EMPTY,1.):texture2D(m,v);}'.replace(
     'EMPTY',
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
@@ -28,6 +28,7 @@ export interface Mesh {
 export interface MeshDraw {
   before?: number;
   over?: boolean;
+  around?: Lens; // the picture is a panorama as seen from here, and only the insides of the walls are drawn
   clean?: number; // width / height of the picture: what is stretched too far is left out
 }
 
@@ -62,6 +63,11 @@ export class Renderer {
     return this.load(new Float32Array(vertices(shape, bare ? clayLight(shape, D, cells) : null)), new Uint16Array(index), bare ? ramp(CLAY) : texture(picture));
   }
 
+  walls(box: RoomBoxGeo, panorama: HTMLImageElement): Mesh {
+    const { P, index } = roomSides(box);
+    return this.load(new Float32Array(P.flatMap((q) => [...q, 0, 0])), new Uint16Array(index), texture(panorama));
+  }
+
   /* light: from 0 to 1 for each point */
   body(points: Float32Array, light: Float32Array, index: Uint16Array, colour: string): Mesh {
     const V = new Float32Array(light.length * 5);
@@ -91,7 +97,7 @@ export class Renderer {
 
   draw(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
     const { canvas: v, gl: g, program: p } = this;
-    const { before = 0, over = false, clean = 0 } = how;
+    const { before = 0, over = false, clean = 0, around } = how;
     const L = lensOf(cam, W, H);
     const un = (n: string) => g.getUniformLocation(p, n);
     v.width = W;
@@ -101,6 +107,10 @@ export class Renderer {
     else g.clearColor(0.47, 0.475, 0.49, 1);
     g.uniform1f(un('o'), before);
     g.uniform1f(un('w'), clean);
+    g.uniform3fv(un('c'), around?.eye ?? [0, 0, 0]);
+    g.uniform3fv(un('h'), around?.right ?? [0, 0, 0]);
+    if (around) g.enable(g.CULL_FACE);
+    else g.disable(g.CULL_FACE);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     g.enable(g.DEPTH_TEST);
     g.bindBuffer(g.ARRAY_BUFFER, m.vb);

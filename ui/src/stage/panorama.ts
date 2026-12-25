@@ -48,8 +48,7 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
 /** The empty place from the camera of the scene: what is seen of it, where it has holes, and the same place to look at. */
 export async function emptyPlace({ id, api, resources }: Pick<StageContext, 'id' | 'api' | 'resources'>, scene: StageScene, name: string, width: number, height: number) {
   const place = scene.place!;
-  const pano = place.pano && srcIn(api, id)(place.pano);
-  if (pano) resources.picture(pano);
+  const pano = place.panoUrl;
   await resources.ready(scene);
   const view = emptyView(scene, resources, width, height);
   const spots = holesOf(view);

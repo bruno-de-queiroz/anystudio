@@ -14,7 +14,7 @@ Always the same steps in the same order. A knob that is off leaves its step out,
    - `spots` given: only its white parts are new, everything else stays as it is.
 
    How the app paints a closed room from another camera:
-   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`view`, `spots`, and the photo as `place`). This panorama stays with the measured room, so *Measure again* also makes a new one. On the page of the background, *See panorama* shows it and *Paint again* makes another one.
+   - Once for each room, its photo is laid on a green 360° picture and the green is painted (`view`, `spots`, and the photo as `place`). Then a wide band around the photo is wiped and painted again (`seam`), because the first pass leaves a line there. This panorama stays with the measured room, so *Measure again* also makes a new one. On the page of the background, *See panorama* shows it and *Paint again* makes another one.
    - In the view of the new camera, what the photo shows stretched more than 3 to 1 becomes a hole. When the photo misses more than a third of the view, that part is laid on the walls from the panorama.
    - `place` is then the photo and the panorama as seen from the eye of the photo towards the same spot. Outdoors there are no walls to lay it on, so there it stays the photo.
 3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out.
@@ -38,6 +38,7 @@ Steps 3 and 5 put back the part they have painted. Nothing else is laid in or st
 | `loras` | text (JSON) | `[{"name": file, "on": true, "strength": 1.0}]`, in the order in which they are applied |
 | `place`, `spots` | IMAGE, optional | the place, and where something new belongs |
 | `view` | IMAGE, optional | the place from the wanted camera, with holes |
+| `seam` | text, optional | with `view` and `spots`, a second pass: the edge of `spots` is wiped and painted again. This is what is said about it |
 | `layout` | single, grid, turntable | how the subject is shown |
 | `people` | text (JSON) | step 3: `[{"at": [x, y, width, height], "words": text}]`, far to near. With `"without"`, the same words without the look on the face, `"strength"` (0 to 10) says how strong that look is: 0 not at all, 1 as the words alone do it. Any strength other than 1 takes about half as long again |
 | `look1`, `lines1`, `body1` ... `8` | IMAGE, optional | the pictures of each of them. `lines` and `body` are as big as the picture |

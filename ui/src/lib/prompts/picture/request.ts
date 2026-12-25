@@ -40,6 +40,11 @@ export interface FilmFacts {
   megapixels?: number;
 }
 
+const SEAM =
+  '<image1> is a 360° equirectangular panorama of a closed room. A band around its middle is missing, shown in flat grey. Paint it, so that the panorama is seamless: ' +
+  'the stones, planks and beams on both sides of the band run on across it and meet, and the light changes softly. It is only wall, floor and ceiling, with nothing new on it. ' +
+  '<image2> shows the same room: take the look from it. Keep everything else in <image1> exactly as it is. No grey is left.';
+
 /** The photo of a room lies on green, in its place on the way around. What is said of it settles the weather in the windows. */
 export function panoramaRequest(green: { view: string; spots: string }, photo: string, { look, wear }: { look: string; wear: string }, size: [number, number], seed: number): PictureRequest {
   const prompt = [
@@ -50,7 +55,7 @@ export function panoramaRequest(green: { view: string; spots: string }, photo: s
     'The same walls, floor and ceiling go on to both sides, below, above and behind: unbroken bare walls of the same material, in the same light and the same art style.',
     'The middle stays as it is, and what is in it is not repeated.',
   ];
-  return { ...pictureRequest({ model: 'qwen', prompt: prompt.filter(Boolean).join(' '), images: [], size, seed }), ...green, place: photo };
+  return { ...pictureRequest({ model: 'qwen', prompt: prompt.filter(Boolean).join(' '), images: [], size, seed }), ...green, place: photo, seam: SEAM };
 }
 
 /** A view of a closed room. Without it the usual words of the node are said, and they know a sky. */

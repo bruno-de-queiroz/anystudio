@@ -82,6 +82,7 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   if (home) cover(g, home, W, H);
   else {
     drawBackdrop(g, scene, bare, W, H);
+    if (place && !bare) res.drawWalls(g, place, camera, W, H);
     if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare });
   }
   const picture = home || (place && res.picture(place.url));

@@ -39,6 +39,7 @@ export interface ScenePlace {
   url: string; // the picture
   shapeUrl: string; // the fine surface, as made by the server
   pano?: string; // the file of the whole room, all around the eye of the picture
+  panoUrl?: string;
   cam: Camera; // the camera of the picture itself
   geo: PlaceGeo;
 }

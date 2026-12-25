@@ -22,6 +22,7 @@ export interface PictureRequest {
   place?: string;
   spots?: string;
   view?: string;
+  seam?: string; // what is said when the edge of the spots is painted again
   people?: PersonRequest[]; // painted into the place one after the other
   front?: string; // things that are laid over the people
   front_spots?: string;
