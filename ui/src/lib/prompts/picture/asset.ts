@@ -62,12 +62,16 @@ function placeAsk(c: MakeInput): string {
 }
 
 /** A part of a place as its camera sees it in the panorama, in the style of the film and with what comes into it. The style is only taken over when it is said first. */
-export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string): string {
+const LAMPS = /\b(\w*lamp|\w*light bulb|lantern|candle|torch|fire)/i; // one that is named is painted, also where none hangs
+
+export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string, wear: string): string {
+  const outside = wear.split(/[,;.]/).map((part) => part.trim()).filter((part) => part && !LAMPS.test(part)).join(', ');
   const others = pics.slice(1).map((p, k) => (p.use.trim() ? `Use <image${k + 2}> for this: ${dot(p.use)}` : `<image${k + 2}> shows how something in it looks.`));
   return [
     style ? `${style} Repaint <image1> in this art style, the whole picture.` : 'Edit <image1>.',
     'Everything in it stays where it is: the same camera, walls, corners, floor and ceiling.',
     said?.trim() && `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and stands on the floor or hangs on the walls.`,
+    outside && `The light stays as it is in <image1>. Seen through a window it is: ${dot(outside)}`,
     ...others,
     'Nobody is in the picture, no text.',
   ]

@@ -126,7 +126,7 @@ export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): As
   const life = lively(c, model, film.models, drawn);
   const request = pictureRequest({
     model,
-    prompt: moved && (c.view || !moved.more) ? placedAsk(c.view ? c.say : '', pictures, style) : promptOf(c, body, pictures.length, film, life.words),
+    prompt: moved && (c.view || !moved.more) ? placedAsk(c.view ? c.say : '', pictures, style, c.view?.wear || c.wear) : promptOf(c, body, pictures.length, film, life.words),
     images: body.images,
     size,
     seed,

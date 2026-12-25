@@ -249,6 +249,8 @@ describe('a new view of a scenario', () => {
     expect(first!.view).toBe('@view');
     expect(request.images).toEqual(['@plate']);
     expect(request.prompt).toContain('in exactly the number that is said, and nothing of it is there again: a bunk bed and a locker.');
+    const night = assetRequest({ ...form, view: { ...view!, wear: 'Night, rain, warm lamp' } }, film, { seed: 1, moved: { place: 'a hall', more: true, made: false } });
+    expect(night.request.prompt).toContain('Seen through a window it is: Night, rain. Nobody');
   });
 
   it('is only what the camera sees when there is no text', () => {
