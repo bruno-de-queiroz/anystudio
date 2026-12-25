@@ -39,6 +39,7 @@ export interface GeneratePanelProps extends DataProps {
   seedTip?: string;
   extra?: ReactNode;
   quality?: { value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
+  paintsOver?: boolean; // Qwen paints over the figures: all its steps, no ControlNet, and the faces in the same pass
   inline?: boolean;
   action?: string;
   again?: boolean;
@@ -49,7 +50,7 @@ const LAYOUT_NAMES: Record<Layout, string> = { single: 'Single', grid: 'Grid', t
 const CHOICE = 'tw:w-auto! tw:min-w-max tw:flex-[1_1_150px]';
 
 export function GeneratePanel(p: GeneratePanelProps) {
-  const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, only, loraInfo = {}, loraChoices = [], seedTip, extra, quality, inline, action = 'gen', again, ...rest } = p;
+  const { type, models, size, values, onChange, onGenerate, disabled, hint, busy, only, loraInfo = {}, loraChoices = [], seedTip, extra, quality, paintsOver, inline, action = 'gen', again, ...rest } = p;
   const form = useForm({
     defaultValues: values,
     onSubmit: ({ value }) => onGenerate({ ...value, model: painter(value) }),
@@ -82,7 +83,9 @@ export function GeneratePanel(p: GeneratePanelProps) {
       <form.Subscribe selector={(s) => s.values}>
         {(form) => {
           const v = { ...form, model: painter(form) };
-          const knobs = knobsFor(type, v.layout);
+          const over = !!paintsOver && v.model === 'qwen';
+          const shown = knobsFor(type, v.layout);
+          const knobs = over ? { ...shown, control: false, faces: false } : shown;
           const model = models.find((m) => m.id === v.model);
           const noPoses = model?.poses ? undefined : NO_FIGURES;
           const loras = v.loras[v.model] ?? [];
@@ -168,7 +171,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
                     <StrengthField value={v.control} onChange={(c) => set('control', c)} reason={noPoses} data-control="" />
                   )}
                   <LoraList
-                    loras={loras.map((l) => ({ ...loraInfo[l.name], ...l }))}
+                    loras={loras.map((l) => ({ ...loraInfo[l.name], ...l })).filter((l) => !over || l.role !== 'speed')}
                     choices={loraChoices}
                     makes={type === 'Clip' ? 'clip' : 'picture'}
                     onChange={(name, change) => setLoras(loras.map((l) => (l.name === name ? { ...l, ...change } : l)))}

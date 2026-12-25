@@ -9,8 +9,9 @@ Always the same steps in the same order. A knob that is off leaves its step out,
 1. **References**: the pictures, in the order in which the prompt names them (`<image1>`, `<image2>`).
 2. **Paint**: one pass of the chosen model.
    - `poses` given: the ControlNet of that model follows them. A pose is never told in words.
-   - `place` and `spots` given: the place stays, and only the white parts of `spots` are new.
-   - `view` given: `place` is painted from the camera of `view`.
+   - `place` without `poses` given: it already shows the place with everybody and everything as cut-outs in their pose, and is painted over in its own size.
+   - `view` given: its holes are painted, after `place`, the good picture of the same place.
+   - `spots` given: only its white parts are new, everything else stays as it is.
 3. **Lifelike**: real skin, cloth and surfaces, nothing moves.
 4. **Faces**: each small face is painted again from its reference.
 
@@ -25,9 +26,9 @@ Nothing is cut out, laid in or stitched. Only step 4 puts something back: the fa
 | `width`, `height`, `seed` | number | |
 | `image1` ... `image16` | IMAGE, optional | references |
 | `poses` | IMAGE, optional | skeletons, for the ControlNet |
-| `control` | number, 0 to 2 | strength of the ControlNet. Lower keeps closer to the references, higher to the poses |
+| `control` | number, 0 to 2 | strength of the ControlNet. Lower keeps closer to the references, higher to the poses. With `place` and no `poses` it says how much of the cut-outs is kept: 0 for close-ups, or the doll shows, 1 when people are small, or they grow |
 | `loras` | text (JSON) | `[{"name": file, "on": true, "strength": 1.0}]`, in the order in which they are applied |
-| `place`, `spots` | IMAGE, optional | the finished place, and where something new belongs |
+| `place`, `spots` | IMAGE, optional | the place, and where something new belongs |
 | `view` | IMAGE, optional | the place from the wanted camera, with holes |
 | `layout` | single, grid, turntable | how the subject is shown |
 | `lifelike` | off, people, object, place | step 3, and what it looks after |
@@ -62,6 +63,7 @@ One function for each model, with the same signature. It says what the model can
 - Each model has its own list. It starts with the LoRAs the model comes with here (the speed LoRA, for example), then the user's own, chosen from the files in `models/loras`.
 - Every one has a switch and a strength. The app remembers them for each model in the film.
 - An empty `loras` means the usual ones of the model at their usual strength.
+- A picture that is painted over (`place` without `poses`, or `view`) takes no speed LoRA: in a few steps, parts of the cut-outs stay.
 - With the speed LoRA off, the model takes its full number of steps. This is much slower, and the app says so.
 - The LoRAs work on step 2. Lifelike and faces keep their own, tested setup.
 - A LoRA whose file is gone is left out, and the app marks it.

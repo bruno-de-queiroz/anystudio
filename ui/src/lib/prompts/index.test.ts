@@ -30,7 +30,6 @@ const drawing = (extra: Partial<Drawn> = {}) => {
     ...r,
     images: r.images.map((i) => (typeof i === 'string' ? file(i) : i)),
     ...(typeof r.poses === 'string' && { poses: file(r.poses) }),
-    ...(r.spots && { spots: file(r.spots) }),
     ...(r.place && { place: file(r.place) }),
   });
   const made = createPrompts({
@@ -75,6 +74,8 @@ describe('picture', () => {
       centreX: 0.5,
       turnDeg: 0,
       looks: 'left' as const,
+      face: true,
+      tall: 0.9,
       child: false,
       liftsClothes: false,
     };
@@ -82,8 +83,10 @@ describe('picture', () => {
     const { made, asked } = drawing({ scene, models: [{ id: 'qwen', posed: true }] });
     const got = await made.picture(open(p), p.frames[0]!.id, knobs);
     expect(got.keep).toBe(true);
-    expect(got.body).toMatchObject({ model: 'qwen', poses: 'drawn/poses.png', spots: 'drawn/spots.png', place: 'flat/main.png', loras: [] });
-    expect(asked).toContain('@poses');
+    expect(got.body).toMatchObject({ model: 'qwen', loras: [], control: 0 });
+    const far = drawing({ scene: { ...scene, people: [{ ...person, tall: 0.4 }] }, models: [{ id: 'qwen', posed: true }] });
+    expect((await far.made.picture(open(p), p.frames[0]!.id, knobs)).body).toMatchObject({ control: 1 });
+    expect(asked).toContain('@cast');
     expect(got.used!.map((x) => x.i)).toEqual(expect.arrayContaining(['mara/red.png', 'flat/main.png']));
     expect(got.used!.filter((x) => x.i.startsWith('@'))).toEqual([]);
     const noFaces = await made.picture(open(p), p.frames[0]!.id, { ...knobs, faces: false });

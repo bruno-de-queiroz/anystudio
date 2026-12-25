@@ -1,5 +1,6 @@
 """The inside of the AnyStudio Picture node, as a plain workflow with fixed ids. See docs/PICTURE.md.
 Nothing here touches ComfyUI. A picture that goes in is a link, [node id, output]; `have` is the set of model and LoRA files that are there."""
+import math
 import re
 from typing import NamedTuple
 
@@ -18,11 +19,8 @@ FULL = {"qwen": 25,  # image_qwen_image_2_1_t2i: 25 steps, euler, simple
 H3_STRENGTH = 1.2  # what the H3 pose ControlNet was tried with. The knob `control` is a factor on it
 H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
 
-EMPTY = "Everything exists only one time. The place is empty, nobody is in it. No text."
-TURN = "Change the camera angle from <image1> to <image2>. " + EMPTY
-REPAIR = ("Repair <image1>, a damaged picture of a place. The camera, the framing and the position of every wall and thing stay exactly as they are. "
-          "The flat grey patches are missing parts: fill them with what belongs there. Straighten bent edges, and paint torn or melted things new and whole. "
-          "<image2> is a good picture of the same place from another camera: look there what each thing is, but keep the camera and the framing of <image1>. " + EMPTY)
+REPAIR = ("<image1> is a picture of a place with parts missing, shown in flat grey. Paint every grey part, also at the borders, with the walls, floor, ceiling, ground, sky and things that belong there, "
+          "as in <image2>, the same place from another camera. Keep everything else in <image1> exactly in its place. No grey is left.")
 
 SIX = ("Six full-body views in one row, all at the same height, feet on the same line, with the same wide space between them and to the edges. From left to right: "
        "1. front view, looking at the camera; 2. three-quarter front view, the body and the nose point to the left and both eyes are seen; 3. exact side view, the nose points to the left; "
@@ -74,25 +72,24 @@ class Job(NamedTuple):
     drawn_pose: bool = False
 
 
+ANGLE = "QI2.1_AnyAngle.safetensors"  # older films still list it as switched on
+SPEEDS = MODELS["picture_fine"], MODELS["picture_fast"]  # in a few steps the model leaves what it should paint over
+
+
 def _speeds(*files):
     return tuple(Lora(f, SPEED, files) for f in files)
 
 
-def usual(model, have, poses=False, view=False):
+def usual(model, have, poses=False):
     """The LoRAs that a model comes with here, in the order in which they are applied. Files that are gone are listed too."""
     if model == "qwen":
-        fine, fast = _speeds(MODELS["picture_fine"], MODELS["picture_fast"])
-        angle = [Lora(MODELS["angle"], "view", (MODELS["angle"],))] if view else []
-        return angle + [fine if fine.file in have or fast.file not in have else fast]
+        fine, fast = _speeds(*SPEEDS)
+        return [fine if fine.file in have or fast.file not in have else fast]
     if model == "klein":
         return list(_speeds(MODELS["klein_fast"]))
     if poses:
         return list(_speeds(MODELS["h3_refs_fast"]))
     return [Lora(MODELS["pimage"], "model", (MODELS["pimage"],))]
-
-
-def _turned(job, have):
-    return any(role == "view" for *_, role in applied(job.loras, have, usual("qwen", have, view=True)))
 
 
 def _refs(g, key, name, links, first=1):
@@ -102,26 +99,32 @@ def _refs(g, key, name, links, first=1):
 
 
 def qwen(job, have):
-    view = job.view is not None
-    images, prompt = list(job.images), job.prompt
-    if view:
-        if job.place is None:
-            raise ValueError("view needs place: the good picture of the same place")
-        turned = _turned(job, have)
-        # AnyAngle wants the good picture first, whatever its model card says, or the camera does not move
-        images = ([job.place, job.view] if turned else [job.view, job.place]) + images
-        prompt = prompt or (TURN if turned else REPAIR)
-    g = graphs._qwen(prompt, len(images), job.width, job.height, job.seed)
+    if job.view is not None and job.place is None:
+        raise ValueError("view needs place: the good picture of the same place")
+    # the picture that is painted over, in its own size: at any other size everything in it moves
+    over = job.view or (job.place if job.poses is None else None)
+    images = [p for p in (over, job.view and job.place) if p] + list(job.images)
+    g = graphs._qwen(job.prompt or (REPAIR if job.view else ""), len(images), job.width, job.height, job.seed)
     _refs(g, "text", "images.image_{}", images)
     del g["fast"]
-    loras = applied(job.loras, have, usual("qwen", have, view=view), foreign=() if view else (MODELS["angle"],))
+    loras = applied(job.loras, have, [] if over else usual("qwen", have), foreign=(ANGLE, *SPEEDS) if over else (ANGLE,))
     last = chain(g, loras)
     speed = speed_lora(loras)
     g["sample"]["inputs"]["steps"] = STEPS[speed[1]] if speed else FULL["qwen"]
+    if over:
+        side = round(math.sqrt(job.width * job.height))
+        g["text"]["inputs"]["resolution"] = side
+        if job.spots is not None:
+            g["new"] = node("ImageToMask", image=job.spots, channel="red")
+            g["wider"] = node("GrowMask", mask=["new", 0], expand=round(side / 36), tapered_corners=True)
+            g["known"] = node("VAEEncode", pixels=over, vae=["vae", 0])
+            g["size"] = node("SetLatentNoiseMask", samples=["known", 0], mask=["wider", 0])
+            if not job.view:  # from pure noise small people grow or lose their pose, at 0.8 they stay cut-outs
+                g["sample"]["inputs"]["denoise"] = 1 - 0.1 * job.control
     if job.poses is not None and MODELS["picture_control"] in have:
         g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
         g["control"] = node("ZImageFunControlnet", model=last, model_patch=["patch", 0], vae=["vae", 0], image=job.poses, strength=job.control, start_percent=0.0, end_percent=1.0)
-        if job.place is not None and job.spots is not None and not view:
+        if job.place is not None and job.spots is not None:
             g["place"] = node("ImageScale", image=job.place, upscale_method="lanczos", width=job.width, height=job.height, crop="center")
             g["new"] = node("ImageToMask", image=job.spots, channel="red")
             g["control"]["inputs"].update(inpaint_image=["place", 0], mask=["new", 0])
@@ -209,11 +212,11 @@ def _laid_out(prompt, layout):
     return " ".join(p for p in (prompt, SENTENCE[layout]) if p)
 
 
-def words(model, prompt="", layout="single", view=False, loras="", have=frozenset()):
+def words(model, prompt="", layout="single", view=False):
     """The text that step 2 gives to the model, for the app to show."""
     prompt = _laid_out(prompt, layout)
     if view and not prompt:
-        prompt = TURN if _turned(Job(loras=read_loras(loras)), have) else REPAIR
+        prompt = REPAIR
     return graphs._named(prompt, PAINTERS[model].naming)
 
 
@@ -287,10 +290,10 @@ def capabilities(model):
 
 
 def loras(model, have):
-    """What the app lists for a model: its own LoRAs, also those that only come in with poses or a view."""
+    """What the app lists for a model: its own LoRAs, also those that only come in with poses."""
     found, seen, always = [], set(), {u.file for u in usual(model, have)}
-    for when, args in (("view", {"view": True}), ("", {}), ("poses", {"poses": True})):
-        if (when == "view" and not PAINTERS[model].view) or (when == "poses" and not PAINTERS[model].poses):
+    for when, args in (("", {}), ("poses", {"poses": True})):
+        if when and not PAINTERS[model].poses:
             continue
         for u in usual(model, have, **args):
             if u.file not in seen:

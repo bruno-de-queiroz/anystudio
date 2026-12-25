@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFiller } from './fill';
 import { fakeApi, fakeCanvas, figure, stageFilm } from './sample';
 
-const nodePictures = vi.hoisted(() => vi.fn());
-vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), nodePictures }));
+const castPicture = vi.hoisted(() => vi.fn());
+vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castPicture }));
 
 const canvas = (width: number) => Object.assign(document.createElement('canvas'), { width, height: 1 });
 
@@ -16,11 +16,12 @@ function setup(data = stageFilm({ stage: { n: 'room', who: { mara: figure() }, s
   return { api, ctx, change: (next: typeof data) => (project = next) };
 }
 
-const body = { images: ['@stage', '@one0r:mara', '@map', 'kept.png'], poses: '@poses', spots: '@spots', width: 640, height: 360 };
+const body = { images: ['@stage', '@one0r:mara', '@cast', 'kept.png'], spots: '@spots', width: 640, height: 360 };
 
 beforeEach(() => {
   fakeCanvas();
-  nodePictures.mockReset().mockImplementation(async () => ({ poses: canvas(2), map: canvas(3), spots: canvas(4) }));
+  castPicture.mockReset().mockImplementation(async () => ({ picture: canvas(3), spots: canvas(4), faces: [] }));
+  HTMLImageElement.prototype.decode = async () => {};
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -30,14 +31,13 @@ describe('the pictures of a request', () => {
     const { fill } = createFiller();
     const place = vi.fn(async () => 'room.png');
     const out = await fill(ctx, 1, body, place);
-    expect(out.images).toEqual(['room.png', 'mara.png', expect.stringMatching(/^camera\/map-\d+\.png$/), 'kept.png']);
-    expect(out.poses).toMatch(/^camera\/poses-\d+\.png$/);
+    expect(out.images).toEqual(['room.png', 'mara.png', expect.stringMatching(/^camera\/cast-\d+\.png$/), 'kept.png']);
     expect(out.spots).toMatch(/^camera\/spots-\d+\.png$/);
-    expect(api.upload).toHaveBeenCalledTimes(3);
+    expect(api.upload).toHaveBeenCalledTimes(2);
     expect(api.upload.mock.calls[0]![4 as never]).toBe(true);
     await fill(ctx, 1, body, place);
-    expect(nodePictures).toHaveBeenCalledTimes(1);
-    expect(api.upload).toHaveBeenCalledTimes(3);
+    expect(castPicture).toHaveBeenCalledTimes(1);
+    expect(api.upload).toHaveBeenCalledTimes(2);
   });
 
   it('draws them again when a figure has moved', async () => {
@@ -46,7 +46,7 @@ describe('the pictures of a request', () => {
     await fill(ctx, 1, body, async () => 'room.png');
     change(stageFilm({ stage: { n: 'room', who: { mara: figure({ x: 1 }) }, sel: '' } }));
     await fill(ctx, 1, body, async () => 'room.png');
-    expect(nodePictures).toHaveBeenCalledTimes(2);
+    expect(castPicture).toHaveBeenCalledTimes(2);
   });
 
   it('tries a failed upload again', async () => {

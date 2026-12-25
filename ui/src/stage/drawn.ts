@@ -1,7 +1,7 @@
 import { listModels } from '../api';
 import type { Draw, Drawn } from '../lib/prompts';
 import type { ModelInfo } from '../lib/prompts/picture';
-import { atHome, plateKey, type Resources, type StageScene } from '../lib/stage';
+import { atHome, castPicture, plateKey, type Resources, type StageScene } from '../lib/stage';
 import { formatSize, sizeAt } from '../model';
 import { arrangeFrame } from './arrange';
 import { createAssetShot } from './asset-shot';
@@ -72,7 +72,7 @@ export function createDraw({ api = serverApi, resources = stageResources, models
   async function measured(at: FillContext, frame: number, place: string, width: number, height: number) {
     const p = at.project();
     const scene: StageScene = sceneOfFrame(p, frame, srcIn(api, at.id));
-    await at.resources.ready(scene);
-    return factsOf({ scene, res: at.resources, width, height, place });
+    const { faces } = await castPicture(scene, at.resources, { width, height });
+    return factsOf({ scene, res: at.resources, width, height, place, faces });
   }
 }

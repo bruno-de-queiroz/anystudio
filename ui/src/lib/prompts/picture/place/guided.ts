@@ -1,60 +1,32 @@
-import { dot, list } from '../../shared';
-import { likeImage, likeSay, moodOf, noteOf, thing, type FrameText } from '../frame';
+import { dot } from '../../shared';
+import { likeImage, likeSay, noteOf, thing, type FrameText } from '../frame';
 import type { FrameInput, ImageRef } from '../types';
-import { castOf, covered, drawnFilm, noted, onePersonImage, placeWords, type Cast } from './common';
+import { castOf, covered, headImage, noted } from './common';
 import type { SceneFacts } from './facts';
 
-type Pic = (i: ImageRef, n: string) => string;
-
-const personLine = (p: Cast['people'][number], shown: string): string =>
-  [
-    `${p.a.n} is the person from ${shown}, in exactly the same clothes and shoes.`,
-    dot(noteOf(p.a)),
-    covered(p),
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-function thingLines(f: FrameInput, cast: Cast, pic: Pic): string[] {
-  return [
-    ...cast.things.map(({ a }) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, exactly where the map shows it. ${dot(noteOf(a))}`.trim()),
-    ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
-  ];
-}
-
-function lookLines(f: FrameInput, pic: Pic): string[] {
-  const styles = f.assets.flatMap((a) => {
-    if (!a.i) return [];
-    if (a.t === 'Style') return [`Paint with the brushwork and colours of the paint samples ${pic('@paint:' + a.i, a.n + ', as paint samples')}. They are samples, not a place.`];
-    return a.t === 'Light' ? [`Light the scene like ${pic(a.i, a.n)}.`] : [];
-  });
-  return [...styles, ...f.likes.map((g) => likeSay(f.model, g, pic(likeImage(f.model, g), `Frame ${g.number}`)))];
-}
-
-export function guidedText(f: FrameInput, facts: SceneFacts, asRef: boolean): FrameText {
+/** The place with everybody and everything in it is the picture to finish. Only what it cannot show is said: the look on a face. */
+export function castText(f: FrameInput, facts: SceneFacts): FrameText {
   const cast = castOf(f, facts);
-  const n = cast.people.length;
   const images: FrameText['images'] = [];
-  const pic: Pic = (i, t) => {
-    images.push({ i, n: t });
+  const pic = (i: ImageRef, n: string): string => {
+    images.push({ i, n });
     return `<image${images.length}>`;
   };
-  const kind = drawnFilm(f) ? 'picture' : 'photo';
-  const names = cast.people.map((p) => p.a.n);
-  const count = n > 1 ? `exactly ${n} people` : n ? 'exactly one person' : 'nobody';
-  const out = [
-    `A ${kind} of ${asRef ? `the place in ${pic('@stage', 'The place')}` : 'a real place'} with ${count} in it.${asRef ? ' The camera, the place and every thing in it stay exactly as they are.' : ''}`,
-    ...cast.people.map((p) => personLine(p, pic(onePersonImage(p), p.a.n))),
-    ...thingLines(f, cast, pic),
-    ...lookLines(f, pic),
+  const shown = pic('@cast', 'The place, with everybody in their pose');
+  const people = cast.people.length > 0;
+  const text = [
+    people && `Turn the paper cut-outs of people in ${shown} into natural, living people, in the style of ${shown}, with real hands and fingers. Keep their exact pose, place, size, hair and clothes.`,
+    ...cast.people.map((p) =>
+      [p.face && `The one with the face of ${pic(headImage(p), `The face of ${p.a.n}`)}: ${dot(p.a.mood || 'the same look as in that picture')}`, dot(noteOf(p.a)), covered(p)].filter(Boolean).join(' '),
+    ),
+    ...cast.things.map(
+      ({ a }) =>
+        `Make the ${a.n} in ${shown} really be there: exactly its place, size, shape and colours, with its own light and shadow and no pale rim or patch around it, in the style of ${shown}. ${dot(noteOf(a))}`,
+    ),
+    ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
+    ...f.assets.filter((a) => a.i && a.t === 'Light').map((a) => `Light the scene like ${pic(a.i, a.n)}.`),
+    ...f.likes.map((g) => likeSay(f.model, g, pic(likeImage(f.model, g), `Frame ${g.number}`))),
+    `Keep everything else in ${shown}.`,
   ];
-  const map = pic('@map', 'The map: who and what is where');
-  const swap = n ? `Replace the blurred ${n > 1 ? 'people' : 'person'} in ${map} with ${list(names)}, and keep the place, size and pose of ${n > 1 ? 'each' : 'the body'}.` : `${map} shows where the things are, in the same framing.`;
-  out.push(
-    `${swap} The black background of ${map} is not in the ${kind}.`,
-    ...cast.people.map((p) => moodOf(p.a)),
-    ...placeWords(f),
-    `${n ? 'Everybody is fully dressed, in the clothes of their own picture. ' : ''}Everything is in the light of the place, with soft shadows where something touches the floor.${kind === 'photo' ? ' Real surfaces, a real photograph.' : ''} No text.`,
-  );
-  return { images, text: out.filter(Boolean).join(' ') };
+  return { images, text: text.filter(Boolean).join(' ') };
 }

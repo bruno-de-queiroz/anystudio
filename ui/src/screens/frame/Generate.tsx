@@ -19,7 +19,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const busy = !!useFrameJob(id, 'picture');
   const madeIn = useF(id, (f) => (f.img ? f.pf?.[f.img] : undefined));
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');
-  const only = usePainters(id, models);
+  const { only, over } = usePainters(id, models);
 
   const list = useMemo(() => (models ?? []).map((m) => ({ id: m.id, name: m.name, poses: m.posed })), [models]);
   const lora = useMemo(() => loraPanel(loras), [loras]);
@@ -52,6 +52,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
       disabled={busy}
       hint={hint}
       only={only}
+      paintsOver={over}
       loraInfo={lora.info}
       loraChoices={lora.choices}
       seedTip="The same number paints the same picture again. Change it for another version of this film's frames."

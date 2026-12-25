@@ -4,8 +4,8 @@ import { frameModels, type ModelInfo as Offer } from '../../lib/prompts/picture/
 import { shallow, useResolved } from '../../state';
 import { useF } from './data';
 
-/** The models that can follow the figures of this frame in their place. Nothing when any model will do. */
-export function usePainters(id: number, models: ModelInfo[] | undefined): string[] | undefined {
+/** only: the models that can follow the figures of this frame in their place, nothing when any model will do. over: Qwen paints over the figures. */
+export function usePainters(id: number, models: ModelInfo[] | undefined): { only?: string[]; over: boolean } {
   const refs = useResolved({ level: 'frame', id });
   const plain = useF(id, (f) => !!f.stage && !f.stage.n);
   const there = useF(id, (f) => Object.keys(f.stage?.who ?? {}), shallow);
@@ -15,6 +15,7 @@ export function usePainters(id: number, models: ModelInfo[] | undefined): string
     const figures = people > 0 || seen.some((r) => r.asset.t === 'Prop' && there?.includes(r.asset.id));
     const placed = !plain && seen.some((r) => r.asset.t === 'Background');
     const offered = frameModels((models ?? []) as Offer[], { inPlace: placed, characters: people, figures });
-    return offered.some((m) => m.off) ? offered.filter((m) => !m.off).map((m) => m.id) : undefined;
+    const only = offered.some((m) => m.off) ? offered.filter((m) => !m.off).map((m) => m.id) : undefined;
+    return { only, over: placed && figures };
   }, [refs, plain, there, models]);
 }

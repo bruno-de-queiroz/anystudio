@@ -63,7 +63,9 @@ def test_people_stand_in_a_real_place(studio, pack, comfy):
     who = frame_of(pack, id)["stage"]["who"]
     assert len(who) == 1, "everybody is in the place without a word"
     prompt = comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
-    assert "camera/map-" in str(comfy.made("picture")[-1]) and "Mara is the person from <image" in prompt and "Mara is cooking" not in prompt
+    sent = str(comfy.made("picture")[-1])
+    assert "camera/cast-" in sent and "camera/spots-" in sent and "camera/head-" in sent
+    assert "with the face of <image2>" in prompt and "cooking" not in prompt
 
 
 def test_a_preview_and_its_deletion(studio, pack, comfy):

@@ -1,5 +1,5 @@
 import { tallOf } from '../lib/prompts/shared';
-import { emptyView, homeCam, ME, plateKey, seenAs, studioScene, type Camera, type StageFigure } from '../lib/stage';
+import { emptyView, holesOf, homeCam, ME, plateKey, seenAs, studioScene, type Camera, type StageFigure } from '../lib/stage';
 import { asksMore, turnOf, type MakeInput, type MovedCamera, type PictureRequest, type StudioFacts } from '../lib/prompts/picture';
 import type { Shot } from '../lib/prompts/drawn';
 import { ASSET_FORMAT, stateById, type Id } from '../model';
@@ -45,8 +45,10 @@ export function createAssetShot(at: FillContext, filler: Filler, { asset, state,
     if (!room || camera?.i !== room.i || !camera.cam || homeCam(camera.cam, room.cam as Camera)) return undefined;
     const scene = sceneOf({ camera: camera.cam, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src: srcIn(at.api, at.id) });
     await at.resources.ready(scene);
-    const name = `view-${plateKey(scene.place!, camera.cam, ASSET_FORMAT)}.png`;
-    files['@view'] = async () => at.api.upload(at.id, 'camera', await png(emptyView(scene, at.resources, width, height)), name, true);
+    const name = `${plateKey(scene.place!, camera.cam, ASSET_FORMAT)}.png`;
+    const seen = emptyView(scene, at.resources, width, height);
+    files['@view'] = async () => at.api.upload(at.id, 'camera', await png(seen), `view-${name}`, true);
+    files['@holes'] = async () => at.api.upload(at.id, 'camera', await png(holesOf(seen)), `holes-${name}`, true);
     const stored = { look: form.look, wear: form.wear, say: from.views[0]?.say };
     return { place: room.i, more: asksMore(form, false, stored), made: draft.pics[0]?.i !== room.i };
   }

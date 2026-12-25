@@ -10,7 +10,6 @@ MODELS = {
     "picture_fast": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
     "picture_fine": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
     "picture_control": "Qwen-Image-2.1-Fun-Controlnet-Union.safetensors",
-    "angle": "QI2.1_AnyAngle.safetensors",
     "picture_clip": "qwen3vl_8b_int8_convrot.safetensors",
     "picture_vae": "qwen_image_2.1_vae_bf16.safetensors",
     "klein": "flux3-image-klein-int8-convrot.safetensors",
@@ -154,7 +153,7 @@ def applied(loras, have, mine, foreign=()):
         if not on or file not in have:
             continue
         own = next((u for u in mine if file in u.fills), None)
-        key = own and {"view": "angle"}.get(own.role, "fast")
+        key = own and "fast"
         if not key or key in ids:
             n += 1
             key = f"lora{n}"

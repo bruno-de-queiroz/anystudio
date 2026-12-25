@@ -36,19 +36,19 @@ function addPeople(s: Subjects, cast: Cast): string[] {
   });
 }
 
-function addMap(s: Subjects, who: string[]): void {
+function addSketch(s: Subjects, who: string[]): void {
   s.add(
-    '@map',
-    'The map: who and what is where',
-    (x) => `the blurred sketch in <image${x}>, in the same framing as <image1>: it shows where ${list(who)} ${who.length > 1 ? 'are' : 'is'}, in which size and pose.`,
-    () => 'attribute_transfer - only the place, size and pose of everybody; its black background and its rough shapes are never seen.',
+    '@cast',
+    'The place, with everybody in their pose',
+    (x) => `the sketch with paper cut-outs in <image${x}>, in the same framing as <image1>: it shows where ${list(who)} ${who.length > 1 ? 'are' : 'is'}, in which size and pose.`,
+    () => 'attribute_transfer - only the place, size and pose of everybody; its rough shapes are never seen.',
   );
 }
 
 function addThings(s: Subjects, f: FrameInput, cast: Cast): void {
   const kept = () => 'fully_preserved - shape, colours and material are retained; it is shown one time, in its real size; the light and the plain background of its picture are not used.';
   const add = (a: PictureSource, more: string) => s.add(a.i, a.n, (x) => `${a.n}, ${thing(a, `<image${x}>`)}${more}. ${dot(noteOf(a))}`.trim(), kept);
-  for (const { a } of cast.things) add(a, ', exactly where the map shows it');
+  for (const { a } of cast.things) add(a, ', exactly where the sketch shows it');
   for (const a of noted(f, cast)) add(a, '');
 }
 
@@ -68,7 +68,7 @@ export function posedText(f: FrameInput, facts: SceneFacts): FrameText {
   const n = cast.people.length;
   const s = new Subjects();
   const who = addPeople(s, cast);
-  addMap(s, who);
+  addSketch(s, who);
   addThings(s, f, cast);
   addLooks(s, f);
   const look = placeWords(f).filter(Boolean).join(' ');

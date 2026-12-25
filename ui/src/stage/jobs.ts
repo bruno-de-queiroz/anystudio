@@ -1,4 +1,4 @@
-import { emptyView, hash, plateKey, type StageFigure } from '../lib/stage';
+import { emptyView, hash, holesOf, plateKey, type StageFigure } from '../lib/stage';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
 import { formatSize, megapixels, sizeAt, type Project, type Resolved } from '../model';
 import { busyWith, png, srcIn, type StageContext } from './context';
@@ -64,8 +64,10 @@ export async function plateRequest(ctx: Omit<StageContext, 'jobs' | 'film'>, fra
   const [width, height] = sizeAt(formatSize(film.format), mp);
   const had = String(f?.stage?.plate?.k) === key;
   const seed = had ? roll() % 1_000_000 : Number.isInteger(film.seed) && film.seed! >= 0 ? film.seed! : 21;
-  const view = await ctx.api.upload(ctx.id, 'camera', await png(emptyView(scene, ctx.resources, width, height)), `view-${key}.png`, true);
-  const body = { view, place: scene.place.id, width, height, seed, prompt: placeText(p, frame) };
+  const seen = emptyView(scene, ctx.resources, width, height);
+  const view = await ctx.api.upload(ctx.id, 'camera', await png(seen), `view-${key}.png`, true);
+  const spots = await ctx.api.upload(ctx.id, 'camera', await png(holesOf(seen)), `holes-${key}.png`, true);
+  const body = { view, spots, place: scene.place.id, width, height, seed, prompt: placeText(p, frame) };
   return { body, key, ...(had ? { r: seed } : {}) };
 }
 

@@ -40,5 +40,5 @@ export interface FilmFacts {
 }
 
 export function emptyPlaceRequest(view: string, place: string, size: [number, number], seed: number): PictureRequest {
-  return { ...pictureRequest({ model: 'qwen', prompt: '', images: [], size, seed }), view, place };
+  return { ...pictureRequest({ model: 'qwen', prompt: '', images: [], size, seed }), view, spots: '@holes', place };
 }

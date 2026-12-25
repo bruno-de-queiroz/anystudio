@@ -100,7 +100,7 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     assert comfy.inside(g)["picture.control"]["inputs"]["inpaint_image"] == ["picture.place", 0]
 
     g = call(f"/anystudio/picture/{id}", {**ask, "images": [], "prompt": "", "view": b, "place": a})[1]
-    assert g["save"]["inputs"]["filename_prefix"].endswith("-room") and comfy.inside(g)["picture.text"]["inputs"]["images.image_1"] == ["place", 0]
+    assert g["save"]["inputs"]["filename_prefix"].endswith("-room") and comfy.inside(g)["picture.text"]["inputs"]["images.image_1"] == ["view", 0]
 
     joints = [{"to": [[1, 2]] * 18, "from": [[1, 2]] * 18}]
     g = call(f"/anystudio/picture/{id}", {**ask, "model": "pimage", "poses": joints, "place": a})[1]
@@ -117,7 +117,7 @@ def test_only_the_words_of_a_picture(call, new_film):
     id = new_film()
     words = lambda **ask: call(f"/anystudio/picture/{id}", {"words": True, **ask})
     assert words(prompt="<image1> waits.", model="klein") == (200, {"words": "<ref_image_0> waits."})
-    assert words(view="frames/a.png")[1]["words"].startswith("Change the camera angle")
+    assert words(view="frames/a.png")[1]["words"].startswith("<image1> is a picture of a place")
     assert words(layout="round")[0] == words(loras="{")[0] == 400
 
 

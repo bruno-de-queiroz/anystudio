@@ -23,7 +23,7 @@ const inputOf = (p: Project, frame: number, knobs: GenerateValues): FrameInput =
 
 const chosen = (request: PictureRequest, knobs: GenerateValues): PictureRequest => ({
   ...request,
-  control: knobs.control,
+  control: request.spots ? request.control : knobs.control, // what is painted over sets its own
   loras: knobs.loras[request.model] ?? [],
 });
 

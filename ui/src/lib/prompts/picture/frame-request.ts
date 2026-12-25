@@ -1,7 +1,7 @@
 import { faceRefs, framePicture, type FrameText } from './frame';
-import { h3Fits, isPosed, type ModelInfo } from './models';
+import { h3Fits, hasModel, isPosed, type ModelInfo } from './models';
 import { emptyText } from './place/empty';
-import { guidedText } from './place/guided';
+import { castText } from './place/guided';
 import { posedText } from './place/h3';
 import type { SceneFacts } from './place/facts';
 import { pictureRequest, type FilmFacts } from './request';
@@ -14,15 +14,17 @@ export interface Stage {
   models: ModelInfo[];
 }
 
-export type FrameWay = 'plain' | 'empty' | 'h3' | 'qwen' | 'reference';
+export type FrameWay = 'plain' | 'empty' | 'h3' | 'edit';
 
 export function frameWay(f: FrameInput, stage?: Stage): FrameWay {
   if (!stage) return 'plain';
   const { facts, models } = stage;
   if (!facts.people.length && !facts.things.length) return 'empty';
   if (f.model === 'pimage' && h3Fits(facts.people.length) && isPosed(models, 'pimage')) return 'h3';
-  return isPosed(models, 'qwen') ? 'qwen' : 'reference';
+  return 'edit';
 }
+
+const CLOSE = 0.65; // from here on people hold their pose alone, and what is kept of a cut-out shows
 
 function textOf(f: FrameInput, way: FrameWay, stage?: Stage): FrameText {
   switch (way) {
@@ -33,7 +35,7 @@ function textOf(f: FrameInput, way: FrameWay, stage?: Stage): FrameText {
     case 'h3':
       return posedText(f, stage!.facts);
     default:
-      return guidedText(f, stage!.facts, way === 'reference');
+      return castText(f, stage!.facts);
   }
 }
 
@@ -50,9 +52,9 @@ export function framePictures(f: FrameInput, stage?: Stage): UsedPicture[] {
   const sent = textOf(f, way, stage).images.flatMap(({ i, n }) => (typeof i === 'string' ? [{ i, n }] : i.grid.map((x) => ({ i: x, n }))));
   const main = (id: string) => f.assets.find((a) => a.id === id)!.i;
   const all = [
-    ...sent.map(({ i, n }) => ({ i: /^@one\w*:/.test(i) ? main(i.split(':')[1]!) : i.replace('@paint:', ''), n })),
+    ...sent.map(({ i, n }) => ({ i: /^@(one|head)\w*:/.test(i) ? main(i.split(':')[1]!) : i.replace('@paint:', ''), n })),
     ...(way === 'plain' ? [] : f.assets.filter((a) => a.t === 'Background' && a.i)).map(({ i, n }) => ({ i, n })),
-    ...(way === 'empty' ? [] : faceRefs(f)).map((x) => ({ i: x.image, n: x.name })),
+    ...(way === 'empty' || way === 'edit' ? [] : faceRefs(f)).map((x) => ({ i: x.image, n: x.name })),
   ];
   return all.filter((x, k) => !x.i.startsWith('@') && all.findIndex((y) => y.i === x.i) === k);
 }
@@ -75,9 +77,8 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
       return pictureRequest({ ...base, images });
     case 'h3':
       return { ...pictureRequest({ ...base, images: images.slice(1), faces }), place: facts.place, poses: facts.joints };
-    case 'qwen':
-      return { ...pictureRequest({ ...base, model: 'qwen', images, faces }), place: facts.place, poses: '@poses', spots: '@spots' };
     default:
-      return pictureRequest({ ...base, images, faces, drawn_pose: true });
+      if (!hasModel(stage!.models, 'qwen')) return pictureRequest({ ...base, images, drawn_pose: true });
+      return { ...pictureRequest({ ...base, model: 'qwen', images: images.slice(1), control: facts.people.some((x) => x.tall > CLOSE) ? 0 : 1 }), place: '@cast', spots: '@spots' };
   }
 }

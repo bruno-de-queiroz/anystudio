@@ -5,6 +5,8 @@ export interface PersonFacts {
   centreX: number;
   turnDeg: number;
   looks: 'left' | 'right';
+  face: boolean; // it is seen, not hidden by a hand or turned away
+  tall: number; // standing, as a share of the height of the picture
   child: boolean;
   liftsClothes: boolean;
 }

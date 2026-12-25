@@ -83,7 +83,6 @@ At least one picture model. The app lists the ones that are installed:
 | Picture model | Files | From |
 |---|---|---|
 | Qwen Image 2.1 | qwen_image_2.1_int8_convrot, p_q_image_2.1_5_steps_v0.1_comfyui_bf16 (lora), p_q_image_2.1_8_steps_v0.1_comfyui_bf16 (lora, for Lifelike), qwen_image_2.1_vae_bf16 | [Comfy-Org/Qwen-Image-2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
-| Cameras in a real place (optional) | QI2.1_AnyAngle (lora). Without it the app uses Qwen Image 2.1 alone, which keeps the camera less well | [lilylilith/QI_2.1_AnyAngle](https://huggingface.co/lilylilith/QI_2.1_AnyAngle) |
 | Flux 3 Klein | flux3-image-klein-int8-convrot, qwen3vl_4b_bf16, flux2-vae, and Flux-3-Klein-turbo-pdd-4_8-steps-comfy with the [ComfyUI-Flux3-PDD](https://github.com/maxs-kan/ComfyUI-Flux3-PDD) nodes | [black-forest-labs](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy), [NoiseToNova](https://huggingface.co/NoiseToNova/Flux-3-Klein-turbo-pdd-4_8-steps) |
 | P-Image (on MiniMax H3) | p-image-oss_lora_bf16, p-image-oss_text_encoder_int8_convrot, p-image-oss_vae_int8_convrot | [PrunaAI/P-Image-OSS-Comfy](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy) |
 | ControlNet for frames with people (optional, and what we suggest) | the Qwen Image 2.1 files above and Qwen-Image-2.1-Fun-Controlnet-Union (7.6 GB, in `model_patches`) | [alibaba-pai/Qwen-Image-2.1-Fun-Controlnet-Union](https://huggingface.co/alibaba-pai/Qwen-Image-2.1-Fun-Controlnet-Union) |
@@ -93,7 +92,7 @@ At least one picture model. The app lists the ones that are installed:
 
 ## Where are the nodes?
 
-The graph shows one node, on purpose. AnyStudio builds a new workflow for every picture and clip and puts it in ComfyUI's normal queue. Every picture is painted by one node, **AnyStudio Picture**, which you can also use in your own workflows: it takes a text, reference pictures and knobs, and gives a picture (see [docs/PICTURE.md](docs/PICTURE.md)). Every clip is made by one node, **AnyStudio Clip**, with the same rules (see [docs/CLIP.md](docs/CLIP.md)). To see one, drag a picture or clip from `output/storyboard/<film>/` onto the ComfyUI canvas: it opens as the workflow that made it. The finished film comes out of the AnyStudio node, so you can connect it to other nodes.
+The graph shows one node, on purpose. AnyStudio builds a new workflow for every picture and clip and puts it in ComfyUI's normal queue. Every picture is painted by one node, **AnyStudio Picture**, which you can also use in your own workflows: it takes a text, reference pictures and knobs, and gives a picture (see [docs/PICTURE.md](docs/PICTURE.md)). Every clip is made by one node, **AnyStudio Clip**, with the same rules (see [docs/CLIP.md](docs/CLIP.md)). `example_workflows/` has the two steps of a frame as plain workflows with ComfyUI's own nodes: a place from another camera, and people and props in their pose. To see one of your own, drag a picture or clip from `output/storyboard/<film>/` onto the ComfyUI canvas: it opens as the workflow that made it. The finished film comes out of the AnyStudio node, so you can connect it to other nodes.
 
 ## How it works
 

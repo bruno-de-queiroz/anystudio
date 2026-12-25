@@ -203,7 +203,7 @@ async def picture(request):
     try:
         pipeline.read_loras(knobs["loras"])
         if b.get("words"):
-            return web.json_response({"words": pipeline.words(**knobs, view=bool(b.get("view")), have=installed())})
+            return web.json_response({"words": pipeline.words(model, knobs["prompt"], knobs["layout"], bool(b.get("view")))})
     except ValueError as e:
         raise Refused(str(e)) from None
     knobs.update(width=int(b["width"]), height=int(b["height"]), seed=int(b["seed"]), control=float(b.get("control", 1.0)), lifelike=b.get("lifelike") or "off",
@@ -431,7 +431,7 @@ class AnyStudioPicture:
                          "width": size(1344), "height": size(768), "seed": ("INT", {"default": 0, "min": 0, "max": 2 ** 64 - 1})},
             "optional": {**{f"image{i}": link("A reference, in the order in which the text names them") for i in range(1, pipeline.REFERENCES + 1)},
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),
-                         "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "Strength of the ControlNet. 1 is the tried setting of the model."}),
+                         "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
                          "place": link("The finished place"), "spots": link("White where something new belongs"), "view": link("The place from the wanted camera, with holes"),
                          "layout": (list(pipeline.LAYOUTS), {"tooltip": "How the subject is shown"}),

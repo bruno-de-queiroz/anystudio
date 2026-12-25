@@ -9,15 +9,15 @@ export { spotsOf, spotAt, gripsIn, drawOne, placed, type Spot } from './spots';
 export { seenFrom, seenAs, headSeen, type Seen, type HeadSeen } from './seen';
 export { castOf, depthOf, hiddenBy, legsHidden, onFloor, inOrder, type Cast } from './facts';
 export {
-  nodePictures,
-  poseMap,
-  spotsMask,
+  castPicture,
   emptyView,
+  holesOf,
   drawPoseView,
   skeletonIn,
   onePicture,
-  type NodePictures,
+  headPicture,
+  personCut,
+  type CastPicture,
 } from './pictures';
-export { sheetCut } from './sheet';
 export { ME, studioScene, studioHome, studioPose, dollsOf, drawTurntable, type StudioInput, type TurnMode } from './studio';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

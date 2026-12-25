@@ -94,14 +94,19 @@ def test_faces_are_painted_again_as_before(pl, have, model):
     assert "small boy" in g[0]["face2_text"]["inputs"]["prompt"] and "Ben" not in g[0]["face2_text"]["inputs"]["prompt"], "a name says nothing to the model"
 
 
-@pytest.mark.parametrize("turned", [True, False])
-def test_the_empty_place_from_another_camera_as_before(pl, have, pack, turned):
-    there = have if turned else have - {pack.graphs.MODELS["angle"]}
-    g = pl.build("qwen", "", 1376, 736, 5, view=L("view.png"), place=L("place.png"), have=there)
-    same(g, eight_steps(old(f"room/{'turned' if turned else 'plain'}")))
-    assert g[0]["text"]["inputs"]["images.image_1"] == L("place.png" if turned else "view.png"), "AnyAngle wants the good picture first"
-    own = pl.build("qwen", "My words", 1376, 736, 5, view=L("view.png"), place=L("place.png"), have=there)[0]
-    assert own["text"]["inputs"]["prompt"] == "My words"
+@pytest.mark.parametrize("view", [True, False])
+def test_only_what_is_new_is_painted_over(pl, have, view):
+    knobs, prompt = ({"view": L("view.png")}, "") if view else ({"images": files(1)}, "Paint <image1>.")
+    images = [L("view.png"), L("place.png")] if view else [L("place.png"), *files(1)]
+    g = pl.build("qwen", prompt, 1920, 1088, 5, place=L("place.png"), spots=L("spots.png"), have=have, **knobs)[0]
+    text = g["text"]["inputs"]
+    assert [text[f"images.image_{n}"] for n in (1, 2)] == images and text["prompt"] == (prompt or pl.REPAIR)
+    assert text["resolution"] == 1445 and g["sample"]["inputs"]["steps"] == 25 and g["cache"]["inputs"]["model"] == ["unet", 0]
+    assert g["sample"]["inputs"]["latent_image"] == ["size", 0] and g["size"]["inputs"] == {"samples": ["known", 0], "mask": ["wider", 0]}
+    assert g["sample"]["inputs"]["denoise"] == (1 if view else 0.9)
+    assert g["known"]["inputs"]["pixels"] == images[0] and g["new"]["inputs"]["image"] == L("spots.png")
+    with pytest.raises(ValueError, match="needs place"):
+        pl.build("qwen", "", 640, 480, 1, view=L("v"), have=have)
 
 
 def test_one_pass_with_the_controlnet_as_before(pl, have):
@@ -138,6 +143,14 @@ def test_poses_alone_or_with_the_place(pl, have):
     assert pl.build("klein", "x", 640, 480, 1, poses=L("p"), place=L("a"), spots=L("b"), have=have)[0] == plain, "Klein has no ControlNet"
 
 
+def test_a_picture_that_is_painted_over_keeps_its_size(pl, have):
+    fine = json.dumps([{"name": pl.MODELS["picture_fine"], "on": True, "strength": 1.0}])
+    g = pl.build("qwen", "<image1> <image2>", 1920, 1088, 5, [L("face.png")], place=L("cast.png"), loras=fine, have=have)[0]
+    text = g["text"]["inputs"]
+    assert (text["images.image_1"], text["images.image_2"], text["resolution"]) == (L("cast.png"), L("face.png"), 1445)
+    assert g["sample"]["inputs"]["steps"] == pl.FULL["qwen"] and not any("Lora" in n["class_type"] for n in g.values() if isinstance(n, dict)), "a speed LoRA leaves what is under it"
+
+
 def test_each_knob_that_is_off_leaves_its_step_out(pl, have):
     plain = pl.build("klein", "x", 640, 480, 1, have=have)
     for knobs in ({"lifelike": "off"}, {"layout": "single"}, {"faces": ""}, {"faces": "[]"}, {"loras": ""}, {"loras": "[]"}, {"drawn": True}):
@@ -162,11 +175,8 @@ def test_each_model_gets_its_own_names_for_pictures(pl, have, model, named):
     assert (g["text"]["inputs"].get("prompt") or g["text"]["inputs"]["text"]) == named == pl.words(model, "<image1> <image2>")
 
 
-def test_the_words_of_a_view(pl, pack, have):
-    assert pl.words("qwen", view=True, have=have) == pl.TURN and pl.words("qwen", view=True, have=set()) == pl.REPAIR
-    off = json.dumps([{"name": pack.graphs.MODELS["angle"], "on": False}])
-    assert pl.words("qwen", view=True, loras=off, have=have) == pl.REPAIR
-    assert pl.words("qwen", "mine", view=True, have=have) == "mine"
+def test_the_words_of_a_view(pl):
+    assert pl.words("qwen", view=True) == pl.REPAIR and pl.words("qwen", "mine", view=True) == "mine"
 
 
 def test_missing_files_leave_their_part_out(pl, pack, have):
@@ -231,7 +241,7 @@ def test_loras_in_their_order_off_and_strength(pl, pack, have):
     g = qwen(loras(("a.safetensors",)), poses=L("p"))
     assert g["cache"]["inputs"]["model"] == ["control", 0] and len(chain(g, g["control"]["inputs"]["model"])) == 2, "LoRAs, ControlNet, cache"
     g = qwen(loras(("a.safetensors",)), view=L("v"), place=L("a"))
-    assert [f for f, _ in chain(g, g["cache"]["inputs"]["model"])] == [M["angle"], fine, "a.safetensors"]
+    assert [f for f, _ in chain(g, g["cache"]["inputs"]["model"])] == ["a.safetensors"]
     # lifelike and faces keep their own setup
     g = qwen(loras((fine, False), ("a.safetensors",)), lifelike="people", faces=FACES, face_images=PICTURES())
     assert g["finish_sample"]["inputs"]["steps"] == 8 and g["face1_sample"]["inputs"]["steps"] == 5 and g["face_fast"]["inputs"]["lora_name"] == fast
@@ -260,7 +270,7 @@ def test_p_image_has_other_loras_when_it_follows_poses(pl, pack, have):
 
 def test_what_the_app_lists_for_each_model(pl, pack, have):
     M = pack.graphs.MODELS
-    assert [(x["name"], x["role"], x.get("with")) for x in pl.loras("qwen", have)] == [(M["angle"], "view", "view"), (M["picture_fine"], "speed", None)]
+    assert [(x["name"], x["role"], x.get("with")) for x in pl.loras("qwen", have)] == [(M["picture_fine"], "speed", None)]
     assert [x["name"] for x in pl.loras("klein", have)] == [M["klein_fast"]]
     assert [(x["role"], x.get("with")) for x in pl.loras("pimage", have)] == [("model", None), ("speed", "poses")]
     assert [x["there"] for x in pl.loras("klein", set())] == [False]

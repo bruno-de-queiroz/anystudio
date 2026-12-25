@@ -20,11 +20,11 @@ export function castOf(f: FrameInput, facts: SceneFacts): Cast {
   return { people, things };
 }
 
-export function onePersonImage(p: Cast['people'][number]): string {
-  if (p.a.one) return p.a.i;
-  const cut = p.turnDeg < 55 ? 0 : p.turnDeg < 115 ? 1 : 2;
-  return `@one${cut}${p.looks === 'left' ? 'l' : 'r'}:${p.id}`;
-}
+const sideSeen = (p: PersonFacts): string => `${p.turnDeg < 55 ? 0 : p.turnDeg < 115 ? 1 : 2}${p.looks === 'left' ? 'l' : 'r'}:${p.id}`;
+
+export const onePersonImage = (p: Cast['people'][number]): string => (p.a.one ? p.a.i : '@one' + sideSeen(p));
+
+export const headImage = (p: PersonFacts): string => '@head' + sideSeen(p);
 
 /** Props that nobody put in the view come in only with a note that says how they are used. */
 export function noted(f: FrameInput, cast: Cast): PictureSource[] {
