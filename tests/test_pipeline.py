@@ -116,6 +116,19 @@ def test_soft_spots_are_released_step_by_step(pl, have):
     assert g["soft"]["class_type"] == "DifferentialDiffusion" and g["cache"]["inputs"]["model"] == ["soft", 0]
 
 
+def test_the_things_of_a_place_are_painted_close_up(pl):
+    stove, table = [.193, .431, .125, .149], [.602, .425, .095, .12]
+    assert pl.close_ups([table, stove], 1344, 768) == [(184, 229, 319), (751, 251, 243)], "the largest first"
+    assert pl.close_ups([stove, [.21, .45, .05, .05]], 1344, 768) == [(184, 229, 319)], "a pot on the stove is in its square"
+    assert pl.close_ups([[0, .1, .9, .9]], 1344, 768) == [], "what is large is sharp"
+    assert pl.close_ups([[0, 0, .05, .05]], 1344, 768) == [(0, 0, 192)]
+    g, end = pl.sharp("room.png", [stove, table], 1344, 768, 5)
+    assert [g["large"]["inputs"][k] for k in ("width", "height")] == [4032, 2304] and end == ["thing2_back", 0]
+    assert g["thing2_back"]["inputs"]["destination"] == g["thing2_part"]["inputs"]["image"] == ["thing1_back", 0]
+    assert g["thing1_part"]["inputs"] == {"image": ["large", 0], "x": 552, "y": 687, "width": 957, "height": 957}
+    assert [n["class_type"] for n in g.values()].count("UNETLoader") == 1
+
+
 def test_one_pass_with_the_controlnet_as_before(pl, have):
     g = pl.build("qwen", "<image1> <image2>", 1376, 736, 5, [L("mara.png"), L("map.png")], poses=L("poses.png"), place=L("place.png"), spots=L("spots.png"), have=have)
     same(g, old("guided"))

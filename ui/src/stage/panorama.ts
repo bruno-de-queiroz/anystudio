@@ -10,15 +10,30 @@ type Asking = Pick<StageContext, 'id' | 'project' | 'jobs' | 'api' | 'resources'
 
 const going = new Map<string, Promise<unknown>>(); // frames of the same room wait for the same one
 
-/** A closed room is painted all around once, so that every camera in it sees the same walls. Outdoors stays as it is. */
-export async function wholeRoom(ctx: Asking, owner: number | 'place', asset: Id, state: Id, room: Room): Promise<Room> {
-  if (room.pano || !closedRoom(room.geo)) return room;
-  const key = `${ctx.id} ${room.i} ${room.shape}`;
-  if (!going.has(key)) going.set(key, paintAround(ctx, owner, asset, state, room).finally(() => going.delete(key)));
-  const pano = await going.get(key);
-  if (typeof pano !== 'string') throw new Error('The room was not painted.');
-  return roomOf(stateById(ctx.project(), asset, state).state) ?? { ...room, pano };
+async function once(key: string, make: () => Promise<unknown>): Promise<string> {
+  if (!going.has(key)) going.set(key, make().finally(() => going.delete(key)));
+  const file = await going.get(key);
+  if (typeof file !== 'string') throw new Error('The place was not painted.');
+  return file;
 }
+
+/** Before another camera looks at a place, its things are painted close up once, and a closed room all around, so that every camera sees the same. */
+export async function wholeRoom(ctx: Asking, owner: number | 'place', asset: Id, state: Id, room: Room): Promise<Room> {
+  const key = `${ctx.id} ${room.i} ${room.shape}`;
+  let seen = room;
+  if (seen.things?.length && !seen.sharp) {
+    const sharp = await once(`${key} sharp`, () => paintCloser(ctx, owner, asset, state, room));
+    seen = { ...seen, sharp };
+  }
+  if (seen.pano || !closedRoom(seen.geo)) return seen;
+  const pano = await once(key, () => paintAround(ctx, owner, asset, state, seen));
+  return roomOf(stateById(ctx.project(), asset, state).state) ?? { ...seen, pano };
+}
+
+const paintCloser = ({ id, jobs, api }: Asking, owner: number | 'place', asset: Id, state: Id, room: Room): Promise<unknown> =>
+  jobs.start({ kind: 'sharp', f: owner, img: room.i, asset, state, says: 'Painting the things of the place close up' }, () =>
+    api.sharpGraph(id, { image: room.i, things: room.things, seed: roll() }),
+  );
 
 /** Paints the panorama of a room, also when it has one. Its frames see the new walls when they are made again. */
 export async function paintRoom({ film, toast, ...ctx }: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
@@ -36,7 +51,7 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
   const at = stateById(project(), asset, state);
   const said = { look: at.state.look || at.asset.look || '', wear: at.state.wear ?? '' };
   const spec = { kind: 'pano' as const, f: owner, img: room.i, asset, state, says: 'Painting the whole room' };
-  const key = `${room.i} ${room.shape}`;
+  const key = `${room.i} ${room.shape} ${room.sharp ?? ''}`;
   return jobs.start(spec, async () => {
     const [green, missing] = greenPanorama(scene.place!, resources.picture(scene.place!.url)!);
     const view = await api.upload(id, 'camera', await png(green), `green-${hash(key)}.png`, true);

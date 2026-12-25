@@ -11,6 +11,7 @@ import re
 import folder_paths
 from aiohttp import web
 from comfy_execution.progress import get_progress_state
+from PIL import Image
 from server import PromptServer
 
 from . import body, clips, faces, film, graphs, inside, look, parts, paste, pipeline, sheet, track
@@ -159,7 +160,6 @@ async def upload(request):
         raise Refused("The file is empty")
     if os.path.splitext(full)[1] in IMAGES:
         from io import BytesIO
-        from PIL import Image
         try:
             Image.open(BytesIO(data)).verify()
         except Exception:
@@ -243,6 +243,19 @@ async def picture(request):
             raise Refused(str(e)) from None
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
     graph["save"] = graphs.node("SaveImage", images=["picture", 0], filename_prefix=f"storyboard/{project}/{stamp()}-{'room' if b.get('view') else 'picture'}")
+    return web.json_response(graph)
+
+
+@routes.post("/anystudio/sharp/{id}")
+@api
+async def sharp(request):
+    """The picture of a place again, larger, with the things in these boxes painted close up."""
+    project, b = request.match_info["id"], await request.json()
+    file = loadable(project, [b["image"]])[0]
+    with Image.open(store.path(project, b["image"])) as im:
+        width, height = im.size
+    graph, end = pipeline.sharp(file, [[float(v) for v in box] for box in b["things"]], width, height, int(b["seed"]))
+    graph["save"] = graphs.node("SaveImage", images=end, filename_prefix=f"storyboard/{project}/{stamp()}-sharp")
     return web.json_response(graph)
 
 

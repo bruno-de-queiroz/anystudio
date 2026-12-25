@@ -23,7 +23,7 @@ export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewVie
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
 export type BodyJob = { kind: 'body'; f: string; img: string; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
-export type PanoJob = { kind: 'pano'; f: number | 'place'; img: string; asset: Id; state: Id };
+export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f: number; img: string; auto?: boolean };
@@ -94,6 +94,8 @@ function target(job: Job): [string, string] {
       return ['camera', 'room'];
     case 'pano':
       return ['camera', 'panorama'];
+    case 'sharp':
+      return ['camera', 'sharp'];
     case 'clip':
       return ['clips', `${job.pv ? 'preview' : 'clip'}-${job.f}`];
     case 'sheet':
@@ -114,7 +116,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     if (!geo || cam?.yaw == null || (state?.room && !geo.p.some(Boolean))) return undefined;
     const shape = scene.shape ? await upload(id, 'camera', base64(scene.shape), `shape-${nameOf(scene.shape)}.png`, true) : '';
     const { w, h, p, box, sizes } = geo;
-    const room = { i: job.img as string, cam, geo: { w, h, p, box, ...(sizes && { sizes }) }, shape };
+    const things = scene.items.filter((x) => x.t === 'Prop').map((x) => x.b);
+    const room = { i: job.img as string, cam, geo: { w, h, p, box, ...(sizes && { sizes }) }, shape, things };
     if (asset && state?.views[0]?.i === job.img) film.result((now) => stage.fitPlace(now, editState(now, job, { room }), asset.id, state!.id));
     return room;
   }
@@ -168,10 +171,10 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
           f.stage ? { stage: { ...(f.stage as object), plate: { k: job.key, i: file, ...(job.r ? { r: job.r } : {}) } } } : {},
         ),
       );
-    } else if (job.kind === 'pano') {
+    } else if (job.kind === 'pano' || job.kind === 'sharp') {
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string } | undefined;
-      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, pano: file } }));
+      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file } }));
     } else if (job.kind === 'clip') {
       film.result((p) => ({
         ...p,

@@ -84,7 +84,7 @@ describe('the jobs', () => {
     const t = await open(data);
     const background = () => backgroundOf(stageResolved(t.store.get().project, 1))!;
     const reading = readPlace(t.ctx, 1, background());
-    await t.answer(found({ geo: ROOM.geo, cam: ROOM.cam, shape: btoa('png') }));
+    await t.answer(found({ items: [], geo: ROOM.geo, cam: ROOM.cam, shape: btoa('png') }));
     await expect(reading).resolves.toMatchObject({ i: 'room.png', shape: expect.stringMatching(/^camera\/shape-/) });
     await readPlace(t.ctx, 1, background());
     expect(t.api.extractGraph).toHaveBeenCalledTimes(1);
@@ -103,7 +103,7 @@ describe('the jobs', () => {
     const commands = frameCommands({ ctx: t.ctx, frame: 1, toast: (x: object) => toasts.push(x), fail: (e: unknown) => { throw e; } } as never);
     const toasts: { undo?: () => void }[] = [];
     commands.measurePlace();
-    await t.answer(found({ geo: { ...ROOM.geo, p: ROOM.geo.p.map(far) }, cam, shape: btoa('new') }));
+    await t.answer(found({ items: [], geo: { ...ROOM.geo, p: ROOM.geo.p.map(far) }, cam, shape: btoa('new') }));
     expect(t.api.extractGraph.mock.calls[0]).toMatchObject(['one', { image: 'room.png', empty: true, seed: expect.any(Number) }]);
     expect(t.frame()).toMatchObject({ cam, old: true });
 
@@ -134,9 +134,23 @@ describe('the jobs', () => {
     const t = await open(placed({ mara: figure() }));
     const failed = vi.fn();
     frameCommands({ ctx: t.ctx, frame: 1, toast: vi.fn(), fail: failed } as never).measurePlace();
-    await t.answer(found({ geo: { ...ROOM.geo, p: [null] }, cam: ROOM.cam }));
+    await t.answer(found({ items: [], geo: { ...ROOM.geo, p: [null] }, cam: ROOM.cam }));
     expect(failed).toHaveBeenCalled();
     expect(backgroundOf(stageResolved(t.store.get().project, 1))!.state).toMatchObject({ room: ROOM });
+  });
+
+  it('paints the things of a place close up once, before the first other camera', async () => {
+    fakeCanvas();
+    const data = placed({ mara: figure() });
+    Object.assign(data.assets[0]!.states[0]!, { room: { ...ROOM, geo: { ...ROOM.geo, box: { x: [-300, 300], z: [-400, 500], h: 300, open: true } }, things: [[0.2, 0.4, 0.1, 0.1]] } });
+    data.frames.push({ ...structuredClone(data.frames[0]!), id: 2 });
+    const t = await open(data);
+    const both = Promise.all([frameRoom(t.ctx, 1), frameRoom(t.ctx, 2)]);
+    await t.answer({});
+    for (const room of await both) expect(room).toMatchObject({ i: 'room.png', sharp: 'camera/room.png' });
+    await frameRoom(t.ctx, 1);
+    expect(t.api.sharpGraph.mock.calls).toEqual([['one', { image: 'room.png', things: [[0.2, 0.4, 0.1, 0.1]], seed: expect.any(Number) }]]);
+    vi.restoreAllMocks();
   });
 
   it('paints a closed room all around once, for all its frames, and nothing outdoors', async () => {

@@ -24,6 +24,11 @@ H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
 POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sentence of at most 30 words that starts with \"The person\". First the posture: stands, walks, runs, sits, kneels, "
            "crouches, bends forward or lies. Then what each arm does. Do not say left or right, do not say which way the person faces, do not mention feet, mannequin, colours or background.")
 
+LARGE = 4096  # the longest side of a sharp photo
+CLOSE = 1024  # how large a thing in it is painted
+THINGS = 6
+CLOSER = ("Paint <image1> again as a sharp, finely detailed close-up in the same painted style. Every thing stays in its place, with its size, shape, colour and light. "
+          "What is blurred or unclear becomes a clear, complete, real thing: each door, hinge, leg and edge is crisp and makes sense.")
 REPAIR = ("<image1> is a picture of a place with parts missing, shown in flat grey. Paint every grey part, also at the borders, with the walls, floor, ceiling, ground, sky and things that belong there, "
           "as in <image2>, the same place from another camera. Keep everything else in <image1> exactly in its place. No grey is left.")
 
@@ -364,6 +369,45 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         _lifelike(g, job, lifelike_words(lifelike, drawn, job.prompt), have)
     _faces(g, job, who, face_images or {}, have)
     return g, g.pop("result")
+
+
+def close_ups(things, width, height):
+    """The squares around the things of a place that are painted again, the largest first: (left, top, side) in pixels. things: boxes, 0..1."""
+    out = []
+    for x, y, w, h in sorted(things, key=lambda b: -b[2] * b[3]):
+        l, t, r, b = x * width, y * height, (x + w) * width, (y + h) * height
+        side = round(min(width, height, max(192, 1.9 * max(r - l, b - t))))
+        if side * 1.5 > CLOSE or any(p + s / 10 < l and r < p + s * .9 and q + s / 10 < t and b < q + s * .9 for p, q, s in out):  # sharp already, or in another square
+            continue
+        out.append((min(max(0, round((l + r - side) / 2)), width - side), min(max(0, round((t + b - side) / 2)), height - side), side))
+    return out[:THINGS]
+
+
+def sharp(photo, things, width, height, seed):
+    """The picture of a place again, larger, with its things painted close up, so that a camera near them has something to see."""
+    k = max(1, LARGE // max(width, height))
+    g = {"photo": node("LoadImage", image=photo), "large": node("ImageScale", image=["photo", 0], upscale_method="lanczos", width=width * k, height=height * k, crop="disabled")}
+    end = ["large", 0]
+    for n, (x, y, side) in enumerate(close_ups(things, width, height), 1):
+        x, y, side = x * k, y * k, side * k
+        own = graphs._qwen(CLOSER, 1, CLOSE, CLOSE, seed)
+        del own["fast"], own["result"]
+        own["cache"]["inputs"]["model"] = ["unet", 0]
+        own["sample"]["inputs"].update(steps=FULL["qwen"], sampler_name="dpmpp_2m_sde")
+        soft = side // 8
+        own.update({
+            "part": node("ImageCrop", image=end, width=side, height=side, x=x, y=y),
+            "image1": node("ImageScale", image=["part", 0], upscale_method="lanczos", width=CLOSE, height=CLOSE, crop="disabled"),
+            "small": node("ImageScale", image=["decode", 0], upscale_method="lanczos", width=side, height=side, crop="disabled"),
+            "whole": node("SolidMask", value=1.0, width=side, height=side),
+            "soft": node("FeatherMask", mask=["whole", 0], left=soft, top=soft, right=soft, bottom=soft),
+            "back": node("ImageCompositeMasked", destination=end, source=["small", 0], x=x, y=y, resize_source=False, mask=["soft", 0]),
+        })
+        named = lambda name: name if name in ("unet", "clip", "vae", "cache") else f"thing{n}_{name}"
+        inside = lambda v: [named(v[0]), v[1]] if isinstance(v, list) and v is not end else v
+        g.update({named(name): {**part, "inputs": {i: inside(v) for i, v in part["inputs"].items()}} for name, part in own.items()})
+        end = [f"thing{n}_back", 0]
+    return g, end
 
 
 def capabilities(model):

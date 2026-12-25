@@ -23,8 +23,8 @@ function stageParts(p: Project, frame: Frame, format: string): unknown[] {
   const name = (id: string) => assetById(p, id)?.n ?? id;
   const who = Object.entries(stage.who ?? {}).map(([id, { x, y, z, t, h, ps, j }]) => [name(id), x, y, z, t, h, ps, j]);
   const parts: unknown[] = [JSON.stringify([place.n, who])];
-  const { views, room } = place.states[0]! as { views: { i: string }[]; room?: { pano?: string } };
-  if (stage.plate?.r && stage.plate.k === Number(plateKey({ id: views[0]!.i, pano: room?.pano }, frame.cam as Parameters<typeof plateKey>[1], format))) parts.push(stage.plate.r);
+  const { views, room } = place.states[0]! as { views: { i: string }[]; room?: { pano?: string; sharp?: string } };
+  if (stage.plate?.r && stage.plate.k === Number(plateKey({ id: views[0]!.i, pano: room?.pano, sharp: room?.sharp }, frame.cam as Parameters<typeof plateKey>[1], format))) parts.push(stage.plate.r);
   return parts;
 }
 

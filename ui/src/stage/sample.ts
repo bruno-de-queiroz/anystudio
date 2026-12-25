@@ -45,6 +45,7 @@ export function fakeApi() {
     extractGraph: graph(),
     bodyGraph: graph(),
     poseGraph: graph(),
+    sharpGraph: graph(),
     pictureGraph: graph(),
     upload: vi.fn(async (_film: string, folder: string, _data: Blob, name: string) => `${folder}/${name}`),
     fileSrc: (_film: string, path: string | undefined) => path ?? '',

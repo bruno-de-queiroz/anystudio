@@ -114,6 +114,13 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
         assert status == 400 and message in answer["error"], bad
 
 
+def test_a_sharp_photo_of_a_place(call, new_film):
+    id = new_film(files=FRAME)
+    g = call(f"/anystudio/sharp/{id}", {"image": "frames/a.png", "things": [[.4, .4, .1, .1]], "seed": 3})[1]
+    assert g["photo"]["inputs"]["image"] == f"storyboard/{id}/frames/a.png" and g["save"]["inputs"]["filename_prefix"].endswith("-sharp")
+    assert call(f"/anystudio/sharp/{id}", {"image": "frames/none.png", "things": [], "seed": 3})[0] == 400
+
+
 def test_the_mannequin_of_a_character(call, new_film):
     id = new_film(files=FRAME)
     g = call(f"/anystudio/body/{id}", {"image": "frames/a.png"})[1]

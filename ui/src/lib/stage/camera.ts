@@ -31,8 +31,8 @@ export function atHome(scene: StageScene, picture: HTMLImageElement | null): boo
   );
 }
 
-export function plateKey(place: Pick<ScenePlace, 'id' | 'pano'>, c: Camera, format: string): string {
-  return String(hash(JSON.stringify([place.id, c.yaw, c.pitch, c.dist, c.lens, c.ty, c.tx || 0, c.tz || 0, format, ...(place.pano ? [place.pano] : [])])));
+export function plateKey(place: Pick<ScenePlace, 'id' | 'pano' | 'sharp'>, c: Camera, format: string): string {
+  return String(hash(JSON.stringify([place.id, c.yaw, c.pitch, c.dist, c.lens, c.ty, c.tx || 0, c.tz || 0, format, ...(place.pano ? [place.pano] : []), ...(place.sharp ? [place.sharp] : [])])));
 }
 
 export function orbit(c: Camera, dx: number, dy: number): Camera {

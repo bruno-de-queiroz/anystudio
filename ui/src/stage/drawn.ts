@@ -28,7 +28,7 @@ async function placePicture(ctx: StageContext, frame: number, seen: Room): Promi
   if (!f.cam || !picture || atHome(scene, picture)) return seen.i;
   const room = (await frameRoom(ctx, frame)) ?? seen;
   p = ctx.project();
-  const key = plateKey({ id: room.i, pano: room.pano }, f.cam, String((p.film as { format?: string }).format));
+  const key = plateKey({ id: room.i, pano: room.pano, sharp: room.sharp }, f.cam, String((p.film as { format?: string }).format));
   if (f.stage?.plate?.k === key) return f.stage.plate.i;
   const painted = await paintPlate(ctx, frame, () => '');
   if (!painted) throw new Error('The place was not painted.');

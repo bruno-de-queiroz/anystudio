@@ -14,6 +14,7 @@ Always the same steps in the same order. A knob that is off leaves its step out,
    - `spots` given: only its white parts are new, everything else stays as it is.
 
    How the app paints a closed room from another camera:
+   - Once for each place, its photo is enlarged three times and the things that were found while measuring are painted again close up, one by one (`/anystudio/sharp`). A camera that goes near them then sees clear doors and edges. A mistake in the photo itself, like a handle that touches nothing, stays: correct the photo.
    - Once for each room, its photo is laid on a green 360° picture and the green is painted (`place` and `spots`). Only the middle of the photo is kept to the last step, its border is released earlier and earlier (`soft`), so that no line is left around it. This panorama stays with the measured room, so *Measure again* also makes a new one. On the page of the background, *See panorama* shows it and *Paint again* makes another one.
    - In the view of the new camera, what the photo shows stretched more than 3 to 1 becomes a hole. When the photo misses more than a third of the view, that part is laid on the walls from the panorama.
    - `place` is then the photo and the panorama as seen from the eye of the photo towards the same spot. Outdoors there are no walls to lay it on, so there it stays the photo.

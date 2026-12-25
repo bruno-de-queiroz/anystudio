@@ -66,10 +66,10 @@ describe('what a finished job does', () => {
 
   it('keeps the 3D scene of an empty place on its state', async () => {
     const { project, run, upload } = await setup();
-    const scene = { cam: { yaw: 0 }, geo: { w: 1, h: 2, p: [], box: null }, shape: btoa('x'), items: [] };
+    const scene = { cam: { yaw: 0 }, geo: { w: 1, h: 2, p: [], box: null }, shape: btoa('x'), items: [{ t: 'Prop', n: 'stove', look: '', b: [0.1, 0.2, 0.3, 0.4] }] };
     const job = { kind: 'place' as const, asset: 'kitchen', state: 'day', img: 'k/day.png' };
     await run(job, scene);
-    expect(project().assets[0]!.states[0]!.room).toMatchObject({ i: 'k/day.png', shape: 'camera/shape.png' });
+    expect(project().assets[0]!.states[0]!.room).toMatchObject({ i: 'k/day.png', shape: 'camera/shape.png', things: [[0.1, 0.2, 0.3, 0.4]] });
     expect(upload).toHaveBeenCalledOnce();
     await run({ ...job, state: 'night' }, scene);
     expect(project().assets[0]!.states[1]!.room).toBeUndefined();

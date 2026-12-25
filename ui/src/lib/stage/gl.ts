@@ -13,7 +13,7 @@ const FRAGMENT =
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
 const NEAR = 0.35;
-const MAX_TEXTURE = 2048;
+const MAX_TEXTURE = 4096;
 const CLAY: Ramp = ['#2e2f33', '#8f9095', '#e4e4e6'];
 
 type Ramp = [dark: string, middle: string, bright: string];

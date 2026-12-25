@@ -1,4 +1,4 @@
-export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'pano' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'sharp' | 'pano' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;
@@ -20,7 +20,7 @@ export type JobPart = 'picture' | 'clip' | 'pv' | 'film';
 
 export function jobOf(jobs: Job[], frame: number, part?: JobPart, clipStart = frame): Job | undefined {
   const mine = (kinds: JobKind[]) => jobs.find((j) => kinds.includes(j.kind) && j.f === frame);
-  const picture = () => mine(['pano', 'room', 'place']) ?? mine(['pic', 'look']);
+  const picture = () => mine(['sharp', 'pano', 'room', 'place']) ?? mine(['pic', 'look']);
   if (part === 'picture') return picture();
   return (
     mine(['last']) ??
@@ -41,6 +41,7 @@ export function saysJob(j: Job): string {
     sheet: 'Making the character sheet',
     body: 'Measuring the character',
     last: 'Rebuilding the last picture',
+    room: 'Finishing the place from this camera',
   };
   const what = j.says ?? words[j.kind] ?? (j.pv ? 'Making the preview' : 'Rendering clip');
   if (j.going) return what;
@@ -52,6 +53,7 @@ const FAILED: Partial<Record<JobKind, string>> = {
   look: 'This picture could not be read.',
   place: 'The place could not be read.',
   body: 'The mannequin of this character could not be made.',
+  sharp: 'The things in this place could not be painted close up.',
   pano: 'The whole room could not be painted.',
   room: 'The place could not be finished from this camera.',
 };

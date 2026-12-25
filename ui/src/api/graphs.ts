@@ -7,6 +7,7 @@ export type Graph = z.infer<typeof graph>;
 
 const build = (route: string) => (film: string, body: object) => get(graph, at(route, film), { body });
 export const pictureGraph = build('picture');
+export const sharpGraph = build('sharp');
 export const clipGraph = build('clip');
 export const extractGraph = build('extract');
 export const poseGraph = build('pose');
