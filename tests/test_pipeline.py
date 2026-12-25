@@ -109,18 +109,11 @@ def test_only_what_is_new_is_painted_over(pl, have, view):
         pl.build("qwen", "", 640, 480, 1, view=L("v"), have=have)
 
 
-def test_the_edge_of_what_is_new_is_painted_again(pl, have):
-    build = lambda **more: pl.build("qwen", "Fill the green", 1536, 768, 5, place=L("photo.png"), view=L("green.png"), have=have, **more)
-    once = build(spots=L("spots.png"))[0]
-    g, end = build(spots=L("spots.png"), seam="No line is left")
-    assert end == ["seam_decode", 0] and {k: v for k, v in g.items() if not k.startswith("seam")} == once
-    assert [g[k]["inputs"]["expand"] for k in ("seam_inner", "seam_outer", "seam_wider")] == [25, -40, 30]
-    text = g["seam_text"]["inputs"]
-    assert (text["prompt"], text["images.image_1"], text["images.image_2"]) == ("No line is left", ["seam_open", 0], L("photo.png"))
-    assert g["seam_open"]["inputs"]["destination"] == ["decode", 0] and g["seam_sample"]["inputs"]["latent_image"] == ["seam_size", 0]
-    assert [g[k]["inputs"]["sampler_name"] for k in ("sample", "seam_sample")] == ["dpmpp_2m_sde", "euler"]
-    with pytest.raises(ValueError, match="seam needs"):
-        build(seam="No line is left")
+def test_soft_spots_are_released_step_by_step(pl, have):
+    g = pl.build("qwen", "Fill the green", 1536, 768, 5, place=L("green.png"), spots=L("spots.png"), soft=True, have=have)[0]
+    assert g["size"]["inputs"]["mask"] == ["new", 0] and "wider" not in g
+    assert (g["sample"]["inputs"]["denoise"], g["sample"]["inputs"]["sampler_name"]) == (1.0, "dpmpp_2m_sde")
+    assert g["soft"]["class_type"] == "DifferentialDiffusion" and g["cache"]["inputs"]["model"] == ["soft", 0]
 
 
 def test_one_pass_with_the_controlnet_as_before(pl, have):

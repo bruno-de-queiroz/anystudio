@@ -156,7 +156,7 @@ describe('the jobs', () => {
     await t.answer({});
     for (const room of await both) expect(room).toMatchObject({ i: 'room.png', pano: 'camera/room.png' });
     expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
-    expect(t.api.pictureGraph.mock.calls[0]).toMatchObject(['one', { view: expect.stringMatching(/^camera\/green-/), spots: expect.stringMatching(/^camera\/missing-/), place: 'room.png', images: [], width: 1536, height: 768, prompt: expect.stringContaining('At night.') }]);
+    expect(t.api.pictureGraph.mock.calls[0]).toMatchObject(['one', { place: expect.stringMatching(/^camera\/green-/), spots: expect.stringMatching(/^camera\/missing-/), soft: true, images: [], width: 1536, height: 768, prompt: expect.stringContaining('At night.') }]);
     await frameRoom(ctx, 1);
     expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
     const pano = () => (backgroundOf(stageResolved(t.store.get().project, 1))!.state.room as { pano?: string }).pano;

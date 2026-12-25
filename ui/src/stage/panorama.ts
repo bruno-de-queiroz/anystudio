@@ -41,7 +41,7 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
     const [green, missing] = greenPanorama(scene.place!, resources.picture(scene.place!.url)!);
     const view = await api.upload(id, 'camera', await png(green), `green-${hash(key)}.png`, true);
     const spots = await api.upload(id, 'camera', await png(missing), `missing-${hash(key)}.png`, true);
-    return api.pictureGraph(id, panoramaRequest({ view, spots }, room.i, said, [PANORAMA.width, PANORAMA.height], roll()));
+    return api.pictureGraph(id, panoramaRequest({ place: view, spots }, said, [PANORAMA.width, PANORAMA.height], roll()));
   });
 }
 

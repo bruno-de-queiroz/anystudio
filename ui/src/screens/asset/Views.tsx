@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { AddTile, Button, Fact, JobProgress, PictureStrip, UploadButton, ZoomImage } from '../../components';
+import { AddTile, Button, cx, Fact, JobProgress, PictureStrip, UploadButton, ZoomImage } from '../../components';
 import { addView, assetsIn, categoryOf, diskFolder, folderOf, MADE, madeType, MAX_VIEWS, removeView, viewName, type Id } from '../../model';
 import { saysJob, useAsset, useFilm, useFilmActions, useOverlayActions } from '../../state';
 import { useFiles } from '../library/files';
@@ -84,18 +84,18 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit }: Props) => {
           alt={room && around ? `${asset.n}, the whole room` : view ? `${asset.n}, ${name}` : asset.n}
           empty={room && around ? 'Not painted yet. This happens when a frame first looks at the room from another camera.' : 'No picture in this state yet.'}
           busy={busy ? <Making says={busy} asset={id} /> : room?.job && around && <JobProgress uid={room.job.uid} says={saysJob(room.job)} />}
+          corner={
+            room && around && (
+              <Button variant="over" className={OVER} onClick={room.paint} data-a="paintRoom">
+                {room.file ? 'Paint again' : 'Paint now'}
+              </Button>
+            )
+          }
           tools={
             room && (
-              <>
-                {around && (
-                  <Button variant="over" className={OVER} onClick={room.paint} data-a="paintRoom">
-                    {room.file ? 'Paint again' : 'Paint now'}
-                  </Button>
-                )}
-                <Button variant="over" className={OVER} onClick={() => setAround(!around)} data-a="around">
-                  {around ? 'See picture' : 'See panorama'}
-                </Button>
-              </>
+              <Button variant="over" className={cx(OVER, 'tw:w-120 tw:justify-center')} onClick={() => setAround(!around)} data-a="around">
+                {around ? 'See picture' : 'See panorama'}
+              </Button>
             )
           }
         />

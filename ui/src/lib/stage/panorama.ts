@@ -4,6 +4,7 @@ import { EMPTY } from './colours';
 import type { Camera, RoomBoxGeo, ScenePlace } from './types';
 
 export const PANORAMA = { width: 1536, height: 768 };
+const KEPT = 0.03; // how deep in the photo, in parts of its height, it begins to hold
 const WIDEST = 17;
 const LONGEST = 60;
 const REFERENCE = 0.5; // of the size of the view
@@ -65,6 +66,13 @@ class Around {
     return [right[0] * s + this.ahead[0] * c, Math.sin(lat), right[2] * s + this.ahead[2] * c];
   }
 
+  /* how deep in the photo that is, from 0 at its edge to 0.5 in the middle of its height */
+  depth(d: Vec3): number {
+    const [x, y] = this.inPhoto(d) ?? [0, 0];
+    const { width, height } = this.photo;
+    return Math.min(x, y, width - x, height - y) / height;
+  }
+
   /* false where only the panorama knows it, and there is none */
   take(d: Vec3, out: Uint8ClampedArray, at: number): boolean {
     const spot = this.inPhoto(d);
@@ -99,7 +107,8 @@ const ray = (lens: Lens, x: number, y: number, W: number, H: number): Vec3 => {
   return [0, 1, 2].map((i) => lens.forward[i]! + a * lens.right[i]! + b * lens.up[i]!) as Vec3;
 };
 
-/* the photo in its place on the way to a panorama, on green */
+/* The photo in its place on the way to a panorama, on green. What is missing is white, and the photo gets darker towards its middle: the model may change its border
+   until late, so that no line is left around it, while the middle keeps everything in its place. */
 export function onGreen(place: Pick<ScenePlace, 'cam'>, photo: Picture): Record<'picture' | 'missing', Uint8ClampedArray> {
   const { width: W, height: H } = PANORAMA;
   const around = new Around(place.cam, photo);
@@ -107,9 +116,10 @@ export function onGreen(place: Pick<ScenePlace, 'cam'>, photo: Picture): Record<
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const at = (y * W + x) * 4;
-      const there = around.take(around.direction(x, y, W, H), picture, at);
-      if (!there) picture.set([0, 255, 0, 255], at);
-      missing.set(there ? [0, 0, 0, 255] : [255, 255, 255, 255], at);
+      const d = around.direction(x, y, W, H);
+      if (!around.take(d, picture, at)) picture.set([0, 255, 0, 255], at);
+      const free = 255 * (1 - Math.max(0, around.depth(d) - KEPT) / (1 - KEPT));
+      missing.set([free, free, free, 255], at);
     }
   return { picture, missing };
 }

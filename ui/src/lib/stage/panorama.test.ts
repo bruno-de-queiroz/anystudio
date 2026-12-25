@@ -25,7 +25,10 @@ describe('the whole room around the eye of its picture', () => {
     const { picture: d, missing } = onGreen(place, red);
     expect(at(d, W, W / 2, H / 2)).toEqual([200, 0, 0]);
     expect(at(d, W, 5, H / 2)).toEqual([0, 255, 0]);
-    expect([at(missing, W, 5, H / 2)[0], at(missing, W, W / 2, H / 2)[0]]).toEqual([255, 0]);
+    const free = [5, W * 0.41, W / 2].map((x) => at(missing, W, Math.round(x), H / 2)[0]!);
+    expect(free[0]).toBe(255);
+    expect(free[1]).toBeLessThan(255);
+    expect(free[2]).toBeLessThan(free[1]!);
     let wide = 0;
     for (let x = 0; x < W; x++) if (at(d, W, x, H / 2)[0] === 200) wide++;
     expect((wide / W) * 360).toBeCloseTo((2 * Math.atan(18 / 24) * 180) / Math.PI, -0.5);

@@ -24,7 +24,6 @@ H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
 POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sentence of at most 30 words that starts with \"The person\". First the posture: stands, walks, runs, sits, kneels, "
            "crouches, bends forward or lies. Then what each arm does. Do not say left or right, do not say which way the person faces, do not mention feet, mannequin, colours or background.")
 
-GREY = 0x78797d  # what is missing in a picture
 REPAIR = ("<image1> is a picture of a place with parts missing, shown in flat grey. Paint every grey part, also at the borders, with the walls, floor, ceiling, ground, sky and things that belong there, "
           "as in <image2>, the same place from another camera. Keep everything else in <image1> exactly in its place. No grey is left.")
 
@@ -76,6 +75,7 @@ class Job(NamedTuple):
     spots: list = None
     view: list = None
     drawn_pose: bool = False
+    soft: bool = False
 
 
 ANGLE = "QI2.1_AnyAngle.safetensors"  # older films still list it as switched on
@@ -122,10 +122,14 @@ def qwen(job, have):
         g["text"]["inputs"]["resolution"] = side
         if job.spots is not None:
             g["new"] = node("ImageToMask", image=job.spots, channel="red")
-            g["wider"] = node("GrowMask", mask=["new", 0], expand=round(side / 36), tapered_corners=True)
+            if job.soft:  # what is grey is kept for the first steps only, the brighter the shorter
+                g["soft"] = node("DifferentialDiffusion", model=last, strength=1.0)
+                last = ["soft", 0]
+            else:
+                g["wider"] = node("GrowMask", mask=["new", 0], expand=round(side / 36), tapered_corners=True)
             g["known"] = node("VAEEncode", pixels=over, vae=["vae", 0])
-            g["size"] = node("SetLatentNoiseMask", samples=["known", 0], mask=["wider", 0])
-            if job.view:  # with euler some seeds leave the holes as flat colour
+            g["size"] = node("SetLatentNoiseMask", samples=["known", 0], mask=["new" if job.soft else "wider", 0])
+            if job.view or job.soft:  # with euler some seeds leave the holes as flat colour
                 g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"
             else:  # from pure noise small people grow or lose their pose, at 0.8 they stay cut-outs
                 g["sample"]["inputs"]["denoise"] = 1 - 0.1 * job.control
@@ -302,26 +306,6 @@ def _front(g, job, words, front, spots, have):
     g["result"] = [f"front_{end[0]}", end[1]]
 
 
-def _seam(g, job, words):
-    """Where the new part meets the picture, a wide band is wiped and painted again. In the first pass the model paints along the edge that it sees."""
-    side = math.sqrt(job.width * job.height)
-    grown = lambda mask, share: node("GrowMask", mask=[mask, 0], expand=round(side * share), tapered_corners=True)
-    done = g["result"]
-    g.update({
-        "seam_inner": grown("new", .023), "seam_outer": grown("new", -.037),
-        "seam": node("MaskComposite", destination=["seam_inner", 0], source=["seam_outer", 0], x=0, y=0, operation="subtract"),
-        "seam_grey": node("EmptyImage", width=job.width, height=job.height, batch_size=1, color=GREY),
-        "seam_open": node("ImageCompositeMasked", destination=done, source=["seam_grey", 0], x=0, y=0, resize_source=False, mask=["seam", 0]),
-        "seam_known": node("VAEEncode", pixels=["seam_open", 0], vae=["vae", 0]),
-        "seam_wider": grown("seam", .028),
-        "seam_size": node("SetLatentNoiseMask", samples=["seam_known", 0], mask=["seam_wider", 0]),
-        "seam_text": {**g["text"], "inputs": {**g["text"]["inputs"], "prompt": words, "images.image_1": ["seam_open", 0]}},
-        "seam_sample": {**g["sample"], "inputs": {**g["sample"]["inputs"], "positive": ["seam_text", 0], "negative": ["seam_text", 1], "latent_image": ["seam_size", 0], "sampler_name": "euler"}},
-        "seam_decode": node("VAEDecode", samples=["seam_sample", 0], vae=["vae", 0]),
-        "result": ["seam_decode", 0],
-    })
-
-
 def _lifelike(g, job, text, have):
     """Qwen adds real surfaces without moving anything. It keeps its own, tested setup."""
     if not text or not all(MODELS[m] in have for m in ("picture", "picture_fine", "picture_clip", "picture_vae")):
@@ -353,8 +337,8 @@ def _faces(g, job, who, pictures, have):
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
           layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, front=None, front_spots=None, front_words="",
-          seam="", drawn=False, drawn_pose=False, have=frozenset()):
-    """The workflow of one picture, and the link to it: references, paint, seam, people, things in front of them, lifelike, faces."""
+          soft=False, drawn=False, drawn_pose=False, have=frozenset()):
+    """The workflow of one picture, and the link to it: references, paint, people, things in front of them, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
     how = PAINTERS[model]
@@ -369,12 +353,8 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
     if front is not None and not (crowd and front_spots is not None and front_words):
         raise ValueError("front needs people, front_spots and front_words")
-    if seam and (view is None or spots is None):
-        raise ValueError("seam needs view and spots")
-    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose)
+    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft)
     g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
-    if seam:
-        _seam(g, job, seam)
     if crowd:
         _people(g, job, crowd, people_images or {}, have)
     if front is not None:
