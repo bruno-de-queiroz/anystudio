@@ -1,5 +1,5 @@
 import { lensOf, tallOf, type Joints } from '../lib/poses';
-import type { PlainGeo, PlaceGeo, Stander, StageScene, Who } from '../lib/stage';
+import { boxSeen, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageScene, type Who } from '../lib/stage';
 import { formatSize, type Asset, type Frame, type Project, type Resolved, type State } from '../model';
 import { resolvedAt } from '../state';
 
@@ -15,6 +15,7 @@ export interface Room {
   pano?: string; // the whole room as a panorama, painted when another camera needs it
   bare?: string; // the panorama as it was before the views were painted into it
   laid?: string[]; // the pictures of the views that are painted into it
+  depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them
 }
 
 /* the mannequin of a character, made from the sheet it was given with */
@@ -141,10 +142,28 @@ export interface SceneParts {
   src: (file: string) => string;
 }
 
+function placeOf(room: Room, src: (file: string) => string): ScenePlace {
+  const { cam, geo, sharp, pano } = room;
+  const views = (room.laid ?? []).flatMap((i) => {
+    const { shape, ...seen } = room.depths?.[i] ?? {};
+    return shape ? [{ ...(seen as Pick<PlacedView, 'cam' | 'walls'>), url: src(i), shapeUrl: src(shape) }] : [];
+  });
+  return {
+    id: room.i,
+    url: src(sharp ?? room.i),
+    shapeUrl: src(room.shape!),
+    cam,
+    geo: views.length && geo.box ? { ...geo, box: boxSeen(geo.box, cam, views) } : geo,
+    ...(sharp && { sharp }),
+    ...(pano && { pano, panoUrl: src(pano) }),
+    ...(views.length && { views, guess: geo.box }),
+  };
+}
+
 export function sceneOf({ camera, format, cast, room, who, geo, walls, src }: SceneParts): StageScene {
   const [width, height] = formatSize(format);
   return {
-    place: room ? { id: room.i, url: src(room.sharp ?? room.i), shapeUrl: src(room.shape!), cam: room.cam, geo: room.geo, ...(room.sharp && { sharp: room.sharp }), ...(room.pano && { pano: room.pano, panoUrl: src(room.pano) }) } : null,
+    place: room ? placeOf(room, src) : null,
     camera: camera ?? START_CAMERA,
     format: { width, height },
     cast: standersOf(cast, !!room, src),

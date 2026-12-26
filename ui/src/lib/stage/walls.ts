@@ -1,0 +1,89 @@
+import { dot, lensOf, type Vec3 } from '../poses';
+import type { Camera, PlacedView, RoomBoxGeo } from './types';
+
+const LIKE = 2; // a wall that is farther off than this is another wall
+const ON_WALL = 0.02;
+
+type Move = (v: Vec3) => Vec3;
+
+/* into the box of a room, which may be turned, and out of it */
+function turnOf({ a = 0 }: RoomBoxGeo): [into: Move, out: Move] {
+  const [s, c] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
+  return [(v) => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c], (v) => [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]];
+}
+
+/* how far a ray goes until it meets the walls, the floor or the ceiling. Nothing when it starts outside and leaves */
+export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
+  const [into] = turnOf(box);
+  const e = into(eye);
+  const [from, to] = [[box.x[0], 0, box.z[0]], [box.x[1], box.h, box.z[1]]];
+  return (d) => {
+    const v = into(d);
+    let far = Infinity;
+    for (let i = 0; i < 3; i++) if (v[i]) far = Math.min(far, ((v[i]! > 0 ? to : from)[i]! / 100 - e[i]!) / v[i]!);
+    return far > 0 && far < Infinity ? far : null;
+  };
+}
+
+/** The box of a room with the wall that was behind its photo where the views saw it: from the photo alone it is only a guess. */
+export function boxSeen(box: RoomBoxGeo, cam: Camera, views: Pick<PlacedView, 'walls'>[]): RoomBoxGeo {
+  const ahead = turnOf(box)[0](lensOf(cam, 16, 9).forward);
+  const sides = [...box.x, ...box.z].map((at, i) => {
+    const behind = ahead[i < 2 ? 0 : 2] * (i % 2 ? 1 : -1) < -0.5;
+    return (behind && views.map((v) => v.walls[i]).find((w) => w != null)) || at;
+  });
+  return { ...box, x: [sides[0]!, sides[1]!], z: [sides[2]!, sides[3]!] };
+}
+
+/* The model paints a view a little wider or deeper than the room is. This is how its walls come on the walls of the room, so that corner meets corner, and back. */
+function fitOf(box: RoomBoxGeo, { cam, walls }: Pick<PlacedView, 'cam' | 'walls'>): [Move, Move] {
+  const [into, out] = turnOf(box);
+  const { eye } = lensOf(cam, 16, 9);
+  const e = into(eye);
+  const grow = [...box.x, ...box.z].map((at, i) => {
+    const k = walls[i] == null ? 1 : (at / 100 - e[i < 2 ? 0 : 2]) / (walls[i] / 100 - e[i < 2 ? 0 : 2]);
+    return k > 1 / LIKE && k < LIKE ? k : 1;
+  });
+  const by = (change: (v: number, k: number) => number): Move => (p) => {
+    const v = into([p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]]);
+    const q = out([change(v[0], grow[v[0] < 0 ? 0 : 1]!), v[1], change(v[2], grow[v[2] < 0 ? 2 : 3]!)]);
+    return [q[0] + eye[0], q[1] + eye[1], q[2] + eye[2]];
+  };
+  return [by((v, k) => v * k), by((v, k) => v / k)];
+}
+
+/** A point of a view in the room. What is seen through a window stays on the wall. */
+export function intoRoom(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): Move {
+  const [fit] = fitOf(box, view);
+  const { eye } = lensOf(view.cam, 16, 9);
+  const far = toWall(box, eye);
+  return (p) => {
+    const q = fit(p);
+    const d: Vec3 = [q[0] - eye[0], q[1] - eye[1], q[2] - eye[2]];
+    const t = far(d);
+    return t !== null && t < 1 - ON_WALL ? [eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t] : q;
+  };
+}
+
+/** The way from a point of the room to the same point in the view. */
+export const fromRoom = (box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): Move => fitOf(box, view)[1];
+
+/** The first panorama of a room was painted for the walls that its photo let guess. They go on the walls that were seen since. */
+export const fromGuess = (box: RoomBoxGeo, guess: RoomBoxGeo, cam: Camera): Move => fromRoom(box, { cam, walls: [...guess.x, ...guess.z] });
+
+/** The view that shows what a camera of the room looks at, when the photo of the room does not. */
+export function viewAhead(box: RoomBoxGeo, home: Camera, views: PlacedView[], cam: Camera, aspect: number): PlacedView | undefined {
+  const { eye, forward } = lensOf(cam, 16, 9);
+  const t = toWall(box, eye)(forward);
+  if (t === null) return undefined;
+  const spot: Vec3 = [eye[0] + forward[0] * t, eye[1] + forward[1] * t, eye[2] + forward[2] * t];
+  /* how far from the middle of the picture it is, 1 at its border */
+  const off = (of: Camera, p: Vec3): number => {
+    const lens = lensOf(of, aspect * 100, 100);
+    const [x, y, z] = lens.toScreen(p);
+    return z > 0 && dot(lens.forward, forward) > 0 ? Math.max(Math.abs(x / (aspect * 50) - 1), Math.abs(y / 50 - 1)) : Infinity;
+  };
+  if (off(home, spot) < 1) return undefined;
+  const [best] = views.map((v) => ({ v, at: off(v.cam, fromRoom(box, v)(spot)) })).sort((a, b) => a.at - b.at);
+  return best && best.at < 0.9 ? best.v : undefined;
+}

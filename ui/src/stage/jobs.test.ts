@@ -164,7 +164,7 @@ describe('the jobs', () => {
       data.frames.push({ ...structuredClone(data.frames[0]!), id: 2 });
       return data;
     };
-    const resources = { ready: async () => {}, picture: () => ({ naturalWidth: 16, naturalHeight: 9 }) } as never;
+    const resources = { ready: async () => {}, shape: () => null, picture: () => ({ naturalWidth: 16, naturalHeight: 9 }) } as never;
     const t = await open(film({}));
     const ctx = { ...t.ctx, resources };
     const data = () => t.store.get().project;
@@ -190,9 +190,12 @@ describe('the jobs', () => {
     t.actions.result((p) => addView(p, asset.id, state.id, { n: 'The beds', i: 'beds.png', made: { camera: { cam, i: 'room.png' } } }).project);
     const keep = () => keepViews({ ...ctx, toast: (x) => void toasts.push(x) }, asset.id, state.id);
     const kept = keep();
+    await t.answer(found({ shape: btoa('shape'), walls: [null, null, null, 450] }));
     await t.answer({ images: [{ filename: 'beds-in.png' }] });
     await kept;
-    expect(room()).toMatchObject({ bare: 'camera/old.png', laid: ['beds.png'] });
+    expect(t.api.depthGraph.mock.calls).toEqual([['one', { image: 'beds.png', cam, turn: 0 }]]);
+    expect(room()).toMatchObject({ bare: 'camera/old.png', laid: ['beds.png'], depths: { 'beds.png': { cam, walls: [null, null, null, 450], shape: expect.stringMatching(/^camera\/shape-/) } } });
+    expect(sceneOfFrame(data(), 1, (file) => file).place).toMatchObject({ geo: { box: { z: [-400, 450] } }, views: [{ url: 'beds.png' }] });
     expect((t.api.pictureGraph.mock.calls as unknown[][]).at(-1)![1]).toMatchObject({ soft: true, prompt: expect.stringContaining('Invent no new light. ') });
     const now = backgroundOf(stageResolved(data(), 1))!.state;
     expect(withoutView(room(), now, cam as never).pano).toBe('camera/old.png');

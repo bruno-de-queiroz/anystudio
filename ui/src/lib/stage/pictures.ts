@@ -10,7 +10,9 @@ import { isHole } from './panorama';
 import type { Resources } from './resources';
 import type { Seen } from './seen';
 import { drawOne, type Spot } from './spots';
-import type { StageScene } from './types';
+import type { Camera, PlacedView, ScenePlace, StageScene } from './types';
+
+const BLURRED = 62; // of the width of the picture
 
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
   return skeletonOf(
@@ -101,6 +103,20 @@ export function emptyView(scene: StageScene, res: Resources, W: number, H: numbe
   const v = newCanvas(W, H);
   if (!drawStage(v, scene, res, { empty: true })) throw new Error('The place could not be drawn from this camera.');
   return v;
+}
+
+/* one view in its own shape, sharp, before the walls of the room, blurred. Close to the view, and in its gaps, they have its colours */
+export function draftView(place: ScenePlace, view: PlacedView, camera: Camera, res: Resources, W: number, H: number): HTMLCanvasElement {
+  const [[walls, w], [sharp, s], [out, g]] = [layer(W, H), layer(W, H), layer(W, H)];
+  res.drawWalls(w, place, camera, W, H);
+  if (!res.drawView(s, place, view, camera, W, H)) throw new Error('A view of the place could not be drawn from this camera.');
+  const soft = W / BLURRED;
+  g.filter = `blur(${soft}px)`;
+  g.drawImage(walls, -2 * soft, -2 * soft, W + 4 * soft, H + 4 * soft); // its border would be seen through
+  for (let i = 0; i < 4; i++) g.drawImage(sharp, 0, 0);
+  g.filter = 'none';
+  g.drawImage(sharp, 0, 0);
+  return out;
 }
 
 /* white where a view of the place has a hole */

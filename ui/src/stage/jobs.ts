@@ -5,9 +5,11 @@ import { editState, type Toast } from '../state';
 import { busyWith, roll, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
 import { fitPlace } from './measured';
-import { emptyPlace, wholeRoom } from './panorama';
+import { draftFromView, emptyPlace, wholeRoom } from './panorama';
 import { placeRoom, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 import { dot } from '../lib/prompts/shared';
+import { assetFilm } from '../lib/prompts/asset-form';
+import { roomFromViewRequest } from '../lib/prompts/picture';
 
 export async function readPlace(ctx: StageContext, frame: number, background: Resolved): Promise<Room | undefined> {
   const known = roomOf(background.state);
@@ -24,7 +26,7 @@ export type MeasureContext = Pick<StageContext, 'id' | 'project' | 'film' | 'job
 /** Measures a place that is known already. The frames in it follow, see fitPlace. */
 export async function measureAgain({ id, project, film, jobs, api, toast }: MeasureContext, owner: number | 'place', asset: Id, state: Id): Promise<Room | undefined> {
   const was = roomOf(project().assets.find((a) => a.id === asset)?.states.find((s) => s.id === state));
-  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room', 'sharp', 'pano'])) return undefined;
+  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room', 'sharp', 'pano', 'depth'])) return undefined;
   const spec = { kind: 'place' as const, f: owner, img: was.i, asset, state, says: 'Measuring the place' };
   const room = await jobs.start(spec, () => api.extractGraph(id, { image: was.i, known: [], empty: true, seed: roll() }));
   if (!room) throw new Error('This place could not be measured, so it stays as it was.');
@@ -90,9 +92,16 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   const [width, height] = sizeAt(formatSize(film.format), mp);
   const had = f?.stage?.plate?.k === key;
   const seed = had ? newSeed() : seedOfFilm(film);
+  const again = had ? { r: seed } : {};
+  const draft = await draftFromView(ctx, scene, key, width, height);
+  if (draft) {
+    const n = f!.stage!.n!;
+    const wear = stageResolved(p, frame).find((r) => r.asset.id === n)?.wear ?? '';
+    return { body: roomFromViewRequest(draft, dot(assetFilm(p, n).style), wear, [width, height], seed), key, ...again };
+  }
   const empty = await emptyPlace(ctx, scene, key, width, height);
   const body = { ...empty, width, height, seed, prompt: placeText(p, frame) || empty.prompt };
-  return { body, key, ...(had ? { r: seed } : {}) };
+  return { body, key, ...again };
 }
 
 export async function paintPlate(ctx: StageContext, frame: number, placeText: PlaceText): Promise<string | undefined> {

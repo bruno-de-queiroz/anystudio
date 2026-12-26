@@ -5,6 +5,8 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy.optimize import minimize
 
+from . import look
+
 FITS = .65  # pictures of the place come to .8 and more, others stay below .5
 WIDE = 256
 
@@ -30,6 +32,15 @@ def opened(cam):
     out = cam["dist"] * np.array([math.cos(p) * math.sin(y), .75 * math.sin(p), math.cos(p) * math.cos(y)])
     eye = out + [cam.get("tx") or 0, cam.get("ty", .95), cam.get("tz") or 0]
     return np.array([*eye, y, math.asin(out[1] / np.linalg.norm(out)), math.log(cam["lens"])]), float(np.linalg.norm(out))
+
+
+def set_down(points, cam):
+    """The point map of a picture whose camera is known, as large as its height above the floor says, and (base, ground) as from look.camera."""
+    v, _ = opened(cam)
+    base = (facing(v[3], v[4]) * [[1], [1], [-1]]).T
+    floor = look.floor_height(points, base[1])
+    size = v[1] / -floor if floor else 1.
+    return points * (size if .2 < size < 5 else 1.), (base, -v[:3] @ base)
 
 
 def closed(v, far):

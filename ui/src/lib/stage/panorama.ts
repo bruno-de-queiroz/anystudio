@@ -1,12 +1,16 @@
 import { dot, lensOf, normalise, type Lens, type Vec3 } from '../poses';
 import { context2d, layer } from './canvas';
 import { EMPTY } from './colours';
-import type { Camera, RoomBoxGeo, ScenePlace } from './types';
+import { distances, tears, type Shape } from './shape';
+import type { Camera, PlacedView, ScenePlace } from './types';
+import { fromGuess, fromRoom, intoRoom, toWall } from './walls';
 
 export const PANORAMA = { width: 1536, height: 768 };
 const KEPT = 0.03; // how deep in the photo, in parts of its height, it begins to hold
 const SOFT = 0.1; // how wide, in the same parts, a view fades into the panorama
 const LOOSE = 0.7; // how much of the painting may change what is there already
+const STANDS = 0.1; // metres before the wall: what is nearer to it is painted on it, and from twice as much it is in its own place
+const STRETCHED = 3; // times as wide as in the view: a skin between a thing and what is behind it
 const WIDEST = 17;
 const LONGEST = 60;
 const REFERENCE = 0.5; // of the size of the view
@@ -68,6 +72,12 @@ class Around {
     return [right[0] * s + this.ahead[0] * c, Math.sin(lat), right[2] * s + this.ahead[2] * c];
   }
 
+  spot(d: Vec3, W: number, H: number): [number, number] {
+    const lon = Math.atan2(dot(d, this.home.right), dot(d, this.ahead));
+    const lat = Math.asin(Math.max(-1, Math.min(1, d[1] / Math.hypot(...d))));
+    return [((lon / Math.PI + 1) / 2) * W - 0.5, (0.5 - lat / Math.PI) * H - 0.5];
+  }
+
   /* how deep in the photo that is, from 0 at its edge to 0.5 in the middle of its height */
   depth(d: Vec3): number {
     const [x, y] = this.inPhoto(d) ?? [0, 0];
@@ -81,27 +91,10 @@ class Around {
     if (spot) sample(this.photo, ...spot, false, out, at);
     else if (this.panorama) {
       const { width, height } = this.panorama;
-      const lon = Math.atan2(dot(d, this.home.right), dot(d, this.ahead));
-      const lat = Math.asin(Math.max(-1, Math.min(1, d[1] / Math.hypot(...d))));
-      sample(this.panorama, ((lon / Math.PI + 1) / 2) * width - 0.5, (0.5 - lat / Math.PI) * height - 0.5, true, out, at);
+      sample(this.panorama, ...this.spot(d, width, height), true, out, at);
     } else return false;
     return true;
   }
-}
-
-/* how far a ray goes until it meets the walls, the floor or the ceiling. Nothing when it starts outside and leaves */
-export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
-  const a = ((box.a ?? 0) * Math.PI) / 180;
-  const [s, c] = [Math.sin(a), Math.cos(a)];
-  const turned = (v: Vec3): Vec3 => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
-  const e = turned(eye);
-  const [from, to] = [[box.x[0], 0, box.z[0]], [box.x[1], box.h, box.z[1]]];
-  return (d) => {
-    const v = turned(d);
-    let far = Infinity;
-    for (let i = 0; i < 3; i++) if (v[i]) far = Math.min(far, ((v[i]! > 0 ? to : from)[i]! / 100 - e[i]!) / v[i]!);
-    return far > 0 && far < Infinity ? far : null;
-  };
 }
 
 const ray = (lens: Lens, x: number, y: number, W: number, H: number): Vec3 => {
@@ -126,14 +119,28 @@ export function onGreen(place: Pick<ScenePlace, 'cam'>, photo: Picture): Record<
   return { picture, missing };
 }
 
-export interface Laid<P = Picture> {
-  cam: Camera;
-  photo: P;
+export type Laid<P = Picture> = Pick<PlacedView, 'cam' | 'walls'> & { photo: P; shape?: Shape };
+
+/* What stands in the room before its walls, in a view: its points in the room, and which of them it is */
+function standing(box: NonNullable<ScenePlace['geo']['box']>, { shape, ...view }: Laid, eye: Vec3): { P: (Vec3 | null)[]; on: boolean[] } {
+  const inside = intoRoom(box, view);
+  const far = toWall(box, eye);
+  const P = (shape?.P ?? []).map((p) => p && inside(p));
+  const on = P.map((p, i) => {
+    if (!p) return false;
+    const d = p.map((v, k) => v - eye[k]!) as Vec3;
+    const more = (far(d) ?? 1) - 1;
+    const off = more * Math.hypot(...d);
+    const t = more * Math.max(0, Math.min(1, 2 - off / STANDS));
+    P[i] = p.map((v, k) => v + d[k]! * t) as Vec3;
+    return off > STANDS;
+  });
+  return { P, on };
 }
 
-/* The views that were made of a room in its panorama, on the walls they show, each in the light that part of the room had. The photo of the room stays on top.
+/* The views that were made of a room in its panorama, corner on corner, each in the light that part of the room had: its walls on the walls, and what stands before them in its own shape. The photo of the room stays on top.
    What is there may change only a little, the border of a view more. */
-export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo'>, photo: Picture, panorama: Picture, laid: Laid[]): Record<'picture' | 'missing', Uint8ClampedArray> {
+export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo' | 'guess'>, photo: Picture, panorama: Picture, laid: Laid[]): Record<'picture' | 'missing', Uint8ClampedArray> {
   const { width: W, height: H } = PANORAMA;
   const around = new Around(place.cam, photo, panorama);
   const { eye } = around.home;
@@ -142,17 +149,26 @@ export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo'>, photo: Picture, p
   const every = (each: (at: number, d: Vec3) => void) => {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) each((y * W + x) * 4, around.direction(x, y, W, H));
   };
-  every((at, d) => around.take(d, picture, at));
-  for (const { cam, photo: made } of laid) {
-    const view = new Around(cam, made);
+  const old = place.guess && fromGuess(place.geo.box!, place.guess, place.cam);
+  every((at, d) => {
+    const t = old && !around.inPhoto(d) ? far(d) : null;
+    around.take(t === null ? d : (old!([eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t]).map((v, i) => v - eye[i]!) as Vec3), picture, at);
+  });
+  for (const from of laid) {
+    const { photo: made, shape } = from;
+    const view = new Around(from.cam, made);
+    const things = standing(place.geo.box!, from, view.home.eye);
+    const back = fromRoom(place.geo.box!, from);
     const seen = new Uint8ClampedArray(W * H * 4);
     const depth = new Float32Array(W * H);
     const [here, there] = [[0, 0, 0], [0, 0, 0]];
     every((at, d) => {
       const t = far(d);
       if (t === null || around.inPhoto(d)) return;
-      const to = [0, 1, 2].map((i) => eye[i]! + d[i]! * t - view.home.eye[i]!) as Vec3;
-      if (!view.take(to, seen, at)) return;
+      const to = back([eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t]).map((v, i) => v - view.home.eye[i]!) as Vec3;
+      const spot = view.inPhoto(to);
+      if (!spot || (shape && things.on[Math.round((spot[1] / made.height) * (shape.h - 1)) * shape.w + Math.round((spot[0] / made.width) * (shape.w - 1))])) return;
+      view.take(to, seen, at);
       depth[at / 4] = view.depth(to);
       for (let c = 0; c < 3; c++) {
         here[c]! += picture[at + c]!;
@@ -160,6 +176,36 @@ export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo'>, photo: Picture, p
       }
     });
     const light = here.map((sum, c) => sum / (there[c] || 1));
+    if (shape) {
+      const nearest = new Float32Array(W * H).fill(Infinity);
+      const D = distances(things.P, view.home.eye);
+      const Q = things.P.map((p) => p && (p.map((v, i) => v - eye[i]!) as Vec3));
+      const spots = Q.map((q) => q && around.spot(q, W, H));
+      const range = Q.map((q) => (q ? Math.hypot(...q) : 0));
+      const cell = ((made.width / view.home.scale / shape.w) * W) / (2 * Math.PI);
+      for (let i = 0; i < Q.length - shape.w; i++) {
+        const corners = [i, i + 1, i + shape.w, i + shape.w + 1];
+        if (i % shape.w === shape.w - 1 || !corners.some((k) => things.on[k]) || !tears(corners.map((k) => D[k]!), shape.w)) continue;
+        const [x0, y0] = spots[i]!;
+        const xy = corners.map((k) => [spots[k]![0] - W * Math.round((spots[k]![0] - x0) / W), spots[k]![1]] as const);
+        const wide = Math.max(...xy.map(([x, y]) => Math.max(Math.abs(x - x0), Math.abs(y - y0))));
+        if (wide > (STRETCHED * cell * D[i]!) / range[i]!) continue;
+        const n = Math.ceil(2 * wide) + 1;
+        const mix = (v: number[], a: number, b: number) => (v[0]! * (1 - a) + v[1]! * a) * (1 - b) + (v[2]! * (1 - a) + v[3]! * a) * b;
+        for (let r = 0; r < n; r++)
+          for (let c = 0; c < n; c++) {
+            const [a, b] = [c / n, r / n];
+            const [x, y] = [0, 1].map((k) => Math.round(mix(xy.map((p) => p[k]!), a, b))) as [number, number];
+            const to = Math.max(0, Math.min(H - 1, y)) * W + ((x + W) % W);
+            const away = mix(corners.map((k) => range[k]!), a, b);
+            if (away >= nearest[to]! || around.inPhoto(around.direction(to % W, Math.floor(to / W), W, H))) continue;
+            nearest[to] = away;
+            const [u, v] = [(((i % shape.w) + a) / (shape.w - 1)) * (made.width - 1), ((Math.floor(i / shape.w) + b) / (shape.h - 1)) * (made.height - 1)];
+            sample(made, u, v, false, seen, to * 4);
+            depth[to] = Math.min(u, v, made.width - u, made.height - v) / made.height;
+          }
+      }
+    }
     depth.forEach((deep, i) => {
       if (!deep) return;
       const part = Math.min(1, deep / SOFT);
@@ -176,14 +222,17 @@ const HOLE = [1, 3, 5].map((i) => parseInt(EMPTY.slice(i, i + 2), 16)) as [numbe
 export const isHole = (d: Uint8ClampedArray, i: number): boolean =>
   Math.abs(d[i]! - HOLE[0]) + Math.abs(d[i + 1]! - HOLE[1]) + Math.abs(d[i + 2]! - HOLE[2]) < 8;
 
-/* What the photo has never seen is laid on the walls from the panorama, when it is much of the view. What something in the photo hides stays a hole. */
+/* What the photo has never seen is laid on the walls from the panorama, when it is much of the view. What something in the photo hides stays a hole,
+   but not for a camera that looks back: there it is the floor and the walls that the photo saw at a low angle. */
 export function fillHoles(place: ScenePlace, photo: Picture, panorama: Picture, cam: Camera, view: Picture): void {
   const { width: W, height: H, data } = view;
   const around = new Around(place.cam, photo, panorama);
   const lens = lensOf(cam, W, H);
   const far = toWall(place.geo.box!, lens.eye);
   const { eye } = around.home;
-  const unseen: [number, Vec3][] = [];
+  const back = dot(lens.forward, around.home.forward) < 0;
+  const holes: [number, Vec3][] = [];
+  let unseen = 0;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const at = (y * W + x) * 4;
@@ -192,9 +241,11 @@ export function fillHoles(place: ScenePlace, photo: Picture, panorama: Picture, 
       const t = far(d);
       if (t === null) continue;
       const seen: Vec3 = [lens.eye[0] + d[0] * t - eye[0], lens.eye[1] + d[1] * t - eye[1], lens.eye[2] + d[2] * t - eye[2]];
-      if (!around.inPhoto(seen)) unseen.push([at, seen]);
+      const missed = !around.inPhoto(seen);
+      if (missed) unseen++;
+      if (missed || back) holes.push([at, seen]);
     }
-  if (unseen.length > W * H * UNKNOWN) for (const [at, seen] of unseen) around.take(seen, data, at);
+  if (unseen > W * H * UNKNOWN) for (const [at, seen] of holes) around.take(seen, data, at);
 }
 
 /* the camera that looks from the eye of the photo at what another camera looks at, as large as there */
@@ -233,7 +284,7 @@ export function greenPanorama(place: ScenePlace, photo: HTMLImageElement): [HTML
 
 export function viewsInPanorama(place: ScenePlace, photo: HTMLImageElement, panorama: HTMLImageElement, laid: Laid<HTMLImageElement>[]): [HTMLCanvasElement, HTMLCanvasElement] {
   const { width, height } = PANORAMA;
-  const views = laid.map((v) => ({ cam: v.cam, photo: pixels(v.photo) }));
+  const views = laid.map((v) => ({ ...v, photo: pixels(v.photo) }));
   const { picture, missing } = laidIn(place, pixels(photo), pixels(panorama), views);
   return [drawn(picture, width, height), drawn(missing, width, height)];
 }

@@ -126,6 +126,9 @@ def test_the_mannequin_of_a_character(call, new_film):
     g = call(f"/anystudio/body/{id}", {"image": "frames/a.png"})[1]
     assert f"storyboard/{id}/frames/a.png" in [n["inputs"].get("image") for n in g.values()] and "AnyStudioBody" in [n["class_type"] for n in g.values()]
     assert call(f"/anystudio/body/{id}", {"image": "frames/none.png"})[0] == 400
+    g = call(f"/anystudio/depth/{id}", {"image": "frames/a.png", "cam": {"yaw": 0, "lens": 20}, "turn": 3})[1]
+    assert g["found"]["class_type"] == "AnyStudioDepth"
+    assert call(f"/anystudio/depth/{id}", {"image": "frames/none.png", "cam": {"yaw": 0, "lens": 20}})[0] == 400
 
 
 def test_only_the_words_of_a_picture(call, new_film):

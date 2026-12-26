@@ -62,6 +62,19 @@ def test_the_camera_is_found_in_its_place_and_not_in_another(pack):
     assert inside.camera(shape, cam, other, room, ROOM, photo) is None
 
 
+def test_a_view_with_a_known_camera_is_set_into_its_room_with_its_walls(pack):
+    inside, look = pack.inside, pack.look
+    _, _, points = drawn(inside, CAMERA, w=1024, h=576)
+    v, _ = inside.opened(CAMERA)
+    seen = (points - v[:3]) @ inside.facing(v[3], v[4]).T * [1, -1, 1] / 1.3  # as the depth model gives it, in another measure
+    space = {"points": made.tensor(seen[None])}
+    out = json.loads(pack.AnyStudioDepth().measure(space, json.dumps(CAMERA), 0)["ui"]["storyboard"][0])
+    found, ok = inside.surface(Image.open(io.BytesIO(base64.b64decode(out["shape"]))))
+    assert ok.all() and np.abs(found - points[2::4, 2::4]).max() < .2
+    left, right, back, front = out["walls"]
+    assert left == pytest.approx(-300, abs=8) and back == pytest.approx(-350, abs=8) and right is front is None
+
+
 def test_the_node_gives_the_camera_or_only_the_names(pack, monkeypatch):
     answer = made.ANSWER
     assert set(json.loads(pack.AnyStudioFound().found(answer)["ui"]["storyboard"][0])) == {"items", "eye"}

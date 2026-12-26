@@ -2,13 +2,13 @@ import { newCanvas, context2d } from './canvas';
 import { EMPTY, shade } from './colours';
 import { lensOf, type Lens } from '../poses';
 import { clayLight, distances, roomSides, triangles, vertices, type Shape } from './shape';
-import type { Camera, RoomBoxGeo, ScenePlace } from './types';
+import type { Camera, RoomBoxGeo } from './types';
 
 const VERTEX =
   'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying vec3 g;void main(){vec3 d=p-e;float z=dot(d,f);q=z;g=p;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
-/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. j, k: what is above it and how large it is, for a picture that is thrown on the walls from there. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes */
+/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. j, k: what is above it and how large it is, for a picture that is thrown on the walls from there. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes, or are left out where w is negative */
 const FRAGMENT =
-  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h,j;uniform vec2 k;varying float q;varying vec3 g;void main(){if(o>0.&&(q>o||g.y<.15))discard;if(k.x>0.){vec3 d=g-c;float z=dot(d,cross(j,h));vec2 a=vec2(dot(d,h),-dot(d,j))*k/z+.5;if(z<=0.||a!=clamp(a,0.,1.))discard;gl_FragColor=texture2D(m,a);return;}if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(w,1.),b=dFdy(v)*vec2(w,1.);gl_FragColor=w>0.&&dot(a,a)+dot(b,b)>3.33*(a.y*b.x-a.x*b.y)?vec4(EMPTY,1.):texture2D(m,v);}'.replace(
+  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h,j;uniform vec2 k;varying float q;varying vec3 g;void main(){if(o>0.&&(q>o||g.y<.15))discard;if(k.x>0.){vec3 d=g-c;float z=dot(d,cross(j,h));vec2 a=vec2(dot(d,h),-dot(d,j))*k/z+.5;if(z<=0.||a!=clamp(a,0.,1.))discard;gl_FragColor=texture2D(m,a);return;}if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);gl_FragColor=texture2D(m,v);if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(a.y*b.x-a.x*b.y)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}'.replace(
     'EMPTY',
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
@@ -58,8 +58,8 @@ export class Renderer {
     this.program = p;
   }
 
-  mesh(place: ScenePlace, shape: Shape, picture: HTMLImageElement, bare: boolean): Mesh {
-    const D = distances(shape.P, lensOf(place.cam, 16, 9).eye);
+  mesh(from: Camera, shape: Shape, picture: HTMLImageElement, bare: boolean): Mesh {
+    const D = distances(shape.P, lensOf(from, 16, 9).eye);
     const { cells, index } = triangles(shape, D);
     return this.load(new Float32Array(vertices(shape, bare ? clayLight(shape, D, cells) : null)), new Uint16Array(index), bare ? ramp(CLAY) : texture(picture));
   }
@@ -107,7 +107,7 @@ export class Renderer {
     if (before || over) g.clearColor(0, 0, 0, 0);
     else g.clearColor(0.47, 0.475, 0.49, 1);
     g.uniform1f(un('o'), before);
-    g.uniform1f(un('w'), clean);
+    g.uniform1f(un('w'), over ? -clean : clean);
     g.uniform3fv(un('c'), around?.eye ?? [0, 0, 0]);
     g.uniform3fv(un('h'), around?.right ?? [0, 0, 0]);
     g.uniform3fv(un('j'), around?.up ?? [0, 0, 0]);

@@ -334,6 +334,42 @@ def shape(points, place, wide=256):
     return base64.b64encode(out.getvalue()).decode()
 
 
+def walls(space, eye, turn):
+    """Where the four walls of a room stand that is turned by so many degrees, as x and z in its box, cm: [left, right, back, front]. None for a wall that is not seen."""
+    a = space[:-1, :-1]
+    n = np.cross(space[:-1, 1:] - a, space[1:, :-1] - a)
+    size = np.linalg.norm(n, axis=-1, keepdims=True)
+    n = n / np.where(size > 1e-9, size, np.nan)
+    ray = a - eye
+    s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+    out = []
+    for axis in ([c, 0, -s], [s, 0, c]):
+        for way in (-1, 1):
+            far = np.where(np.abs(n @ axis) > .9, ray @ axis * way, np.nan)
+            flat = far[(far > .4) & (far < 25)]
+            if len(flat) < .01 * far.size:
+                out.append(None)
+                continue
+            count, edges = np.histogram(flat, np.arange(flat.min() - .1, flat.max() + .2, .1))
+            wide = np.convolve(count, np.ones(3), "same")
+            at = edges[np.flatnonzero(wide >= .4 * wide.max())[-1]]  # what stands before a wall is no wall
+            out.append(round((_foot(np.abs(far - at) < .4, (np.abs(n[..., 1]) > .9) & (a[..., 1] < .3), ray, eye[1], ray @ axis * way)
+                              or float(np.median(flat[np.abs(flat - at) < .2]))) * way * 100 + float(eye @ axis) * 100))
+    return out
+
+
+def _foot(wall, floor, ray, tall, far):
+    """How far away a wall meets the floor: a wall is often measured as if it leaned."""
+    row = np.arange(len(wall))[:, None]
+    low = np.where(wall, row, -1).max(axis=0)
+    under = np.where(floor & (row > low), row, len(wall) * 9).min(axis=0)
+    col = np.flatnonzero((low >= 0) & (under - low < 9))
+    if len(col) < 8:
+        return None
+    foot = [far[r, col] * tall / np.maximum(-ray[r, col, 1], 1e-3) for r in (low[col] + 1, under[col])]
+    return float(np.median(np.mean(foot, axis=0)))
+
+
 def blocks(space, hole, box, parts, base, ground, focal, w, h):
     """Windows and doors as flat panels on a wall, furniture as plain boxes. In the turned room of closed(), cm.
     [kind, x0, x1, y0, y1, z0, z1], a panel is flat in x or z, furniture has its name behind."""

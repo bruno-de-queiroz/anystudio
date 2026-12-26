@@ -237,6 +237,18 @@ def extract(question, images, seed=None, room=None, names_only=False, empty=Fals
     return g
 
 
+def depth(image, cam, turn):
+    """The surface of a view of a room, whose camera in it is known."""
+    wide = math.degrees(2 * math.atan(18 / cam["lens"]))
+    return {
+        "frame": node("LoadImage", image=image),
+        "depth": node("LoadMoGeModel", model_name=MODELS["depth"]),
+        "space": node("MoGeInference", moge_model=["depth", 0], image=["frame", 0], resolution_level=9, fov_x_degrees=wide, batch_size=1,
+                      force_projection=True, apply_mask=True, refine_steps=3),
+        "found": node("AnyStudioDepth", space=["space", 0], cam=json.dumps(cam), turn=turn),
+    }
+
+
 def body(image):
     """The mannequin of a character from the sheet."""
     return {

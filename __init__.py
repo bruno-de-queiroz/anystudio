@@ -339,6 +339,13 @@ async def measure(request):
     return web.json_response(graphs.body(loadable(request.match_info["id"], [(await request.json())["image"]])[0]))
 
 
+@routes.post("/anystudio/depth/{id}")
+@api
+async def depth(request):
+    b = await request.json()
+    return web.json_response(graphs.depth(loadable(request.match_info["id"], [b["image"]])[0], b["cam"], float(b.get("turn") or 0)))
+
+
 @routes.post("/anystudio/collect/{id}")
 @api
 async def collect(request):
@@ -608,6 +615,24 @@ class AnyStudioFound:
         return {"ui": {"storyboard": [json.dumps(out)]}}
 
 
+class AnyStudioDepth:
+    """The surface and the walls of a view of a room, seen by a camera that is known."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "measure"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"space": ("MOGE_GEOMETRY",), "cam": ("STRING", {"default": ""}), "turn": ("FLOAT", {"default": 0., "min": -180., "max": 180., "tooltip": "How the room is turned, in degrees"})}}
+
+    def measure(self, space, cam, turn):
+        points, place = inside.set_down(space["points"][0].cpu().numpy(), json.loads(cam))
+        base, ground = place
+        surface = (points[::4, ::4] * look.FLIP - ground) @ base.T
+        return {"ui": {"storyboard": [json.dumps({"shape": look.shape(points, place), "walls": look.walls(surface, -ground @ base.T, turn)})]}}
+
+
 class AnyStudioViews:
     """The people on a sheet, each in the middle of a picture of its own."""
     CATEGORY = "video/AnyStudio/parts"
@@ -769,13 +794,13 @@ class AnyStudioFaces:
         return (out,)
 
 
-NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound,
+NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioDepth": AnyStudioDepth,
                        "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip")  # people see the three nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",
                               "AnyStudioFollow": "AnyStudio follow a head", "AnyStudioFaces": "AnyStudio put the faces of a clip back"}

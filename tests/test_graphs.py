@@ -14,7 +14,7 @@ def graphs(pack):
 def whole(graph):
     assert not broken(graph)
     used = {v[0] for n in graph.values() for v in n["inputs"].values() if isinstance(v, list)}
-    ends = {"SaveImage", "SaveVideo", "AnyStudioFound"}
+    ends = {"SaveImage", "SaveVideo", "AnyStudioFound", "AnyStudioDepth"}
     assert not [k for k, n in graph.items() if k not in used and n["class_type"] not in ends], "every part is used"
     return graph
 
@@ -63,6 +63,11 @@ def test_a_pose_from_words(graphs):
     assert not broken(g) and "She waves." in g["text"]["inputs"]["prompt"] and g["sample"]["inputs"]["seed"] == 5
     assert "save" not in g and "SaveImage" not in {n["class_type"] for n in g.values()}, "the picture is only read"
     assert g["pose"]["inputs"]["image"] == g["space"]["inputs"]["image"] == ["color", 0]
+
+
+def test_a_view_is_measured_with_the_lens_of_its_camera(graphs):
+    g = whole(graphs.depth("view.png", {"yaw": 180, "lens": 18}, 2.5))
+    assert g["space"]["inputs"]["fov_x_degrees"] == 90 and g["found"]["inputs"]["turn"] == 2.5
 
 
 def test_a_picture_is_read_for_its_names_or_for_its_camera_in_a_place(graphs):

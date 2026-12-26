@@ -1,4 +1,5 @@
 import { dot } from '../shared';
+import { roomFromViewAsk } from './asset';
 import type { FaceRef, ImageRef, Layout, LoraSetting, Lifelike, Model, PictureRequest } from './types';
 
 export interface RequestParts {
@@ -66,6 +67,10 @@ export function viewsInPanoramaRequest(laid: { place: string; spots: string }, {
   ];
   return { ...pictureRequest({ model: 'qwen', prompt: prompt.filter(Boolean).join(' '), images: [], size, seed }), ...laid, soft: true };
 }
+
+/** The place of a frame that looks at what a view of the room shows. */
+export const roomFromViewRequest = (draft: string, style: string, wear: string, size: [number, number], seed: number): PictureRequest =>
+  pictureRequest({ model: 'qwen', prompt: roomFromViewAsk(style, wear), images: [draft], size, seed });
 
 /** A view of a closed room. Without it the usual words of the node are said, and they know a sky. */
 export const ROOM_VIEW =

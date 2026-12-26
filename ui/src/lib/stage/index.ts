@@ -11,6 +11,7 @@ export { castOf, depthOf, hiddenBy, legsHidden, onFloor, inOrder, type Cast } fr
 export {
   castPicture,
   posePicture,
+  draftView,
   emptyView,
   holesOf,
   drawPoseView,
@@ -21,5 +22,6 @@ export {
   type PosePicture,
 } from './pictures';
 export { ME, studioScene, studioHome, studioPose, dollsOf, drawTurntable, type StudioInput, type TurnMode } from './studio';
+export { boxSeen, viewAhead } from './walls';
 export { closedRoom, greenPanorama, viewsInPanorama, withPanorama, PANORAMA } from './panorama';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

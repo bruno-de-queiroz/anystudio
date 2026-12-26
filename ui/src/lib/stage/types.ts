@@ -43,6 +43,16 @@ export interface ScenePlace {
   panoUrl?: string;
   cam: Camera; // the camera of the picture itself
   geo: PlaceGeo;
+  views?: PlacedView[];
+  guess?: RoomBoxGeo; // the box as the photo alone gave it, where a view showed another one
+}
+
+/* a view that was made of the place, and its own surface */
+export interface PlacedView {
+  url: string;
+  shapeUrl: string;
+  cam: Camera;
+  walls: (number | null)[]; // where it shows the walls: x and z in the box of the room
 }
 
 export interface StageFigure extends Figure {

@@ -1,7 +1,7 @@
 import type { Id } from '../model';
 import type { NewView } from './views';
 
-export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'sharp' | 'pano' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'sharp' | 'pano' | 'depth' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;
@@ -23,7 +23,7 @@ export type JobPart = 'picture' | 'clip' | 'pv' | 'film';
 
 export function jobOf(jobs: Job[], frame: number, part?: JobPart, clipStart = frame): Job | undefined {
   const mine = (kinds: JobKind[]) => jobs.find((j) => kinds.includes(j.kind) && j.f === frame);
-  const picture = () => mine(['sharp', 'pano', 'room', 'place']) ?? mine(['pic', 'look']);
+  const picture = () => mine(['sharp', 'pano', 'depth', 'room', 'place']) ?? mine(['pic', 'look']);
   if (part === 'picture') return picture();
   return (
     mine(['last']) ??

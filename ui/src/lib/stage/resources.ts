@@ -7,7 +7,8 @@ import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequi
 import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { decodeShape, type Shape } from './shape';
-import type { Camera, LaidPicture, ScenePlace, StageFigure, StageScene } from './types';
+import { intoRoom } from './walls';
+import type { Camera, LaidPicture, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
 
@@ -97,13 +98,25 @@ export class Resources {
     const shape = this.shape(place.shapeUrl);
     if (!picture || !shape) return null;
     this.renderer ??= new Renderer();
-    return this.meshes.set(key, this.renderer.mesh(place, shape, picture, bare));
+    return this.meshes.set(key, this.renderer.mesh(place.cam, shape, picture, bare));
   }
 
   drawMesh(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { bare?: boolean } = {}): boolean {
     const m = this.mesh(place, !!how.bare);
     if (!m) return false;
     this.renderer!.draw(ctx, m, cam, W, H, how);
+    return true;
+  }
+
+  /* a view of the room in its own shape, set into the room. What is stretched too far is left out */
+  drawView(ctx: CanvasRenderingContext2D, place: ScenePlace, view: PlacedView, cam: Camera, W: number, H: number): boolean {
+    const [picture, shape] = [this.picture(view.url), this.shape(view.shapeUrl)];
+    if (!picture || !shape) return false;
+    const key = JSON.stringify([view, place.geo.box]);
+    this.renderer ??= new Renderer();
+    const inside = intoRoom(place.geo.box!, view);
+    const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => p && inside(p)) }, picture, false));
+    this.renderer.draw(ctx, m, cam, W, H, { over: true, clean: picture.naturalWidth / picture.naturalHeight });
     return true;
   }
 
@@ -150,6 +163,10 @@ export class Resources {
       this.picture(scene.place.url);
       this.shape(scene.place.shapeUrl);
       if (scene.place.panoUrl) this.picture(scene.place.panoUrl);
+      for (const view of scene.place.views ?? []) {
+        this.picture(view.url);
+        this.shape(view.shapeUrl);
+      }
     }
     for (const a of scene.cast) {
       if (a.body && scene.who[a.name]) this.later(this.bodies, a.body, () => loadMannequin(a.body!));

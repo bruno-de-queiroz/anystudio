@@ -7,6 +7,7 @@ import { lightOf, WHITE } from './light';
 import type { Resources } from './resources';
 import { drawOne, gripsIn, spotsOf } from './spots';
 import type { Camera, StageScene } from './types';
+import { viewAhead } from './walls';
 
 export interface DrawOptions {
   texture?: boolean;
@@ -74,16 +75,17 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const home = loaded && atHome(scene, loaded) ? loaded : null;
   g.fillStyle = EMPTY;
   g.fillRect(0, 0, W, H);
-  if (o.empty) {
-    const picture = place?.pano && res.picture(place.url);
-    return !!place && res.drawMesh(g, place, camera, W, H, picture ? { clean: picture.naturalWidth / picture.naturalHeight } : {});
-  }
+  const whole = place?.pano && !bare ? res.picture(place.url) : null; // its walls are behind what is stretched too far
+  const clean = whole ? { clean: whole.naturalWidth / whole.naturalHeight } : {};
+  if (o.empty) return !!place && res.drawMesh(g, place, camera, W, H, clean);
   let ok = true;
   if (home) cover(g, home, W, H);
   else {
     drawBackdrop(g, scene, bare, W, H);
     if (place && !bare) res.drawWalls(g, place, camera, W, H);
-    if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare });
+    if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare, ...clean });
+    const view = place?.pano && !bare && viewAhead(place.geo.box!, place.cam, place.views ?? [], camera, W / H);
+    if (view) res.drawView(g, place, view, camera, W, H);
   }
   if (place && scene.laid && !bare) res.drawLaid(g, place, scene.laid, camera, W, H);
   const picture = home || (place && res.picture(place.url));

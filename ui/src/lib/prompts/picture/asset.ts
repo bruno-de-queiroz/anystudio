@@ -64,14 +64,32 @@ function placeAsk(c: MakeInput): string {
 /** A part of a place as its camera sees it in the panorama, in the style of the film and with what comes into it. The style is only taken over when it is said first. */
 const LAMPS = /\b(\w*lamp|\w*light bulb|lantern|candle|torch|fire)/i; // one that is named is painted, also where none hangs
 
-export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string, wear: string): string {
+const outsideOf = (wear: string) => {
   const outside = wear.split(/[,;.]/).map((part) => part.trim()).filter((part) => part && !LAMPS.test(part)).join(', ');
+  return outside && `Seen through a window it is: ${dot(outside)}`;
+};
+
+/** A room of which only what one of its views shows is there, sharp, and the rest is blurred. */
+export const roomFromViewAsk = (style: string, wear: string): string =>
+  [
+    style,
+    '<image1> is a draft of a room: one part of it is sharp, the parts around it are blurred. Paint the whole picture. The sharp part stays exactly where it is and as large as it is.',
+    'The walls, the floor and the ceiling go on from its corners to the edges of the picture, towards the camera. Only bare walls, floor and ceiling are there, of the same material and in the same light as in the sharp part,',
+    'even and in the right perspective, the same from end to end, sharp, nothing stretched, torn or patched.',
+    outsideOf(wear),
+    'Nobody is in the picture, no text.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string, wear: string): string {
+  const outside = outsideOf(wear);
   const others = pics.slice(1).map((p, k) => (p.use.trim() ? `Use <image${k + 2}> for this: ${dot(p.use)}` : `<image${k + 2}> shows how something in it looks.`));
   return [
     style ? `${style} Repaint <image1> in this art style, the whole picture.` : 'Edit <image1>.',
     'Everything in it stays where it is: the same camera, walls, corners, floor and ceiling.',
     said?.trim() && `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and stands on the floor or hangs on the walls.`,
-    outside && `The light stays as it is in <image1>. Seen through a window it is: ${dot(outside)}`,
+    outside && `The light stays as it is in <image1>. ${outside}`,
     ...others,
     'Nobody is in the picture, no text.',
   ]

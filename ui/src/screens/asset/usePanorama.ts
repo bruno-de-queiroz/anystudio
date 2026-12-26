@@ -7,7 +7,7 @@ import { useAsset, useFilmActions, useFilmStore, useJobActions, useJobs, useOver
 export function usePanorama(asset: Id | undefined, state: Id | undefined) {
   const found = useAsset(asset ?? '');
   const room = roomOf(found?.states.find((s) => s.id === state));
-  const job = useJobs((all) => all.find((j) => j.kind === 'pano' && j.asset === asset && j.state === state));
+  const job = useJobs((all) => all.find((j) => (j.kind === 'pano' || j.kind === 'depth') && j.asset === asset && j.state === state));
   const jobs = useJobActions();
   const film = useFilmActions();
   const store = useFilmStore();

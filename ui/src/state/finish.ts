@@ -22,6 +22,7 @@ export type PictureJob = {
 export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewView };
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
 export type BodyJob = { kind: 'body'; f: string; img: string; asset: Id; state: Id };
+export type DepthJob = { kind: 'depth'; f: 'place'; img: string; view: string; cam: object; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[] };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
@@ -29,7 +30,7 @@ export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f?: number; asset?: Id; state?: Id; img: string; auto?: boolean };
 export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
-export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | RoomJob | PanoJob | ClipJob | LastJob | LookJob | AskJob;
+export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | DepthJob | RoomJob | PanoJob | ClipJob | LastJob | LookJob | AskJob;
 
 export interface FoundItem {
   t: string;
@@ -137,6 +138,17 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     return own;
   }
 
+  async function depth(job: Job, entry: HistoryEntry, { id, film, project }: FinishContext) {
+    const made = JSON.parse(said(entry, 'found') ?? '{}') as { shape?: string; walls?: (number | null)[] };
+    if (!made.shape || !made.walls) return undefined;
+    const shape = await upload(id, 'camera', base64(made.shape), `shape-${nameOf(made.shape)}.png`, true);
+    const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
+    const room = state?.room as { i: string; depths?: object } | undefined;
+    const own = { shape, walls: made.walls, cam: job.cam };
+    if (room && room.i === job.img) film.result((now) => editState(now, job, { room: { ...room, depths: { ...room.depths, [job.view as string]: own } } }));
+    return own;
+  }
+
   function scene(job: Job, entry: HistoryEntry, context: FinishContext) {
     const answer = said(entry, 'found');
     if (job.asset && answer) {
@@ -226,6 +238,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         return place(job, entry, context);
       case 'body':
         return body(job, entry, context);
+      case 'depth':
+        return depth(job, entry, context);
       case 'look':
         return scene(job, entry, context);
       default: {
