@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
 import type { Asset } from '../../model/types';
-import { fromWall, partOf, pinned, type Placed } from './roomProps';
-import type { RoomBoxGeo } from './types';
+import { stillThere } from './pictures';
+import type { Resources } from './resources';
+import { asPhotographed, fromWall, partOf, pinned, propBoxes, propsAside, type Placed } from './roomProps';
+import type { RoomBoxGeo, RoomProp, ScenePlace } from './types';
 
 const box: RoomBoxGeo = { x: [-300, 300], z: [-400, 500], h: 300 };
 const shelf: Placed = { prop: { id: 'shelf.png', asset: 'shelf', name: 'Shelf', url: '', x: 2.8, z: 0, t: 270, h: 2 }, size: { wide: 1, deep: 0.4 }, x: 2.8, z: 0 };
@@ -28,5 +31,55 @@ describe('the props of a room', () => {
     expect(part([2.7, 1, 0.3])).toBe(true);
     expect([all([2.95, 1, 0]), part([2.95, 1, 0])]).toEqual([true, false]);
     for (const p of [[2.7, 0, 0.3], [2.7, 2.6, 0], [2.7, 1, 1.2], [1.5, 1, 0]] as [number, number, number][]) expect(part(p)).toBe(false);
+  });
+});
+
+const cam = { yaw: 0, pitch: 0, dist: 4, lens: 24 };
+const solid = { wide: 0.5, deep: 0.5, full: 1, shape: 's', look: 'l', sides: [] };
+const chair: RoomProp = { id: 'chair.png', url: 'chair.png', asset: 'chair', name: 'Chair', x: 0, y: 0, z: 0, t: 0, h: 1, was: [0, 0, 0], solid };
+const room = (props: RoomProp[], more: Partial<ScenePlace> = {}): ScenePlace => ({ id: 'room.png', url: '', shapeUrl: '', cam, geo: { w: 1, h: 1, p: [], box }, props, ...more });
+const res = { hasSolid: () => true } as unknown as Resources;
+
+describe('the props of an emptied room', () => {
+  it('stand in it for every camera when its pictures do not show them', () => {
+    expect(propsAside(room([chair]), res, cam)).toEqual([]);
+    expect(propsAside(room([chair], { apart: ['chair'] }), res, cam)).toEqual([{ at: expect.objectContaining({ x: 0 }) }]);
+  });
+
+  it('are where the photo shows them, until one is moved or taken away', () => {
+    expect(asPhotographed(room([chair], { apart: ['chair'] }))).toBe(true);
+    expect(asPhotographed(room([{ ...chair, x: 1 }]))).toBe(false);
+    expect(asPhotographed(room([], { apart: ['chair'] }))).toBe(false);
+  });
+
+  it('have a box in every picture that sees them', () => {
+    const [x, y, w, h] = propBoxes(room([chair]), cam, 1.75)['chair']!;
+    expect(x! + w! / 2).toBeCloseTo(0.5, 1);
+    expect(y! + h!).toBeGreaterThan(0.5);
+    expect(propBoxes(room([chair]), { ...cam, yaw: 180, tz: 5 }, 1.75)).toEqual({});
+    const sofa = { ...chair, x: 1.5, t: 90, solid: { ...chair.solid!, wide: 3 } }; // it goes on behind the camera
+    const seen = propBoxes(room([sofa]), { ...cam, dist: 1, tz: chair.z - 1 }, 1.75)['chair']!;
+    expect(seen[0]).toBeGreaterThan(0.5);
+    expect(seen[0]! + seen[2]!).toBe(1);
+  });
+});
+
+describe('a picture that props were taken out of', () => {
+  it('is checked for what it still shows', () => {
+    const [W, H] = [336, 192];
+    const drawn = (things: number[]) => ({ naturalWidth: W, naturalHeight: H, things }) as unknown as HTMLImageElement;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement & { things?: number[] }) {
+      return {
+        drawImage: (picture: { things: number[] }) => void (this.things = picture.things),
+        getImageData: () => {
+          const data = new Uint8ClampedArray(W * H * 4).fill(120);
+          for (const from of this.things!) for (let y = 60; y < 120; y++) for (let x = from; x < from + 50; x++) data.fill(x % 8 < 4 ? 20 : 230, (y * W + x) * 4, (y * W + x) * 4 + 3);
+          return { data, width: W, height: H };
+        },
+      } as never;
+    } as never);
+    const boxes = [40, 200].map((x) => [x / W, 60 / H, 50 / W, 60 / H]);
+    expect(stillThere(drawn([40, 200]), drawn([200]), boxes)).toEqual([false, true]);
+    vi.restoreAllMocks();
   });
 });

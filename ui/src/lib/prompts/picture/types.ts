@@ -182,6 +182,7 @@ export interface ViewOf {
 /** A closed room from a camera: how far everything is, a draft of what is seen, and the good pictures that show it. */
 export interface RoomSeen {
   round?: boolean; // no room: a place that goes on all around
+  emptied?: boolean; // things were taken out of its pictures: its description may still name them
   depth: string;
   draft: string;
   images: string[];

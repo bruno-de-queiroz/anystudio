@@ -15,6 +15,7 @@ const AIR = 0.12;
 const WALL = 0.1;
 const FLOOR = 0.05;
 const NEAR = 0.5;
+const AHEAD = 0.1;
 
 /** The shape of a prop, when it was measured on the sheet that it has now. */
 export function solidOf(state: { views: { i: string }[]; solid?: unknown } | undefined): Solid | undefined {
@@ -69,14 +70,19 @@ const TURNED = 5;
 const inPhoto = (prop: RoomProp): RoomProp => (prop.was ? { ...prop, x: prop.was[0], z: prop.was[1], t: prop.was[2] } : prop);
 const moved = ({ x, z, t, was }: RoomProp) => !!was && (Math.hypot(x - was[0], z - was[1]) > MOVED || Math.abs(t - was[2]) > TURNED);
 
-/** The props that the photo of the room does not show as this camera sees them: from another side only the photographed side is there, and some were moved. gone: where the photo has them. */
-export function propsAside(room: ScenePlace, res: Resources, camera: Camera): { at: Placed; gone: Placed }[] {
+/** Whether the photo of a room still shows everything that is in it, where it is. */
+export const asPhotographed = ({ props = [], apart = [] }: ScenePlace): boolean => !props.some(moved) && apart.every((id) => props.some((prop) => prop.asset === id));
+
+/** The props that the photo of the room does not show as this camera sees them: from another side only the photographed side is there, some were moved, and some were taken out of it. gone: where the photo has them. */
+export function propsAside(room: ScenePlace, res: Resources, camera: Camera): { at: Placed; gone?: Placed }[] {
   if (!room.geo.box) return [];
   const [home, eye] = [room.cam, camera].map((c) => lensOf(c, 16, 9).eye) as [Vec3, Vec3];
   return (room.props ?? []).flatMap((prop) => {
     const { solid } = prop;
     if (!solid || !res.hasSolid(solid)) return [];
-    const [at, gone] = [place(room, prop, solid), place(room, inPhoto(prop), solid)];
+    const at = place(room, prop, solid);
+    if (room.apart?.includes(prop.asset)) return [{ at }];
+    const gone = place(room, inPhoto(prop), solid);
     return moved(prop) || turned(home, eye, gone) > (solid.full < THIN ? AROUND_THIN : AROUND) ? [{ at, gone }] : [];
   });
 }
@@ -101,10 +107,31 @@ export interface Card {
   picture: HTMLCanvasElement;
 }
 
-/* the corners of the block that a thing fills */
-function corners({ prop, size, x, z }: Placed): Vec3[] {
+/* the corners of the block that a thing fills. steps: and points between them */
+function corners({ prop, size, x, z }: Placed, steps = 1): Vec3[] {
   const [s, c] = [Math.sin((prop.t * Math.PI) / 180), Math.cos((prop.t * Math.PI) / 180)];
-  return [-0.5, 0.5].flatMap((u) => [-0.5, 0.5].flatMap((v) => [0, prop.h].map((up): Vec3 => [x + u * size.wide * c + v * size.deep * s, (prop.y ?? 0) + up, z - u * size.wide * s + v * size.deep * c])));
+  const along = Array.from({ length: steps + 1 }, (_, i) => i / steps - 0.5);
+  return along.flatMap((u) => along.flatMap((v) => [0, prop.h].map((up): Vec3 => [x + u * size.wide * c + v * size.deep * s, (prop.y ?? 0) + up, z - u * size.wide * s + v * size.deep * c])));
+}
+
+/* the block that a thing fills in a picture */
+function blockOf(points: Vec3[]) {
+  const [xs, ys] = [0, 1].map((i) => points.map((p) => p[i]!)) as [number[], number[]];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, right: Math.max(...xs), end: Math.max(...ys), near: Math.min(...points.map((p) => p[2])) };
+}
+
+/** Where a picture from this camera shows the props of a room, 0..1. */
+export function propBoxes(room: ScenePlace, camera: Camera, aspect: number): Record<string, number[]> {
+  const lens = lensOf(camera, aspect, 1);
+  const boxes = (room.props ?? []).flatMap((prop) => {
+    if (!prop.solid) return [];
+    const points = corners(place(room, prop, prop.solid), 16).map((p) => lens.toScreen(p)); // one can stand beside the camera
+    const b = blockOf(points.filter((p) => p[2] > AHEAD));
+    const [x, y, right, end] = [Math.max(0, b.x / aspect), Math.max(0, b.y), Math.min(1, b.right / aspect), Math.min(1, b.end)];
+    return right > x && end > y ? [[prop.asset, [x, y, right - x, end - y]] as [string, number[]]] : [];
+  });
+  return Object.fromEntries(boxes);
 }
 
 /** The props as this camera sees them, from the shapes that were measured on their sheets, far ones first. gone: what the photo shows of them. One right in front of the camera is only left out. depth: how far they are and not how they look. */
@@ -113,10 +140,8 @@ export function propCards(room: ScenePlace, res: Resources, camera: Camera, W: n
   const aside = propsAside(room, res, camera);
   const cards = aside
     .flatMap(({ at }) => {
-      const points = corners(at).map((p) => lens.toScreen(p));
-      const [xs, ys] = [0, 1].map((i) => points.map((p) => p[i]!)) as [number[], number[]];
-      const [x, y, right, end] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      if (points.some((p) => p[2] < NEAR) || x > W || y > H || right < 0 || end < 0) return [];
+      const { x, y, right, end, near } = blockOf(corners(at).map((p) => lens.toScreen(p)));
+      if (near < NEAR || x > W || y > H || right < 0 || end < 0) return [];
       const [picture, g] = layer(W, H);
       g.imageSmoothingQuality = 'high';
       const { prop } = at;
@@ -124,5 +149,5 @@ export function propCards(room: ScenePlace, res: Resources, camera: Camera, W: n
       return [{ prop, z: lens.toScreen([at.x, 0, at.z])[2], x, y, w: right - x, h: end - y, picture }];
     })
     .sort((a, b) => b.z - a.z);
-  return { cards, gone: aside.map((q) => q.gone) };
+  return { cards, gone: aside.flatMap((q) => q.gone ?? []) };
 }

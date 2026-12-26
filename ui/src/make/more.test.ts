@@ -33,7 +33,8 @@ async function setup() {
   const go = vi.fn();
   const readScene = vi.fn();
   const sheet = vi.fn();
-  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene }, sheet, toast, open, go });
+  const emptyRoom = vi.fn(async () => {});
+  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene, emptyRoom }, sheet, toast, open, go });
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));
@@ -45,7 +46,7 @@ async function setup() {
   };
   const project = () => film.store.get().project as any;
   const frame = (k = 0) => project().frames[k];
-  return { readScene, sheet, film, api, media, toast, open, go, more, finish, project, frame };
+  return { readScene, emptyRoom, sheet, jobs, film, api, media, toast, open, go, more, finish, project, frame };
 }
 
 describe('what the frame screen asks for', () => {
@@ -89,6 +90,28 @@ describe('what the frame screen asks for', () => {
     expect(hut().found).toBeUndefined();
     expect(project().frames).toBe(frames);
     expect(sheet.mock.calls).toEqual([[lamp.id, lamp.states[0].id]]);
+  });
+
+  it('empties the room of a scenario once, after the last sheet of its props', async () => {
+    const { more, film, project, sheet, emptyRoom, jobs } = await setup();
+    const box = [0, 0, 0.5, 0.5];
+    const items = ['Lamp', 'Rug'].map((n) => ({ t: 'Prop', n, keep: true, b: box }));
+    film.actions.result((p) => ({ ...p, assets: [...p.assets, { id: 'hut', t: 'Background', n: 'Hut', states: [{ id: 'huts', n: 'Default', views: [{ id: 'hutv', n: '', i: 'hut.png' }], props: { stool: { x: 0, z: 0, h: 1 } }, found: { img: 'hut.png', items } }] }] }) as any);
+    const ready: (() => void)[] = [];
+    sheet.mockImplementation(() => new Promise<void>((done) => void ready.push(done)));
+    const used = more.useProps!('hut', 'huts');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(project().assets.filter((a: any) => ['Lamp', 'Rug'].includes(a.n))).toHaveLength(2);
+    ready[0]!();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(emptyRoom).not.toHaveBeenCalled();
+    ready[1]!();
+    await used;
+    expect(emptyRoom.mock.calls).toEqual([[expect.objectContaining({ id: 'one' }), 'hut', 'huts']]);
+    void jobs.actions.start({ kind: 'sheet', put: { asset: 'stool' } }, () => ({}));
+    film.actions.result((p) => editState(p, 'hut', 'huts', { found: { img: 'hut.png', items: [] } }));
+    await more.useProps!('hut', 'huts');
+    expect(emptyRoom).toHaveBeenCalledTimes(1);
   });
 
   it('finds what a person wears, and makes props of it', async () => {

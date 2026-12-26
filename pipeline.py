@@ -143,7 +143,7 @@ def qwen(job, have):
                 g["wider"] = node("GrowMask", mask=["new", 0], expand=round(side / 36), tapered_corners=True)
             g["known"] = node("VAEEncode", pixels=over, vae=["vae", 0])
             g["size"] = node("SetLatentNoiseMask", samples=["known", 0], mask=["new" if job.soft else "wider", 0])
-            if job.view or job.soft:  # with euler some seeds leave the holes as flat colour
+            if job.view or job.soft or not job.control:  # from pure noise, with euler, some seeds leave the holes as flat colour or paint them harsh
                 g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"
             else:  # from pure noise small people grow or lose their pose, at 0.8 they stay cut-outs
                 g["sample"]["inputs"]["denoise"] = 1 - 0.1 * job.control

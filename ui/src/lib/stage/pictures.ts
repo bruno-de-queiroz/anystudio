@@ -158,6 +158,56 @@ export function roomPictures({ place, camera }: StageScene, res: Resources, aspe
   });
 }
 
+const AROUND_IT = 0.18; // of its own size: what stands on a thing, its legs and its shadow
+const LEAST = 0.025; // of the picture
+
+/** A picture, and white where it shows the things in these boxes, 0..1, with some room around each. */
+export function spotsOver(picture: HTMLImageElement, boxes: number[][], W: number, H: number): [HTMLCanvasElement, HTMLCanvasElement] {
+  const [[full, f], [v, g]] = [layer(W, H), layer(W, H)];
+  f.imageSmoothingQuality = 'high';
+  f.drawImage(picture, 0, 0, W, H);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#fff';
+  for (const [x, y, w, h] of boxes as [number, number, number, number][]) {
+    const [dx, dy] = [Math.max(LEAST, w * AROUND_IT), Math.max(LEAST, h * AROUND_IT)];
+    g.fillRect((x - dx) * W, (y - dy) * H, (w + 2 * dx) * W, (h + 2 * dy) * H);
+  }
+  return [full, v];
+}
+
+const LOOKED_AT = 336; // pixels wide
+const EDGE = 24;
+const LEFT = 0.45; // of the edges in its box. What is behind a thing keeps some
+
+/** Which of the things in these boxes, 0..1, a picture still shows after they were taken out of it. */
+export function stillThere(before: HTMLImageElement, after: HTMLImageElement, boxes: number[][]): boolean[] {
+  const [W, H] = [LOOKED_AT, Math.round((LOOKED_AT * before.naturalHeight) / before.naturalWidth)];
+  const [was, now] = [before, after].map((picture) => {
+    const [v, g] = layer(W, H);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(picture, 0, 0, W, H);
+    const { data } = pixelsOf(v) as ImageData;
+    const light = (x: number, y: number) => {
+      const i = (y * W + x) * 4;
+      return 0.3 * data[i]! + 0.59 * data[i + 1]! + 0.11 * data[i + 2]!;
+    };
+    return (x: number, y: number) => [light(x + 1, y) - light(x - 1, y), light(x, y + 1) - light(x, y - 1)] as const;
+  }) as [(x: number, y: number) => readonly [number, number], (x: number, y: number) => readonly [number, number]];
+  return (boxes as [number, number, number, number][]).map(([x, y, w, h]) => {
+    let [edges, same] = [0, 0];
+    for (let j = Math.max(1, Math.floor(y * H)); j < Math.min(H - 1, (y + h) * H); j++)
+      for (let i = Math.max(1, Math.floor(x * W)); i < Math.min(W - 1, (x + w) * W); i++) {
+        const [[ax, ay], [bx, by]] = [was(i, j), now(i, j)];
+        const strong = Math.hypot(ax, ay);
+        if (strong <= EDGE) continue;
+        edges++;
+        if (Math.hypot(ax - bx, ay - by) < strong / 2) same++;
+      }
+    return same > edges * LEFT;
+  });
+}
+
 /* white where a view of the place has a hole */
 export function holesOf(view: HTMLCanvasElement): HTMLCanvasElement {
   const [v, g] = layer(view.width, view.height);

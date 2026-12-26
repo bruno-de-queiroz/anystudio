@@ -1,7 +1,7 @@
 import type { Id } from '../model';
 import type { NewView } from './views';
 
-export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'solid' | 'room' | 'sharp' | 'pano' | 'depth' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'solid' | 'room' | 'sharp' | 'cleared' | 'pano' | 'depth' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;
@@ -23,7 +23,7 @@ export type JobPart = 'picture' | 'clip' | 'pv' | 'film';
 
 export function jobOf(jobs: Job[], frame: number, part?: JobPart, clipStart = frame): Job | undefined {
   const mine = (kinds: JobKind[]) => jobs.find((j) => kinds.includes(j.kind) && j.f === frame);
-  const picture = () => mine(['sharp', 'pano', 'depth', 'room', 'place']) ?? mine(['pic', 'look']);
+  const picture = () => mine(['sharp', 'cleared', 'pano', 'depth', 'room', 'place']) ?? mine(['pic', 'look']);
   if (part === 'picture') return picture();
   return (
     mine(['last']) ??
@@ -65,6 +65,7 @@ const FAILED: Partial<Record<JobKind, string>> = {
   body: 'The mannequin of this character could not be made.',
   solid: 'The shape of this prop could not be measured.',
   sharp: 'The things in this place could not be painted close up.',
+  cleared: 'The props could not be taken out of the place.',
   pano: 'The whole room could not be painted.',
   room: 'The place could not be finished from this camera.',
 };

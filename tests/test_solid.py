@@ -73,3 +73,12 @@ def test_a_sheet_is_cut_and_its_node_gives_the_shape(pack):
 def test_a_sheet_needs_its_six_views():
     with pytest.raises(ValueError, match="six views"):
         solid.cut(Image.new("RGB", (900, 600), (238, 238, 238)))
+
+
+def test_a_pale_thing_stays_whole_though_its_outline_has_gaps():
+    a = np.full((400, 400, 3), 230, np.float32)
+    a[100:300, 100:300] = 218
+    a[98:100, 98:302] = a[300:302, 98:302] = a[98:302, 98:100] = a[98:302, 300:302] = 120
+    a[150:156, 98:100] = 224  # a gap
+    ground = solid.ground(a)
+    assert ground[:90].all() and not ground[120:280, 120:280].any()

@@ -1,7 +1,7 @@
 import { listModels } from '../api';
 import type { Draw, Drawn } from '../lib/prompts';
 import type { ModelInfo } from '../lib/prompts/picture';
-import { atHome, plateKey, type Resources } from '../lib/stage';
+import { asPhotographed, atHome, plateKey, type Resources } from '../lib/stage';
 import { formatSize, sizeAt } from '../model';
 import { arrangeFrame } from './arrange';
 import { createAssetShot } from './asset-shot';
@@ -25,7 +25,7 @@ async function placePicture(ctx: StageContext, frame: number, seen: Room): Promi
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
   await ctx.resources.ready(scene);
   const picture = scene.place && ctx.resources.picture(scene.place.url);
-  if (!f.cam || !picture || atHome(scene, picture)) return seen.i;
+  if (!f.cam || !picture || (atHome(scene, picture) && asPhotographed(scene.place!))) return seen.i;
   const room = (await frameRoom(ctx, frame)) ?? seen;
   p = ctx.project();
   const key = plateKey({ id: room.i, pano: room.pano, sharp: room.sharp, props: placeRoom(p, stageResolved(p, frame), f.stage?.n)?.props }, f.cam, String((p.film as { format?: string }).format));

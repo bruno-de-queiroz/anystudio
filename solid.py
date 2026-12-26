@@ -7,6 +7,7 @@ from scipy import ndimage as nd
 
 PAGE = 1024  # the picture of one view for the depth model
 AIR = 1.35  # the page is so much larger than the thing
+LEAK = 9  # pixels
 CELLS = 192  # points of a view, from side to side
 GRID = 48
 FRONT, SIDE, BACK = 0, 1, 2
@@ -20,10 +21,11 @@ def ground(a):
     off = np.abs(a - plain).max(2)
     tint = np.abs((a - a.mean(2, keepdims=True)) - (plain - plain.mean())).max(2)
     steps = np.max([np.abs(np.diff(a, axis=i, append=a[-1:] if i == 0 else a[:, -1:])).max(2) for i in (0, 1)], 0)
-    zones, _ = nd.label((off < 12) | (off < 70) & (tint < 10) & (steps < 7))
+    plainly = (off < 12) | (off < 70) & (tint < 10) & (steps < 7)
+    zones, _ = nd.label(nd.binary_erosion(plainly, iterations=LEAK, border_value=1))  # a white thing has gaps in its outline
     edge = np.unique(np.concatenate([zones[0], zones[-1], zones[:, 0], zones[:, -1]]))
     holes, n = nd.label(nd.binary_opening((off < 9) & (tint < 4), iterations=2))  # what is seen through a thing
-    return np.isin(zones, edge[edge > 0]) | (holes > 0)
+    return nd.binary_dilation(np.isin(zones, edge[edge > 0]), iterations=LEAK + 1, mask=plainly) | (holes > 0)
 
 
 def views(picture):

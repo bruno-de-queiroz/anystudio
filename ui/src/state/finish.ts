@@ -24,13 +24,14 @@ export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset
 export type BodyJob = { kind: 'body' | 'solid'; f: string; img: string; asset: Id; state: Id };
 export type DepthJob = { kind: 'depth'; f: 'place'; img: string; view: string; cam: object; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
-export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[] };
+export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[]; without?: Id[] };
+export type ClearedJob = { kind: 'cleared'; f: number | 'place'; img: string; view: string; of: Id[]; asset: Id; state: Id };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f?: number; asset?: Id; state?: Id; img: string; auto?: boolean };
 export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
-export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | DepthJob | RoomJob | PanoJob | ClipJob | LastJob | LookJob | AskJob;
+export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | DepthJob | RoomJob | PanoJob | ClearedJob | ClipJob | LastJob | LookJob | AskJob;
 
 export interface FoundItem {
   t: string;
@@ -58,9 +59,11 @@ export interface StageTools {
   /** The things that were found in the picture of a frame go to where they are in it. */
   propsInPicture(project: Project, frame: number): Project;
   /** The same for the picture of a scenario: they stay in it, for every frame. */
+  /** The props that were made of things in a scenario are taken out of its pictures, and it is painted all around without them. */
+  emptyRoom(context: FinishContext, asset: Id, state: Id): Promise<void>;
   propsInScenario(project: Project, asset: Id, state: Id, spots: { img: string; eye?: number | null; at: Record<string, { b: number[]; z?: number }> }): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project, emptyRoom: async () => {} };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -101,7 +104,8 @@ function target(job: Job): [string, string] {
     case 'pano':
       return ['camera', 'panorama'];
     case 'sharp':
-      return ['camera', 'sharp'];
+    case 'cleared':
+      return ['camera', job.kind];
     case 'clip':
       return ['clips', `${job.pv ? 'preview' : 'clip'}-${job.f}`];
     case 'sheet':
@@ -123,7 +127,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     const shape = scene.shape ? await upload(id, 'camera', base64(scene.shape), `shape-${nameOf(scene.shape)}.png`, true) : '';
     const { w, h, p, box, sizes } = geo;
     const things = scene.items.filter((x) => x.t === 'Prop').map((x) => x.b);
-    const room = { i: job.img as string, cam, geo: { w, h, p, box, ...(sizes && { sizes }) }, shape, things };
+    const { taken, cleared } = (state?.room?.i === job.img && state ? state.room! : {}) as { taken?: object; cleared?: object };
+    const room = { i: job.img as string, cam, geo: { w, h, p, box, ...(sizes && { sizes }) }, shape, things, ...(taken && { taken, cleared }) };
     if (asset && state?.views[0]?.i === job.img) film.result((now) => stage.fitPlace(now, editState(now, job, { room }), asset.id, state!.id));
     return room;
   }
@@ -213,7 +218,15 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     } else if (job.kind === 'pano' || job.kind === 'sharp') {
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string } | undefined;
-      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare ?? file, laid: job.laid }) } }));
+      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare ?? file, laid: job.laid, without: job.without }) } }));
+    } else if (job.kind === 'cleared') {
+      const { img, view, of } = job as Job & ClearedJob;
+      film.result((p) => {
+        const room = p.assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state)?.room as { i: string; cleared?: object; depths?: Record<string, object> } | undefined;
+        if (room?.i !== img) return p;
+        const { [view]: _old, ...depths } = room.depths ?? {};
+        return editState(p, job, { room: { ...room, cleared: { ...room.cleared, [view]: { i: file, of } }, depths, ...(view === img && { pano: undefined, bare: undefined, laid: undefined, without: undefined }) } });
+      });
     } else if (job.kind === 'clip') {
       film.result((p) => ({
         ...p,

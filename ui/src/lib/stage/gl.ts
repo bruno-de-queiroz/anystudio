@@ -113,7 +113,7 @@ export class Renderer {
     ctx.drawImage(this.canvas, 0, 0, W, H);
   }
 
-  /** The sides of one thing, all with its own measure: tall. What the first one does not show, or only stretched, is seen in the others. Slits that none of them shows are closed. */
+  /** The sides of one thing, all with its own measure: tall. What the first one does not show is seen in the others: they never fit to the pixel, so a seam of theirs would be a scratch in it. Slits that none of them shows are closed. */
   drawSides(ctx: CanvasRenderingContext2D, sides: Mesh[], lens: Eye, tall: number, W: number, H: number, clean: number, depth: MeshDraw['depth'] = [0, 0]): void {
     const { width, height } = ctx.canvas;
     const whole = sides.map((m) => ({ ...m, n: m.whole! }));
@@ -128,7 +128,7 @@ export class Renderer {
       });
       g.disable(g.STENCIL_TEST);
     };
-    draw([...whole.map((m) => ({ m, clean })), ...whole.map((m) => ({ m, clean: 0 }))]);
+    draw(whole.flatMap((m) => [{ m, clean }, { m, clean: 0 }]));
     ctx.drawImage(this.canvas, 0, 0, width, height);
     const [w, h] = [Math.round(width / COARSE), Math.round(height / COARSE)];
     const [mask, k] = layer(w, h);

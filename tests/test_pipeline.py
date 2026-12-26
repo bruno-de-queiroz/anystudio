@@ -109,6 +109,12 @@ def test_only_what_is_new_is_painted_over(pl, have, view):
         pl.build("qwen", "", 640, 480, 1, view=L("v"), have=have)
 
 
+def test_without_control_nothing_of_the_spots_is_kept(pl, have):
+    g = pl.build("qwen", "Remove the chair", 1344, 768, 5, place=L("place.png"), spots=L("spots.png"), control=0, have=have)[0]
+    assert (g["sample"]["inputs"]["denoise"], g["sample"]["inputs"]["sampler_name"]) == (1.0, "dpmpp_2m_sde")
+    assert g["size"]["inputs"]["mask"] == ["wider", 0]
+
+
 def test_soft_spots_are_released_step_by_step(pl, have):
     g = pl.build("qwen", "Fill the green", 1536, 768, 5, place=L("green.png"), spots=L("spots.png"), soft=True, have=have)[0]
     assert g["size"]["inputs"]["mask"] == ["new", 0] and "wider" not in g

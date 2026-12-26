@@ -106,18 +106,28 @@ export function createFound(deps: MoreDeps) {
     at: Object.fromEntries(kept.filter((x) => x.t === 'Prop').map(({ n, b, z }) => [p.assets.find((a) => a.n === n)!.id, { b, z }])),
   });
 
-  function sheetsFor(made: Made[]) {
-    for (const { x } of made) {
-      const asset = x.t === 'Prop' && store.get().project.assets.find((a) => a.n === x.n);
-      if (asset) sheet(asset.id, asset.states[0]!.id);
-    }
+  const sheetsFor = (made: Made[]) =>
+    Promise.all(
+      made.map(async ({ x }) => {
+        const asset = x.t === 'Prop' && store.get().project.assets.find((a) => a.n === x.n);
+        if (asset) await sheet(asset.id, asset.states[0]!.id);
+      }),
+    );
+
+  /** Waits for the sheets of every prop in the scenario, so that its room is painted once. */
+  async function emptyRoom(id: Id, asset: Id, state: Id) {
+    if (store.get().id !== id) return;
+    const pins = stateAt(open().project, asset, state)?.props ?? {};
+    const making = jobs.list().some((j) => j.kind === 'sheet' && pins[(j.put as { asset?: Id } | undefined)?.asset ?? '']);
+    if (!making) await stage.emptyRoom({ id, project: () => open().project, film, jobs, toast }, asset, state);
   }
 
   async function useProps(asset: Id, state: Id) {
-    const { project } = open();
+    const { id, project } = open();
     const F = stateAt(project, asset, state)?.found;
     if (!F || F.busy) return;
     const kept = ticked(F, project);
+    let sheets: Promise<unknown>;
     foundIn(asset, state, (now) => now && { ...now, busy: 'Saving what you ticked' });
     try {
       const made = await picturesOf(kept, F, F.img);
@@ -128,10 +138,12 @@ export function createFound(deps: MoreDeps) {
         if (now.assets.find((a) => a.id === asset)?.t !== 'Background') return now;
         return stage.propsInScenario(now, asset, state, { img: F.img, ...spotsOf(out, F, kept) });
       });
-      sheetsFor(made);
+      sheets = sheetsFor(made);
     } finally {
       if (stateAt(store.get().project, asset, state)?.found?.busy) foundIn(asset, state, (now) => now && { ...now, busy: undefined });
     }
+    await sheets;
+    await emptyRoom(id, asset, state);
   }
 
   async function pictureOf(x: Item, F: Found, frameImg: string): Promise<string> {
@@ -182,7 +194,7 @@ export function createFound(deps: MoreDeps) {
         return stage.propsInPicture({ ...out, frames: out.frames.map((g) => (g.id === frame ? { ...g, found: undefined, spots } : g)) }, frame);
       });
       if (cast() !== before) read(frame, true);
-      sheetsFor(made);
+      void sheetsFor(made);
     } finally {
       if (frameAt(store.get().project, frame)?.found?.busy) found(frame, (now) => now && { ...now, busy: undefined });
     }

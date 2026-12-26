@@ -123,7 +123,7 @@ function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, pro
   return { project: tall.size ? { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) } : p, who };
 }
 
-/** The things that were found in a view of a scenario stand in it where the view shows them. A view from an unknown camera only says that they are there. */
+/** The things that were found in a view of a scenario stand in it where the view shows them, and are taken out of its pictures when their sheets are there. A view from an unknown camera only says that they are there. */
 export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots & { img: string }): Project {
   const found = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
   const room = roomOf(found);
@@ -131,7 +131,11 @@ export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots &
   const cam = spots.img === room?.i ? room.cam : from?.i === room?.i ? from?.cam : undefined;
   if (!cam) return Object.keys(spots.at).filter((id) => !found?.props?.[id]).reduce((q, id) => pinProp(q, asset, state, id), p);
   const { project, who } = standing(p, spots, cam, ASSET_FORMAT, p.assets.map(inFirstState), room?.geo.box);
-  return editState(project, asset, state, { props: { ...found!.props, ...who } });
+  const pins: Who = found!.props ?? {};
+  const fresh = Object.fromEntries(Object.entries(who).filter(([id]) => !pins[id]?.was)); // one that was found before stays where it is now
+  const taken = { ...room!.taken };
+  for (const [id, { b }] of Object.entries(spots.at)) taken[id] = { ...taken[id], [spots.img]: b };
+  return editState(project, asset, state, { props: { ...pins, ...fresh }, room: { ...room!, taken } });
 }
 
 /** A prop comes into a scenario, on a free spot of its floor. */

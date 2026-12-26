@@ -16,6 +16,9 @@ export interface Room {
   bare?: string; // the panorama before the views were painted into it
   laid?: string[]; // the pictures of the views that are painted into it
   depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them
+  taken?: Record<string, Record<string, number[]>>; // the props that were made of things in it, and where which picture shows them, 0..1
+  cleared?: Record<string, { i: string; of: string[] }>; // its photo and its views without them
+  without?: string[]; // the ones that are not in the panorama
   props?: ReturnType<typeof pinned>; // see placeRoom: they are kept in the state
 }
 
@@ -152,20 +155,23 @@ export interface SceneParts {
 }
 
 function placeOf(room: Room, src: (file: string) => string): ScenePlace {
-  const { cam, geo, sharp, pano, props } = room;
+  const { cam, geo, sharp, pano, props, cleared, without = [] } = room;
+  const empty = cleared?.[room.i];
+  const apart = [...new Set([...(empty?.of ?? []), ...without])];
   const views = (room.laid ?? []).flatMap((i) => {
     const seen = room.depths?.[i];
-    return seen && !homeCam(seen.cam, cam) ? [{ cam: seen.cam, walls: seen.walls, url: src(i), shapeUrl: src(seen.shape) }] : [];
+    return seen && !homeCam(seen.cam, cam) ? [{ cam: seen.cam, walls: seen.walls, url: src(cleared?.[i]?.i ?? i), shapeUrl: src(seen.shape) }] : [];
   });
   return {
     id: room.i,
-    url: src(sharp ?? room.i),
-    shapeUrl: src(room.shape!),
+    url: src(empty?.i ?? sharp ?? room.i),
+    shapeUrl: src((empty && room.depths?.[room.i]?.shape) ?? room.shape!),
     cam,
     geo: views.length && geo.box ? { ...geo, box: boxSeen(geo.box, cam, views) } : geo,
     ...(sharp && { sharp }),
     ...(pano && { pano, panoUrl: src(pano) }),
     ...(views.length && { views, guess: geo.box }),
+    ...(apart.length && { apart }),
     ...(props && { props: props.map(({ solid, ...prop }) => ({ ...prop, url: src(prop.id), ...(solid && { solid: { ...solid, shape: src(solid.shape), look: src(solid.look) } }) })) }),
   };
 }

@@ -40,6 +40,8 @@ export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'wid
     points.set([mirrored ? -p[0]! : p[0]!, p[1]!, p[2]!, (x + 0.5) / w, (row + (y + 0.5) / h) / rows], i * 5);
   }
   const apart = (i: number, j: number) => Math.hypot(...[0, 1, 2].map((k) => points[i * 5 + k]! - points[j * 5 + k]!));
+  const near = (TORN * 1.4) / h;
+  const level = (i: number) => [i, i + 1].every((k) => Math.abs(points[k * 5 + 1]! - points[(k + w) * 5 + 1]!) < near / 2) && [i, i + w].every((k) => apart(k, k + 1) < near); // a seat that is seen from low down
   const [index, torn]: [number[], number[]] = [[], []];
   for (let y = 0; y < h - 1; y++)
     for (let x = 0; x < w - 1; x++) {
@@ -47,7 +49,7 @@ export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'wid
       const all = [i, i + 1, i + w, i + w + 1] as const;
       if (!all.every((k) => there[k])) continue;
       const far = Math.max(apart(i, i + w + 1), apart(i + 1, i + w));
-      const holds = far < (TORN * 1.4) / h;
+      const holds = far < near || (far < APART && level(i));
       if (holds || far < APART) (holds ? index : torn).push(i, i + 1, i + w, i + w + 1, i + w, i + 1);
     }
   return { points, index: new Uint16Array([...index, ...torn]), whole: index.length };

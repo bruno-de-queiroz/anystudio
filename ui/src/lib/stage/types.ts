@@ -71,6 +71,7 @@ export interface ScenePlace {
   geo: PlaceGeo;
   views?: PlacedView[];
   props?: RoomProp[];
+  apart?: string[]; // the props that neither the picture nor the panorama shows: they stand in the empty room
   guess?: RoomBoxGeo; // the box as the photo alone gave it, where a view showed another one
 }
 

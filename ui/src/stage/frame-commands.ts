@@ -40,7 +40,7 @@ export function frameCommands(c: CommandContext): StageCommands {
   const now = () => stageFrame(ctx.project(), frame)!;
 
   async function regenerate() {
-    if (busyWith(ctx.jobs, frame, ['pic', 'place', 'pose', 'room', 'sharp', 'pano', 'depth'])) return;
+    if (busyWith(ctx.jobs, frame, ['pic', 'place', 'pose', 'room', 'sharp', 'cleared', 'pano', 'depth'])) return;
     const before = now().stage?.plate;
     await c.paint(frame);
     const after = now().stage?.plate;

@@ -117,7 +117,7 @@ function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, w
 /** A closed room from another camera, in one go. */
 export function roomRequest(seen: RoomSeen, style: string, size: [number, number], seed: number, more: RoomMore = {}): PictureRequest {
   const images = [seen.draft, ...seen.images, ...(more.pics ?? []).map((p) => p.i), ...(seen.props ?? []).map((p) => p.i)];
-  const { prompt, ...words } = roomAsk(seen.images.length, style, { ...more, round: seen.round, props: seen.props });
+  const { prompt, ...words } = roomAsk(seen.images.length, style, { ...more, ...(seen.emptied && { look: undefined }), round: seen.round, props: seen.props });
   return { ...pictureRequest({ model: 'qwen', prompt, images, size, seed }), depth: seen.depth, ...words };
 }
 

@@ -25,7 +25,9 @@ export async function measureBody(ctx: Measuring, r: Resolved): Promise<void> {
 /** The shapes of the props of a scenario, from their sheets, so that every camera sees them in perspective. */
 export async function measureSolids(ctx: Measuring & Pick<StageContext, 'project'>, scenario: State | undefined): Promise<void> {
   const { cast } = propsOf(ctx.project().assets, scenario);
-  await Promise.all(cast.filter((r) => (r.views[0]?.made as { sheet?: unknown } | undefined)?.sheet && !solidOf(r.state)).map((r) => measureOnce(ctx, r, 'solid')));
+  const all = await Promise.allSettled(cast.filter((r) => (r.views[0]?.made as { sheet?: unknown } | undefined)?.sheet && !solidOf(r.state)).map((r) => measureOnce(ctx, r, 'solid')));
+  const bad = all.find((r) => r.status === 'rejected');
+  if (bad) throw bad.reason;
 }
 
 const says = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -30,6 +30,23 @@ describe('the shape of a prop', () => {
     expect(surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1], mirrored: true }).points[5]).toBe(-0.25);
   });
 
+  it('holds together where a seat goes to the back, but not from its edge to what is below', () => {
+    const [w, h] = [3, 64];
+    const torn = (y: (row: number) => number) => {
+      const data = new Uint8ClampedArray(w * 3 * h * 4);
+      for (let row = 0; row < h; row++)
+        for (let x = 0; x < w; x++)
+          [x / 64, y(row), row < 32 ? -0.3 : 0].forEach((v, k) => {
+            const n = Math.round(v * 1000) + 32768;
+            data.set([n >> 8, n & 255, 255, 255], (row * w * 3 + x + k * w) * 4);
+          });
+      const { whole, index } = surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1] });
+      return index.length - whole;
+    };
+    expect(torn((row) => (64 - row) / 64)).toBe(0);
+    expect(torn((row) => (row < 32 ? 0.6 : 0.4) - row / 200)).toBeGreaterThan(0);
+  });
+
   it('has its slits closed, and not its openings', () => {
     const rows = ['...................', '...................', '..##.######....##..', '..##.######....##..', '...................', '...................'];
     const mask = Uint8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0));
