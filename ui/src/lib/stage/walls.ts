@@ -104,8 +104,8 @@ function fitOf(box: RoomBoxGeo, { cam, walls }: Pick<PlacedView, 'cam' | 'walls'
   return [by((v, k) => v * k), by((v, k) => v / k)];
 }
 
-/** A point of a view in the room. What is seen through a window stays on the wall. */
-export function intoRoom(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): Move {
+/* a point of a view in the room, and how far behind the wall it would be */
+function pressed(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): (p: Vec3) => [at: Vec3, behind: number] {
   const [fit] = fitOf(box, view);
   const { eye } = lensOf(view.cam, 16, 9);
   const far = toWall(box, eye);
@@ -113,7 +113,24 @@ export function intoRoom(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'
     const q = fit(p);
     const d: Vec3 = [q[0] - eye[0], q[1] - eye[1], q[2] - eye[2]];
     const t = far(d);
-    return t !== null && t < 1 - ON_WALL ? [eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t] : q;
+    return t !== null && t < 1 - ON_WALL ? [[eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t], (1 - t) * Math.hypot(...d)] : [q, 0];
+  };
+}
+
+/** A point of a view in the room. What is seen through a window stays on the wall. */
+export function intoRoom(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): Move {
+  const at = pressed(box, view);
+  return (p) => at(p)[0];
+}
+
+const OUTSIDE = 3; // metres behind a wall
+
+/** Where on the wall a point of a view is seen through a window, and nothing for a point of the room itself. */
+export function throughWindow(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): (p: Vec3) => Vec3 | null {
+  const at = pressed(box, view);
+  return (p) => {
+    const [spot, behind] = at(p);
+    return behind > OUTSIDE ? spot : null;
   };
 }
 

@@ -3,7 +3,7 @@ import { cross, lensOf, sub, type Vec3 } from '../poses';
 import { clearedWalls, closedRoom, depthAround, evenFloor, fillHoles, isHole, laidIn, lookFromHome, onGreen, PANORAMA, sameSpot, staysGreen, type Picture } from './panorama';
 import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
-import { boxSeen, fromGuess, fromRoom, intoRoom, reachOf, resized, sharedPart, sizeOf, touched, toWall, viewAhead } from './walls';
+import { boxSeen, fromGuess, fromRoom, intoRoom, reachOf, resized, sharedPart, sizeOf, throughWindow, touched, toWall, viewAhead } from './walls';
 
 const HOLE = [0x78, 0x79, 0x7d, 255];
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
@@ -121,6 +121,9 @@ describe('the whole room around the eye of its picture', () => {
     close(fromRoom(seen, view)([3, 1, 6.2]), [2.4, 1, 6.2]);
     const window = intoRoom(seen, view)([0, eye[1], 20]);
     close(window, [0, eye[1], 6.2]);
+    const outside = throughWindow(seen, view);
+    expect(outside([0, eye[1], 20])).toEqual(window);
+    expect([outside([0, eye[1], 6.8]), outside([0, 1, 3])]).toEqual([null, null]);
     close(intoRoom(seen, { cam, walls: [-100, null, null, null] })([-1, 1, 3]), [-1, 1, 3]);
     const ahead = (from: Partial<Camera>) => viewAhead(seen, HOME, [view], { ...HOME, dist: 1, ...from }, 16 / 9);
     expect(ahead({ yaw: 180, tz: 1 })).toBe(view);

@@ -1,4 +1,4 @@
-import { closedRoom, depthPanorama, depthView, draftView, emptyView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, spotsOver, stillThere, viewsInPanorama, withPanorama, PANORAMA, type Camera, type RoomSize, type StageScene } from '../lib/stage';
+import { closedRoom, depthPanorama, depthView, draftView, emptyView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, shownOf, spotsOver, stillThere, viewsInPanorama, windowsView, withPanorama, PANORAMA, type Camera, type RoomSize, type StageScene } from '../lib/stage';
 import { cameraOf } from '../lib/prompts/asset-form';
 import { clearedRequest, panoramaRequest, ROOM_VIEW, viewsInPanoramaRequest, type PictureRequest, type RoomSeen } from '../lib/prompts/picture';
 import { seedAfter, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
@@ -161,7 +161,8 @@ export function withoutView(room: Room, state: State, cam: Camera): Room {
 
 const TRIES = 3;
 const SHEETS = 4;
-const SMALL = 0.015; // of the picture
+const SMALL = 0.005; // of the picture
+const TINY = 0.0004;
 
 const pictureOf = (resources: Asking['resources']) => (url: string) => {
   const found = resources.picture(url);
@@ -237,21 +238,22 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
 export async function roomSeen({ id, api, resources }: Pick<StageContext, 'id' | 'api' | 'resources'>, scene: StageScene, name: string, width: number, height: number): Promise<RoomSeen> {
   await resources.ready(scene);
   const send = async (kind: string, canvas: HTMLCanvasElement) => api.upload(id, 'camera', await png(canvas), `${kind}-${name}.png`, true);
-  const props = propCards(scene.place!, resources, scene.camera, width, height)
-    .cards.map(({ prop, x, y, w, h }) => {
-      const [from, to, top, end] = [Math.max(0, x), Math.min(width, x + w), Math.max(0, y), Math.min(height, y + h)];
-      return { i: prop.id, n: prop.name.replace(/ \d+$/, ''), at: (from + to) / 2 / width, large: ((to - from) * (end - top)) / (width * height) };
-    })
-    .filter((q) => q.large > SMALL)
-    .sort((a, b) => b.large - a.large)
-    .slice(0, SHEETS);
+  const { cards } = propCards(scene.place!, resources, scene.camera, width, height);
+  const [windows, ...shown] = shownOf([{ picture: windowsView(scene, resources, width, height) }, ...cards]) as [number, ...number[]];
+  const seen = cards
+    .map(({ prop, x, w }, k) => ({ i: prop.id, n: prop.name.replace(/ \d+$/, ''), look: prop.look, at: (Math.max(0, x) + Math.min(width, x + w)) / 2 / width, large: shown[k]! }))
+    .sort((a, b) => b.large - a.large);
+  const pictures = roomPictures(scene, resources, width / height);
+  const sheets = seen.filter((q) => q.large > SMALL).slice(0, SHEETS);
   return {
-    props,
+    props: sheets,
+    small: seen.filter((q) => q.large > TINY && !sheets.includes(q)),
+    windows: windows > SMALL,
     depth: await send('depth', depthView(scene, resources, width, height)),
-    ...(scene.place!.apart && { emptied: true }),
     round: !!scene.place!.geo.box!.ball,
     draft: await send('blocks', draftView(scene, resources, width, height)),
-    images: await Promise.all(roomPictures(scene, resources, width / height).map((v, k) => send(`seen-${k}`, v))),
+    images: await Promise.all(pictures.map((v, k) => send(`seen-${k}`, v))),
+    ...(!pictures.length && { photo: await send('photo', resources.photo(scene.place!) as HTMLCanvasElement) }),
   };
 }
 

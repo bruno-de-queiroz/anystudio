@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Asset } from '../../model/types';
 import { stillThere } from './pictures';
 import type { Resources } from './resources';
-import { asPhotographed, fromWall, partOf, pinned, propBoxes, propsAside, type Placed } from './roomProps';
+import { asPhotographed, fromWall, partOf, pinned, propBoxes, shownOf, propsAside, type Placed } from './roomProps';
 import type { RoomBoxGeo, RoomProp, ScenePlace } from './types';
 
 const box: RoomBoxGeo = { x: [-300, 300], z: [-400, 500], h: 300 };
@@ -61,6 +61,28 @@ describe('the props of an emptied room', () => {
     const seen = propBoxes(room([sofa]), { ...cam, dist: 1, tz: chair.z - 1 }, 1.75)['chair']!;
     expect(seen[0]).toBeGreaterThan(0.5);
     expect(seen[0]! + seen[2]!).toBe(1);
+  });
+});
+
+describe('things that stand before each other', () => {
+  it('are only seen where nothing is before them', () => {
+    type Quarters = { quarters?: Set<number> };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement & Quarters) {
+      const own = (this.quarters ??= new Set());
+      return {
+        drawImage(this: { globalCompositeOperation?: string }, picture: Quarters) {
+          for (const q of picture.quarters!) if (this.globalCompositeOperation) own.delete(q); else own.add(q);
+        },
+        getImageData: (_x: number, _y: number, W: number, H: number) => {
+          const data = new Uint8ClampedArray(W * H * 4);
+          for (const q of own) data.fill(255, q * W * H, (q + 1) * W * H);
+          return { data };
+        },
+      } as never;
+    } as never);
+    const cards = [[0, 1, 2], [1], [1, 2]].map((quarters) => ({ picture: { quarters: new Set(quarters) } as unknown as HTMLCanvasElement }));
+    expect(shownOf(cards)).toEqual([0.25, 0, 0.5]);
+    vi.restoreAllMocks();
   });
 });
 

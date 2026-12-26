@@ -16,6 +16,7 @@ const WALL = 0.1;
 const FLOOR = 0.05;
 const NEAR = 0.5;
 const AHEAD = 0.1;
+const COARSE = 256; // pixels, to see how much of a thing is seen
 
 /** The shape of a prop, when it was measured on the sheet that it has now. */
 export function solidOf(state: { views: { i: string }[]; solid?: unknown } | undefined): Solid | undefined {
@@ -29,7 +30,7 @@ export function pinned(assets: Asset[], state: { props?: unknown } | undefined):
     const prop = assets.find((a) => a.id === id);
     const sheet = prop?.states[0]!.views[0];
     const solid = solidOf(prop?.states[0]);
-    return sheet?.made?.sheet ? [{ id: sheet.i, asset: id, name: prop!.n, x, y, z, t, h: prop!.states[0]!.tall ?? prop!.tall ?? h, ...(was && { was }), ...(solid && { solid }) }] : [];
+    return sheet?.made?.sheet ? [{ id: sheet.i, asset: id, name: prop!.n, ...(prop!.look && { look: prop!.look }), x, y, z, t, h: prop!.states[0]!.tall ?? prop!.tall ?? h, ...(was && { was }), ...(solid && { solid }) }] : [];
   });
 }
 
@@ -151,3 +152,19 @@ export function propCards(room: ScenePlace, res: Resources, camera: Camera, W: n
     .sort((a, b) => b.z - a.z);
   return { cards, gone: aside.flatMap((q) => q.gone ?? []) };
 }
+
+/** How much of the picture shows each of these things, which come far ones first, when those before it are taken off. 0 to 1. */
+export function shownOf(cards: Pick<Card, 'picture'>[]): number[] {
+  const [before, b] = layer(COARSE, COARSE);
+  const shown = [...cards].reverse().map(({ picture }) => {
+    const [, g] = layer(COARSE, COARSE);
+    g.drawImage(picture, 0, 0, COARSE, COARSE);
+    g.globalCompositeOperation = 'destination-out';
+    g.drawImage(before, 0, 0);
+    b.drawImage(picture, 0, 0, COARSE, COARSE);
+    return covered(g);
+  });
+  return shown.reverse();
+}
+
+const covered = (g: CanvasRenderingContext2D): number => g.getImageData(0, 0, COARSE, COARSE).data.filter((v, i) => i % 4 === 3 && v > 127).length / COARSE ** 2;

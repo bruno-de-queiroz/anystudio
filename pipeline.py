@@ -28,7 +28,9 @@ SURFACE = ("What are the walls, the floor and the ceiling of this room made of? 
            "Say the material, its parts (stones, planks, boards, tiles, beams), the pattern they are laid in (straight, herringbone, checkered) and its colour. Nothing else.")
 AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
           "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
-SEEN = {"made": (SURFACE, 80), "around": (AROUND, 120)}  # what the words {made} and {around} stand for, read from the good picture
+OUTSIDE = ("What is seen outside, through the windows of this room? Answer in one line of at most 20 words, only the things outside and their colours. "
+           "Nothing about the room or the window itself. Nothing else.")
+SEEN = {"made": (SURFACE, 80), "around": (AROUND, 120), "outside": (OUTSIDE, 60)}  # what the words {made}, {around} and {outside} stand for, read from the good picture
 
 LARGE = 4096  # the longest side of a sharp photo
 CLOSE = 1024  # how large a thing in it is painted
@@ -88,6 +90,7 @@ class Job(NamedTuple):
     drawn_pose: bool = False
     soft: bool = False
     depth: list = None
+    room: list = None
     first_words: str = ""
     late_words: str = ""
 
@@ -161,17 +164,17 @@ def qwen(job, have):
         g["text"]["inputs"]["resolution"] = round(math.sqrt(job.width * job.height))  # at a smaller size a painted room ends in ragged strokes
         g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"  # with euler some seeds stay white at the borders, with euler_ancestral some are soft
         last = ["control", 0]
-        asked = next((key for key in SEEN if f"{{{key}}}" in job.prompt), None)
-        if asked:
-            g["made"] = graphs.think(*SEEN[asked])
-            g["made"]["inputs"]["images.image1"] = images[1]
+        asked = [key for key in SEEN if f"{{{key}}}" in job.prompt]
+        for key in asked:
+            g[key] = graphs.think(*SEEN[key])
+            g[key]["inputs"]["images.image1"] = job.room or images[1]
 
         def told(name, words, seen):
+            for key in [key for key in asked if f"{{{key}}}" in words]:
+                g[f"{name}_{key}"] = node("StringReplace", string=words, find=f"{{{key}}}", replace=[key, 0])
+                words = [f"{name}_{key}", 0]
             g[name] = {**g["text"], "inputs": {**{k: v for k, v in g["text"]["inputs"].items() if not k.startswith("images.")}, "prompt": words}}
             _refs(g, name, "images.image_{}", seen)
-            if asked and f"{{{asked}}}" in words:
-                g[f"{name}_words"] = node("StringReplace", string=words, find=f"{{{asked}}}", replace=["made", 0])
-                g[name]["inputs"]["prompt"] = [f"{name}_words", 0]
 
         named = max((int(n) for n in re.findall(r"<image(\d+)>", job.prompt)), default=1)
         told("text", job.prompt, images[:named] if job.late_words else images)  # one that only late_words name comes late: as the first steps see more pictures, squares are painted
@@ -386,7 +389,7 @@ def _faces(g, job, who, pictures, have):
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
           layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, front=None, front_spots=None, front_words="",
-          soft=False, depth=None, first_words="", late_words="", drawn=False, drawn_pose=False, have=frozenset()):
+          soft=False, depth=None, room=None, first_words="", late_words="", drawn=False, drawn_pose=False, have=frozenset()):
     """The workflow of one picture, and the link to it: references, paint, people, things in front of them, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
@@ -404,7 +407,7 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
     if front is not None and not (crowd and front_spots is not None and front_words):
         raise ValueError("front needs people, front_spots and front_words")
-    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, depth, first_words, late_words)
+    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, depth, room, first_words, late_words)
     g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
     if crowd:
         _people(g, job, crowd, people_images or {}, have)

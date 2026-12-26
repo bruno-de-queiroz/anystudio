@@ -107,6 +107,13 @@ export function emptyView(scene: StageScene, res: Resources, W: number, H: numbe
   return v;
 }
 
+/** The windows of a closed room in black, and nothing else. */
+export function windowsView({ place, camera }: Pick<StageScene, 'place' | 'camera'>, res: Resources, W: number, H: number): HTMLCanvasElement {
+  const [out, g] = layer(W, H);
+  res.drawWindows(g, place!, camera, W, H);
+  return out;
+}
+
 /** How far everything in a closed room is from the camera, near is white. */
 export function depthView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const [out, g] = layer(W, H);
@@ -114,8 +121,9 @@ export function depthView({ place, camera }: StageScene, res: Resources, W: numb
   const { cards, gone } = propCards(place!, res, camera, W, H, depth);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'lighten'; // the nearest is seen
   res.drawWalls(g, place!, camera, W, H, { depth });
+  g.drawImage(windowsView({ place, camera }, res, W, H), 0, 0);
+  g.globalCompositeOperation = 'lighten'; // the nearest is seen
   const photo = res.picture(place!.url)!;
   res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth, gone });
   for (const view of place!.views ?? []) res.drawView(g, place!, view, camera, W, H, { depth });

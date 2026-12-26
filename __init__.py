@@ -228,7 +228,7 @@ async def picture(request):
 
     for i, file in enumerate(images, 1):
         load(f"image{i}", file)
-    for key in ("poses", "depth", "place", "spots", "view", "front", "front_spots"):
+    for key in ("poses", "depth", "room", "place", "spots", "view", "front", "front_spots"):
         if b.get(key):
             load(key, loadable(project, [b[key]])[0])
     who = [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:pipeline.FACES]
@@ -476,6 +476,7 @@ class AnyStudioPicture:
             "optional": {**{f"image{i}": link("A reference, in the order in which the text names them") for i in range(1, pipeline.REFERENCES + 1)},
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),
                          "depth": link("Where everything is: how far it is from the camera, near is white (Qwen Image 2.1)"),
+                         "room": link("With depth: the picture that {made}, {around} and {outside} are read from. Empty: image2"),
                          "first_words": text("With depth and late_words: what is said of image1 alone in the first quarter of the steps, beside prompt, so that nothing but image1 settles where everything is"),
                          "late_words": text("With depth: what is said after a quarter of the steps, of the other images alone: here image2 is <image1>. With soft it is said at every step, beside prompt"),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
@@ -503,7 +504,7 @@ class AnyStudioPicture:
 
     def make(self, unique_id, **knobs):
         link = lambda name: pipeline.Outside(knobs[name]) if knobs.get(name) else None
-        for name in ("poses", "depth", "place", "spots", "view", "front", "front_spots"):
+        for name in ("poses", "depth", "room", "place", "spots", "view", "front", "front_spots"):
             knobs[name] = link(name)
         images = [v for v in (link(f"image{i}") for i in range(1, pipeline.REFERENCES + 1)) if v]
         pictures = {i: link(f"face{i}") for i in range(1, pipeline.FACES + 1)}

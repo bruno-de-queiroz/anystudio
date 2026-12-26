@@ -51,6 +51,7 @@ export interface RoomProp {
   asset: string;
   url: string;
   name: string;
+  look?: string;
   x: number;
   y?: number;
   z: number;

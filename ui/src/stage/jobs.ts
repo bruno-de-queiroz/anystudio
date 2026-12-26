@@ -98,9 +98,8 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   const again = had ? { r: seed } : {};
   if (scene.place.pano) {
     const n = f!.stage!.n!;
-    const look = stageResolved(p, frame).find((r) => r.asset.id === n)?.look;
     const seen = await roomSeen(ctx, scene, key, width, height);
-    return { body: roomRequest(seen, dot(assetFilm(p, n).style), [width, height], seed, { look }), key, ...again };
+    return { body: roomRequest(seen, dot(assetFilm(p, n).style), [width, height], seed), key, ...again };
   }
   const empty = await emptyPlace(ctx, scene, key, width, height);
   const body = { ...empty, width, height, seed, prompt: placeText(p, frame) || empty.prompt };

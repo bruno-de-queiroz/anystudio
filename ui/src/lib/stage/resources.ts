@@ -10,7 +10,7 @@ import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { partOf, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
 import { lensAt, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
-import { intoRoom, onWall } from './walls';
+import { intoRoom, onWall, throughWindow } from './walls';
 import type { Camera, LaidPicture, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
@@ -164,15 +164,29 @@ export class Resources {
   drawView(ctx: CanvasRenderingContext2D, place: ScenePlace, view: PlacedView, cam: Camera, W: number, H: number, how: MeshDraw = {}): boolean {
     const [picture, shape] = [this.viewPhoto(place, view), this.shape(view.shapeUrl)];
     if (!picture || !shape) return false;
-    const key = JSON.stringify([view, place.geo.box, place.panoUrl]);
+    const key = JSON.stringify([view, place.geo.box, place.panoUrl, !!how.depth]);
     this.renderer ??= new Renderer();
     let m = this.meshes.get(key);
     if (!m) {
-      const inside = intoRoom(place.geo.box!, view);
-      m = this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => p && inside(p)) }, picture, false));
+      const [inside, outside] = [intoRoom(place.geo.box!, view), throughWindow(place.geo.box!, view)];
+      m = this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => (p && how.depth && outside(p) ? null : p && inside(p))) }, picture, false));
     }
     this.renderer.draw(ctx, m, cam, W, H, { over: true, clean: picture.width / picture.height, ...how });
     return true;
+  }
+
+  /** The windows of a closed room as black holes, for a picture of the depth: on the wall the sky would be as near as the wall. */
+  drawWindows(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number): void {
+    const photo = { url: place.url, shapeUrl: place.shapeUrl, cam: place.cam, walls: [null, null, null, null] };
+    for (const view of [photo, ...(place.views ?? [])]) {
+      const [picture, shape] = [this.picture(view.url), this.shape(view.shapeUrl)];
+      if (!picture || !shape) continue;
+      const key = JSON.stringify(['windows', view, place.geo.box]);
+      const outside = throughWindow(place.geo.box!, view);
+      this.renderer ??= new Renderer();
+      const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => p && outside(p)) }, picture, false));
+      this.renderer.draw(ctx, m, cam, W, H, { over: true, depth: [1e-3, 2e-3] });
+    }
   }
 
   /* the walls, the floor and the ceiling of a closed room with its panorama on them */

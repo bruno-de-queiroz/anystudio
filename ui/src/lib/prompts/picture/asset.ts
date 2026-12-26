@@ -75,8 +75,10 @@ const usesOf = (pics: MakeInput['pics'], first: number) => pics.map((p, k) => (p
 
 const WHERE = ['on the left', 'in the middle', 'on the right'];
 
-const sheetOf = ({ n, at }: { n: string; at: number }, k: number) =>
-  `<image${k}> is a sheet that shows the ${n} ${WHERE[at < 0.36 ? 0 : at > 0.64 ? 2 : 1]} from all its sides: there it is once and whole, exactly this one, seen from where the camera is, in the light that is there.`;
+const whereAt = ({ n, at }: { n: string; at: number }) => `${n} ${WHERE[at < 0.36 ? 0 : at > 0.64 ? 2 : 1]}`;
+
+const sheetOf = (prop: { n: string; at: number }, k: number) =>
+  `<image${k}> is a sheet that shows the ${whereAt(prop)} from all its sides: there it is once and whole, exactly this one, seen from where the camera is, in the light that is there.`;
 
 const fromBlocks = (place: string) =>
   `<image1> is a still of a film, ${place}, that is heavily pixelated. Remove the pixelation and restore the still in full resolution, sharp from edge to edge, without a single square of it left: the same camera, and every wall, corner and thing where it is and as large as it is. ` +
@@ -89,18 +91,20 @@ function looksAs(count: number, first: number, place: string): string {
 }
 
 /** A closed room from a camera that is given as a depth picture and in coarse blocks. The first steps see the blocks and the good pictures, and the blocks alone, or the camera of a good picture may win. Once everything has its place only the good pictures are left, and the sheets of the props come, or squares are painted.
-   Doors and windows are only named where one is new, or they are painted where none are. Called a draft or with the style said first it becomes a sketch on paper. {made} is read from the first of the good pictures. */
-export function roomAsk(views: number, style: string, { look = '', said = '', pics = [], wear = '', round, props = [] }: RoomMore = {}): RoomWords {
+   Doors and windows are only named where one is new or the camera sees one, or they are painted where none are. One that is seen but not named becomes a bare wall in a drawn style. Called a draft or with the style said first it becomes a sketch on paper. {made} and {outside} are read from the first of the good pictures, or from the photo of the room when none shows this side. */
+export function roomAsk(views: number, style: string, { said = '', pics = [], wear = '', round, windows, props = [], small = [] }: RoomMore = {}): RoomWords {
   const place = round ? 'place' : 'room';
   const say = (begin: string, first?: number, sheets = false) =>
     [
       begin,
       first && looksAs(views, first, place),
+      windows && 'There is a window in the wall. Through it the outside is seen, clear and in full colour: {outside}',
+      small.length > 0 && `Also there, small and whole: ${small.map((prop) => `the ${whereAt(prop)}${prop.look ? ` (${prop.look})` : ''}`).join(', ')}.`,
       said.trim() ? onlyNew(said) : 'Nothing is added.',
       /window/i.test(said) && outsideOf(wear),
       ...(first ? usesOf(pics, views + first) : []),
       ...(sheets ? props.map((prop, k) => sheetOf(prop, views + pics.length + first! + k)) : []),
-      (views || look.trim()) && `${round ? 'What is all around in it' : 'What its walls, floor and ceiling are made of'}: ${!views ? dot(look) : round ? '{around}' : '{made}'} Each material is crisp and in the right perspective.`,
+      `${round ? 'What is all around in it' : 'What its walls, floor and ceiling are made of'}: ${round ? '{around}' : '{made}'} Each material is crisp and in the right perspective.`,
       style && `The art style${first && views ? ` is that of <image${first}>` : ''}: ${style}`,
       'Nobody is in the picture, no text.',
     ]

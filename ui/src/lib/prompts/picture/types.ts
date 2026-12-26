@@ -20,6 +20,7 @@ export interface PictureRequest {
   drawn_pose: boolean;
   poses?: string;
   depth?: string;
+  room?: string; // with depth: where {made} and {outside} are read from. Else it is the second picture
   first_words?: string; // with depth: said of the first picture alone, next to the prompt
   late_words?: string; // said of the others alone, once everything has its place
   place?: string;
@@ -182,10 +183,12 @@ export interface ViewOf {
 /** A closed room from a camera: how far everything is, a draft of what is seen, and the good pictures that show it. */
 export interface RoomSeen {
   round?: boolean; // no room: a place that goes on all around
-  emptied?: boolean; // things were taken out of its pictures: its description may still name them
   depth: string;
   draft: string;
   images: string[];
+  photo?: string; // when none of the pictures shows this side
+  windows?: boolean; // the camera sees one
+  small?: { n: string; look?: string; at: number }[]; // what is seen of the props besides, mostly too small for its sheet
   props?: { i: string; n: string; at: number }[]; // what is seen from another side than in the pictures, as its sheet, and where it is from left to right, 0 to 1
 }
 
@@ -194,8 +197,9 @@ export type RoomWords = Required<Pick<PictureRequest, 'prompt' | 'first_words' |
 /** What is said of a room besides: what it is made of, and what is new in a view of it */
 export interface RoomMore {
   props?: RoomSeen['props'];
+  small?: RoomSeen['small'];
+  windows?: boolean;
   round?: boolean;
-  look?: string;
   said?: string;
   pics?: MakePicture[];
   wear?: string;

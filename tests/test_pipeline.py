@@ -124,8 +124,8 @@ def test_soft_spots_are_released_step_by_step(pl, have):
     g = pl.build("qwen", "Fill the green: {around}", 1536, 768, 5, [L("pier.png")], late_words="A panorama: {around}", **all_around)[0]
     assert g["control"]["inputs"]["strength"] == 1.0 and g["sample"]["inputs"]["positive"] == ["both", 0] and "begin" not in g
     assert g["text"]["inputs"]["images.image_1"] != L("pier.png") and "images.image_2" not in g["text"]["inputs"], "over the green only the green is seen"
-    assert g["late"]["inputs"]["images.image_1"] == L("pier.png") == g["made"]["inputs"]["images.image1"]
-    assert g["late_words"]["inputs"]["find"] == "{around}" == g["text_words"]["inputs"]["find"]
+    assert g["late"]["inputs"]["images.image_1"] == L("pier.png") == g["around"]["inputs"]["images.image1"]
+    assert g["late_around"]["inputs"]["find"] == "{around}" == g["text_around"]["inputs"]["find"]
 
 
 def test_the_things_of_a_place_are_painted_close_up(pl):
@@ -182,8 +182,13 @@ def test_a_room_follows_its_depth_picture(pack, pl, have):
     assert g["text"]["inputs"]["resolution"] == 1400 and g["sample"]["inputs"]["latent_image"] == ["size", 0], "painted from nothing, with its pictures in full size"
     assert g["sample"]["inputs"]["sampler_name"] == "dpmpp_2m_sde" and "made" not in g
     told = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), have=have)[0]
-    assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["text_words", 0]
-    assert told["text_words"]["inputs"]["replace"] == ["made", 0]
+    assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["text_made", 0]
+    assert told["text_made"]["inputs"]["replace"] == ["made", 0]
+    behind = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png")], depth=L("depth.png"), room=L("hall.png"), first_words="First", late_words="Late", have=have)[0]
+    assert behind["made"]["inputs"]["images.image1"] == L("hall.png") and L("hall.png") not in behind["late"]["inputs"].values(), "a side that no picture shows is made of the same"
+    both = pl.build("qwen", "Of {made}, outside {outside}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), first_words="Plain", late_words="Late {outside}", have=have)[0]
+    assert both["text"]["inputs"]["prompt"] == ["text_outside", 0] and both["text_outside"]["inputs"]["string"] == ["text_made", 0]
+    assert both["late_outside"]["inputs"]["string"] == "Late {outside}" and both["first"]["inputs"]["prompt"] == "Plain"
     late = pl.build("qwen", "<image1> as <image2>, made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png"), L("shelf.png")], depth=L("depth.png"), first_words="First", late_words="Still {made}", have=have)[0]
     assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and late["late"]["inputs"]["images.image_2"] == L("shelf.png") and "images.image_3" not in late["late"]["inputs"], "the blocks are gone"
     assert late["text"]["inputs"]["images.image_2"] == L("hall.png") and "images.image_3" not in late["text"]["inputs"], "a sheet comes late"

@@ -276,10 +276,13 @@ describe('a new view of a scenario', () => {
     expect(sheets.images).toEqual(['blocks.png', 'side.png', 'shelf.png']);
     expect(sheets.late_words).toContain('<image2> is a sheet that shows the shelf on the right from all its sides');
     expect(sheets.prompt + sheets.first_words).not.toMatch(/sheet|<image3>/);
+    const lit = ask('', { ...room, windows: true, small: [{ n: 'radio', look: 'red, with an antenna', at: 0.5 }] } as typeof room);
+    for (const words of [lit.prompt, lit.first_words, lit.late_words]) expect(words).toContain('There is a window in the wall. Through it the outside is seen, clear and in full colour: {outside} Also there, small and whole: the radio in the middle (red, with an antenna). Nothing is added.');
+    expect(lit.images).toEqual(['blocks.png', 'side.png']);
     expect(ask('a window').prompt).toContain('Seen through a window it is: Night, rain.');
-    const alone = ask('', { ...room, images: [] });
-    expect(alone.images).toEqual(['blocks.png']);
-    expect(alone.prompt).toContain('Nothing is added. What its walls, floor and ceiling are made of: Stone hall. ');
+    const alone = ask('', { ...room, images: [], photo: 'hall.png' } as typeof room);
+    expect(alone).toMatchObject({ images: ['blocks.png'], room: 'hall.png' });
+    expect(alone.prompt).toContain('Nothing is added. What its walls, floor and ceiling are made of: {made} ');
     expect(alone.prompt).toContain('The art style: Ink.');
   });
 
