@@ -9,10 +9,10 @@ export function PanoramaThumb({ asset, state }: { asset: Id; state: Id }) {
   const room = usePanorama(asset, state);
   const src = useFileSrc();
   const [open, setOpen] = useState(false);
-  if (!room) return null;
+  if (!room?.closed) return null;
   const { file, job, paint } = room;
   const again = (
-    <Button variant="over" small className="tw:justify-center" disabled={!!job} title={file ? 'Paint the whole room again' : 'Paint the whole room, all around'} onClick={paint} data-a="paintRoom">
+    <Button variant="over" small className="tw:justify-center tw:leading-normal!" disabled={!!job} title={file ? 'Paint the whole room again' : 'Paint the whole room, all around'} onClick={paint} data-a="paintRoom">
       {file ? 'Paint again' : 'Paint panorama'}
     </Button>
   );

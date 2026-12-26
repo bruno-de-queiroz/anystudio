@@ -10,6 +10,16 @@ export interface RoomBoxGeo {
   h: number;
   c?: string[]; // mean colours of floor, walls and ceiling, without '#'
   open?: boolean; // no walls, only the floor
+  ball?: { x: number; z: number; r: number }; // round instead: half a ball on the floor. The box is kept for when it is one again
+  own?: boolean; // its size was given by hand
+}
+
+export interface RoomSize {
+  round: boolean;
+  wide: number; // metres, as its camera sees it
+  deep: number;
+  high: number;
+  radius: number;
 }
 
 export type BlockKind = 'furniture' | 'window' | 'door' | 'bar';
@@ -34,6 +44,20 @@ export interface PlaceGeo extends PlainGeo {
   sizes?: [name: string, x: number, z: number, height: number][]; // things with a known height, as they were measured, in metres
 }
 
+/** A prop that belongs to a place. Its sheet shows all its sides. */
+export interface RoomProp {
+  id: string; // the file of its sheet
+  asset: string;
+  url: string;
+  name: string;
+  x: number;
+  y?: number;
+  z: number;
+  t: number;
+  h: number;
+  was?: [x: number, z: number, t: number]; // where the photo of the place shows it
+}
+
 export interface ScenePlace {
   id: string; // the file of the picture: it names the place in a plate key
   url: string; // the picture
@@ -44,8 +68,8 @@ export interface ScenePlace {
   cam: Camera; // the camera of the picture itself
   geo: PlaceGeo;
   views?: PlacedView[];
+  props?: RoomProp[];
   guess?: RoomBoxGeo; // the box as the photo alone gave it, where a view showed another one
-  painted?: PlacedView['walls']; // where a panorama that was just painted has its walls
 }
 
 /* a view that was made of the place, and its own surface */
@@ -58,6 +82,7 @@ export interface PlacedView {
 
 export interface StageFigure extends Figure {
   hand?: number;
+  was?: [x: number, z: number, t: number]; // a prop: where the photo of its place shows it
   ph?: number;
   away?: number;
 }

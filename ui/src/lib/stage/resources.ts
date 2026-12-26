@@ -7,6 +7,7 @@ import { relit } from './light';
 import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
 import { clearedPanorama, closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
+import { partOf, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
 import { intoRoom } from './walls';
 import type { Camera, LaidPicture, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
@@ -115,19 +116,21 @@ export class Resources {
     return this.photos.get(key) ?? this.photos.set(key, this.inLight(place, picture, place.cam));
   }
 
-  private mesh(place: ScenePlace, bare: boolean): Mesh | null {
-    const key = JSON.stringify([bare, place.url, place.shapeUrl, place.cam, !!place.panoUrl && !!this.picture(place.panoUrl) && place.panoUrl]);
+  private mesh(place: ScenePlace, bare: boolean, gone: Placed[] = [], walls = true): Mesh | null {
+    const key = JSON.stringify([gone, walls, bare, place.url, place.shapeUrl, place.cam, !!place.panoUrl && !!this.picture(place.panoUrl) && place.panoUrl]);
     const known = this.meshes.get(key);
     if (known) return known;
     const picture = this.photo(place);
     const shape = this.shape(place.shapeUrl);
     if (!picture || !shape) return null;
     this.renderer ??= new Renderer();
-    return this.meshes.set(key, this.renderer.mesh(place.cam, shape, picture, bare));
+    const lost = partOf(gone, walls ? place.geo.box : undefined);
+    const left = gone.length ? { ...shape, P: shape.P.map((p) => (p && lost(p) ? null : p)) } : shape;
+    return this.meshes.set(key, this.renderer.mesh(place.cam, left, picture, bare));
   }
 
-  drawMesh(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { bare?: boolean } = {}): boolean {
-    const m = this.mesh(place, !!how.bare);
+  drawMesh(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { bare?: boolean; gone?: Placed[] } = {}): boolean {
+    const m = this.mesh(place, !!how.bare, how.gone, how.before === undefined);
     if (!m) return false;
     this.renderer!.draw(ctx, m, cam, W, H, how);
     return true;
@@ -203,6 +206,10 @@ export class Resources {
       for (const view of scene.place.views ?? []) {
         this.picture(view.url);
         this.shape(view.shapeUrl);
+      }
+      for (const prop of scene.place.props ?? []) {
+        this.cutOuts(prop.url, true);
+        this.cutOuts(prop.url);
       }
     }
     for (const a of scene.cast) {

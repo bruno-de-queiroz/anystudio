@@ -5,7 +5,7 @@ import { createFinish, type FinishContext } from '../state';
 import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
-import { addView, updateState } from '../model';
+import { addView, updateState, type Project } from '../model';
 import { applyScene, swapScene } from './apply';
 import { measureBody } from './bodies';
 import type { StageContext } from './context';
@@ -13,7 +13,7 @@ import { arrange, pinProp, propsInPicture, propsInScenario, settle, syncHeights 
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
 import { fitPlace } from './measured';
-import { keepViews, paintRoom, withoutView } from './panorama';
+import { keepViews, paintRoom, shapeRoom, withoutView } from './panorama';
 import { backgroundOf, bodyOf, propsOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved, type Room } from './scene';
 import { fakeApi, fakeCanvas, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
@@ -168,26 +168,18 @@ describe('the jobs', () => {
     const t = await open(film({}));
     const ctx = { ...t.ctx, resources };
     const data = () => t.store.get().project;
-    const aside = async () => {
-      for (const walls of [[-280, null, null, 470], [null, 310, null, 490], [null, null, null, 480]]) await t.answer(found({ shape: btoa('aside'), walls }));
-    };
-    const around = async () => {
-      await t.answer({});
-      await aside();
-      await t.answer({});
-    };
     const both = Promise.all([frameRoom(ctx, 1), frameRoom(ctx, 2)]);
-    await around();
+    await t.answer({});
     for (const room of await both) expect(room).toMatchObject({ i: 'room.png', pano: 'camera/room.png' });
-    expect(t.api.pictureGraph).toHaveBeenCalledTimes(2);
-    expect(t.api.pictureGraph.mock.calls[0]).toMatchObject(['one', { place: expect.stringMatching(/^camera\/green-/), spots: expect.stringMatching(/^camera\/missing-/), soft: true, images: [], width: 1536, height: 768, prompt: expect.stringContaining('At night.') }]);
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
+    expect(t.api.pictureGraph.mock.calls[0]).toMatchObject(['one', { place: expect.stringMatching(/^camera\/green-/), spots: expect.stringMatching(/^camera\/missing-/), depth: expect.stringMatching(/^camera\/around-/), soft: true, images: ['room.png'], width: 1536, height: 768, prompt: expect.stringContaining('{made}'), late_words: expect.stringContaining('{made}') }]);
     await frameRoom(ctx, 1);
-    expect(t.api.pictureGraph).toHaveBeenCalledTimes(2);
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
     const pano = () => (backgroundOf(stageResolved(t.store.get().project, 1))!.state.room as { pano?: string }).pano;
     t.actions.result((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, states: a.states.map((s) => (s.room ? { ...s, room: { ...s.room, pano: 'camera/old.png', bare: 'camera/old.png' } } : s)) })) }));
     const toasts: { undo?: () => void }[] = [];
     const again = paintRoom({ ...ctx, toast: (x) => void toasts.push(x) }, backgroundOf(stageResolved(data(), 1))!.asset.id, backgroundOf(stageResolved(data(), 1))!.state.id);
-    await around();
+    await t.answer({});
     await again;
     expect(pano()).toBe('camera/room.png');
     toasts[0]!.undo!();
@@ -201,7 +193,7 @@ describe('the jobs', () => {
     await t.answer(found({ shape: btoa('shape'), walls: [null, null, null, 450] }));
     await t.answer({ images: [{ filename: 'beds-in.png' }] });
     await kept;
-    expect((t.api.depthGraph.mock.calls as unknown[][]).slice(6)).toEqual([['one', { image: 'beds.png', cam, turn: 0 }]]);
+    expect((t.api.depthGraph.mock.calls as unknown[][])).toEqual([['one', { image: 'beds.png', cam, turn: 0 }]]);
     expect(room()).toMatchObject({ bare: 'camera/old.png', laid: ['beds.png'], depths: { 'beds.png': { cam, walls: [null, null, null, 450], shape: expect.stringMatching(/^camera\/shape-/) } } });
     expect(sceneOfFrame(data(), 1, (file) => file).place).toMatchObject({ geo: { box: { z: [-400, 450] } }, views: [{ url: 'beds.png' }] });
     expect((t.api.pictureGraph.mock.calls as unknown[][]).at(-1)![1]).toMatchObject({ soft: true, prompt: expect.stringContaining('Invent no new light. ') });
@@ -212,8 +204,15 @@ describe('the jobs', () => {
     await keep();
     expect(t.api.pictureGraph).toHaveBeenCalledTimes(asked);
     const out = await open(film({ open: true }));
-    expect(await frameRoom({ ...out.ctx, resources }, 1)).not.toHaveProperty('pano');
+    const wide = { ...out.ctx, resources };
+    expect(await frameRoom(wide, 1)).not.toHaveProperty('pano');
     expect(out.api.pictureGraph).not.toHaveBeenCalled();
+    const at = backgroundOf(stageResolved(out.store.get().project, 1))!;
+    const shaped = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, { round: true, radius: 20, wide: 6, deep: 9, high: 3 });
+    await out.answer({});
+    await shaped;
+    expect(backgroundOf(stageResolved(out.store.get().project, 1))!.state.room).toMatchObject({ pano: 'camera/room.png', geo: { box: { ball: { r: 2000 } } } });
+    expect((out.api.pictureGraph.mock.calls as unknown[][])[0]![1]).toMatchObject({ prompt: expect.stringContaining('{around}') });
     vi.restoreAllMocks();
   }, 20_000);
 
@@ -318,6 +317,22 @@ describe('the jobs', () => {
 
     expect(pins(pinProp(data, 'room', 'rooms', 'stove')).who['stove']).toMatchObject({ x: expect.any(Number), z: expect.any(Number) });
     expect(pins({ ...out, assets: out.assets.filter((a) => a.id !== 'stove') }).who).toEqual({});
+  });
+
+  it('turns a seat to its table and other furniture away from its wall, and remembers where the photo shows it', () => {
+    const room = { ...ROOM, geo: { ...ROOM.geo, box: { x: [-400, 400], z: [-400, 900], h: 300 } } };
+    const props = ['Table', 'Chair', 'Stove'].map((n) => ({ id: n.toLowerCase(), t: 'Prop', n, states: [{ id: `${n}s`, n: 'Default', views: [] }] }));
+    const start = stageFilm();
+    const data = updateState({ ...start, assets: [...start.assets.filter((a) => a.id !== 'stove'), ...props] } as Project, 'room', 'rooms', { room });
+    const at = { table: { b: [0.45, 0.5, 0.1, 0.25] }, chair: { b: [0.35, 0.5, 0.05, 0.25] }, stove: { b: [0.7, 0.5, 0.1, 0.25] } };
+    const out = propsInScenario(data, 'room', 'rooms', { img: ROOM.i, at });
+    const pins = (p: Project) => propsOf(p.assets, p.assets.find((a) => a.id === 'room')!.states[0]).who as Record<string, { x: number; z: number; t?: number; was?: number[] }>;
+    const { table, chair, stove } = pins(out);
+    const way = (Math.atan2(table!.x - chair!.x, table!.z - chair!.z) * 180) / Math.PI;
+    expect(chair!.t).toBe(Math.round((way + 360) % 360));
+    expect(stove!.t! % 45).toBe(0);
+    const cam = { ...ROOM.cam, dist: ROOM.cam.dist * 2 };
+    for (const pin of [stove!, pins(fitPlace(out, updateState(out, 'room', 'rooms', { room: { ...room, cam } }), 'room', 'rooms')).stove!]) expect(pin.was).toEqual([pin.x, pin.z, pin.t]);
   });
 
   it('looks for the camera of a chosen picture in the real place, and keeps the scene of each picture', async () => {

@@ -39,6 +39,7 @@ def test_uploads(call, new_film):
     assert up("a.png", made.png(), "..%2F..")[0] == 400
     assert not os.path.exists(os.path.join(INPUT, "storyboard", id, "frames", "fake.png"))
     assert up("view.png", made.png(), "camera", "&once=1") == up("view.png", made.png(), "camera", "&once=1") == (200, {"file": "camera/view.png"})
+    assert up("view.png", made.png((0, 0, 0)), "camera", "&once=1") == (200, {"file": "camera/view-2.png"}), "drawn anew it is another picture"
 
 
 def test_files_of_a_film(call, new_film):
@@ -201,6 +202,8 @@ def test_reading_a_picture(call, new_film):
     empty = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "empty": True})[1]
     assert empty["found"]["inputs"]["man"] == ["man_pose", 0]
     props = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "names": True, "props": True})[1]
+    worn = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "names": True, "props": "worn"})[1]
+    assert "wears or carries" in worn["ask"]["inputs"]["prompt"]
     assert "furniture" in props["ask"]["inputs"]["prompt"] and '"person"' not in props["ask"]["inputs"]["prompt"] and "pose" not in props
 
 

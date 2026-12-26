@@ -91,6 +91,18 @@ describe('what the frame screen asks for', () => {
     expect(sheet.mock.calls).toEqual([[lamp.id, lamp.states[0].id]]);
   });
 
+  it('finds what a person wears, and makes props of it', async () => {
+    const { sheet, more, finish, film, project, api } = await setup();
+    film.actions.result((p) => ({ ...p, assets: [...p.assets, { id: 'ada', t: 'Character', n: 'Ada', states: [{ id: 'adas', n: 'Default', views: [{ id: 'adav', n: '', i: 'ada.png' }] }] }] }));
+    await finish(more.extractProps!('ada', 'adas', 'adav'));
+    expect(api.extractGraph.mock.calls).toEqual([['one', { image: 'ada.png', known: [], names: true, props: 'worn' }]]);
+    film.actions.change('Found', (p) => editState(p, 'ada', 'adas', { found: { img: 'ada.png', items: [{ t: 'Prop', n: 'Hat', keep: true, b: [0, 0, 0.5, 0.5] }] } }));
+    await finish(more.useProps!('ada', 'adas'));
+    const [hat, ada] = ['Hat', 'Ada'].map((n) => project().assets.find((a: any) => a.n === n));
+    expect(sheet.mock.calls).toEqual([[hat.id, hat.states[0].id]]);
+    expect([ada.states[0].found, ada.states[0].props]).toEqual([undefined, undefined]);
+  });
+
   it('takes over the state that was seen, and reads the figures again when other people are in it', async () => {
     const { more, finish, film, frame, readScene } = await setup();
     const state = (id: string, n: string) => ({ id, n, views: [{ id: `${id}v`, n: '', i: `${id}.png` }] });

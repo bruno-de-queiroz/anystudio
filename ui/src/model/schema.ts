@@ -17,7 +17,7 @@ export const recipeSchema = z.looseObject({
   seed: z.number().optional(),
   pm: z.string().optional(),
   mp: z.number().optional(),
-  pics: z.array(obj({ i: z.string(), use: z.string(), as: z.enum(['look', '']).optional().catch(undefined) })).optional(),
+  pics: z.array(obj({ i: z.string(), use: z.string(), as: z.enum(['look', 'prop', '']).optional().catch(undefined) })).optional(),
   real: z.boolean().optional(),
   faces: z.boolean().optional(),
   loras: z.record(z.string(), z.array(obj({ name: z.string(), on: z.boolean(), strength: z.number() }))).optional(),

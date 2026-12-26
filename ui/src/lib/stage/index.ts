@@ -24,6 +24,7 @@ export {
   type PosePicture,
 } from './pictures';
 export { ME, studioScene, studioHome, studioPose, dollsOf, drawTurntable, type StudioInput, type TurnMode } from './studio';
-export { boxSeen, viewAhead, wallsIn } from './walls';
-export { closedRoom, greenLeft, greenPanorama, looksAround, viewsInPanorama, withPanorama, PANORAMA } from './panorama';
+export { fromWall, pinned, propCards } from './roomProps';
+export { boxSeen, resized, sizeOf, viewAhead } from './walls';
+export { closedRoom, greenLeft, depthPanorama, greenPanorama, viewsInPanorama, withPanorama, PANORAMA } from './panorama';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

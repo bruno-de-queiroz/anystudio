@@ -8,10 +8,11 @@ import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
 import { evenFloor, isHole } from './panorama';
 import type { Resources } from './resources';
+import { propCards, type Card } from './roomProps';
 import type { Seen } from './seen';
-import { drawOne, type Spot } from './spots';
+import { behind, drawOne, type Spot } from './spots';
 import type { StageScene } from './types';
-import { reachOf, touched } from './walls';
+import { reachOf, sharedPart, touched } from './walls';
 
 const BLOCKS = 80; // in the width of a draft
 
@@ -106,17 +107,32 @@ export function emptyView(scene: StageScene, res: Resources, W: number, H: numbe
   return v;
 }
 
+/* the same outline in the greys of how far it is */
+function filled({ picture, x, w, z, far }: Card, grey: (z: number) => number): HTMLCanvasElement {
+  const [v, g] = layer(picture.width, picture.height);
+  g.drawImage(picture, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  const shade = g.createLinearGradient(x, 0, x + w, 0);
+  for (const q of far.length ? far : [{ x, z }]) shade.addColorStop(Math.max(0, Math.min(1, (q.x - x) / w)), `rgb(${grey(q.z)} ${grey(q.z)} ${grey(q.z)})`);
+  g.fillStyle = shade;
+  g.fillRect(0, 0, v.width, v.height);
+  return v;
+}
+
 /** How far everything in a closed room is from the camera, near is white. */
 export function depthView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const [out, g] = layer(W, H);
   const depth = reachOf(place!.geo.box!, camera, W / H);
+  const { cards, gone } = propCards(place!, res, camera, W, H);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'lighten'; // the nearest is seen
   res.drawWalls(g, place!, camera, W, H, { depth });
   const photo = res.picture(place!.url)!;
-  res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth });
+  res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth, gone });
   for (const view of place!.views ?? []) res.drawView(g, place!, view, camera, W, H, { depth });
+  const grey = (z: number) => Math.round(Math.max(0, Math.min(255, (255 * (depth[1] - z)) / (depth[1] - depth[0]))));
+  for (const card of cards) g.drawImage(filled(card, grey), 0, 0);
   return out;
 }
 
@@ -134,12 +150,25 @@ export function draftView(scene: StageScene, res: Resources, W: number, H: numbe
   const [out, g] = layer(W, H);
   g.imageSmoothingEnabled = false;
   g.drawImage(small, 0, 0, W, H);
+  const { cards, gone } = propCards(scene.place!, res, scene.camera, W, H); // in blocks a shelf full of things becomes a quilt
+  for (const { picture, z } of cards) {
+    const cut = forMap(picture);
+    behind(context2d(cut), z, scene, res, W, H, gone);
+    g.drawImage(cut, 0, 0);
+  }
   return out;
 }
 
-/** The good pictures of a room that show what a camera sees of it, in the light of its panorama. The photo of another side is not among them: it would be painted again as it is. */
+/** The good pictures of a room that show what a camera sees of it, in the light of its panorama. The photo of another side is not among them: it would be painted again as it is, and so would a window beside what the camera sees. */
 export function roomPictures({ place, camera }: StageScene, res: Resources, aspect: number): HTMLCanvasElement[] {
-  return touched(place!.geo.box!, place!.cam, place!.views ?? [], camera, aspect).map((view) => (view ? res.viewPhoto(place!, view)! : (res.photo(place!) as HTMLCanvasElement)));
+  const { geo, cam, views = [] } = place!;
+  return touched(geo.box!, cam, views, camera, aspect).map((view) => {
+    const picture = view ? res.viewPhoto(place!, view)! : (res.photo(place!) as HTMLCanvasElement);
+    const [from, to] = sharedPart(geo.box!, cam, view, camera, aspect).map((part) => Math.round(part * picture.width)) as [number, number];
+    const [part, g] = layer(to - from, picture.height);
+    g.drawImage(picture, -from, 0);
+    return part;
+  });
 }
 
 /* white where a view of the place has a hole */

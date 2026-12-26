@@ -1,13 +1,14 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
+import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, SizeFields, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
 import { cameraOf } from '../../../lib/prompts/asset-form';
-import { closedRoom, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
+import { closedRoom, sizeOf, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
 import { ASSET_FORMAT, type Id, type Layout, type View } from '../../../model';
 import { editState, saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
-import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom } from '../../../stage/scene';
+import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom, withProps } from '../../../stage/scene';
 import { message } from '../changes';
 import { PanoramaThumb } from '../PanoramaThumb';
+import { usePanorama } from '../usePanorama';
 import { EDITOR_STAGE, STUDIO_RATIO } from './stage-size';
 
 export interface Pose {
@@ -111,6 +112,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }
   const film = useFilmActions();
   const { fail, toast } = useOverlayActions();
   const src = useFileSrc();
+  const panorama = usePanorama(asset, state);
   const [resources] = useState(stageResources);
   const asked = useRef(false);
   const [texture, setTexture] = useState(true);
@@ -131,8 +133,8 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }
   const from = cameraOf(shown) as Pose | undefined;
   const laid = useMemo(() => (shown && room && closedRoom(room.geo) && from?.i === room.i && from.cam ? { url: src(shown.i)!, cam: from.cam } : undefined), [shown, room, from, src]);
   const scene = useMemo(
-    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room, who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), laid: beside ? laid : undefined },
-    [room, camera, src, cast, who, laid, beside],
+    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room: withProps(assets, at), who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), laid: beside ? laid : undefined },
+    [room, assets, at, camera, src, cast, who, laid, beside],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
   const move = (cam: Camera) => onPose({ cam, i: room.i });
@@ -144,6 +146,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }
     if (found) move({ ...(found.cam as Camera) });
   };
   return (
+    <>
     <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} controls={
       prop && (
         <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
@@ -166,6 +169,8 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }
         </>
       )}
     </Framed>
+    {panorama && <SizeFields size={sizeOf(room.geo.box!, room.cam as Camera)} busy={busy || !!panorama.job} onSize={panorama.resize} />}
+    </>
   );
 }
 

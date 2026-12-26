@@ -128,7 +128,7 @@ def test_a_character_is_posed_for_its_sheet(studio, pack, comfy):
     hand = page.locator("[role=dialog] [role=group][aria-label*='Scroll to zoom'] img").first
     assert hand.evaluate("e => getComputedStyle(e).cursor") == "grab"
     page.locator("[role=dialog] [data-a=editA]").first.click()
-    page.get_by_role("tab", name="Camera").last.click()
+    page.get_by_role("tab", name="Panorama").last.click()
     pose = page.get_by_label("Pose", exact=True)
     pose.fill("Sit")
     page.get_by_role("button", name="Set pose").click()
@@ -154,7 +154,7 @@ def test_picture_and_camera_share_one_place_under_a_floating_toolbar(studio, pac
     def both():
         page.get_by_role("tab", name="Picture").last.click()
         picture = box("[data-stage-size]")
-        page.get_by_role("tab", name="Camera").last.click()
+        page.get_by_role("tab", name="Panorama").last.click()
         page.locator("[data-grip]").last.wait_for()
         assert box("[data-stage-size]") == picture
 
@@ -170,7 +170,7 @@ def test_picture_and_camera_share_one_place_under_a_floating_toolbar(studio, pac
     page.click("[data-a=panelMin]")
     assert page.locator("[data-net]").count() == 0
     page.reload()
-    page.get_by_role("tab", name="Camera").last.click()
+    page.get_by_role("tab", name="Panorama").last.click()
     page.click("[data-a=panelMin]")
     page.locator("[data-net]").wait_for()
     page.set_viewport_size({"width": 504, "height": 1200})

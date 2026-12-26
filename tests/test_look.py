@@ -15,6 +15,25 @@ def look(pack):
     return pack.look
 
 
+def test_a_small_room_is_not_made_larger(look):
+    v, u = np.meshgrid(np.linspace(0, 1, 30), np.linspace(0, 1, 30), indexing="ij")
+    wall = lambda f: np.stack(np.broadcast_arrays(*f), -1).astype(float)
+    sides = [wall((3 * u - 1.5, 2.4 * v, -.2)), wall((3 * u - 1.5, 0 * u, 3 * v - .2)), wall((3 * u - 1.5, 2.4 + 0 * u, 2.8 - 3 * v))]
+    points = np.concatenate([np.concatenate([s, np.full((1, 30, 3), np.nan)]) for s in sides])
+    box = look.closed(points, np.full(points[:-1, :-1].shape, 90.), np.array([0, 1.2, 2.]))
+    assert box["h"] == 240 and abs(box["z"][0] + 20) < 12, box
+
+
+def test_a_wall_is_where_it_is_and_not_where_its_window_is(look):
+    v, u = np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, 1, 60), indexing="ij")
+    window = (abs(u - .5) < .15) & (abs(v - .5) < .25)
+    back = np.stack([4 * u - 2, 2.6 * v, np.where(window, -1.25, -1.)], -1)
+    floor = np.stack([4 * u - 2, 0 * u, 4 * v - 1], -1)
+    points = np.concatenate([back, np.full((1, 60, 3), np.nan), floor])
+    box = look.closed(points, np.full(points[:-1, :-1].shape, 90.), np.array([0, 1.2, 2.]))
+    assert abs(box["z"][0] + 100) < 4, box
+
+
 def item(kind="person", name="Mara", box=(100, 100, 300, 900), **more):
     return {"type": kind, "name": name, "look": "", "box": list(box), **more}
 

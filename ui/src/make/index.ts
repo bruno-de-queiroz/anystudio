@@ -9,7 +9,7 @@ export interface ViewDraft {
   say?: string;
   multi?: View['multi'];
   forms?: string;
-  pics: { i: string; use: string; as?: 'look' | '' }[];
+  pics: { i: string; use: string; as?: 'look' | 'prop' | '' }[];
   knobs: GenerateValues;
   camera?: unknown;
   remake?: boolean;

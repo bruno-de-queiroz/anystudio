@@ -1,6 +1,6 @@
 import { cameraOf } from '../lib/prompts/asset-form';
 import { lensOf, ownJoints, type Joints } from '../lib/poses';
-import { facing, flatFigures, putAll, putOn, standAt, type StageFigure, type Who } from '../lib/stage';
+import { facing, flatFigures, fromWall, putAll, putOn, standAt, type RoomBoxGeo, type StageFigure, type Who } from '../lib/stage';
 import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project } from '../model';
 import { editState } from '../state';
 import {
@@ -90,8 +90,20 @@ export interface Spots {
   at: Record<string, { b: number[]; z?: number }>;
 }
 
+const SEAT = /\b(chair|stool)s?\b/i;
+const TABLE = /\b(table|desk)s?\b/i;
+const AT_TABLE = 1.3; // metres
+
+/* a seat at a table looks at it, other furniture away from its wall */
+function turnIn(box: RoomBoxGeo, asset: Asset, who: Who, assets: Asset[]): number | undefined {
+  const { x, z } = who[asset.id]!;
+  const tables = SEAT.test(asset.n) ? assets.filter((a) => TABLE.test(a.n) && who[a.id]).map((a) => [who[a.id]!.x - x, who[a.id]!.z - z] as const) : [];
+  const [near] = tables.filter((d) => Math.hypot(...d) < AT_TABLE).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  return near ? Math.round(((Math.atan2(near[0], near[1]) * 180) / Math.PI + 360) % 360) : fromWall(box, x, z);
+}
+
 /** Things stand exactly where the picture of this camera shows them. One without a height gets the height it has there. */
-function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, props: { asset: Asset; tall?: number }[]): { project: Project; who: Who } {
+function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, props: { asset: Asset; tall?: number }[], box?: RoomBoxGeo): { project: Project; who: Who } {
   const [W, H] = formatSize(format);
   const who: Who = {};
   const tall = new Map<string, number>();
@@ -101,6 +113,12 @@ function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, pro
     if (!stands) continue;
     who[asset.id] = { ...stands, t: facing(cam, stands.x, stands.z) };
     if (!known) tall.set(asset.id, stands.h);
+  }
+  const assets = props.map((q) => q.asset);
+  for (const asset of box ? assets.filter((a) => who[a.id]) : []) {
+    const { x, z, t: ahead } = who[asset.id]!;
+    const t = turnIn(box!, asset, who, assets) ?? ahead ?? 0;
+    who[asset.id] = { ...who[asset.id]!, t, was: [x, z, t] };
   }
   return { project: tall.size ? { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) } : p, who };
 }
@@ -112,7 +130,7 @@ export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots &
   const from = cameraOf(found?.views.find((v) => v.i === spots.img)) as { cam?: Cam; i?: string } | undefined;
   const cam = spots.img === room?.i ? room.cam : from?.i === room?.i ? from?.cam : undefined;
   if (!cam) return Object.keys(spots.at).filter((id) => !found?.props?.[id]).reduce((q, id) => pinProp(q, asset, state, id), p);
-  const { project, who } = standing(p, spots, cam, ASSET_FORMAT, p.assets.map(inFirstState));
+  const { project, who } = standing(p, spots, cam, ASSET_FORMAT, p.assets.map(inFirstState), room?.geo.box);
   return editState(project, asset, state, { props: { ...found!.props, ...who } });
 }
 

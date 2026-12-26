@@ -17,6 +17,7 @@ interface Props {
 const KINDS = [
   { value: '', label: 'Shows the place' },
   { value: 'look', label: 'Only colours and materials' },
+  { value: 'prop', label: 'A prop in the place' },
 ];
 
 export const References = memo(({ pics, onChange, onAdd, adding, placeholder, disabled, onKind }: Props) => {

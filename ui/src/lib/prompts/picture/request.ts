@@ -40,17 +40,20 @@ export interface FilmFacts {
   megapixels?: number;
 }
 
-/** The photo of a room lies on green, in its place on the way around. It goes in only there: as a second picture it made its things appear twice. What is said of it settles the weather in the windows. */
-export function panoramaRequest(green: { place: string; spots: string }, { look, wear }: { look: string; wear: string }, size: [number, number], seed: number): PictureRequest {
-  const prompt = [
-    '<image1> is a 360° equirectangular panorama of a room of which only the middle is there.',
-    'Outpaint it: replace all of the green with the rest of this room, so that the panorama is complete and seamless.',
-    dot(look),
-    dot(wear),
-    'Everything new is only the bare inside of this room: the wall to the left, the wall to the right and the wall behind are closed from corner to corner, each one plain surface of the same material as the walls in the middle, and the same floor and ceiling go on, in the same light and the same art style.',
-    'The middle stays as it is, and what is in it is not repeated.',
-  ];
-  return { ...pictureRequest({ model: 'qwen', prompt: prompt.filter(Boolean).join(' '), images: [], size, seed }), ...green, soft: true };
+const AROUND = {
+  room: {
+    is: 'one closed room',
+    has: 'It has {made} The wall to the left, the wall to the right and the wall behind the camera are the same as the walls in the middle, of the same material and built in the same way, closed from corner to corner and bare; the same floor and the same ceiling go on to the edges.',
+  },
+  open: { is: 'one place', has: 'All around the camera it has {around}' },
+};
+
+/** The photo of a place lies on green, in its place on the way around, and the depth picture says how far everything is. The green alone stays green on some seeds, the photo alone is painted twice: both are asked at every step. */
+export function panoramaRequest(files: { place: string; spots: string; depth?: string }, photo: string, round: boolean, size: [number, number], seed: number): PictureRequest {
+  const { is, has } = AROUND[round ? 'open' : 'room'];
+  const prompt = `Fill the green areas to complete a seamless 360° equirectangular panorama: the rest of ${is}, whose middle is there, without any green. ${has} The same light and the same art style. The middle stays as it is, and what is in it is not repeated.`;
+  const late_words = `A complete, seamless 360° equirectangular panorama of ${is}, the one in <image1>. ${has} One light and one art style. What is in the middle is there only once.`;
+  return { ...pictureRequest({ model: 'qwen', prompt, images: [photo], size, seed }), ...files, late_words, soft: true };
 }
 
 /** The panorama of a room in which the views that were made of it were laid. */

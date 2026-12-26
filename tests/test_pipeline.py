@@ -114,6 +114,12 @@ def test_soft_spots_are_released_step_by_step(pl, have):
     assert g["size"]["inputs"]["mask"] == ["new", 0] and "wider" not in g
     assert (g["sample"]["inputs"]["denoise"], g["sample"]["inputs"]["sampler_name"]) == (1.0, "dpmpp_2m_sde")
     assert g["soft"]["class_type"] == "DifferentialDiffusion" and g["cache"]["inputs"]["model"] == ["soft", 0]
+    all_around = {"place": L("green.png"), "spots": L("spots.png"), "depth": L("depth.png"), "soft": True, "have": have}
+    g = pl.build("qwen", "Fill the green: {around}", 1536, 768, 5, [L("pier.png")], late_words="A panorama: {around}", **all_around)[0]
+    assert g["control"]["inputs"]["strength"] == 1.0 and g["sample"]["inputs"]["positive"] == ["both", 0] and "begin" not in g
+    assert g["text"]["inputs"]["images.image_1"] != L("pier.png") and "images.image_2" not in g["text"]["inputs"], "over the green only the green is seen"
+    assert g["late"]["inputs"]["images.image_1"] == L("pier.png") == g["made"]["inputs"]["images.image1"]
+    assert g["late_words"]["inputs"]["find"] == "{around}" == g["text_words"]["inputs"]["find"]
 
 
 def test_the_things_of_a_place_are_painted_close_up(pl):
@@ -172,8 +178,9 @@ def test_a_room_follows_its_depth_picture(pack, pl, have):
     told = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), have=have)[0]
     assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["text_words", 0]
     assert told["text_words"]["inputs"]["replace"] == ["made", 0]
-    late = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), first_words="First", late_words="Still {made}", have=have)[0]
-    assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and "images.image_2" not in late["late"]["inputs"], "the blocks are gone"
+    late = pl.build("qwen", "<image1> as <image2>, made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png"), L("shelf.png")], depth=L("depth.png"), first_words="First", late_words="Still {made}", have=have)[0]
+    assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and late["late"]["inputs"]["images.image_2"] == L("shelf.png") and "images.image_3" not in late["late"]["inputs"], "the blocks are gone"
+    assert late["text"]["inputs"]["images.image_2"] == L("hall.png") and "images.image_3" not in late["text"]["inputs"], "a sheet comes late"
     assert late["first"]["inputs"]["images.image_1"] == L("blocks.png") and "images.image_2" not in late["first"]["inputs"], "beside them nothing competes"
     assert late["begin"]["inputs"]["positive"] == ["both", 0] and late["less"]["inputs"]["conditioning"] == ["first", 0]
     begin, end = late["begin"]["inputs"], late["sample"]["inputs"]

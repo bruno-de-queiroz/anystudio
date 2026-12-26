@@ -27,11 +27,32 @@ export function tears(distance: number[], w: number): boolean {
 }
 
 /* The six sides of a room in metres, two triangles each. They turn clockwise as seen from outside, so that a wall in front of the room can be left out. */
-export function roomSides({ a = 0, x, z, h }: RoomBoxGeo): { P: Vec3[]; index: number[] } {
+export function roomSides({ a = 0, x, z, h, ball }: RoomBoxGeo): { P: Vec3[]; index: number[] } {
+  if (ball) return ballSides(ball);
   const [s, c] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
   const P = [0, h].flatMap((y) => [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]].map(([u, v]): Vec3 => [(u! * c + v! * s) / 100, y / 100, (v! * c - u! * s) / 100]));
   const sides = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]] as const;
   return { P, index: sides.flatMap(([i, j, k, l]) => [i, j, k, i, k, l]) };
+}
+
+const ROUND = 64;
+const RINGS = 16;
+
+/* half a ball and its floor, turned the same way */
+function ballSides({ x, z, r }: NonNullable<RoomBoxGeo['ball']>): { P: Vec3[]; index: number[] } {
+  const at = (ring: number, k: number): Vec3 => {
+    const [up, turn] = [(ring / RINGS) * (Math.PI / 2), (k / ROUND) * 2 * Math.PI];
+    return [(x + r * Math.cos(up) * Math.cos(turn)) / 100, (r * Math.sin(up)) / 100, (z + r * Math.cos(up) * Math.sin(turn)) / 100];
+  };
+  const P = Array.from({ length: (RINGS + 1) * ROUND }, (_, i) => at(Math.floor(i / ROUND), i % ROUND));
+  const index: number[] = [];
+  for (let ring = 0; ring < RINGS; ring++)
+    for (let k = 0; k < ROUND; k++) {
+      const [i, j] = [ring * ROUND + k, ring * ROUND + ((k + 1) % ROUND)];
+      index.push(i, j + ROUND, i + ROUND, i, j, j + ROUND);
+      if (!ring) index.push(P.length, j, i);
+    }
+  return { P: [...P, [x / 100, 0, z / 100]], index };
 }
 
 /* The squares that hold together, as their first point, and two triangles for each */

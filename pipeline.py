@@ -26,6 +26,9 @@ POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sent
 
 SURFACE = ("What are the walls, the floor and the ceiling of this room made of? Answer in one line in this form: walls of ..., a floor of ..., a ceiling of ... "
            "Say the material, its parts (stones, planks, boards, tiles, beams) and its colour. Nothing else.")
+AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
+          "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
+SEEN = {"made": (SURFACE, 80), "around": (AROUND, 120)}  # what the words {made} and {around} stand for, read from the good picture
 
 LARGE = 4096  # the longest side of a sharp photo
 CLOSE = 1024  # how large a thing in it is painted
@@ -154,23 +157,29 @@ def qwen(job, have):
         last = ["control", 0]
     if job.depth is not None:  # it settles where everything is and is let go early, or its torn edges are painted too
         g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
-        g["control"] = node("ZImageFunControlnet", model=last, model_patch=["patch", 0], vae=["vae", 0], image=job.depth, strength=1.1, start_percent=0.0, end_percent=0.6)  # at 1 the camera of another picture may win, at 1.2 things on the walls get lost
+        g["control"] = node("ZImageFunControlnet", model=last, model_patch=["patch", 0], vae=["vae", 0], image=job.depth, strength=1.0 if job.soft else 1.1, start_percent=0.0, end_percent=0.6)  # at 1 the camera of another picture may win, at 1.2 things on the walls get lost
         g["text"]["inputs"]["resolution"] = round(math.sqrt(job.width * job.height))  # at a smaller size a painted room ends in ragged strokes
         g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"  # with euler some seeds stay white at the borders, with euler_ancestral some are soft
         last = ["control", 0]
-        if "{made}" in job.prompt:
-            g["made"] = graphs.think(SURFACE, 80)
+        asked = next((key for key in SEEN if f"{{{key}}}" in job.prompt), None)
+        if asked:
+            g["made"] = graphs.think(*SEEN[asked])
             g["made"]["inputs"]["images.image1"] = images[1]
 
         def told(name, words, seen):
             g[name] = {**g["text"], "inputs": {**{k: v for k, v in g["text"]["inputs"].items() if not k.startswith("images.")}, "prompt": words}}
             _refs(g, name, "images.image_{}", seen)
-            if "{made}" in words:
-                g[f"{name}_words"] = node("StringReplace", string=words, find="{made}", replace=["made", 0])
+            if asked and f"{{{asked}}}" in words:
+                g[f"{name}_words"] = node("StringReplace", string=words, find=f"{{{asked}}}", replace=["made", 0])
                 g[name]["inputs"]["prompt"] = [f"{name}_words", 0]
 
-        told("text", job.prompt, images)
-        if job.late_words:  # with the blocks alone beside them the camera of another picture does not win, and later without them no squares are painted
+        named = max((int(n) for n in re.findall(r"<image(\d+)>", job.prompt)), default=1)
+        told("text", job.prompt, images[:named] if job.late_words else images)  # one that only late_words name comes late: as the first steps see more pictures, squares are painted
+        if job.soft and job.late_words:  # what is painted over and the good picture, both at every step
+            told("late", job.late_words, images[1:])
+            g["both"] = node("ConditioningCombine", conditioning_1=["text", 0], conditioning_2=["late", 0])
+            g["sample"]["inputs"]["positive"] = ["both", 0]
+        elif job.late_words:  # with the blocks alone beside them the camera of another picture does not win, and later without them no squares are painted
             told("first", job.first_words, images[:1])
             told("late", job.late_words, images[1:])
             g["less"] = node("ConditioningSetAreaStrength", conditioning=["first", 0], strength=0.5)

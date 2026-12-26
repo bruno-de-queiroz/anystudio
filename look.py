@@ -27,6 +27,12 @@ PROPS = ('Image 1 is an empty place of a film. List the things in it as a JSON a
          "List each thing once and give each its own name. Do not list what is built in: walls, windows, doors, floor, ceiling, beams, stairs. Do not list light, shadows or people.")
 
 
+WORN = ('Image 1 is a sheet of one person of a film, seen from several sides. List the things this person wears or carries that are no body part as a JSON array and nothing else. Each item: {"type":"object","name":"short name, at most 4 words",'
+        '"look":"what it looks like by itself, at most 20 words: shape, parts, material and colours; not who wears it or where","box":[x1,y1,x2,y2]}. '
+        "Box values go from 0 to 1000 across the width and height of image 1, and the box goes around the whole thing in the one view where it is seen best. "
+        "List at most 8, first what could be taken off and used as a prop: bags, hats, glasses, tools, weapons, jewellery, belts, then clothes and shoes. List each thing once, not once for every view.")
+
+
 def question(known, people=()):
     """known: [(name, type)] in the order their pictures follow the frame. people: [(name, what they are)] who are in it."""
     ask = ("Image 1 is a frame of a film. List what is in image 1 as a JSON array and nothing else. "
@@ -447,13 +453,19 @@ def closed(space, color, eye):
         turn = math.atan2(float((size[side] * np.sin(4 * t)).sum()), float((size[side] * np.cos(4 * t)).sum())) / 4
     x = np.stack([pts @ [math.cos(turn), 0, -math.sin(turn)], pts @ [math.sin(turn), 0, math.cos(turn)]], -1)
     e = np.array([eye @ [math.cos(turn), 0, -math.sin(turn)], eye @ [math.sin(turn), 0, math.cos(turn)]])
-    lo = np.minimum(np.minimum(np.percentile(x, 2, 0), e - 1.2), -1.5)
-    hi = np.maximum(np.maximum(np.percentile(x, 98, 0), e + 1.2), 1.5)
+    facing = np.abs(np.stack([n @ [math.cos(turn), 0, -math.sin(turn)], n @ [math.sin(turn), 0, math.cos(turn)]], -1)) > .9
+
+    def wall(k, end):  # a window is deeper than the wall it is in
+        m = facing[:, k] & (np.abs(x[:, k] - end) < .35)
+        return float(np.median(x[m, k])) if m.sum() > .02 * len(pts) else end
+    lo = np.minimum([wall(k, end) for k, end in enumerate(np.percentile(x, 2, 0))], e - 1.2)
+    hi = np.maximum([wall(k, end) for k, end in enumerate(np.percentile(x, 98, 0))], e + 1.2)
     tone = lambda m, d: "%02x%02x%02x" % tuple(int(v) for v in (np.median(col[m], 0) if m.sum() > 8 else np.median(col, 0) * d))
-    top = float(np.percentile(pts[:, 1], 98))
+    above = pts[flat & (pts[:, 1] > eye[1] + .8), 1]  # what is seen of the ceiling
+    top = float(np.median(above)) if len(above) > .03 * len(pts) else max(2.8, float(np.percentile(pts[:, 1], 98)))
     low = flat & (pts[:, 1] < .4)
     return {"a": round(math.degrees(turn), 1), "x": [round(float(lo[0]) * 100), round(float(hi[0]) * 100)], "z": [round(float(lo[1]) * 100), round(float(hi[1]) * 100)],
-            "h": round(min(12., max(2.8, top)) * 100), "c": [tone(low, .8), tone(side, 1), tone(flat & (pts[:, 1] > 2), .7)], "open": bool((hi - lo).max() > 25)}
+            "h": round(min(12., top) * 100), "c": [tone(low, .8), tone(side, 1), tone(flat & (pts[:, 1] > 2), .7)], "open": bool((hi - lo).max() > 25)}
 
 
 def fill(a, hole):

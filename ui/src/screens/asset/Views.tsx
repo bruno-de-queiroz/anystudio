@@ -12,8 +12,8 @@ import { ScenarioProps } from './ScenarioProps';
 import { Versions } from './Versions';
 
 const TABS = [
-  { id: 'panorama', label: 'Panorama', icon: 'camera' as const },
   { id: 'views', label: 'Views', icon: 'image' as const },
+  { id: 'panorama', label: 'Panorama', icon: 'camera' as const },
 ];
 
 interface Props {
@@ -46,6 +46,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
   const [tab, setTab] = useState(roomOf(found) && !shown && !busy ? 'panorama' : 'views');
   const [pose, setPose] = useState<Pose>();
   const scenario = asset.t === 'Background';
+  const holds = scenario || asset.t === 'Character';
   const reading = useJobs((jobs) => jobs.find((j) => (j.kind === 'look' || j.kind === 'place') && j.asset === id && j.state === state), sameShown);
 
   const add = (i: string, n = '') => {
@@ -76,7 +77,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
         <Fact label="What the view shows" value={words} />
         {seed !== undefined && <Fact label="Seed" value={String(seed)} />}
       </div>
-      {scenario && more.extractProps && (
+      {holds && more.extractProps && (
         <Button variant="bare" icon="scan" disabled={!!reading || !!found.found?.busy} title="Find the props in the picture of this view" onClick={() => more.extractProps!(id, state, view.id).catch(fail)} data-a="extractProps">
           Extract props
         </Button>
@@ -97,7 +98,6 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
         <Place asset={id} state={state} pose={pose} onPose={setPose} busy={!!busy} />
       ) : (
         <>
-          {!scenario && facts}
           {asset.t === 'Sound' ? (
             <audio controls className="tw:w-full" src={files.src(view?.i)} />
           ) : (
@@ -140,8 +140,8 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
             </div>
           )}
           <Versions asset={id} state={state} view={shown} />
-          {scenario && facts}
-          {scenario && view && <FoundProps id={id} state={state} img={view.i} />}
+          {facts}
+          {holds && view && <FoundProps id={id} state={state} img={view.i} />}
         </>
       )}
     </div>

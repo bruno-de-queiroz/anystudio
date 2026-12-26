@@ -5,7 +5,8 @@ import { DARK, EMPTY, GRIP_FILL } from './colours';
 import { drawBackdrop } from './backdrop';
 import { lightOf, WHITE } from './light';
 import type { Resources } from './resources';
-import { drawOne, gripsIn, spotsOf } from './spots';
+import { behind, drawOne, gripsIn, spotsOf } from './spots';
+import { propCards } from './roomProps';
 import type { Camera, StageScene } from './types';
 import { viewAhead } from './walls';
 
@@ -73,7 +74,8 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const bare = !place || (o.texture === false && !o.empty);
   /* always the picture of the background itself, never what a model made of it */
   const loaded = place && !bare ? res.picture(place.url) : null;
-  const home = loaded && atHome(scene, loaded) ? loaded : null;
+  const { cards, gone } = place && !bare && !o.empty ? propCards(place, res, camera, W, H) : { cards: [], gone: [] };
+  const home = loaded && !gone.length && atHome(scene, loaded) ? loaded : null;
   g.fillStyle = EMPTY;
   g.fillRect(0, 0, W, H);
   const whole = place?.pano && !bare ? res.picture(place.url) : null; // its walls are behind what is stretched too far
@@ -84,15 +86,19 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   else {
     drawBackdrop(g, scene, bare, W, H);
     if (place && !bare) res.drawWalls(g, place, camera, W, H, { cleared: o.cleared });
-    if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare, ...clean });
+    if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare, gone, ...clean });
     const view = place?.pano && !bare && viewAhead(place.geo.box!, place.cam, place.views ?? [], camera, W / H);
     if (view) res.drawView(g, place, view, camera, W, H);
+  }
+  for (const { picture, z } of cards) {
+    behind(context2d(picture), z, scene, res, W, H, gone);
+    g.drawImage(picture, 0, 0);
   }
   if (place && scene.laid && !bare) res.drawLaid(g, place, scene.laid, camera, W, H);
   const picture = home || (place && res.picture(place.url));
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {
-    g.drawImage(drawOne(q, scene, res, W, H, tone), 0, 0);
+    if (bare || !place?.props?.some((prop) => prop.asset === q.a.name)) g.drawImage(drawOne(q, scene, res, W, H, tone), 0, 0);
     if (o.marks && !scene.studio) tag(g, W, `${q.a.label ?? q.a.name}${o.sizes ? ` ${metres(scene.who[q.a.name]!.h)}` : ''}`, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
   }
   if (o.sizes) drawSizes(g, scene, W, H);

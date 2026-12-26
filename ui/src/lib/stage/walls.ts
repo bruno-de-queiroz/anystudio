@@ -1,13 +1,15 @@
 import { dot, lensOf, type Vec3 } from '../poses';
-import type { Camera, PlacedView, RoomBoxGeo } from './types';
+import type { Camera, PlacedView, RoomBoxGeo, RoomSize } from './types';
 
 const LIKE = 2; // a wall that is farther off than this is another wall
 const ON_WALL = 0.02;
 const GRID = 24;
-const NEAREST = 0.5; // metres, all that is closer is white in a picture of the depth
+export const NEAREST = 0.5; // metres, all that is closer is white in a picture of the depth
+const LEAST = 0.3; // of a picture
 const TOUCHES = 0.12; // of the walls in a picture
 const MOST = 3;
-const INSIDE = { up: 0.2, along: 0.5, floor: 0.85 }; // metres from the edges of a painted wall, and how much of the floor and the ceiling: no painted edge is quite straight
+const ROOM = 0.3; // metres around the camera of the photo, which stays inside
+const OUTDOORS = 15; // metres to what is all around, until somebody says it
 
 type Move = (v: Vec3) => Vec3;
 
@@ -17,8 +19,21 @@ function turnOf({ a = 0 }: RoomBoxGeo): [into: Move, out: Move] {
   return [(v) => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c], (v) => [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]];
 }
 
+function toBall({ x, z, r }: NonNullable<RoomBoxGeo['ball']>, eye: Vec3): (d: Vec3) => number | null {
+  const e: Vec3 = [eye[0] - x / 100, eye[1], eye[2] - z / 100];
+  const c = dot(e, e) - (r / 100) ** 2;
+  return (d) => {
+    const [a, b] = [dot(d, d), dot(e, d)];
+    const root = b * b - a * c;
+    if (root < 0) return null;
+    const far = Math.min((Math.sqrt(root) - b) / a, d[1] < 0 ? -e[1] / d[1] : Infinity);
+    return far > 0 ? far : null;
+  };
+}
+
 /* how far a ray goes until it meets the walls, the floor or the ceiling. Nothing when it starts outside and leaves */
 export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
+  if (box.ball) return toBall(box.ball, eye);
   const [into] = turnOf(box);
   const e = into(eye);
   const [from, to] = [[box.x[0], 0, box.z[0]], [box.x[1], box.h, box.z[1]]];
@@ -30,6 +45,34 @@ export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
   };
 }
 
+/** The four walls as a spot of the room sees them, the nearest first. far: in metres, away: the way into the room from there. */
+export function wallsNear(box: RoomBoxGeo, x: number, z: number): { far: number; away: [x: number, z: number] }[] {
+  const [into, out] = turnOf(box);
+  const at = into([x, 0, z]);
+  return [...box.x, ...box.z]
+    .map((wall, i) => {
+      const [axis, way] = [i < 2 ? 0 : 2, i % 2 ? -1 : 1];
+      const v = out(axis ? [0, 0, way] : [way, 0, 0]);
+      return { far: (at[axis] - wall / 100) * way, away: [v[0], v[2]] as [number, number] };
+    })
+    .sort((a, b) => a.far - b.far);
+}
+
+const FLAT = 0.2; // metres before a wall: the frame of a window is nearer, furniture is not
+
+/** Whether a point belongs to a wall. Along the view a wall that is seen at a slant would be much further behind it. */
+export const onWall = (box: RoomBoxGeo, [x, , z]: Vec3, far = FLAT): boolean => !box.ball && wallsNear(box, x, z)[0]!.far < far;
+
+/** The nearest spot that is this far from all walls. */
+export function insideOf(box: RoomBoxGeo, x: number, z: number, air: number): [x: number, z: number] {
+  if (box.open || box.ball) return [x, z];
+  const [into, out] = turnOf(box);
+  const at = into([x, 0, z]);
+  const between = (v: number, [from, to]: [number, number]) => Math.max(from / 100 + air, Math.min(to / 100 - air, v));
+  const v = out([between(at[0], box.x), 0, between(at[2], box.z)]);
+  return [v[0], v[2]];
+}
+
 /* how much a camera looks at each of the four walls, from -1 to 1 */
 function aheadIn(box: RoomBoxGeo, cam: Camera): (wall: number) => number {
   const v = turnOf(box)[0](lensOf(cam, 16, 9).forward);
@@ -38,26 +81,20 @@ function aheadIn(box: RoomBoxGeo, cam: Camera): (wall: number) => number {
 
 /** The box of a room with the wall that was behind its photo where the views saw it: from the photo alone it is only a guess. */
 export function boxSeen(box: RoomBoxGeo, cam: Camera, views: Pick<PlacedView, 'walls'>[]): RoomBoxGeo {
+  if (box.own || box.ball) return box;
   const ahead = aheadIn(box, cam);
   const sides = [...box.x, ...box.z].map((at, i) => (ahead(i) < -0.5 && views.map((v) => v.walls[i]).find((w) => w != null)) || at);
   return { ...box, x: [sides[0]!, sides[1]!], z: [sides[2]!, sides[3]!] };
 }
 
-/** Where the first panorama has the walls that its photo does not show from the front, each from the look that shows it best. */
-export function wallsIn(box: RoomBoxGeo, cam: Camera, looks: Pick<PlacedView, 'cam' | 'walls'>[]): PlacedView['walls'] {
-  const ahead = aheadIn(box, cam);
-  const seen = looks.map((v) => ({ walls: v.walls, faces: aheadIn(box, v.cam) }));
-  return [0, 1, 2, 3].map((i) => (ahead(i) > 0.5 ? null : (seen.filter((v) => v.walls[i] != null).sort((a, b) => b.faces(i) - a.faces(i))[0]?.walls[i] ?? null)));
-}
-
 /* The model paints a view a little wider or deeper than the room is. This is how its walls come on the walls of the room, so that corner meets corner, and back. */
-function fitOf(box: RoomBoxGeo, { cam, walls }: Pick<PlacedView, 'cam' | 'walls'>, like = LIKE): [Move, Move] {
+function fitOf(box: RoomBoxGeo, { cam, walls }: Pick<PlacedView, 'cam' | 'walls'>): [Move, Move] {
   const [into, out] = turnOf(box);
   const { eye } = lensOf(cam, 16, 9);
   const e = into(eye);
   const grow = [...box.x, ...box.z].map((at, i) => {
-    const k = walls[i] == null ? 1 : (at / 100 - e[i < 2 ? 0 : 2]) / (walls[i] / 100 - e[i < 2 ? 0 : 2]);
-    return k > 1 / like && k < like ? k : 1;
+    const k = walls[i] == null || box.ball ? 1 : (at / 100 - e[i < 2 ? 0 : 2]) / (walls[i] / 100 - e[i < 2 ? 0 : 2]);
+    return k > 1 / LIKE && k < LIKE ? k : 1;
   });
   const by = (change: (v: number, k: number) => number): Move => (p) => {
     const v = into([p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]]);
@@ -86,19 +123,34 @@ export const fromRoom = (box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'
 /** The panorama has the walls that the photo let guess. They go on the walls that were seen since. */
 export const fromGuess = (box: RoomBoxGeo, guess: RoomBoxGeo, cam: Camera): Move => fromRoom(box, { cam, walls: [...guess.x, ...guess.z] });
 
-/** Where the surface of a wall, the floor or the ceiling is in the first panorama. Its edges are left out: the room itself has them, straight. */
-export function fromPainted(box: RoomBoxGeo, painted: Pick<PlacedView, 'cam' | 'walls'>): Move {
-  const [into, out] = turnOf(box);
-  const [, back] = fitOf(box, painted, Infinity);
-  const [ex, , ez] = into(lensOf(painted.cam, 16, 9).eye);
-  const [x0, x1, z0, z1, h] = [...box.x, ...box.z, box.h].map((v) => v / 100) as [number, number, number, number, number];
-  const within = (v: number, from: number, to: number, edge: number) => from + edge + ((v - from) / (to - from)) * (to - from - 2 * edge);
-  return (p) => {
-    const [x, y, z] = into(p);
-    if (y < 1e-3 || y > h - 1e-3) return back(out([ex + (x - ex) * INSIDE.floor, y, ez + (z - ez) * INSIDE.floor]));
-    const side = Math.min(x - x0, x1 - x) < Math.min(z - z0, z1 - z);
-    return back(out([side ? x : within(x, x0, x1, INSIDE.along), within(y, 0, h, INSIDE.up), side ? within(z, z0, z1, INSIDE.along) : z]));
-  };
+/* the two walls that stand across the look of a camera, the one it looks at first, and the other two */
+function across(box: RoomBoxGeo, cam: Camera): { ahead: number; axis: 'x' | 'z'; other: 'x' | 'z' } {
+  const ahead = aheadIn(box, cam);
+  const [first] = [0, 1, 2, 3].sort((a, b) => ahead(b) - ahead(a)) as [number];
+  return { ahead: first % 2, axis: first < 2 ? 'x' : 'z', other: first < 2 ? 'z' : 'x' };
+}
+
+/** How large a place is, as its photo sees it. */
+export function sizeOf(box: RoomBoxGeo, cam: Camera): RoomSize {
+  const { axis, other } = across(box, cam);
+  const [wide, deep] = [box[other], box[axis]].map(([from, to]) => (to - from) / 100) as [number, number];
+  return { round: !!box.ball, wide, deep, high: box.h / 100, radius: box.ball ? box.ball.r / 100 : box.open ? OUTDOORS : Math.round(Math.max(wide, deep) * 5) / 10 };
+}
+
+/** The place in another size. The wall that its photo looks at stays where it is, and its camera stays inside. */
+export function resized({ open: _, ball: __, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
+  const { eye } = lensOf(cam, 16, 9);
+  if (size.round) return { ...box, own: true, ball: { x: Math.round(eye[0] * 100), z: Math.round(eye[2] * 100), r: Math.round(Math.max(size.radius, eye[1] + 1) * 100) } };
+  const { ahead, axis, other } = across(box, cam);
+  const at = turnOf(box)[0](eye);
+  const [e, o] = [at[axis === 'x' ? 0 : 2], at[other === 'x' ? 0 : 2]];
+  const out = ahead ? 1 : -1;
+  const wall = box[axis][ahead] / 100;
+  const back = out * Math.min(out * (wall - out * size.deep), out * e - ROOM);
+  const half = size.wide / 2;
+  const middle = Math.max(o + ROOM - half, Math.min(o - ROOM + half, (box[other][0] + box[other][1]) / 200));
+  const cm = (from: number, to: number) => [Math.round(from * 100), Math.round(to * 100)] as [number, number];
+  return { ...box, own: true, [axis]: ahead ? cm(back, wall) : cm(wall, back), [other]: cm(middle - half, middle + half), h: Math.round(Math.max(size.high, eye[1] + ROOM) * 100) };
 }
 
 /* what a camera sees of the walls, the floor and the ceiling, at points all over its picture, and how far ahead each is */
@@ -119,17 +171,28 @@ export function reachOf(box: RoomBoxGeo, cam: Camera, aspect: number): [near: nu
   return [Math.max(NEAREST, Math.min(...far)), Math.max(...far) + ON_WALL];
 }
 
+/* where in a picture of a room these points are, from its left to its right border */
+function shownIn(box: RoomBoxGeo, home: Camera, view: PlacedView | null, points: { at: Vec3 }[], aspect: number): number[] {
+  const lens = lensOf(view?.cam ?? home, aspect * GRID, GRID);
+  const move: Move = view ? fromRoom(box, view) : (p) => p;
+  return points
+    .map(({ at }) => lens.toScreen(move(at)))
+    .filter(([x, y, z]) => z > 0 && x >= 0 && x <= aspect * GRID && y >= 0 && y <= GRID)
+    .map(([x]) => x / (aspect * GRID));
+}
+
+/** From where to where a picture of a room shows what a camera sees too, in parts of its width. */
+export function sharedPart(box: RoomBoxGeo, home: Camera, view: PlacedView | null, cam: Camera, aspect: number): [from: number, to: number] {
+  const shown = shownIn(box, home, view, seenBy(box, cam, aspect), aspect);
+  const [from, to] = [Math.min(...shown), Math.max(...shown)];
+  const more = Math.max(0, LEAST - (to - from)) / 2;
+  return [Math.max(0, from - more), Math.min(1, to + more)];
+}
+
 /** The pictures of a room that show walls which a camera sees, the one that shows the most of them first. One that shows far less than the best would only bring in its own side. The photo of the room is null. */
 export function touched(box: RoomBoxGeo, home: Camera, views: PlacedView[], cam: Camera, aspect: number): (PlacedView | null)[] {
-  const walls = seenBy(box, cam, aspect).filter(({ at: [, y] }) => y > ON_WALL && y < box.h / 100 - ON_WALL);
-  const share = (view: PlacedView | null) => {
-    const lens = lensOf(view?.cam ?? home, aspect * GRID, GRID);
-    const move: Move = view ? fromRoom(box, view) : (p) => p;
-    return walls.filter(({ at }) => {
-      const [x, y, z] = lens.toScreen(move(at));
-      return z > 0 && x >= 0 && x <= aspect * GRID && y >= 0 && y <= GRID;
-    }).length / walls.length;
-  };
+  const walls = seenBy(box, cam, aspect).filter(({ at: [, y] }) => y > ON_WALL && (box.ball || y < box.h / 100 - ON_WALL));
+  const share = (view: PlacedView | null) => shownIn(box, home, view, walls, aspect).length / walls.length;
   const seen = [null, ...views].map((view) => ({ view, part: share(view) })).sort((a, b) => b.part - a.part);
   return seen.filter(({ part }) => part > Math.max(TOUCHES, seen[0]!.part / 2)).slice(0, MOST).map(({ view }) => view);
 }

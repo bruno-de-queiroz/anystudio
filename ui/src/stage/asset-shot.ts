@@ -7,7 +7,7 @@ import type { ViewDraft } from '../make';
 import { srcIn, type StageContext } from './context';
 import type { createFiller, FillContext } from './fill';
 import { emptyPlace, roomSeen, wholeRoom, withoutView } from './panorama';
-import { roomOf, sceneOf } from './scene';
+import { withProps, sceneOf } from './scene';
 
 export interface AssetCamera {
   cam?: Camera;
@@ -42,10 +42,10 @@ export function createAssetShot(at: FillContext & { jobs?: StageContext['jobs'] 
   async function moved(form: MakeInput, [width, height]: [number, number]): Promise<MovedCamera | undefined> {
     const project = at.project();
     const from = stateById(project, asset, state).state;
-    const seen = roomOf(from);
+    const seen = withProps(project.assets, from);
     if (!seen || camera?.i !== seen.i || !camera.cam || (!form.view && homeCam(camera.cam, seen.cam as Camera))) return undefined;
     const whole = at.jobs ? await wholeRoom({ ...at, jobs: at.jobs }, 'place', asset, state, seen) : seen;
-    const room = withoutView(whole, from, camera.cam);
+    const room = { ...withoutView(whole, from, camera.cam), props: seen.props };
     const scene = sceneOf({ camera: camera.cam, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src: srcIn(at.api, at.id) });
     const key = plateKey(scene.place!, camera.cam, ASSET_FORMAT);
     const empty = await emptyPlace(at, scene, key, width, height);

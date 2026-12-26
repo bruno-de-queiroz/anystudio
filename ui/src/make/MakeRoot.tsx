@@ -6,8 +6,6 @@ import { MakeProvider } from '.';
 import { createMake } from './create';
 import { browserMedia } from './media';
 import { createMore } from './more';
-import { assetFilm } from '../lib/prompts/asset-form';
-import { isDrawn } from '../lib/prompts/picture';
 import type { Prompts, Stage } from './tools';
 
 const PLAN_AFTER_MS = 250;
@@ -53,8 +51,7 @@ export function MakeRoot({ prompts, stage, go, children }: Props) {
       sheet: (asset, state) => {
         const { project } = store.get();
         const [draft] = prompts.views(project, asset, state);
-        const { style } = assetFilm(project, asset);
-        if (draft) void made.make.view(asset, state, { ...draft, remake: false, knobs: { ...draft.knobs, mp: 2, lifelike: !isDrawn(style, false) } });
+        if (draft) void made.make.view(asset, state, { ...draft, remake: false, knobs: { ...draft.knobs, mp: 2, lifelike: false } });
       },
       toast,
       open,

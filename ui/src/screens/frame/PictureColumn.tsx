@@ -24,7 +24,7 @@ export const PictureColumn = memo(function PictureColumn({ id, tab, onTab, stage
         onChange={(t) => onTab(t as FrameTab)}
         tabs={[
           { id: 'pic', label: 'Picture', icon: 'image', props: { 'data-t': 'pic' } },
-          { id: 'cam', label: 'Camera', icon: 'camera', props: { 'data-t': 'cam' } },
+          { id: 'cam', label: 'Panorama', icon: 'camera', props: { 'data-t': 'cam' } },
         ]}
       />
       <div className="tw:flex-none tw:pb-10">

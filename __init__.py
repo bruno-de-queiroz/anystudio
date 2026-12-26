@@ -37,6 +37,11 @@ def api(handler):
     return run
 
 
+def _read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def _write(path, data):
     with open(path, "wb") as f:
         f.write(data)
@@ -153,12 +158,12 @@ async def move(request):
 async def upload(request):
     """The file is the request body; its name and folder are in the query."""
     project, q = request.match_info["id"], request.query
+    data = await request.read()
     if q.get("once"):  # the same camera view is only stored one time
         same = f"camera/{slug(os.path.splitext(q['name'])[0])}.png"
-        if os.path.isfile(store.path(project, same)):
+        if os.path.isfile(store.path(project, same)) and await asyncio.to_thread(_read, store.path(project, same)) == data:
             return web.json_response({"file": same})
     full, relative = store.target(project, q["folder"], q["name"], IMAGES | SOUNDS)
-    data = await request.read()
     if not data:
         raise Refused("The file is empty")
     if os.path.splitext(full)[1] in IMAGES:
@@ -233,7 +238,7 @@ async def picture(request):
         knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
     crowd = b.get("people") or []
     if b.get("late_words"):
-        knobs.update({key: str(b[key]) for key in ("first_words", "late_words")})
+        knobs.update({key: str(b.get(key) or "") for key in ("first_words", "late_words")})
     if b.get("front"):
         knobs["front_words"] = str(b["front_words"])
     for k, one in enumerate(crowd, 1):
@@ -330,7 +335,7 @@ async def extract(request):
     known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:KNOWN]
     people = [(str(n), str(what)) for n, what in b.get("people", [])][:6]
     room = b.get("room")
-    return web.json_response(graphs.extract(look.PROPS if b.get("props") else look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
+    return web.json_response(graphs.extract(look.WORN if b.get("props") == "worn" else look.PROPS if b.get("props") else look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
                                              room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names")),
                                              bool(b.get("empty")), bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae"))))
 
@@ -466,7 +471,7 @@ class AnyStudioPicture:
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),
                          "depth": link("Where everything is: how far it is from the camera, near is white (Qwen Image 2.1)"),
                          "first_words": text("With depth and late_words: what is said of image1 alone in the first quarter of the steps, beside prompt, so that nothing but image1 settles where everything is"),
-                         "late_words": text("With depth: what is said after a quarter of the steps, of the other images alone: here image2 is <image1>"),
+                         "late_words": text("With depth: what is said after a quarter of the steps, of the other images alone: here image2 is <image1>. With soft it is said at every step, beside prompt"),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
                          "place": link("The finished place"), "spots": link("White where something new belongs"), "view": link("The place from the wanted camera, with holes"),

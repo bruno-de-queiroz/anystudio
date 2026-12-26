@@ -2,7 +2,7 @@ import { FoundList } from '../../components';
 import type { Id } from '../../model';
 import { editState, useAsset, useAssetMore, useFilmActions, useOverlayActions } from '../../state';
 
-/** The props that were seen in the picture of one view of a scenario, to be ticked, named and used. */
+/** The props that were seen in the picture of one view of a scenario or a character, to be ticked, named and used. */
 export function FoundProps({ id, state, img }: { id: Id; state: Id; img: string }) {
   const { found } = useAsset(id)!.states.find((s) => s.id === state)!;
   const film = useFilmActions();

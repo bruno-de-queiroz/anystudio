@@ -56,12 +56,13 @@ export function createFound(deps: MoreDeps) {
   async function extractProps(asset: Id, state: Id, view: Id) {
     const { id, project } = open();
     const at = stateAt(project, asset, state);
+    const place = project.assets.find((a) => a.id === asset)?.t === 'Background';
     const main = at?.views[0]?.i;
     const img = at?.views.find((v) => v.id === view)?.i;
     if (!main || !img || jobs.list().some((j) => (j.kind === 'look' || j.kind === 'place') && j.asset === asset && j.state === state)) return;
     foundIn(asset, state, () => undefined);
-    if (at.room?.i !== main && !(await jobs.start({ kind: 'place', f: 'place', img: main, asset, state, says: 'Reading the place' }, () => api.extractGraph(id, { image: main, known: [], empty: true })))) return;
-    await jobs.start({ kind: 'look', asset, state, img }, () => api.extractGraph(id, { image: img, known: [], names: true, props: true }));
+    if (place && at.room?.i !== main && !(await jobs.start({ kind: 'place', f: 'place', img: main, asset, state, says: 'Reading the place' }, () => api.extractGraph(id, { image: main, known: [], empty: true })))) return;
+    await jobs.start({ kind: 'look', asset, state, img }, () => api.extractGraph(id, { image: img, known: [], names: true, props: place || 'worn' }));
   }
 
   function ticked(F: Found, project: Project): Item[] {
@@ -123,7 +124,9 @@ export function createFound(deps: MoreDeps) {
       if (!made) return;
       film.change('Use what was found', (p) => {
         const out = withNew(p, made);
-        return stage.propsInScenario(editState(out, asset, state, { found: undefined }), asset, state, { img: F.img, ...spotsOf(out, F, kept) });
+        const now = editState(out, asset, state, { found: undefined });
+        if (now.assets.find((a) => a.id === asset)?.t !== 'Background') return now;
+        return stage.propsInScenario(now, asset, state, { img: F.img, ...spotsOf(out, F, kept) });
       });
       sheetsFor(made);
     } finally {

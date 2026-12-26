@@ -72,8 +72,12 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
         return next ? { ...p, as: next } : p;
       }),
     );
+  const referred = (i: string): Pic => {
+    const prop = type !== 'Prop' && store.get().project.assets.find((a) => a.t === 'Prop' && a.states[0]!.views[0]?.i === i);
+    return prop ? { i, as: 'prop', use: `the ${prop.n}${type === 'Character' ? ', which the person wears or carries' : ''}` } : { i, use: '' };
+  };
   const add = (files: string[]) => {
-    setPics((now) => [...now, ...files.filter((i) => !now.some((p) => p.i === i)).map((i) => ({ i, use: '' }))].slice(0, MAX_REFERENCES));
+    setPics((now) => [...now, ...files.filter((i) => !now.some((p) => p.i === i)).map(referred)].slice(0, MAX_REFERENCES));
     if (pics.length + files.length > MAX_REFERENCES) onError(`Up to ${MAX_REFERENCES} pictures. Take one out first.`);
   };
   const upload = async (list: File[]) => {
@@ -145,7 +149,6 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                 empty={`Choose pictures, or describe the ${texts.noun} and make ${made === 'Background' ? 'it' : 'the sheet'}`}
                 busy={busy && <Making says={says} asset={target.asset} />}
                 ratio={made === 'Background' ? undefined : STUDIO_RATIO}
-                scenario={made === 'Background'}
                 first={made === 'Background' && !main && !view ? 'camera' : 'picture'}
                 onCamera={(open) => {
                   inStudio.current = open && made === 'Character';

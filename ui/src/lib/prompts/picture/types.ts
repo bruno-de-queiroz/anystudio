@@ -140,7 +140,7 @@ export interface FrameInput {
 export interface MakePicture {
   i: string;
   use: string;
-  as?: 'look' | '';
+  as?: 'look' | 'prop' | '';
 }
 
 export interface MakeInput {
@@ -181,15 +181,19 @@ export interface ViewOf {
 
 /** A closed room from a camera: how far everything is, a draft of what is seen, and the good pictures that show it. */
 export interface RoomSeen {
+  round?: boolean; // no room: a place that goes on all around
   depth: string;
   draft: string;
   images: string[];
+  props?: { i: string; n: string; at: number }[]; // what is seen from another side than in the pictures, as its sheet, and where it is from left to right, 0 to 1
 }
 
 export type RoomWords = Required<Pick<PictureRequest, 'prompt' | 'first_words' | 'late_words'>>;
 
 /** What is said of a room besides: what it is made of, and what is new in a view of it */
 export interface RoomMore {
+  props?: RoomSeen['props'];
+  round?: boolean;
   look?: string;
   said?: string;
   pics?: MakePicture[];

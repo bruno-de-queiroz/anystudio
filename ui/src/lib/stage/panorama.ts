@@ -3,23 +3,26 @@ import { context2d, layer } from './canvas';
 import { EMPTY } from './colours';
 import { distances, tears, type Shape } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
-import { fromGuess, fromPainted, fromRoom, intoRoom, reachOf, toWall } from './walls';
+import { fromGuess, fromRoom, intoRoom, NEAREST, onWall, reachOf, toWall } from './walls';
 
 export const PANORAMA = { width: 1536, height: 768 };
 const KEPT = 0.03; // how deep in the photo, in parts of its height, it begins to hold
 const SOFT = 0.1; // how wide, in the same parts, a view fades into the panorama
 const LOOSE = 0.7; // how much of the painting may change what is there already
 const STANDS = 0.1; // metres before the wall: what is nearer to it is painted on it, and from twice as much it is in its own place
+const NEXT = 12; // pixels of a panorama
+const NARROW = 0.01; // of the width of a panorama
+const OTHER = 0.03; // how far the tint of a wall may be from the usual one
 const MARGIN = 0.006; // of the width of a panorama, around a thing that is taken out of it: its thin parts and its shadow go with it
 const EVEN = 0.5; // metres of a floor that have one colour in a draft
 const STRETCHED = 3; // times as wide as in the view: a skin between a thing and what is behind it
 const WIDEST = 17;
-const LOOKS = { width: 896, height: 504, lens: 13, to: [[90, 0], [270, 0], [180, 50]] }; // left, right, and down to the foot of the wall behind
 const LONGEST = 60;
 const REFERENCE = 0.5; // of the size of the view
 const UNKNOWN = 1 / 3; // of the view: less is painted sharper as a hole
 
-export const closedRoom = (geo: ScenePlace['geo']): boolean => !!geo.box && !geo.box.open;
+/** A place that is known all around: a room, or one that somebody gave a size. */
+export const closedRoom = (geo: ScenePlace['geo']): boolean => !!geo.box && (!!geo.box.ball || !geo.box.open);
 
 export type Picture = Pick<ImageData, 'data' | 'width' | 'height'>;
 
@@ -144,10 +147,13 @@ function standing(box: NonNullable<ScenePlace['geo']['box']>, { shape, ...view }
   return { P, on };
 }
 
+const HIDDEN = 1;
+const APART = 2; // seen, but not what goes on
+
 /* What a thing hides in a view is not known: from its border inwards it goes on as it is around it, the top of a cupboard as wood and the wall behind a plant as wall */
-function goOn(picture: Uint8ClampedArray, hidden: Uint8Array, W: number, side?: Uint8Array): void {
-  let ring = Array.from(hidden.keys()).filter((i) => hidden[i]);
-  while (ring.length) {
+function goOn(picture: Uint8ClampedArray, hidden: Uint8Array, W: number, side?: Uint8Array, far = Infinity): void {
+  let ring = Array.from(hidden.keys()).filter((i) => hidden[i] === HIDDEN);
+  for (let n = 0; ring.length && n < far; n++) {
     const known = ring.flatMap((i) => {
       const beside = [i - 1, i + 1, i - W, i + W].filter((k) => hidden[k] === 0 && side?.[k] === side?.[i]);
       return beside.length ? [[i, [0, 1, 2].map((c) => beside.reduce((sum, k) => sum + picture[k * 4 + c]!, 0) / beside.length)] as const] : [];
@@ -157,13 +163,13 @@ function goOn(picture: Uint8ClampedArray, hidden: Uint8Array, W: number, side?: 
       picture.set(colour, i * 4);
       hidden[i] = 0;
     }
-    ring = ring.filter((i) => hidden[i]);
+    ring = ring.filter((i) => hidden[i] === HIDDEN);
   }
 }
 
 /* The views that were made of a room in its panorama, corner on corner, each in the light that part of the room had: its walls on the walls, and what stands before them in its own shape. Where the photo is, the panorama stays, whose border goes on without a line.
    What is there may change only a little, the border of a view more. */
-export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo' | 'guess' | 'painted'>, photo: Picture, panorama: Picture, laid: Laid[]): Record<'picture' | 'missing', Uint8ClampedArray> {
+export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo' | 'guess'>, photo: Picture, panorama: Picture, laid: Laid[]): Record<'picture' | 'missing', Uint8ClampedArray> {
   const { width: W, height: H } = PANORAMA;
   const around = new Around(place.cam, photo, panorama);
   const { eye } = around.home;
@@ -172,8 +178,7 @@ export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo' | 'guess' | 'painte
   const every = (each: (at: number, d: Vec3) => void) => {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) each((y * W + x) * 4, around.direction(x, y, W, H));
   };
-  const { cam, guess, painted } = place;
-  const old = painted ? fromPainted(place.geo.box!, { cam, walls: painted }) : guess && fromGuess(place.geo.box!, guess, cam);
+  const old = place.guess && fromGuess(place.geo.box!, place.guess, place.cam);
   const { forward, scale } = around.home;
   const corner = scale / Math.hypot(scale, photo.width / 2, photo.height / 2);
   const moved = (d: Vec3): Vec3 => {
@@ -273,7 +278,32 @@ export function laidIn(place: Pick<ScenePlace, 'cam' | 'geo' | 'guess' | 'painte
 }
 
 /* the floor, the walls or the ceiling */
-const sideOf = (box: NonNullable<ScenePlace['geo']['box']>, y: number): number => (y < 0.01 ? 0 : y > box.h / 100 - 0.01 ? 2 : 1);
+const sideOf = (box: NonNullable<ScenePlace['geo']['box']>, y: number): number => (y < 0.01 ? 0 : !box.ball && y > box.h / 100 - 0.01 ? 2 : 1);
+
+/* a window, a picture or a dark shadow on a wall is not what the wall behind a thing looks like */
+function apartOf(data: Uint8ClampedArray, hidden: Uint8Array, side: Uint8Array): void {
+  const tint = (i: number) => {
+    const [r, g, b] = [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!];
+    return [r / (r + g + b + 1), b / (r + g + b + 1), r + g + b];
+  };
+  const wall = Array.from(hidden.keys()).filter((i) => !hidden[i] && side[i] === 1);
+  const seen = wall.filter((_, k) => k % 97 === 0).map(tint);
+  const [red, blue, light] = [0, 1, 2].map((c) => seen.map((t) => t[c]!).sort((a, b) => a - b)[seen.length >> 1] ?? 0) as [number, number, number];
+  for (const i of wall) {
+    const t = tint(i);
+    if (Math.hypot(t[0]! - red, t[1]! - blue) > OTHER || t[2]! > light * 3 || t[2]! < light / 2) hidden[i] = APART;
+  }
+}
+
+/* from one border of a filled part to the other, without a line where they meet, nor beside what is apart: a hard edge there is painted as one */
+function even(data: Uint8ClampedArray, filled: number[], goes: (i: number, k: number, far: number) => boolean, W: number): void {
+  for (let far = W / 8; far >= 1; far /= 2)
+    for (let n = 0; n < 4; n++)
+      for (const i of filled) {
+        const beside = [i - far, i + far, i - far * W, i + far * W].filter((k) => goes(i, k, far));
+        if (beside.length) for (let c = 0; c < 3; c++) data[i * 4 + c] = beside.reduce((sum, k) => sum + data[k * 4 + c]!, 0) / beside.length;
+      }
+}
 
 /** The panorama of a room without what stands before its walls: from another camera that would be a flat stain on them. Behind it each side goes on as it is, not as the floor beside it. */
 export function clearedWalls(place: Pick<ScenePlace, 'cam' | 'geo'>, panorama: Picture, seen: Omit<Laid, 'photo'>[]): Uint8ClampedArray {
@@ -286,7 +316,7 @@ export function clearedWalls(place: Pick<ScenePlace, 'cam' | 'geo'>, panorama: P
     const { eye: own, scale } = lensOf(from.cam, from.shape.w, from.shape.h);
     const { P, on } = standing(place.geo.box!, from as Laid, own);
     P.forEach((p, i) => {
-      if (!p || !on[i]) return;
+      if (!p || !on[i] || onWall(place.geo.box!, p)) return;
       const d = p.map((v, k) => v - eye[k]!) as Vec3;
       const cell = Math.hypot(...p.map((v, k) => v - own[k]!)) / scale / Math.hypot(...d);
       const [r, [x, y]] = [Math.ceil((cell * W) / (2 * Math.PI)) + Math.round(W * MARGIN), around.spot(d, W, H).map(Math.round) as [number, number]];
@@ -299,6 +329,12 @@ export function clearedWalls(place: Pick<ScenePlace, 'cam' | 'geo'>, panorama: P
     return sideOf(place.geo.box!, eye[1] + d[1] * (far(d) ?? 0));
   });
   const data = panorama.data.slice();
+  goOn(data, hidden, W, side, Math.round(W * NARROW)); // the frame of a window stands out from its wall too
+  apartOf(data, hidden, side);
+  const filled = Array.from(hidden.keys()).filter((i) => hidden[i] === HIDDEN);
+  goOn(data, hidden, W, side);
+  even(data, filled, (i, k, far) => side[k] === side[i] && (hidden[k] === 0 || (hidden[k] === APART && far <= NEXT)), W);
+  hidden.forEach((h, i) => (hidden[i] = h === APART ? 0 : h));
   goOn(data, hidden, W, side);
   return data;
 }
@@ -392,6 +428,19 @@ export function greenPanorama(place: ScenePlace, photo: HTMLImageElement): [HTML
   return [drawn(picture, width, height), drawn(missing, width, height)];
 }
 
+/** How far the walls, the floor and the ceiling are, all around the eye of the photo, near is white. */
+export function depthAround(place: Pick<ScenePlace, 'cam' | 'geo'>): Uint8ClampedArray {
+  const { width: W, height: H } = PANORAMA;
+  const around = new Around(place.cam, { data: new Uint8ClampedArray(), width: 16, height: 9 });
+  const far = toWall(place.geo.box!, around.home.eye);
+  const reach = Array.from({ length: W * H }, (_, i) => far(around.direction(i % W, Math.floor(i / W), W, H)) ?? 0);
+  const [near, most] = reach.reduce(([a, b], t) => [Math.min(a, t), Math.max(b, t)], [Infinity, NEAREST]);
+  const from = Math.max(NEAREST, near);
+  return Uint8ClampedArray.from({ length: W * H * 4 }, (_, i) => (i % 4 === 3 ? 255 : (255 * (most - reach[i >> 2]!)) / (most - from)));
+}
+
+export const depthPanorama = (place: ScenePlace): HTMLCanvasElement => drawn(depthAround(place), PANORAMA.width, PANORAMA.height);
+
 /** On some seeds the model leaves a part of the green as it is. */
 export function staysGreen({ data }: Picture): boolean {
   let green = 0;
@@ -410,22 +459,6 @@ export function viewsInPanorama(place: ScenePlace, photo: HTMLImageElement, pano
 
 export function clearedPanorama(place: ScenePlace, panorama: HTMLImageElement, seen: Omit<Laid, 'photo'>[]): HTMLCanvasElement {
   return drawn(clearedWalls(place, pixels(panorama), seen), panorama.naturalWidth, panorama.naturalHeight);
-}
-
-/** What the panorama shows beside and behind its photo, to measure its walls there. */
-export function looksAround(place: ScenePlace, photo: HTMLImageElement, panorama: HTMLImageElement): { cam: Camera; picture: HTMLCanvasElement }[] {
-  const around = new Around(place.cam, pixels(photo), pixels(panorama));
-  const { width: W, height: H, lens, to } = LOOKS;
-  const { eye } = around.home;
-  return to.map(([turn, pitch]) => {
-    const from = { yaw: (place.cam.yaw + turn!) % 360, pitch: pitch!, dist: 1, lens, ty: 0 };
-    const off = lensOf(from, W, H).eye;
-    const cam = { ...from, tx: eye[0] - off[0], ty: eye[1] - off[1], tz: eye[2] - off[2] };
-    const at = lensOf(cam, W, H);
-    const out = new Uint8ClampedArray(W * H * 4);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) around.take(ray(at, x, y, W, H), out, (y * W + x) * 4);
-    return { cam, picture: drawn(out, W, H) };
-  });
 }
 
 /* the view with its holes filled, and the panorama seen towards the same spot */

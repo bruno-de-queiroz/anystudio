@@ -1,5 +1,5 @@
 import { lensOf, tallOf, type Joints } from '../lib/poses';
-import { boxSeen, homeCam, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageScene, type Who } from '../lib/stage';
+import { boxSeen, homeCam, pinned, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageScene, type Who } from '../lib/stage';
 import { formatSize, type Asset, type Frame, type Project, type Resolved, type State } from '../model';
 import { resolvedAt } from '../state';
 
@@ -13,9 +13,10 @@ export interface Room {
   things?: number[][]; // where they are in the picture, 0..1
   sharp?: string; // the picture again, larger, with its things painted close up
   pano?: string; // the whole room as a panorama, painted when another camera needs it
-  bare?: string; // the panorama with straight walls, before the views were painted into it
+  bare?: string; // the panorama before the views were painted into it
   laid?: string[]; // the pictures of the views that are painted into it
   depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them
+  props?: ReturnType<typeof pinned>; // see placeRoom: they are kept in the state
 }
 
 /* the mannequin of a character, made from the sheet it was given with */
@@ -63,6 +64,7 @@ export function roomOf(state: { views: { i: string }[]; room?: unknown } | undef
 
 export function sizeOfRoom({ cam, geo }: Room): string {
   const camera = `The camera is ${lensOf(cam, 16, 9).eye[1].toFixed(2)} m above the floor.`;
+  if (geo.box?.ball) return `${camera} What is all around is ${(geo.box.ball.r / 100).toFixed(1)} m away.`;
   if (!geo.box || geo.box.open) return camera;
   const [wide, deep] = [geo.box.x, geo.box.z].map(([from, to]) => ((to - from) / 100).toFixed(1));
   return `${camera} The room is about ${wide} by ${deep} m, and ${(geo.box.h / 100).toFixed(1)} m high.`;
@@ -88,10 +90,17 @@ function withBodies(who: Who, cast: Resolved[]): Who {
 
 const NOBODY: Who = {};
 
+/** The place of a state with the props that are pinned in it. */
+export function withProps(assets: Asset[], state: State | undefined): Room | undefined {
+  const room = roomOf(state);
+  const props = room && pinned(assets, state);
+  return props?.length ? { ...room!, props } : room;
+}
+
 export function placeRoom(p: Project, cast: Resolved[], n: string | undefined): Room | undefined {
   if (!n) return undefined;
   const linked = cast.find((r) => r.asset.id === n);
-  return roomOf(linked?.state ?? p.assets.find((a) => a.id === n)?.states[0]);
+  return withProps(p.assets, linked?.state ?? p.assets.find((a) => a.id === n)?.states[0]);
 }
 
 export function inFirstState(asset: Asset): Resolved {
@@ -143,7 +152,7 @@ export interface SceneParts {
 }
 
 function placeOf(room: Room, src: (file: string) => string): ScenePlace {
-  const { cam, geo, sharp, pano } = room;
+  const { cam, geo, sharp, pano, props } = room;
   const views = (room.laid ?? []).flatMap((i) => {
     const seen = room.depths?.[i];
     return seen && !homeCam(seen.cam, cam) ? [{ cam: seen.cam, walls: seen.walls, url: src(i), shapeUrl: src(seen.shape) }] : [];
@@ -157,6 +166,7 @@ function placeOf(room: Room, src: (file: string) => string): ScenePlace {
     ...(sharp && { sharp }),
     ...(pano && { pano, panoUrl: src(pano) }),
     ...(views.length && { views, guess: geo.box }),
+    ...(props && { props: props.map((prop) => ({ ...prop, url: src(prop.id) })) }),
   };
 }
 

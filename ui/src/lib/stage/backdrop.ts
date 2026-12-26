@@ -76,7 +76,7 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
       [X1, Z1],
       [X0, Z1],
     ];
-    if (!room.open) {
+    if (!room.open && !room.ball) {
       if (E[1] < h) poly(C.map(([x, z]) => at(x, h, z)), tone.top);
       C.forEach(([x, z], i) => {
         const [a, b] = C[(i + 1) % 4]!;

@@ -272,6 +272,10 @@ describe('a new view of a scenario', () => {
     expect(added.late_words).toContain('<image1> shows the same room from another camera: each thing looks');
     expect(added.late_words).toContain('a bunk bed.');
     expect(added.late_words).not.toMatch(/<image2>|pixel|window|door/);
+    const sheets = ask('', { ...room, props: [{ i: 'shelf.png', n: 'shelf', at: 0.8, large: 0.1 }] } as typeof room);
+    expect(sheets.images).toEqual(['blocks.png', 'side.png', 'shelf.png']);
+    expect(sheets.late_words).toContain('<image2> is a sheet that shows the shelf on the right from all its sides');
+    expect(sheets.prompt + sheets.first_words).not.toMatch(/sheet|<image3>/);
     expect(ask('a window').prompt).toContain('Seen through a window it is: Night, rain.');
     const alone = ask('', { ...room, images: [] });
     expect(alone.images).toEqual(['blocks.png']);

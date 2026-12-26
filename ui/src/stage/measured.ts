@@ -19,14 +19,18 @@ function between(was: Room, now: Room, W: number, H: number) {
     const [tx, ty, tz] = point([cam.tx ?? 0, cam.ty ?? 0.95, cam.tz ?? 0]);
     return { ...cam, dist: round(cam.dist * scale), tx: round(tx, 3), ty: round(ty, 3), tz: round(tz, 3) };
   };
+  const spot = (f: { x: number; y?: number; z: number }) => {
+    const [x, y, z] = point([f.x, f.y ?? 0, f.z]);
+    if (f.y) return { x: round(x), y: round(Math.max(0, y)), z: round(z) };
+    const [sx, sy, depth] = from.toScreen([f.x, 0, f.z]);
+    const floor = depth > 0 ? to.toFloor(sx, sy) : null;
+    return { x: round(floor?.[0] ?? x), z: round(floor?.[1] ?? z) };
+  };
   const people = (who: Who): Who =>
     Object.fromEntries(
       Object.entries(who).map(([id, f]) => {
-        const [x, y, z] = point([f.x, f.y ?? 0, f.z]);
-        if (f.y) return [id, { ...f, x: round(x), y: round(Math.max(0, y)), z: round(z) }];
-        const [sx, sy, depth] = from.toScreen([f.x, 0, f.z]);
-        const spot = depth > 0 ? to.toFloor(sx, sy) : null;
-        return [id, { ...f, x: round(spot?.[0] ?? x), z: round(spot?.[1] ?? z) }];
+        const first = f.was && spot({ x: f.was[0], y: f.y, z: f.was[1] });
+        return [id, { ...f, ...spot(f), ...(first && { was: [first.x, first.z, f.was![2]] }) }];
       }),
     );
   return { camera, people };

@@ -5,6 +5,7 @@ import { bodyOf, drawBody, type Capsule } from './figures';
 import { lit, smaller, WHITE, type Rgb } from './light';
 import { propCut, type PropCut } from './props';
 import type { Resources } from './resources';
+import type { Placed } from './roomProps';
 import type { Stander, StageFigure, StageScene } from './types';
 
 export interface Spot {
@@ -60,10 +61,10 @@ export function spotAt(spots: Spot[], x: number, y: number): Spot | undefined {
 }
 
 /* takes away what the place has in front of it */
-export function behind(k: CanvasRenderingContext2D, z: number, scene: StageScene, res: Resources, W: number, H: number): void {
+export function behind(k: CanvasRenderingContext2D, z: number, scene: StageScene, res: Resources, W: number, H: number, gone?: Placed[]): void {
   if (z <= 0.8 || !scene.place) return;
   const [m, g] = layer(W, H);
-  if (!res.drawMesh(g, scene.place, scene.camera, W, H, { before: z - 0.1 })) return;
+  if (!res.drawMesh(g, scene.place, scene.camera, W, H, { before: z - 0.1, gone })) return;
   k.globalCompositeOperation = 'destination-out';
   k.drawImage(m, 0, 0, W, H, 0, 0, W, H);
 }
