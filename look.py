@@ -314,7 +314,11 @@ def scene(points, image, people, focal, place, parts=(), wide=56):
     space = (grid * FLIP - ground) @ base.T
     p = [None if np.isnan(q).any() else [int(round(v * 100)) for v in q] for q in space.reshape(-1, 3)]
     color = (color * 255 * .85 + 255 * .15 * color.mean()).clip(0, 255).astype(int).reshape(-1, 3)
-    box = closed(space, color.reshape(tall, wide, 3), -base @ ground)
+    outside = np.zeros(hole.shape, bool)  # the sea in a window is not the end of the room
+    for kind, (u, v, du, dv), _ in parts:
+        if kind == "window":
+            outside |= (gx >= u * w) & (gx <= (u + du) * w) & (gy >= v * h) & (gy <= (v + dv) * h)
+    box = closed(np.where(outside[..., None], np.nan, space), color.reshape(tall, wide, 3), -base @ ground)
     return {"w": wide, "h": tall, "p": p, "c": "".join("%02x%02x%02x" % tuple(c) for c in color), "box": box,
             "blocks": blocks(space, hole, box, parts, base, ground, focal, w, h) if box else []}
 

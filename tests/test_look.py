@@ -220,6 +220,16 @@ def test_the_window_is_on_the_back_wall_and_the_crate_on_the_floor(built):
     assert crate[3] == 0 and 60 < crate[4] < 95 and crate[1] > 70 and crate[7] == "crate"
 
 
+def test_a_room_ends_at_its_wall_though_its_window_shows_the_sea(look, built):
+    points, normal, image = made.room()
+    who = [made.person()]
+    _, _, place = look.camera(who, look.floor_up(normal), made.FOV, 16 / 9, points)
+    h, w = points.shape[:2]
+    points[int(.2 * h):int(.55 * h), int(.3 * w):int(.7 * w)] *= 9
+    box = look.scene(points, image, who, made.FOCAL, place, [("window", [.29, .18, .42, .39], "window")])["box"]
+    assert not box["open"] and box["z"][0] == pytest.approx(built["box"]["z"][0], abs=15)
+
+
 def test_the_person_is_not_part_of_the_room(look, built):
     p = np.array([q for q in built["p"] if q])
     middle = p[(np.abs(p[:, 0]) < 25) & (np.abs(p[:, 2]) < 25)]
