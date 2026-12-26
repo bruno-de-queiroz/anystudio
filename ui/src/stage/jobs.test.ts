@@ -168,18 +168,26 @@ describe('the jobs', () => {
     const t = await open(film({}));
     const ctx = { ...t.ctx, resources };
     const data = () => t.store.get().project;
+    const aside = async () => {
+      for (const walls of [[-280, null, null, 470], [null, 310, null, 490], [null, null, null, 480]]) await t.answer(found({ shape: btoa('aside'), walls }));
+    };
+    const around = async () => {
+      await t.answer({});
+      await aside();
+      await t.answer({});
+    };
     const both = Promise.all([frameRoom(ctx, 1), frameRoom(ctx, 2)]);
-    await t.answer({});
+    await around();
     for (const room of await both) expect(room).toMatchObject({ i: 'room.png', pano: 'camera/room.png' });
-    expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(2);
     expect(t.api.pictureGraph.mock.calls[0]).toMatchObject(['one', { place: expect.stringMatching(/^camera\/green-/), spots: expect.stringMatching(/^camera\/missing-/), soft: true, images: [], width: 1536, height: 768, prompt: expect.stringContaining('At night.') }]);
     await frameRoom(ctx, 1);
-    expect(t.api.pictureGraph).toHaveBeenCalledTimes(1);
+    expect(t.api.pictureGraph).toHaveBeenCalledTimes(2);
     const pano = () => (backgroundOf(stageResolved(t.store.get().project, 1))!.state.room as { pano?: string }).pano;
-    t.actions.result((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, states: a.states.map((s) => (s.room ? { ...s, room: { ...s.room, pano: 'camera/old.png' } } : s)) })) }));
+    t.actions.result((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, states: a.states.map((s) => (s.room ? { ...s, room: { ...s.room, pano: 'camera/old.png', bare: 'camera/old.png' } } : s)) })) }));
     const toasts: { undo?: () => void }[] = [];
     const again = paintRoom({ ...ctx, toast: (x) => void toasts.push(x) }, backgroundOf(stageResolved(data(), 1))!.asset.id, backgroundOf(stageResolved(data(), 1))!.state.id);
-    await t.answer({});
+    await around();
     await again;
     expect(pano()).toBe('camera/room.png');
     toasts[0]!.undo!();
@@ -193,7 +201,7 @@ describe('the jobs', () => {
     await t.answer(found({ shape: btoa('shape'), walls: [null, null, null, 450] }));
     await t.answer({ images: [{ filename: 'beds-in.png' }] });
     await kept;
-    expect(t.api.depthGraph.mock.calls).toEqual([['one', { image: 'beds.png', cam, turn: 0 }]]);
+    expect((t.api.depthGraph.mock.calls as unknown[][]).slice(6)).toEqual([['one', { image: 'beds.png', cam, turn: 0 }]]);
     expect(room()).toMatchObject({ bare: 'camera/old.png', laid: ['beds.png'], depths: { 'beds.png': { cam, walls: [null, null, null, 450], shape: expect.stringMatching(/^camera\/shape-/) } } });
     expect(sceneOfFrame(data(), 1, (file) => file).place).toMatchObject({ geo: { box: { z: [-400, 450] } }, views: [{ url: 'beds.png' }] });
     expect((t.api.pictureGraph.mock.calls as unknown[][]).at(-1)![1]).toMatchObject({ soft: true, prompt: expect.stringContaining('Invent no new light. ') });
@@ -207,7 +215,7 @@ describe('the jobs', () => {
     expect(await frameRoom({ ...out.ctx, resources }, 1)).not.toHaveProperty('pano');
     expect(out.api.pictureGraph).not.toHaveBeenCalled();
     vi.restoreAllMocks();
-  });
+  }, 20_000);
 
   it('knows a pose of the list, and reads any other from a picture one time', async () => {
     const t = await open(placed({ mara: figure() }));

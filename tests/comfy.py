@@ -85,6 +85,9 @@ class Comfy:
             if kind == "AnyStudioFound":
                 pack = sys.modules["anystudio"]
                 outputs[name] = pack.AnyStudioFound().found(made.ANSWER, *made.seen(pack.look.JOINTS))["ui"]
+            if kind == "AnyStudioDepth":
+                pack = sys.modules["anystudio"]
+                outputs[name] = pack.AnyStudioDepth().measure(made.seen(pack.look.JOINTS)[1], inputs["cam"], inputs["turn"])["ui"]
         self.history[id] = {"outputs": outputs, "status": {"status_str": "success", "messages": []}}
 
 

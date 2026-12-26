@@ -253,6 +253,30 @@ describe('a new view of a scenario', () => {
     expect(night.request.prompt).toContain('Seen through a window it is: Night, rain. Nobody');
   });
 
+  it('is painted at once in a closed room, from its depth, its blocks and the good pictures of it', () => {
+    const room = { depth: 'depth.png', draft: 'blocks.png', images: ['side.png'] };
+    const ask = (say: string, seen = room) => {
+      const { first, request } = assetRequest({ ...form, say, view: { ...view!, look: 'Stone hall', wear: 'Night, rain, warm lamp' } }, { ...film, style: 'Ink' }, { seed: 1, moved: { place: 'hall.png', room: seen, more: !!say, made: true } });
+      expect(first).toBeUndefined();
+      return request;
+    };
+    const added = ask('a bunk bed');
+    expect(added).toMatchObject({ depth: 'depth.png', images: ['blocks.png', 'side.png'] });
+    expect(added.prompt).toContain('<image2> shows the same room from another camera');
+    expect(added.prompt).toContain('a bunk bed.');
+    expect(added.prompt).toContain('The art style is that of <image2>: Ink.');
+    expect(added.prompt).toContain('What its walls, floor and ceiling are made of: {made} ');
+    expect(added.prompt).not.toMatch(/window|door|draft/);
+    expect(added.late_words).toContain('<image1> shows the same room from another camera: each thing looks');
+    expect(added.late_words).toContain('a bunk bed.');
+    expect(added.late_words).not.toMatch(/<image2>|pixel|window|door/);
+    expect(ask('a window').prompt).toContain('Seen through a window it is: Night, rain.');
+    const alone = ask('', { ...room, images: [] });
+    expect(alone.images).toEqual(['blocks.png']);
+    expect(alone.prompt).toContain('Nothing is added. What its walls, floor and ceiling are made of: Stone hall. ');
+    expect(alone.prompt).toContain('The art style: Ink.');
+  });
+
   it('is only what the camera sees when there is no text', () => {
     const { first, request } = assetRequest({ ...form, say: '' }, film, { seed: 1, moved: { place: 'a hall', more: false, made: false } });
     expect(first).toBeUndefined();

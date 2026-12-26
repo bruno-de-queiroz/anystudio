@@ -47,6 +47,7 @@ export function saysJob(j: Job): string {
     pic: 'Generating picture',
     look: j.auto ? 'Updating the 3D scene' : 'Looking at the picture',
     sheet: 'Making the character sheet',
+    place: 'Measuring the place',
     body: 'Measuring the character',
     last: 'Rebuilding the last picture',
     room: 'Finishing the place from this camera',

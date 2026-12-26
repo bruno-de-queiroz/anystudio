@@ -6,9 +6,9 @@ import type { Camera, RoomBoxGeo } from './types';
 
 const VERTEX =
   'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying vec3 g;void main(){vec3 d=p-e;float z=dot(d,f);q=z;g=p;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
-/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. j, k: what is above it and how large it is, for a picture that is thrown on the walls from there. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes, or are left out where w is negative */
+/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. j, k: what is above it and how large it is, for a picture that is thrown on the walls from there. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes. Where w is negative the stretched ones are left out, and a thing from behind stays whole. y: only how far it is, white at the first and black at the second distance. */
 const FRAGMENT =
-  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h,j;uniform vec2 k;varying float q;varying vec3 g;void main(){if(o>0.&&(q>o||g.y<.15))discard;if(k.x>0.){vec3 d=g-c;float z=dot(d,cross(j,h));vec2 a=vec2(dot(d,h),-dot(d,j))*k/z+.5;if(z<=0.||a!=clamp(a,0.,1.))discard;gl_FragColor=texture2D(m,a);return;}if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);gl_FragColor=texture2D(m,v);if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(a.y*b.x-a.x*b.y)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}'.replace(
+  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h,j;uniform vec2 k,y;varying float q;varying vec3 g;void look(){if(o>0.&&(q>o||g.y<.15))discard;if(k.x>0.){vec3 d=g-c;float z=dot(d,cross(j,h));vec2 a=vec2(dot(d,h),-dot(d,j))*k/z+.5;if(z<=0.||a!=clamp(a,0.,1.))discard;gl_FragColor=texture2D(m,a);return;}if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);float n=a.y*b.x-a.x*b.y;gl_FragColor=texture2D(m,v);if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(w<0.?abs(n):n)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}void main(){look();if(y.x>0.)gl_FragColor=vec4(vec3((y.y-q)/(y.y-y.x)),1.);}'.replace(
     'EMPTY',
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
@@ -30,6 +30,7 @@ export interface MeshDraw {
   over?: boolean;
   around?: Lens; // the picture is a panorama as seen from here, and only the insides of the walls are drawn
   thrown?: [number, number]; // with around: the picture is what is seen from there, this large, and not a panorama
+  depth?: [near: number, far: number]; // in the place of its look: how far it is, near is white
   clean?: number; // width / height of the picture: what is stretched too far is left out
 }
 
@@ -64,7 +65,7 @@ export class Renderer {
     return this.load(new Float32Array(vertices(shape, bare ? clayLight(shape, D, cells) : null)), new Uint16Array(index), bare ? ramp(CLAY) : texture(picture));
   }
 
-  walls(box: RoomBoxGeo, picture: HTMLImageElement): Mesh {
+  walls(box: RoomBoxGeo, picture: HTMLImageElement | HTMLCanvasElement): Mesh {
     const { P, index } = roomSides(box);
     return this.load(new Float32Array(P.flatMap((q) => [...q, 0, 0])), new Uint16Array(index), texture(picture));
   }
@@ -98,7 +99,7 @@ export class Renderer {
 
   draw(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
     const { canvas: v, gl: g, program: p } = this;
-    const { before = 0, over = false, clean = 0, around, thrown = [0, 0] } = how;
+    const { before = 0, over = false, clean = 0, around, thrown = [0, 0], depth = [0, 0] } = how;
     const L = lensOf(cam, W, H);
     const un = (n: string) => g.getUniformLocation(p, n);
     v.width = W;
@@ -112,6 +113,7 @@ export class Renderer {
     g.uniform3fv(un('h'), around?.right ?? [0, 0, 0]);
     g.uniform3fv(un('j'), around?.up ?? [0, 0, 0]);
     g.uniform2fv(un('k'), thrown);
+    g.uniform2fv(un('y'), depth);
     if (around) g.enable(g.CULL_FACE);
     else g.disable(g.CULL_FACE);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);

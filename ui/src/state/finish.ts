@@ -145,7 +145,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
     const room = state?.room as { i: string; depths?: object } | undefined;
     const own = { shape, walls: made.walls, cam: job.cam };
-    if (room && room.i === job.img) film.result((now) => editState(now, job, { room: { ...room, depths: { ...room.depths, [job.view as string]: own } } }));
+    if (job.view && room && room.i === job.img) film.result((now) => editState(now, job, { room: { ...room, depths: { ...room.depths, [job.view as string]: own } } }));
     return own;
   }
 
@@ -203,7 +203,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     } else if (job.kind === 'pano' || job.kind === 'sharp') {
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string } | undefined;
-      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare, laid: job.laid }) } }));
+      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.straight ? file : job.bare, laid: job.laid }) } }));
     } else if (job.kind === 'clip') {
       film.result((p) => ({
         ...p,

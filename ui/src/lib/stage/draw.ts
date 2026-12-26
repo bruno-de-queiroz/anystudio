@@ -12,6 +12,7 @@ import { viewAhead } from './walls';
 export interface DrawOptions {
   texture?: boolean;
   empty?: boolean;
+  cleared?: boolean; // the walls without the flat pictures of what stands before them
   sizes?: boolean;
   marks?: { selected: string };
 }
@@ -82,7 +83,7 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   if (home) cover(g, home, W, H);
   else {
     drawBackdrop(g, scene, bare, W, H);
-    if (place && !bare) res.drawWalls(g, place, camera, W, H);
+    if (place && !bare) res.drawWalls(g, place, camera, W, H, { cleared: o.cleared });
     if (place) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare, ...clean });
     const view = place?.pano && !bare && viewAhead(place.geo.box!, place.cam, place.views ?? [], camera, W / H);
     if (view) res.drawView(g, place, view, camera, W, H);

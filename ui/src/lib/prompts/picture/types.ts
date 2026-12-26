@@ -19,6 +19,8 @@ export interface PictureRequest {
   drawn: boolean;
   drawn_pose: boolean;
   poses?: string;
+  depth?: string;
+  late_words?: string; // said without the first picture, once the depth and that picture have settled where everything is
   place?: string;
   spots?: string;
   view?: string;
@@ -174,4 +176,19 @@ export interface ViewOf {
   id?: string;
   main?: string;
   one?: boolean;
+}
+
+/** A closed room from a camera: how far everything is, a draft of what is seen, and the good pictures that show it. */
+export interface RoomSeen {
+  depth: string;
+  draft: string;
+  images: string[];
+}
+
+/** What is said of a room besides: what it is made of, and what is new in a view of it */
+export interface RoomMore {
+  look?: string;
+  said?: string;
+  pics?: MakePicture[];
+  wear?: string;
 }

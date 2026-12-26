@@ -45,6 +45,7 @@ export interface ScenePlace {
   geo: PlaceGeo;
   views?: PlacedView[];
   guess?: RoomBoxGeo; // the box as the photo alone gave it, where a view showed another one
+  painted?: PlacedView['walls']; // where a panorama that was just painted has its walls
 }
 
 /* a view that was made of the place, and its own surface */

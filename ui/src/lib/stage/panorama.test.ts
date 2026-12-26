@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { cross, lensOf, sub, type Vec3 } from '../poses';
-import { fillHoles, isHole, laidIn, lookFromHome, onGreen, PANORAMA, sameSpot, type Picture } from './panorama';
+import { clearedWalls, evenFloor, fillHoles, isHole, laidIn, lookFromHome, onGreen, PANORAMA, sameSpot, staysGreen, type Picture } from './panorama';
 import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
-import { boxSeen, fromGuess, fromRoom, intoRoom, toWall, viewAhead } from './walls';
+import { boxSeen, fromGuess, fromRoom, intoRoom, reachOf, touched, toWall, viewAhead, wallsIn } from './walls';
 
 const HOLE = [0x78, 0x79, 0x7d, 255];
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
@@ -35,13 +35,18 @@ describe('the whole room around the eye of its picture', () => {
     expect((wide / W) * 360).toBeCloseTo((2 * Math.atan(18 / 24) * 180) / Math.PI, -0.5);
   });
 
+  it('knows a panorama in which the model left some of the green', () => {
+    expect(staysGreen(picture(100, 50, (x) => (x < 5 ? [4, 240, 10] : [120, 140, 90])))).toBe(true);
+    expect(staysGreen(picture(100, 50, () => [90, 150, 80]))).toBe(false);
+  });
+
   it('lays a view on the wall it shows, in the light of the room, and holds the rest', () => {
     const { width: W, height: H } = PANORAMA;
     const dark = picture(W, H, () => [40, 40, 20]);
     const striped = picture(160, 90, (x) => (x % 2 ? [240, 240, 240] : [160, 160, 160]));
     const behind: Camera = { ...HOME, yaw: 180, lens: 50 };
     const { picture: d, missing } = laidIn(place, red, dark, [{ cam: behind, walls: [null, null, null, null], photo: striped }]);
-    expect(at(d, W, W / 2, H / 2)).toEqual([200, 0, 0]);
+    expect(at(d, W, W / 2, H / 2)).toEqual([40, 40, 20]);
     expect(at(d, W, Math.round(W * 0.35), H / 2)).toEqual([40, 40, 20]);
     const wall = Array.from({ length: 60 }, (_, x) => at(d, W, x, H / 2));
     const mean = [0, 1, 2].map((c) => wall.reduce((sum, p) => sum + p[c]!, 0) / wall.length);
@@ -67,13 +72,16 @@ describe('the whole room around the eye of its picture', () => {
       const near = to((4.5 - lens.eye[2]) / d[2]);
       return isPost(near) ? near : to(far(d)!);
     });
-    const made = picture(w, h, (x, y) => (isPost(P[y * w + x]!) ? [0, 250, 0] : [90, 90, 90]));
-    const { picture: d } = laidIn(place, red, picture(W, H, () => [90, 90, 90]), [{ cam, walls: [null, null, null, null], photo: made, shape: { w, h, P } }]);
+    const made = picture(w, h, (x, y) => (isPost(P[y * w + x]!) ? [0, 0, 250] : [90, 90, 90]));
+    const from = { cam, walls: [null, null, null, null], photo: made, shape: { w, h, P } };
+    const { picture: d } = laidIn(place, red, picture(W, H, () => [90, 90, 90]), [from]);
     /* the middle of the panorama looks to -z */
-    const seen = ([x, , z]: Vec3) => at(d, W, Math.round((Math.atan2(x, 4 - z) / (2 * Math.PI) + 0.5) * W), H / 2);
-    const green = (c: number[]) => c[1]! > 2 * c[0]!;
-    expect(green(seen([1, 1.5, 4.5]))).toBe(true);
-    expect(green(seen([1.06, 1.5, 5]))).toBe(false);
+    const seen = ([x, , z]: Vec3, of = d) => at(of, W, Math.round((Math.atan2(x, 4 - z) / (2 * Math.PI) + 0.5) * W), H / 2);
+    const post = (c: number[]) => c[2]! > 2 * c[0]!;
+    expect(post(seen([1, 1.5, 4.5]))).toBe(true);
+    expect(post(seen([0.9, 1.5, 5]))).toBe(false);
+    const cleared = clearedWalls(place, { ...picture(W, H, () => []), data: new Uint8ClampedArray(d) }, [from]);
+    expect(seen([1, 1.5, 4.5], cleared).every((v) => Math.abs(v - 90) < 20)).toBe(true);
   });
 
   it('puts the corners of a view on the corners of the room, and the wall behind the photo where the view saw it', () => {
@@ -99,6 +107,23 @@ describe('the whole room around the eye of its picture', () => {
     const guess = fromGuess({ ...box, z: [-400, 700] }, { ...box, z: [-400, 600] }, HOME);
     expect(guess([3, 0, 7])).toEqual([expect.closeTo(3), expect.closeTo(0), expect.closeTo(6)]);
     expect(guess([3, 0, 2])).toEqual([expect.closeTo(3), expect.closeTo(0), expect.closeTo(2)]);
+  });
+
+  it('puts the painted walls on the walls of the room, and goes on from the photo', () => {
+    const { width: W, height: H } = PANORAMA;
+    const painted = wallsIn(box, HOME, [
+      { cam: { ...HOME, yaw: 90 }, walls: [-360, null, 100, 480] },
+      { cam: { ...HOME, yaw: 270 }, walls: [null, 300, null, 520] },
+      { cam: { ...HOME, yaw: 180, pitch: 50 }, walls: [-340, null, null, 500] },
+    ]);
+    expect(painted).toEqual([-360, 300, null, 500]);
+    const { eye } = lensOf(HOME, 16, 9);
+    /* red where the painted wall to the left is, up to its corner with the wall behind */
+    const corner = (x: number) => W / 2 + (Math.atan2(x, -(5 - eye[2])) / Math.PI) * (W / 2);
+    const bare = picture(W, H, (x) => (x < W / 2 && x > corner(-3.6) ? [250, 0, 0] : [0, 250, 0]));
+    const { picture: d } = laidIn({ ...place, painted }, picture(160, 90, () => [0, 0, 250]), bare, []);
+    const found = Array.from({ length: W / 2 }, (_, x) => x).find((x) => at(d, W, x, H / 2)[0]! > 125)!;
+    expect(Math.abs(found - corner(-3))).toBeLessThan(3);
   });
 
   it('finds the wall in front of a camera, also in a room that is turned', () => {
@@ -135,6 +160,31 @@ describe('the whole room around the eye of its picture', () => {
     expect(lens).toBeCloseTo((35 * far) / 4);
     expect(at(lookFromHome(place, red, all, HOME, 32, 18), 32, 16, 9)).toEqual([200, 0, 0]);
     expect(at(lookFromHome(place, red, all, { ...HOME, yaw: 180 }, 32, 18), 32, 16, 9)).toEqual([250, 250, 250]);
+  });
+
+  it('knows which pictures show what a camera sees, and how far the room is', () => {
+    const back = { cam: { ...HOME, yaw: 180 }, walls: box } as unknown as PlacedView;
+    expect(touched(box, HOME, [back], { ...HOME, yaw: 10 }, 16 / 9)).toEqual([null]);
+    expect(touched(box, HOME, [back], { ...HOME, yaw: 190 }, 16 / 9)).toEqual([back]);
+    const [near, far] = reachOf(box, HOME, 16 / 9);
+    expect(near).toBeGreaterThanOrEqual(0.5);
+    expect(near).toBeLessThan(far);
+    expect(far).toBeLessThan(Math.hypot(6, 9, 3));
+  });
+
+  it('evens the floor, but not what stands on it or hangs on a wall', () => {
+    const [W, H] = [48, 27];
+    const lens = lensOf(HOME, W, H);
+    const [near, far] = reachOf(box, HOME, W / H);
+    const away = toWall(box, lens.eye);
+    const t = (x: number, y: number) => away(lens.forward.map((v, i) => v + (lens.right[i]! * (x + 0.5 - W / 2) + lens.up[i]! * (H / 2 - y - 0.5)) / lens.scale) as Vec3)!;
+    const depth = picture(W, H, (x, y) => Array(3).fill(((far - (x < 8 ? 1 : t(x, y))) / (far - near)) * 255));
+    const stripes = picture(W, H, (x) => (x % 2 ? [200, 200, 200] : [0, 0, 0]));
+    const d = evenFloor(stripes, depth, box, HOME);
+    const apart = (x: number, y: number) => Math.abs(at(d, W, x, y)[0]! - at(d, W, x + 1, y)[0]!);
+    expect(apart(24, H - 1)).toBeLessThan(60);
+    expect(apart(24, H / 2 - 0.5)).toBe(200);
+    expect(apart(2, H - 1)).toBe(200);
   });
 
   it('turns all sides of the room to the inside', () => {

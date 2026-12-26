@@ -6,7 +6,7 @@ import { ASSET_FORMAT, stateById, type Id } from '../model';
 import type { ViewDraft } from '../make';
 import { srcIn, type StageContext } from './context';
 import type { createFiller, FillContext } from './fill';
-import { emptyPlace, wholeRoom, withoutView } from './panorama';
+import { emptyPlace, roomSeen, wholeRoom, withoutView } from './panorama';
 import { roomOf, sceneOf } from './scene';
 
 export interface AssetCamera {
@@ -47,11 +47,13 @@ export function createAssetShot(at: FillContext & { jobs?: StageContext['jobs'] 
     const whole = at.jobs ? await wholeRoom({ ...at, jobs: at.jobs }, 'place', asset, state, seen) : seen;
     const room = withoutView(whole, from, camera.cam);
     const scene = sceneOf({ camera: camera.cam, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src: srcIn(at.api, at.id) });
-    const empty = await emptyPlace(at, scene, plateKey(scene.place!, camera.cam, ASSET_FORMAT), width, height);
+    const key = plateKey(scene.place!, camera.cam, ASSET_FORMAT);
+    const empty = await emptyPlace(at, scene, key, width, height);
+    const inside = scene.place!.pano ? await roomSeen(at, scene, key, width, height) : undefined;
     files['@view'] = async () => empty.view;
     files['@holes'] = async () => empty.spots;
     const stored = { look: form.look, wear: form.wear, say: from.views[0]?.say };
-    return { place: empty.place, prompt: empty.prompt, more: asksMore(form, false, stored) || !!(form.view && form.say?.trim()), made: draft.pics[0]?.i !== room.i };
+    return { place: empty.place, room: inside, prompt: empty.prompt, more: asksMore(form, false, stored) || !!(form.view && form.say?.trim()), made: draft.pics[0]?.i !== room.i };
   }
 
   return {

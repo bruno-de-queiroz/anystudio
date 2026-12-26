@@ -1,6 +1,6 @@
 import { MADE } from '../../../model/assetTypes';
 import { dot, isMain, sizeSay, takes, tallOf, wearing } from '../shared';
-import type { MakeInput } from './types';
+import type { MakeInput, PictureRequest, RoomMore } from './types';
 
 export const VIEWS = { Character: MADE.Character.views, Prop: MADE.Prop.views, Background: MADE.Background.views };
 
@@ -69,29 +69,47 @@ const outsideOf = (wear: string) => {
   return outside && `Seen through a window it is: ${dot(outside)}`;
 };
 
-/** A room of which only what one of its views shows is there, sharp, and the rest is blurred. */
-export const roomFromViewAsk = (style: string, wear: string): string =>
-  [
-    style,
-    '<image1> is a draft of a room: one part of it is sharp, the parts around it are blurred. Paint the whole picture. The sharp part stays exactly where it is and as large as it is.',
-    'The walls, the floor and the ceiling go on from its corners to the edges of the picture, towards the camera. Only bare walls, floor and ceiling are there, of the same material as in the sharp part,',
-    'even and in the right perspective, the same from end to end, sharp, nothing stretched, torn or patched.',
-    'Keep the lighting of <image1>: what is lit there stays lit, and what is dark there, walls and ceiling too, stays as dark as it is, in deep shadow.',
-    outsideOf(wear),
-    'Nobody is in the picture, no text.',
-  ]
-    .filter(Boolean)
-    .join(' ');
+const onlyNew = (said: string) => `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and stands on the floor or hangs on the walls.`;
+
+const usesOf = (pics: MakeInput['pics'], first: number) => pics.map((p, k) => (p.use.trim() ? `Use <image${k + first}> for this: ${dot(p.use)}` : `<image${k + first}> shows how something in it looks.`));
+
+const FROM_BLOCKS =
+  '<image1> is a still of a film, a room, that is heavily pixelated. Remove the pixelation and restore the still in full resolution, sharp from edge to edge, without a single square of it left: the same camera, and every wall, corner and thing where it is and as large as it is. ' +
+  'Each thing is whole, with all its details. The light stays as it is.';
+
+function looksAs(count: number, first: number): string {
+  if (!count) return '';
+  const pictures = Array.from({ length: count }, (_, i) => `<image${i + first}>`).join(' and ');
+  return `${pictures} ${count > 1 ? 'show' : 'shows'} the same room from ${count > 1 ? 'other cameras' : 'another camera'}: each thing ${first > 1 ? 'that is in <image1> ' : ''}looks exactly as there, in its shape, its parts, its material and its colour.`;
+}
+
+/** A closed room from a camera that is given as a depth picture and in coarse blocks. The other pictures only say how everything looks. Once everything has its place the late words are said, without the blocks, or their squares are painted too.
+   Doors and windows are only named where one is new, or they are painted where none are. Called a draft or with the style said first it becomes a sketch on paper. {made} is read from the first of the other pictures. */
+export function roomAsk(views: number, style: string, { look = '', said = '', pics = [], wear = '' }: RoomMore = {}): Pick<PictureRequest, 'prompt'> & { late_words: string } {
+  const say = (begin: string, first: number) =>
+    [
+      begin,
+      looksAs(views, first),
+      said.trim() ? onlyNew(said) : 'Nothing is added.',
+      /window/i.test(said) && outsideOf(wear),
+      ...usesOf(pics, views + first),
+      (views || look.trim()) && `What its walls, floor and ceiling are made of: ${views ? '{made}' : dot(look)} Each material is crisp and in the right perspective.`,
+      style && `The art style${views ? ` is that of <image${first}>` : ''}: ${style}`,
+      'Nobody is in the picture, no text.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  return { prompt: say(FROM_BLOCKS, 2), late_words: say('A still of a film, a room, in full resolution, sharp from edge to edge. Each thing is whole, with all its details.', 1) };
+}
 
 export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string, wear: string): string {
   const outside = outsideOf(wear);
-  const others = pics.slice(1).map((p, k) => (p.use.trim() ? `Use <image${k + 2}> for this: ${dot(p.use)}` : `<image${k + 2}> shows how something in it looks.`));
   return [
     style ? `${style} Repaint <image1> in this art style, the whole picture.` : 'Edit <image1>.',
     'Everything in it stays where it is: the same camera, walls, corners, floor and ceiling.',
-    said?.trim() && `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and stands on the floor or hangs on the walls.`,
+    said?.trim() && onlyNew(said),
     outside && `The light stays as it is in <image1>. ${outside}`,
-    ...others,
+    ...usesOf(pics.slice(1), 2),
     'Nobody is in the picture, no text.',
   ]
     .filter(Boolean)

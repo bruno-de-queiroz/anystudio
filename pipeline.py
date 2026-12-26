@@ -24,6 +24,9 @@ H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
 POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sentence of at most 30 words that starts with \"The person\". First the posture: stands, walks, runs, sits, kneels, "
            "crouches, bends forward or lies. Then what each arm does. Do not say left or right, do not say which way the person faces, do not mention feet, mannequin, colours or background.")
 
+SURFACE = ("What are the walls, the floor and the ceiling of this room made of? Answer in one line in this form: walls of ..., a floor of ..., a ceiling of ... "
+           "Say the material, its parts (stones, planks, boards, tiles, beams) and its colour. Nothing else.")
+
 LARGE = 4096  # the longest side of a sharp photo
 CLOSE = 1024  # how large a thing in it is painted
 THINGS = 6
@@ -81,6 +84,8 @@ class Job(NamedTuple):
     view: list = None
     drawn_pose: bool = False
     soft: bool = False
+    depth: list = None
+    late_words: str = ""
 
 
 ANGLE = "QI2.1_AnyAngle.safetensors"  # older films still list it as switched on
@@ -146,6 +151,29 @@ def qwen(job, have):
             g["new"] = node("ImageToMask", image=job.spots, channel="red")
             g["control"]["inputs"].update(inpaint_image=["place", 0], mask=["new", 0])
         last = ["control", 0]
+    if job.depth is not None:  # it settles where everything is and is let go early, or its torn edges are painted too
+        g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
+        g["control"] = node("ZImageFunControlnet", model=last, model_patch=["patch", 0], vae=["vae", 0], image=job.depth, strength=1.1, start_percent=0.0, end_percent=0.6)  # at 1 the camera of another picture may win, at 1.2 things on the walls get lost
+        g["text"]["inputs"]["resolution"] = round(math.sqrt(job.width * job.height))  # at a smaller size a painted room ends in ragged strokes
+        g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"  # with euler some seeds stay white at the borders, with euler_ancestral some are soft
+        last = ["control", 0]
+        if "{made}" in job.prompt:
+            g["made"] = graphs.think(SURFACE, 80)
+            g["made"]["inputs"]["images.image1"] = images[1]
+            g["words"] = node("StringReplace", string=job.prompt, find="{made}", replace=["made", 0])
+            g["text"]["inputs"]["prompt"] = ["words", 0]
+        if job.late_words:  # the first picture is only there until everything has its place, or its squares are painted too
+            g["late"] = node("TextEncodeQwenImage21", clip=["clip", 0], vae=["vae", 0], prompt=job.late_words, negative_prompt="", resolution=g["text"]["inputs"]["resolution"])
+            _refs(g, "late", "images.image_{}", images[1:])
+            if "made" in g:
+                g["late_words"] = node("StringReplace", string=job.late_words, find="{made}", replace=["made", 0])
+                g["late"]["inputs"]["prompt"] = ["late_words", 0]
+            steps, sampler = (g["sample"]["inputs"][k] for k in ("steps", "sampler_name"))
+            part = lambda first, end, text, latent: node(
+                "KSamplerAdvanced", model=["cache", 0], positive=[text, 0], negative=[text, 1], latent_image=[latent, 0], noise_seed=job.seed + bool(first), steps=steps, cfg=1,
+                sampler_name=sampler, scheduler="simple", start_at_step=first, end_at_step=end, add_noise="disable" if first else "enable", return_with_leftover_noise="disable" if first else "enable")
+            settled = max(1, round(steps / 4))
+            g["begin"], g["sample"] = part(0, settled, "text", "size"), part(settled, steps, "late", "begin")
     g["cache"]["inputs"]["model"] = last
     return g
 
@@ -342,13 +370,15 @@ def _faces(g, job, who, pictures, have):
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
           layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, front=None, front_spots=None, front_words="",
-          soft=False, drawn=False, drawn_pose=False, have=frozenset()):
+          soft=False, depth=None, late_words="", drawn=False, drawn_pose=False, have=frozenset()):
     """The workflow of one picture, and the link to it: references, paint, people, things in front of them, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
     how = PAINTERS[model]
     if view is not None and not how.view:
         raise ValueError("Only Qwen Image 2.1 paints a place from another camera")
+    if depth is not None and model != "qwen":
+        raise ValueError("Only Qwen Image 2.1 follows a depth picture")
     if lifelike not in LIFELIKE:
         raise ValueError(f"lifelike must be one of {', '.join(LIFELIKE)}")
     if len(images) > REFERENCES:
@@ -358,7 +388,7 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
     if front is not None and not (crowd and front_spots is not None and front_words):
         raise ValueError("front needs people, front_spots and front_words")
-    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft)
+    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, depth, late_words)
     g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
     if crowd:
         _people(g, job, crowd, people_images or {}, have)

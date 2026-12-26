@@ -6,13 +6,14 @@ import { drawBody } from './figures';
 import { faceLeft, sheetCut, trimEdge, type Pixels } from './sheet';
 import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
-import { isHole } from './panorama';
+import { evenFloor, isHole } from './panorama';
 import type { Resources } from './resources';
 import type { Seen } from './seen';
 import { drawOne, type Spot } from './spots';
-import type { Camera, PlacedView, ScenePlace, StageScene } from './types';
+import type { StageScene } from './types';
+import { reachOf, touched } from './walls';
 
-const BLURRED = 62; // of the width of the picture
+const BLOCKS = 80; // in the width of a draft
 
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
   return skeletonOf(
@@ -105,18 +106,40 @@ export function emptyView(scene: StageScene, res: Resources, W: number, H: numbe
   return v;
 }
 
-/* one view in its own shape, sharp, before the walls of the room, blurred. Close to the view, and in its gaps, they have its colours */
-export function draftView(place: ScenePlace, view: PlacedView, camera: Camera, res: Resources, W: number, H: number): HTMLCanvasElement {
-  const [[walls, w], [sharp, s], [out, g]] = [layer(W, H), layer(W, H), layer(W, H)];
-  res.drawWalls(w, place, camera, W, H);
-  if (!res.drawView(s, place, view, camera, W, H)) throw new Error('A view of the place could not be drawn from this camera.');
-  const soft = W / BLURRED;
-  g.filter = `blur(${soft}px)`;
-  g.drawImage(walls, -2 * soft, -2 * soft, W + 4 * soft, H + 4 * soft); // its border would be seen through
-  for (let i = 0; i < 4; i++) g.drawImage(sharp, 0, 0);
-  g.filter = 'none';
-  g.drawImage(sharp, 0, 0);
+/** How far everything in a closed room is from the camera, near is white. */
+export function depthView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
+  const [out, g] = layer(W, H);
+  const depth = reachOf(place!.geo.box!, camera, W / H);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighten'; // the nearest is seen
+  res.drawWalls(g, place!, camera, W, H, { depth });
+  const photo = res.picture(place!.url)!;
+  res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth });
+  for (const view of place!.views ?? []) res.drawView(g, place!, view, camera, W, H, { depth });
   return out;
+}
+
+/** What a camera sees of a closed room, in coarse blocks: where everything is, its colour and its light. The smears of the panorama would be painted too, and so would finer blocks. */
+export function draftView(scene: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
+  const drawn = newCanvas(W, H);
+  drawStage(drawn, { ...scene, who: {} }, res, { cleared: true });
+  const [w, h] = [BLOCKS, Math.round((BLOCKS * H) / W)];
+  const [small, s] = layer(w, h);
+  s.imageSmoothingQuality = 'high';
+  s.drawImage(drawn, 0, 0, w, h);
+  const all = s.getImageData(0, 0, w, h);
+  all.data.set(evenFloor(all, pixelsOf(depthView(scene, res, w, h)) as ImageData, scene.place!.geo.box!, scene.camera));
+  s.putImageData(all, 0, 0);
+  const [out, g] = layer(W, H);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(small, 0, 0, W, H);
+  return out;
+}
+
+/** The good pictures of a room that show what a camera sees of it, in the light of its panorama. The photo of another side is not among them: it would be painted again as it is. */
+export function roomPictures({ place, camera }: StageScene, res: Resources, aspect: number): HTMLCanvasElement[] {
+  return touched(place!.geo.box!, place!.cam, place!.views ?? [], camera, aspect).map((view) => (view ? res.viewPhoto(place!, view)! : (res.photo(place!) as HTMLCanvasElement)));
 }
 
 /* white where a view of the place has a hole */

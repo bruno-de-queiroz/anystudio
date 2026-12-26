@@ -163,6 +163,26 @@ def test_poses_alone_or_with_the_place(pl, have):
     assert pl.build("klein", "x", 640, 480, 1, poses=L("p"), place=L("a"), spots=L("b"), have=have)[0] == plain, "Klein has no ControlNet"
 
 
+def test_a_room_follows_its_depth_picture(pack, pl, have):
+    g = pl.build("qwen", "<image1>", 1856, 1056, 5, [L("blocks.png")], depth=L("depth.png"), have=have)[0]
+    control = g["control"]["inputs"]
+    assert (control["image"], control["strength"], control["end_percent"]) == (L("depth.png"), 1.1, 0.6) and g["cache"]["inputs"]["model"] == ["control", 0]
+    assert g["text"]["inputs"]["resolution"] == 1400 and g["sample"]["inputs"]["latent_image"] == ["size", 0], "painted from nothing, with its pictures in full size"
+    assert g["sample"]["inputs"]["sampler_name"] == "dpmpp_2m_sde" and "made" not in g
+    told = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), have=have)[0]
+    assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["words", 0]
+    assert told["words"]["inputs"]["replace"] == ["made", 0]
+    late = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), late_words="Still {made}", have=have)[0]
+    assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and "images.image_2" not in late["late"]["inputs"], "the blocks are gone"
+    begin, end = late["begin"]["inputs"], late["sample"]["inputs"]
+    assert end["latent_image"] == ["begin", 0] and end["positive"] == ["late", 0] and begin["end_at_step"] == end["start_at_step"] and begin["noise_seed"] != end["noise_seed"]
+    assert sum(pack.parts.costs(late)[k] for k in ("begin", "sample")) == end["steps"]
+    with pytest.raises(ValueError, match="depth"):
+        pl.build("klein", "x", 640, 480, 1, depth=L("d"), have=have)
+    with pytest.raises(ValueError, match="models/model_patches"):
+        pl.build("qwen", "x", 640, 480, 1, depth=L("d"), have=have - {pl.MODELS["picture_control"]})
+
+
 def test_a_picture_that_is_painted_over_keeps_its_size(pl, have):
     fine = json.dumps([{"name": pl.MODELS["picture_fine"], "on": True, "strength": 1.0}])
     g = pl.build("qwen", "<image1> <image2>", 1920, 1088, 5, [L("face.png")], place=L("cast.png"), loras=fine, have=have)[0]

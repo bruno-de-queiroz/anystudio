@@ -5,11 +5,11 @@ import { editState, type Toast } from '../state';
 import { busyWith, roll, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
 import { fitPlace } from './measured';
-import { draftFromView, emptyPlace, wholeRoom } from './panorama';
+import { emptyPlace, roomSeen, wholeRoom } from './panorama';
 import { placeRoom, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 import { dot } from '../lib/prompts/shared';
 import { assetFilm } from '../lib/prompts/asset-form';
-import { roomFromViewRequest } from '../lib/prompts/picture';
+import { roomRequest } from '../lib/prompts/picture';
 
 export async function readPlace(ctx: StageContext, frame: number, background: Resolved): Promise<Room | undefined> {
   const known = roomOf(background.state);
@@ -93,11 +93,11 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   const had = f?.stage?.plate?.k === key;
   const seed = had ? newSeed() : seedOfFilm(film);
   const again = had ? { r: seed } : {};
-  const draft = await draftFromView(ctx, scene, key, width, height);
-  if (draft) {
+  if (scene.place.pano) {
     const n = f!.stage!.n!;
-    const wear = stageResolved(p, frame).find((r) => r.asset.id === n)?.wear ?? '';
-    return { body: roomFromViewRequest(draft, dot(assetFilm(p, n).style), wear, [width, height], seed), key, ...again };
+    const look = stageResolved(p, frame).find((r) => r.asset.id === n)?.look;
+    const seen = await roomSeen(ctx, scene, key, width, height);
+    return { body: roomRequest(seen, dot(assetFilm(p, n).style), [width, height], seed, { look }), key, ...again };
   }
   const empty = await emptyPlace(ctx, scene, key, width, height);
   const body = { ...empty, width, height, seed, prompt: placeText(p, frame) || empty.prompt };

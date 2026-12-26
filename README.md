@@ -86,7 +86,9 @@ At least one picture model. The app lists the ones that are installed:
 | Flux 3 Klein | flux3-image-klein-int8-convrot, qwen3vl_4b_bf16, flux2-vae, and Flux-3-Klein-turbo-pdd-4_8-steps-comfy with the [ComfyUI-Flux3-PDD](https://github.com/maxs-kan/ComfyUI-Flux3-PDD) nodes | [black-forest-labs](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy), [NoiseToNova](https://huggingface.co/NoiseToNova/Flux-3-Klein-turbo-pdd-4_8-steps) |
 | P-Image (on MiniMax H3) | p-image-oss_lora_bf16, p-image-oss_text_encoder_int8_convrot, p-image-oss_vae_int8_convrot | [PrunaAI/P-Image-OSS-Comfy](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy) |
 
-The **AnyStudio Picture** node can also follow drawn poses in workflows of your own. The app does not need this: Qwen-Image-2.1-Fun-Controlnet-Union (7.6 GB, in `model_patches`, from [alibaba-pai](https://huggingface.co/alibaba-pai/Qwen-Image-2.1-Fun-Controlnet-Union)), or minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot (4.5 GB, in `model_patches`) with minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16 (lora, also makes the drafts of clips fast), both from [Comfy-Org](https://huggingface.co/Comfy-Org/MiniMax-H3).
+Rooms that are seen from more than one camera need Qwen-Image-2.1-Fun-Controlnet-Union (7.6 GB, in `model_patches`, from [alibaba-pai](https://huggingface.co/alibaba-pai/Qwen-Image-2.1-Fun-Controlnet-Union)).
+
+The **AnyStudio Picture** node can also follow drawn poses in workflows of your own, with that file or, for P-Image, with minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot (4.5 GB, in `model_patches`) and minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16 (lora, also makes the drafts of clips fast), both from [Comfy-Org](https://huggingface.co/Comfy-Org/MiniMax-H3).
 
 **Each model has its own licence, and some do not allow commercial use** (Qwen Image 2.1 has a research licence, for example). Read them before you publish or sell a film. AnyStudio is not made by or connected to MiniMax or the other model makers.
 

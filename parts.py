@@ -93,6 +93,8 @@ def costs(g):
             at = near(name, ("KSampler", "BasicScheduler", "ManualSigmas", "Flux3PDDLoader"))
             count = int(at["steps"]) if "steps" in at else at["sigmas"].count(",")
             out[name] = count * max(1, size ** 1.5 * .01)  # a big clip takes more than its share
+        elif kind == "KSamplerAdvanced":
+            out[name] = n["inputs"]["end_at_step"] - n["inputs"]["start_at_step"]
         elif kind in SECONDS or kind in CLIP_SECONDS:
             out[name] = max(SECONDS.get(kind, 0), size * CLIP_SECONDS.get(kind, 0))
     return out
@@ -200,7 +202,7 @@ def speed_lora(loras):
 
 def needs(g, have, who="The picture"):
     """A missing model says which file it needs."""
-    loaders = {"UNETLoader": ("unet_name", "diffusion_models"), "CLIPLoader": ("clip_name", "text_encoders"), "VAELoader": ("vae_name", "vae")}
+    loaders = {"UNETLoader": ("unet_name", "diffusion_models"), "CLIPLoader": ("clip_name", "text_encoders"), "VAELoader": ("vae_name", "vae"), "ModelPatchLoader": ("name", "model_patches")}
     for n in g.values():
         if isinstance(n, dict) and n["class_type"] in loaders:
             key, folder = loaders[n["class_type"]]

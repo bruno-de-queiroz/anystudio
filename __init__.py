@@ -223,7 +223,7 @@ async def picture(request):
 
     for i, file in enumerate(images, 1):
         load(f"image{i}", file)
-    for key in ("poses", "place", "spots", "view", "front", "front_spots"):
+    for key in ("poses", "depth", "place", "spots", "view", "front", "front_spots"):
         if b.get(key):
             load(key, loadable(project, [b[key]])[0])
     who = [(str(w["name"]), str(w["what"]), w["image"]) for w in b.get("faces", [])][:pipeline.FACES]
@@ -232,6 +232,8 @@ async def picture(request):
     if who:
         knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
     crowd = b.get("people") or []
+    if b.get("late_words"):
+        knobs["late_words"] = str(b["late_words"])
     if b.get("front"):
         knobs["front_words"] = str(b["front_words"])
     for k, one in enumerate(crowd, 1):
@@ -462,6 +464,8 @@ class AnyStudioPicture:
                          "width": size(1344), "height": size(768), "seed": ("INT", {"default": 0, "min": 0, "max": 2 ** 64 - 1})},
             "optional": {**{f"image{i}": link("A reference, in the order in which the text names them") for i in range(1, pipeline.REFERENCES + 1)},
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),
+                         "depth": link("Where everything is: how far it is from the camera, near is white (Qwen Image 2.1)"),
+                         "late_words": text("With depth: what is said after a quarter of the steps, when image1 has settled where everything is and is taken away. There image2 is <image1>"),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
                          "place": link("The finished place"), "spots": link("White where something new belongs"), "view": link("The place from the wanted camera, with holes"),
@@ -487,7 +491,7 @@ class AnyStudioPicture:
 
     def make(self, unique_id, **knobs):
         link = lambda name: pipeline.Outside(knobs[name]) if knobs.get(name) else None
-        for name in ("poses", "place", "spots", "view", "front", "front_spots"):
+        for name in ("poses", "depth", "place", "spots", "view", "front", "front_spots"):
             knobs[name] = link(name)
         images = [v for v in (link(f"image{i}") for i in range(1, pipeline.REFERENCES + 1)) if v]
         pictures = {i: link(f"face{i}") for i in range(1, pipeline.FACES + 1)}

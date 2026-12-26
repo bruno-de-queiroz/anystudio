@@ -1,5 +1,5 @@
 import { lensOf, tallOf, type Joints } from '../lib/poses';
-import { boxSeen, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageScene, type Who } from '../lib/stage';
+import { boxSeen, homeCam, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageScene, type Who } from '../lib/stage';
 import { formatSize, type Asset, type Frame, type Project, type Resolved, type State } from '../model';
 import { resolvedAt } from '../state';
 
@@ -13,7 +13,7 @@ export interface Room {
   things?: number[][]; // where they are in the picture, 0..1
   sharp?: string; // the picture again, larger, with its things painted close up
   pano?: string; // the whole room as a panorama, painted when another camera needs it
-  bare?: string; // the panorama as it was before the views were painted into it
+  bare?: string; // the panorama with straight walls, before the views were painted into it
   laid?: string[]; // the pictures of the views that are painted into it
   depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them
 }
@@ -145,8 +145,8 @@ export interface SceneParts {
 function placeOf(room: Room, src: (file: string) => string): ScenePlace {
   const { cam, geo, sharp, pano } = room;
   const views = (room.laid ?? []).flatMap((i) => {
-    const { shape, ...seen } = room.depths?.[i] ?? {};
-    return shape ? [{ ...(seen as Pick<PlacedView, 'cam' | 'walls'>), url: src(i), shapeUrl: src(shape) }] : [];
+    const seen = room.depths?.[i];
+    return seen && !homeCam(seen.cam, cam) ? [{ cam: seen.cam, walls: seen.walls, url: src(i), shapeUrl: src(seen.shape) }] : [];
   });
   return {
     id: room.i,
