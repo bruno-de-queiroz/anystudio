@@ -170,10 +170,12 @@ def test_a_room_follows_its_depth_picture(pack, pl, have):
     assert g["text"]["inputs"]["resolution"] == 1400 and g["sample"]["inputs"]["latent_image"] == ["size", 0], "painted from nothing, with its pictures in full size"
     assert g["sample"]["inputs"]["sampler_name"] == "dpmpp_2m_sde" and "made" not in g
     told = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), have=have)[0]
-    assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["words", 0]
-    assert told["words"]["inputs"]["replace"] == ["made", 0]
-    late = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), late_words="Still {made}", have=have)[0]
+    assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["text_words", 0]
+    assert told["text_words"]["inputs"]["replace"] == ["made", 0]
+    late = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), first_words="First", late_words="Still {made}", have=have)[0]
     assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and "images.image_2" not in late["late"]["inputs"], "the blocks are gone"
+    assert late["first"]["inputs"]["images.image_1"] == L("blocks.png") and "images.image_2" not in late["first"]["inputs"], "beside them nothing competes"
+    assert late["begin"]["inputs"]["positive"] == ["both", 0] and late["less"]["inputs"]["conditioning"] == ["first", 0]
     begin, end = late["begin"]["inputs"], late["sample"]["inputs"]
     assert end["latent_image"] == ["begin", 0] and end["positive"] == ["late", 0] and begin["end_at_step"] == end["start_at_step"] and begin["noise_seed"] != end["noise_seed"]
     assert sum(pack.parts.costs(late)[k] for k in ("begin", "sample")) == end["steps"]

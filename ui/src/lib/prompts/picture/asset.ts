@@ -1,6 +1,6 @@
 import { MADE } from '../../../model/assetTypes';
 import { dot, isMain, sizeSay, takes, tallOf, wearing } from '../shared';
-import type { MakeInput, PictureRequest, RoomMore } from './types';
+import type { MakeInput, RoomMore, RoomWords } from './types';
 
 export const VIEWS = { Character: MADE.Character.views, Prop: MADE.Prop.views, Background: MADE.Background.views };
 
@@ -83,23 +83,23 @@ function looksAs(count: number, first: number): string {
   return `${pictures} ${count > 1 ? 'show' : 'shows'} the same room from ${count > 1 ? 'other cameras' : 'another camera'}: each thing ${first > 1 ? 'that is in <image1> ' : ''}looks exactly as there, in its shape, its parts, its material and its colour.`;
 }
 
-/** A closed room from a camera that is given as a depth picture and in coarse blocks. The other pictures only say how everything looks. Once everything has its place the late words are said, without the blocks, or their squares are painted too.
-   Doors and windows are only named where one is new, or they are painted where none are. Called a draft or with the style said first it becomes a sketch on paper. {made} is read from the first of the other pictures. */
-export function roomAsk(views: number, style: string, { look = '', said = '', pics = [], wear = '' }: RoomMore = {}): Pick<PictureRequest, 'prompt'> & { late_words: string } {
-  const say = (begin: string, first: number) =>
+/** A closed room from a camera that is given as a depth picture and in coarse blocks. The first steps see the blocks and the good pictures, and the blocks alone, or the camera of a good picture may win. Once everything has its place only the good pictures are left, or squares are painted.
+   Doors and windows are only named where one is new, or they are painted where none are. Called a draft or with the style said first it becomes a sketch on paper. {made} is read from the first of the good pictures. */
+export function roomAsk(views: number, style: string, { look = '', said = '', pics = [], wear = '' }: RoomMore = {}): RoomWords {
+  const say = (begin: string, first?: number) =>
     [
       begin,
-      looksAs(views, first),
+      first && looksAs(views, first),
       said.trim() ? onlyNew(said) : 'Nothing is added.',
       /window/i.test(said) && outsideOf(wear),
-      ...usesOf(pics, views + first),
+      ...(first ? usesOf(pics, views + first) : []),
       (views || look.trim()) && `What its walls, floor and ceiling are made of: ${views ? '{made}' : dot(look)} Each material is crisp and in the right perspective.`,
-      style && `The art style${views ? ` is that of <image${first}>` : ''}: ${style}`,
+      style && `The art style${first && views ? ` is that of <image${first}>` : ''}: ${style}`,
       'Nobody is in the picture, no text.',
     ]
       .filter(Boolean)
       .join(' ');
-  return { prompt: say(FROM_BLOCKS, 2), late_words: say('A still of a film, a room, in full resolution, sharp from edge to edge. Each thing is whole, with all its details.', 1) };
+  return { prompt: say(FROM_BLOCKS, 2), first_words: say(FROM_BLOCKS), late_words: say('A still of a film, a room, in full resolution, sharp from edge to edge. Each thing is whole, with all its details.', 1) };
 }
 
 export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string, wear: string): string {

@@ -20,7 +20,8 @@ export interface PictureRequest {
   drawn_pose: boolean;
   poses?: string;
   depth?: string;
-  late_words?: string; // said without the first picture, once the depth and that picture have settled where everything is
+  first_words?: string; // with depth: said of the first picture alone, next to the prompt
+  late_words?: string; // said of the others alone, once everything has its place
   place?: string;
   spots?: string;
   view?: string;
@@ -184,6 +185,8 @@ export interface RoomSeen {
   draft: string;
   images: string[];
 }
+
+export type RoomWords = Required<Pick<PictureRequest, 'prompt' | 'first_words' | 'late_words'>>;
 
 /** What is said of a room besides: what it is made of, and what is new in a view of it */
 export interface RoomMore {

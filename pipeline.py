@@ -85,6 +85,7 @@ class Job(NamedTuple):
     drawn_pose: bool = False
     soft: bool = False
     depth: list = None
+    first_words: str = ""
     late_words: str = ""
 
 
@@ -160,20 +161,26 @@ def qwen(job, have):
         if "{made}" in job.prompt:
             g["made"] = graphs.think(SURFACE, 80)
             g["made"]["inputs"]["images.image1"] = images[1]
-            g["words"] = node("StringReplace", string=job.prompt, find="{made}", replace=["made", 0])
-            g["text"]["inputs"]["prompt"] = ["words", 0]
-        if job.late_words:  # the first picture is only there until everything has its place, or its squares are painted too
-            g["late"] = node("TextEncodeQwenImage21", clip=["clip", 0], vae=["vae", 0], prompt=job.late_words, negative_prompt="", resolution=g["text"]["inputs"]["resolution"])
-            _refs(g, "late", "images.image_{}", images[1:])
-            if "made" in g:
-                g["late_words"] = node("StringReplace", string=job.late_words, find="{made}", replace=["made", 0])
-                g["late"]["inputs"]["prompt"] = ["late_words", 0]
+
+        def told(name, words, seen):
+            g[name] = {**g["text"], "inputs": {**{k: v for k, v in g["text"]["inputs"].items() if not k.startswith("images.")}, "prompt": words}}
+            _refs(g, name, "images.image_{}", seen)
+            if "{made}" in words:
+                g[f"{name}_words"] = node("StringReplace", string=words, find="{made}", replace=["made", 0])
+                g[name]["inputs"]["prompt"] = [f"{name}_words", 0]
+
+        told("text", job.prompt, images)
+        if job.late_words:  # with the blocks alone beside them the camera of another picture does not win, and later without them no squares are painted
+            told("first", job.first_words, images[:1])
+            told("late", job.late_words, images[1:])
+            g["less"] = node("ConditioningSetAreaStrength", conditioning=["first", 0], strength=0.5)
+            g["both"] = node("ConditioningCombine", conditioning_1=["text", 0], conditioning_2=["less", 0])
             steps, sampler = (g["sample"]["inputs"][k] for k in ("steps", "sampler_name"))
             part = lambda first, end, text, latent: node(
-                "KSamplerAdvanced", model=["cache", 0], positive=[text, 0], negative=[text, 1], latent_image=[latent, 0], noise_seed=job.seed + bool(first), steps=steps, cfg=1,
+                "KSamplerAdvanced", model=["cache", 0], positive=[text, 0], negative=["text", 1], latent_image=[latent, 0], noise_seed=job.seed + bool(first), steps=steps, cfg=1,
                 sampler_name=sampler, scheduler="simple", start_at_step=first, end_at_step=end, add_noise="disable" if first else "enable", return_with_leftover_noise="disable" if first else "enable")
             settled = max(1, round(steps / 4))
-            g["begin"], g["sample"] = part(0, settled, "text", "size"), part(settled, steps, "late", "begin")
+            g["begin"], g["sample"] = part(0, settled, "both", "size"), part(settled, steps, "late", "begin")
     g["cache"]["inputs"]["model"] = last
     return g
 
@@ -370,7 +377,7 @@ def _faces(g, job, who, pictures, have):
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
           layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, front=None, front_spots=None, front_words="",
-          soft=False, depth=None, late_words="", drawn=False, drawn_pose=False, have=frozenset()):
+          soft=False, depth=None, first_words="", late_words="", drawn=False, drawn_pose=False, have=frozenset()):
     """The workflow of one picture, and the link to it: references, paint, people, things in front of them, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
@@ -388,7 +395,7 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
     if front is not None and not (crowd and front_spots is not None and front_words):
         raise ValueError("front needs people, front_spots and front_words")
-    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, depth, late_words)
+    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, depth, first_words, late_words)
     g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
     if crowd:
         _people(g, job, crowd, people_images or {}, have)

@@ -233,7 +233,7 @@ async def picture(request):
         knobs["faces"] = json.dumps([{"name": name, "what": what, "face": k} for k, (name, what, _) in enumerate(who, 1)])
     crowd = b.get("people") or []
     if b.get("late_words"):
-        knobs["late_words"] = str(b["late_words"])
+        knobs.update({key: str(b[key]) for key in ("first_words", "late_words")})
     if b.get("front"):
         knobs["front_words"] = str(b["front_words"])
     for k, one in enumerate(crowd, 1):
@@ -465,7 +465,8 @@ class AnyStudioPicture:
             "optional": {**{f"image{i}": link("A reference, in the order in which the text names them") for i in range(1, pipeline.REFERENCES + 1)},
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),
                          "depth": link("Where everything is: how far it is from the camera, near is white (Qwen Image 2.1)"),
-                         "late_words": text("With depth: what is said after a quarter of the steps, when image1 has settled where everything is and is taken away. There image2 is <image1>"),
+                         "first_words": text("With depth and late_words: what is said of image1 alone in the first quarter of the steps, beside prompt, so that nothing but image1 settles where everything is"),
+                         "late_words": text("With depth: what is said after a quarter of the steps, of the other images alone: here image2 is <image1>"),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
                          "place": link("The finished place"), "spots": link("White where something new belongs"), "view": link("The place from the wanted camera, with holes"),

@@ -262,9 +262,11 @@ describe('a new view of a scenario', () => {
     };
     const added = ask('a bunk bed');
     expect(added).toMatchObject({ depth: 'depth.png', images: ['blocks.png', 'side.png'] });
-    expect(added.prompt).toContain('<image2> shows the same room from another camera');
     expect(added.prompt).toContain('a bunk bed.');
     expect(added.prompt).toContain('The art style is that of <image2>: Ink.');
+    expect(added.late_words).toContain('The art style is that of <image1>: Ink.');
+    expect(added.first_words).toContain('The art style: Ink.');
+    expect(added.first_words).not.toContain('<image2>');
     expect(added.prompt).toContain('What its walls, floor and ceiling are made of: {made} ');
     expect(added.prompt).not.toMatch(/window|door|draft/);
     expect(added.late_words).toContain('<image1> shows the same room from another camera: each thing looks');

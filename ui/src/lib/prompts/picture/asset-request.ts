@@ -117,8 +117,8 @@ function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, w
 /** A closed room from another camera, in one go. */
 export function roomRequest(seen: RoomSeen, style: string, size: [number, number], seed: number, more: RoomMore = {}): PictureRequest {
   const images = [seen.draft, ...seen.images, ...(more.pics ?? []).map((p) => p.i)];
-  const { prompt, late_words } = roomAsk(seen.images.length, style, more);
-  return { ...pictureRequest({ model: 'qwen', prompt, images, size, seed }), depth: seen.depth, late_words };
+  const { prompt, ...words } = roomAsk(seen.images.length, style, more);
+  return { ...pictureRequest({ model: 'qwen', prompt, images, size, seed }), depth: seen.depth, ...words };
 }
 
 export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): AssetRequests {
