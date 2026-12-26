@@ -97,11 +97,11 @@ export function withProps(assets: Asset[], state: State | undefined): Room | und
   return props?.length ? { ...room!, props } : room;
 }
 
-export function placeRoom(p: Project, cast: Resolved[], n: string | undefined): Room | undefined {
-  if (!n) return undefined;
-  const linked = cast.find((r) => r.asset.id === n);
-  return withProps(p.assets, linked?.state ?? p.assets.find((a) => a.id === n)?.states[0]);
-}
+/** The state of the scenario that a frame is in. */
+export const placeState = (p: Project, cast: Resolved[], n: string | undefined): State | undefined =>
+  n ? (cast.find((r) => r.asset.id === n)?.state ?? p.assets.find((a) => a.id === n)?.states[0]) : undefined;
+
+export const placeRoom = (p: Project, cast: Resolved[], n: string | undefined): Room | undefined => withProps(p.assets, placeState(p, cast, n));
 
 export function inFirstState(asset: Asset): Resolved {
   const state = asset.states[0]!;
@@ -166,7 +166,7 @@ function placeOf(room: Room, src: (file: string) => string): ScenePlace {
     ...(sharp && { sharp }),
     ...(pano && { pano, panoUrl: src(pano) }),
     ...(views.length && { views, guess: geo.box }),
-    ...(props && { props: props.map((prop) => ({ ...prop, url: src(prop.id) })) }),
+    ...(props && { props: props.map(({ solid, ...prop }) => ({ ...prop, url: src(prop.id), ...(solid && { solid: { ...solid, shape: src(solid.shape), look: src(solid.look) } }) })) }),
   };
 }
 

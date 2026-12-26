@@ -21,7 +21,7 @@ export type PictureJob = {
 };
 export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewView };
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
-export type BodyJob = { kind: 'body'; f: string; img: string; asset: Id; state: Id };
+export type BodyJob = { kind: 'body' | 'solid'; f: string; img: string; asset: Id; state: Id };
 export type DepthJob = { kind: 'depth'; f: 'place'; img: string; view: string; cam: object; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[] };
@@ -138,6 +138,16 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     return own;
   }
 
+  async function solid(job: Job, entry: HistoryEntry, { id, film, project }: FinishContext) {
+    const made = JSON.parse(said(entry, 'found') ?? '{}') as { shape?: string; look?: string };
+    if (!made.shape || !made.look) return undefined;
+    const [shape, look] = await Promise.all((['shape', 'look'] as const).map((kind) => upload(id, 'camera', base64(made[kind]!), `solid-${kind}-${nameOf(made[kind]!)}.png`, true)));
+    const own = { ...made, i: job.img as string, shape, look };
+    const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
+    if (state?.views[0]?.i === job.img) film.result((now) => editState(now, job, { solid: own }));
+    return own;
+  }
+
   async function depth(job: Job, entry: HistoryEntry, { id, film, project }: FinishContext) {
     const made = JSON.parse(said(entry, 'found') ?? '{}') as { shape?: string; walls?: (number | null)[] };
     if (!made.shape || !made.walls) return undefined;
@@ -238,6 +248,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         return place(job, entry, context);
       case 'body':
         return body(job, entry, context);
+      case 'solid':
+        return solid(job, entry, context);
       case 'depth':
         return depth(job, entry, context);
       case 'look':

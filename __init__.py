@@ -14,7 +14,7 @@ from comfy_execution.progress import get_progress_state
 from PIL import Image
 from server import PromptServer
 
-from . import body, clips, faces, film, graphs, inside, look, parts, paste, pipeline, sheet, track
+from . import body, clips, faces, film, graphs, inside, look, parts, paste, pipeline, sheet, solid, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -346,6 +346,12 @@ async def measure(request):
     return web.json_response(graphs.body(loadable(request.match_info["id"], [(await request.json())["image"]])[0]))
 
 
+@routes.post("/anystudio/solid/{id}")
+@api
+async def solid_of(request):
+    return web.json_response(graphs.solid(loadable(request.match_info["id"], [(await request.json())["image"]])[0]))
+
+
 @routes.post("/anystudio/depth/{id}")
 @api
 async def depth(request):
@@ -643,6 +649,37 @@ class AnyStudioDepth:
         return {"ui": {"storyboard": [json.dumps({"shape": look.shape(points, place), "walls": look.walls(surface, -ground @ base.T, turn)})]}}
 
 
+class AnyStudioSides:
+    """The views of a prop sheet, each in the middle of a picture of its own."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "cut"
+    RETURN_TYPES = ("IMAGE",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",)}}
+
+    def cut(self, image):
+        import torch
+        return (torch.cat([paste.tensor(v) for v in solid.cut(paste.picture(image))]),)
+
+
+class AnyStudioSolid:
+    """The shape of a prop, from what the depth model saw in the views of its sheet."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "make"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "space": ("MOGE_GEOMETRY",)}}
+
+    def make(self, image, space):
+        out, shape, look = solid.made(paste.picture(image), space["points"].cpu().numpy())
+        return {"ui": {"storyboard": [json.dumps({**out, "shape": base64.b64encode(shape).decode(), "look": base64.b64encode(look).decode()})]}}
+
+
 class AnyStudioViews:
     """The people on a sheet, each in the middle of a picture of its own."""
     CATEGORY = "video/AnyStudio/parts"
@@ -805,12 +842,14 @@ class AnyStudioFaces:
 
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioDepth": AnyStudioDepth,
+                       "AnyStudioSides": AnyStudioSides, "AnyStudioSolid": AnyStudioSolid,
                        "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip")  # people see the three nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
+                              "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",
                               "AnyStudioFollow": "AnyStudio follow a head", "AnyStudioFaces": "AnyStudio put the faces of a clip back"}

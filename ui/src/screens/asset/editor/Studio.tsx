@@ -4,7 +4,7 @@ import { cameraOf } from '../../../lib/prompts/asset-form';
 import { closedRoom, sizeOf, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
 import { ASSET_FORMAT, type Id, type Layout, type View } from '../../../model';
 import { editState, saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
-import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, type AssetPose, type StageHandle } from '../../../stage';
+import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, useSolids, type AssetPose, type StageHandle } from '../../../stage';
 import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom, withProps } from '../../../stage/scene';
 import { message } from '../changes';
 import { PanoramaThumb } from '../PanoramaThumb';
@@ -129,6 +129,9 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }
   }, [room, img, asset, state, jobs, store, fail]);
 
   const kept = pose?.i === img ? pose?.cam : undefined;
+  const measuring = useMemo(() => ({ id: store.get().id!, project: () => store.get().project, jobs, api: serverApi }), [store, jobs]);
+  useSolids(measuring, at, fail);
+
   const camera = kept ?? room?.cam;
   const from = cameraOf(shown) as Pose | undefined;
   const laid = useMemo(() => (shown && room && closedRoom(room.geo) && from?.i === room.i && from.cam ? { url: src(shown.i)!, cam: from.cam } : undefined), [shown, room, from, src]);

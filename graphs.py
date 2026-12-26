@@ -249,6 +249,18 @@ def depth(image, cam, turn):
     }
 
 
+def solid(image):
+    """The shape of a prop from its sheet."""
+    return {
+        "sheet": node("LoadImage", image=image),
+        "sides": node("AnyStudioSides", image=["sheet", 0]),
+        "depth": node("LoadMoGeModel", model_name=MODELS["depth"]),
+        "space": node("MoGeInference", moge_model=["depth", 0], image=["sides", 0], resolution_level=9, fov_x_degrees=0, batch_size=1,
+                      force_projection=True, apply_mask=False, refine_steps=0),
+        "found": node("AnyStudioSolid", image=["sheet", 0], space=["space", 0]),
+    }
+
+
 def body(image):
     """The mannequin of a character from the sheet."""
     return {

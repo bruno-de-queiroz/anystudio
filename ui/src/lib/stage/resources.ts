@@ -1,7 +1,7 @@
 import { Cache } from './cache';
 import { context2d, layer, newCanvas } from './canvas';
 import { cutOuts } from './cutouts';
-import { lensOf } from '../poses';
+import { lensOf, type Vec3 } from '../poses';
 import { FIGURE_COLOURS } from './colours';
 import { relit } from './light';
 import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
@@ -9,7 +9,8 @@ import { clearedPanorama, closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { partOf, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
-import { intoRoom } from './walls';
+import { lensAt, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
+import { intoRoom, onWall } from './walls';
 import type { Camera, LaidPicture, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
@@ -49,6 +50,8 @@ export class Resources {
   private renderer: Renderer | null = null;
   private readonly posed = new Cache<Mesh>(12, (m) => this.renderer?.free(m));
   private readonly meshes = new Cache<Mesh>(8, (m) => this.renderer?.free(m));
+  private readonly solids = new Cache<{ value: Slot<ImageData> }>(32);
+  private readonly sides = new Cache<Mesh>(48, (m) => this.renderer?.free(m));
   private readonly listeners = new Set<() => void>();
   private readonly pending = new Set<Promise<void>>();
 
@@ -81,6 +84,26 @@ export class Resources {
 
   shape(url: string): Shape | null {
     return this.later(this.shapes, url, () => loadShape(url)) || null;
+  }
+
+  /* false while its two pictures are loading */
+  hasSolid({ shape, look }: Solid): boolean {
+    const [there, seen] = [this.later(this.solids, shape, () => loadPixels(shape)), this.picture(look)]; // both start to load
+    return !!there && !!seen;
+  }
+
+  /** A prop from any side, in perspective, in twice the size of the picture for clean borders. at: the middle of its foot. depth: how far it is and not how it looks. */
+  drawSolid(ctx: CanvasRenderingContext2D, solid: Solid, at: Vec3, turned: number, tall: number, cam: Camera, W: number, H: number, depth?: MeshDraw['depth']): void {
+    if (!this.hasSolid(solid)) return;
+    const [pixels, look] = [this.solids.get(solid.shape)!.value as ImageData, this.picture(solid.look)!];
+    const rows = Math.max(...solid.sides.map((s) => s.row)) + 1;
+    this.renderer ??= new Renderer();
+    const mesh = (side: SolidSide) => {
+      const key = `${solid.shape} ${side.row} ${!!side.mirrored}`;
+      return this.sides.get(key) ?? this.sides.set(key, this.renderer!.solid(surfaceOf(pixels, rows, side), look));
+    };
+    const lens = lensAt(lensOf(cam, W * 2, H * 2), at, turned, tall);
+    this.renderer.drawSides(ctx, sidesTo(solid.sides, lens.eye).map(mesh), lens, tall, W * 2, H * 2, look.naturalWidth / look.naturalHeight, depth);
   }
 
   cutOuts(url: string, row = false): HTMLCanvasElement[] | null {
@@ -124,8 +147,9 @@ export class Resources {
     const shape = this.shape(place.shapeUrl);
     if (!picture || !shape) return null;
     this.renderer ??= new Renderer();
-    const lost = partOf(gone, walls ? place.geo.box : undefined);
-    const left = gone.length ? { ...shape, P: shape.P.map((p) => (p && lost(p) ? null : p)) } : shape;
+    const things = partOf(gone, walls ? place.geo.box : undefined);
+    const lost = walls || !closedRoom(place.geo) ? things : (p: Vec3) => things(p) || onWall(place.geo.box!, p); // a wall is not before anything in its room
+    const left = gone.length || !walls ? { ...shape, P: shape.P.map((p) => (p && lost(p) ? null : p)) } : shape;
     return this.meshes.set(key, this.renderer.mesh(place.cam, left, picture, bare));
   }
 
@@ -207,10 +231,7 @@ export class Resources {
         this.picture(view.url);
         this.shape(view.shapeUrl);
       }
-      for (const prop of scene.place.props ?? []) {
-        this.cutOuts(prop.url, true);
-        this.cutOuts(prop.url);
-      }
+      for (const { solid } of scene.place.props ?? []) if (solid) this.hasSolid(solid);
     }
     for (const a of scene.cast) {
       if (a.body && scene.who[a.name]) this.later(this.bodies, a.body, () => loadMannequin(a.body!));
@@ -229,6 +250,7 @@ export class Resources {
 
   dispose(): void {
     this.meshes.clear();
+    this.sides.clear();
     this.posed.clear();
     this.renderer?.dispose();
     this.renderer = null;

@@ -1,7 +1,7 @@
 import type { Id } from '../model';
 import type { NewView } from './views';
 
-export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'room' | 'sharp' | 'pano' | 'depth' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'solid' | 'room' | 'sharp' | 'pano' | 'depth' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;
@@ -49,6 +49,7 @@ export function saysJob(j: Job): string {
     sheet: 'Making the character sheet',
     place: 'Measuring the place',
     body: 'Measuring the character',
+    solid: 'Measuring the prop',
     last: 'Rebuilding the last picture',
     room: 'Finishing the place from this camera',
   };
@@ -62,6 +63,7 @@ const FAILED: Partial<Record<JobKind, string>> = {
   look: 'This picture could not be read.',
   place: 'The place could not be read.',
   body: 'The mannequin of this character could not be made.',
+  solid: 'The shape of this prop could not be measured.',
   sharp: 'The things in this place could not be painted close up.',
   pano: 'The whole room could not be painted.',
   room: 'The place could not be finished from this camera.',

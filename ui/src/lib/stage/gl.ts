@@ -2,13 +2,14 @@ import { newCanvas, context2d } from './canvas';
 import { EMPTY, shade } from './colours';
 import { lensOf, type Lens } from '../poses';
 import { clayLight, distances, roomSides, triangles, vertices, type Shape } from './shape';
+import type { Surface } from './solid';
 import type { Camera, RoomBoxGeo } from './types';
 
 const VERTEX =
   'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying vec3 g;void main(){vec3 d=p-e;float z=dot(d,f);q=z;g=p;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
 /* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. j, k: what is above it and how large it is, for a picture that is thrown on the walls from there. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes. Where w is negative the stretched ones are left out, and a thing from behind stays whole. y: only how far it is, white at the first and black at the second distance. */
 const FRAGMENT =
-  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h,j;uniform vec2 k,y;varying float q;varying vec3 g;void look(){if(o>0.&&(q>o||g.y<.15))discard;if(k.x>0.){vec3 d=g-c;float z=dot(d,cross(j,h));vec2 a=vec2(dot(d,h),-dot(d,j))*k/z+.5;if(z<=0.||a!=clamp(a,0.,1.))discard;gl_FragColor=texture2D(m,a);return;}if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);float n=a.y*b.x-a.x*b.y;gl_FragColor=texture2D(m,v);if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(w<0.?abs(n):n)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}void main(){look();if(y.x>0.)gl_FragColor=vec4(vec3((y.y-q)/(y.y-y.x)),1.);}'.replace(
+  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h,j;uniform vec2 k,y;varying float q;varying vec3 g;void look(){if(o>0.&&(q>o||g.y<.15))discard;if(k.x>0.){vec3 d=g-c;float z=dot(d,cross(j,h));vec2 a=vec2(dot(d,h),-dot(d,j))*k/z+.5;if(z<=0.||a!=clamp(a,0.,1.))discard;gl_FragColor=texture2D(m,a);return;}if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);float n=a.y*b.x-a.x*b.y;gl_FragColor=texture2D(m,v);if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(w<0.?abs(n):n)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}void main(){look();if(gl_FragColor.a<.5)discard;gl_FragColor.a=1.;if(y.x>0.)gl_FragColor=vec4(vec3((y.y-q)/(y.y-y.x)),1.);}'.replace(
     'EMPTY',
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
@@ -23,7 +24,10 @@ export interface Mesh {
   ib: WebGLBuffer;
   tx: WebGLTexture;
   n: number;
+  whole?: number; // see Surface
 }
+
+type Eye = Pick<Lens, 'eye' | 'right' | 'up' | 'forward' | 'scale'>;
 
 export interface MeshDraw {
   before?: number;
@@ -40,7 +44,7 @@ export class Renderer {
   private readonly program: WebGLProgram;
 
   constructor() {
-    const g = this.canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
+    const g = this.canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true, stencil: true });
     if (!g) throw new Error('This browser cannot draw the place in 3D.');
     g.getExtension('OES_standard_derivatives');
     const p = g.createProgram()!;
@@ -77,6 +81,10 @@ export class Renderer {
     return this.load(V, index, ramp([shade(colour, 0.2), shade(colour, 0.85), shade(colour, 1.35)]));
   }
 
+  solid({ points, index, whole }: Surface, look: HTMLImageElement): Mesh {
+    return { ...this.load(points, index, texture(look)), whole };
+  }
+
   private load(V: Float32Array, index: Uint16Array, skin: HTMLCanvasElement): Mesh {
     const g = this.gl;
     const vb = g.createBuffer()!;
@@ -98,15 +106,40 @@ export class Renderer {
   }
 
   draw(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
-    const { canvas: v, gl: g, program: p } = this;
-    const { before = 0, over = false, clean = 0, around, thrown = [0, 0], depth = [0, 0] } = how;
-    const L = lensOf(cam, W, H);
-    const un = (n: string) => g.getUniformLocation(p, n);
+    this.begin(W, H, !!how.before || !!how.over);
+    this.put(m, lensOf(cam, W, H), W, H, how);
+    ctx.drawImage(this.canvas, 0, 0, W, H);
+  }
+
+  /** The sides of one thing, all with its own measure: tall. What the first one does not show, or only stretched, is seen in the others. */
+  drawSides(ctx: CanvasRenderingContext2D, sides: Mesh[], lens: Eye, tall: number, W: number, H: number, clean: number, depth: MeshDraw['depth'] = [0, 0]): void {
+    const { gl: g } = this;
+    this.begin(W, H, true);
+    g.enable(g.STENCIL_TEST);
+    g.stencilOp(g.KEEP, g.KEEP, g.REPLACE);
+    const passes = [...sides.map((m) => ({ m: { ...m, n: m.whole! }, clean })), ...sides.map((m) => ({ m: { ...m, n: m.whole! }, clean: 0 })), ...sides.map((m) => ({ m, clean: 0 }))];
+    passes.forEach(({ m, clean }, k) => {
+      g.stencilFunc(g.GEQUAL, passes.length - k, 255); // only where none was drawn before
+      this.put(m, lens, W, H, { over: true, clean, near: NEAR / tall, depth: [depth[0] / tall, depth[1] / tall] });
+    });
+    g.disable(g.STENCIL_TEST);
+    ctx.drawImage(this.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+  }
+
+  private begin(W: number, H: number, clear: boolean): void {
+    const { canvas: v, gl: g } = this;
     v.width = W;
     v.height = H;
     g.viewport(0, 0, W, H);
-    if (before || over) g.clearColor(0, 0, 0, 0);
+    if (clear) g.clearColor(0, 0, 0, 0);
     else g.clearColor(0.47, 0.475, 0.49, 1);
+    g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
+  }
+
+  private put(m: Mesh, L: Eye, W: number, H: number, how: MeshDraw & { near?: number }): void {
+    const { gl: g, program: p } = this;
+    const { before = 0, over = false, clean = 0, around, thrown = [0, 0], depth = [0, 0], near = NEAR } = how;
+    const un = (n: string) => g.getUniformLocation(p, n);
     g.uniform1f(un('o'), before);
     g.uniform1f(un('w'), over ? -clean : clean);
     g.uniform3fv(un('c'), around?.eye ?? [0, 0, 0]);
@@ -116,7 +149,6 @@ export class Renderer {
     g.uniform2fv(un('y'), depth);
     if (around) g.enable(g.CULL_FACE);
     else g.disable(g.CULL_FACE);
-    g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     g.enable(g.DEPTH_TEST);
     g.bindBuffer(g.ARRAY_BUFFER, m.vb);
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, m.ib);
@@ -133,9 +165,8 @@ export class Renderer {
     g.uniform3fv(un('r'), L.right);
     g.uniform3fv(un('u'), L.up);
     g.uniform3fv(un('f'), L.forward);
-    g.uniform3f(un('s'), (2 * L.scale) / W, (2 * L.scale) / H, NEAR);
+    g.uniform3f(un('s'), (2 * L.scale) / W, (2 * L.scale) / H, near);
     g.drawElements(g.TRIANGLES, m.n, g.UNSIGNED_SHORT, 0);
-    ctx.drawImage(v, 0, 0, W, H);
   }
 
   free(m: Mesh): void {

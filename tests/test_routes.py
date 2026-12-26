@@ -122,11 +122,14 @@ def test_a_sharp_photo_of_a_place(call, new_film):
     assert call(f"/anystudio/sharp/{id}", {"image": "frames/none.png", "things": [], "seed": 3})[0] == 400
 
 
-def test_the_mannequin_of_a_character(call, new_film):
+def test_what_is_measured_once(call, new_film):
     id = new_film(files=FRAME)
     g = call(f"/anystudio/body/{id}", {"image": "frames/a.png"})[1]
     assert f"storyboard/{id}/frames/a.png" in [n["inputs"].get("image") for n in g.values()] and "AnyStudioBody" in [n["class_type"] for n in g.values()]
     assert call(f"/anystudio/body/{id}", {"image": "frames/none.png"})[0] == 400
+    g = call(f"/anystudio/solid/{id}", {"image": "frames/a.png"})[1]
+    assert g["found"]["class_type"] == "AnyStudioSolid" and f"storyboard/{id}/frames/a.png" in [n["inputs"].get("image") for n in g.values()]
+    assert call(f"/anystudio/solid/{id}", {"image": "frames/none.png"})[0] == 400
     g = call(f"/anystudio/depth/{id}", {"image": "frames/a.png", "cam": {"yaw": 0, "lens": 20}, "turn": 3})[1]
     assert g["found"]["class_type"] == "AnyStudioDepth"
     assert call(f"/anystudio/depth/{id}", {"image": "frames/none.png", "cam": {"yaw": 0, "lens": 20}})[0] == 400

@@ -1,5 +1,6 @@
 import type { Camera, Figure, Vec3 } from '../poses';
 import type { Size } from '../shared';
+import type { Solid } from './solid';
 
 export type { Camera, Figure, Size, Vec3 };
 
@@ -56,6 +57,7 @@ export interface RoomProp {
   t: number;
   h: number;
   was?: [x: number, z: number, t: number]; // where the photo of the place shows it
+  solid?: Solid; // measured on its sheet
 }
 
 export interface ScenePlace {

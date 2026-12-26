@@ -44,6 +44,7 @@ export function fakeApi() {
   return {
     extractGraph: graph(),
     bodyGraph: graph(),
+    solidGraph: graph(),
     depthGraph: graph(),
     poseGraph: graph(),
     sharpGraph: graph(),

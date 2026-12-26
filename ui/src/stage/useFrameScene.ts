@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { atHome, homeCam, type Resources, type StageScene } from '../lib/stage';
 import { shallow, useFilm, useFileSrc, useResolved } from '../state';
-import { placeRoom, sceneOf, stageFrame, stageResolved, wallsOf, type StageFrame } from './scene';
+import { placeRoom, placeState, sceneOf, stageFrame, stageResolved, wallsOf, type StageFrame } from './scene';
 
 export function useFrameScene(id: number) {
   const cast = useResolved({ level: 'frame', id });
@@ -13,6 +13,7 @@ export function useFrameScene(id: number) {
   const geo = useFilm(pick((f) => f?.geo));
   const walls = useFilm((s) => wallsOf(stageFrame(s.project, id), stageResolved(s.project, id)));
   const room = useFilm((s) => placeRoom(s.project, stageResolved(s.project, id), stageFrame(s.project, id)?.stage?.n));
+  const scenario = useFilm((s) => placeState(s.project, stageResolved(s.project, id), stageFrame(s.project, id)?.stage?.n));
   const format = useFilm((s) => (s.project.film as { format?: string }).format);
   const bare = useFilm((s) => !!(s.project.film as { bare?: boolean }).bare);
   const src = useFileSrc();
@@ -20,7 +21,7 @@ export function useFrameScene(id: number) {
     () => sceneOf({ camera, format, cast, room, who, geo, walls, src }),
     [camera, format, cast, room, who, geo, walls, src],
   );
-  return { scene, cast, room, who, placed, selected, bare };
+  return { scene, cast, scenario, room, who, placed, selected, bare };
 }
 
 export function useOwnPlace(scene: StageScene, resources: Resources): boolean {

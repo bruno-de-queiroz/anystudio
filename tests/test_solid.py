@@ -1,0 +1,75 @@
+import base64
+import io
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+import made
+import solid
+
+CELL = 480
+FAR = 6
+LENS = 1500
+CHAIR = [((-.4, .4), (0, .45), (-.3, .3)), ((-.4, .4), (.45, 1), (-.3, -.15))]  # a seat and its back: .8 wide, 1 high, .6 deep
+VIEWS = [(0, 0), (90, 0), (180, 0), (0, 0), (40, 25), (-40, 25)]
+
+
+def seen(view, x, y, boxes):
+    """What the camera of a view has at these spots of its cell: the points (x right, y down, z away) and whether the chair is there."""
+    turn = solid.turned(*view)
+    rays = np.stack([(x - CELL / 2) / LENS, -(y - CELL / 2) / LENS, -np.ones_like(x)], -1)
+    ways, eye = rays @ turn.T, turn[:, 2] * FAR + (0, .5, 0)
+    near = np.full(x.shape, np.inf)
+    for box in boxes:
+        low, high = np.array(box).T
+        with np.errstate(divide="ignore", invalid="ignore"):
+            a, b = (low - eye) / ways, (high - eye) / ways
+        start, end = np.minimum(a, b).max(-1), np.maximum(a, b).min(-1)
+        near = np.where((start < end) & (start < near), start, near)
+    own = np.isfinite(near)
+    return rays * (1, -1, -1) * np.where(own, near, FAR + 3)[..., None], own
+
+
+def sheet(boxes):
+    """A prop sheet and what a depth model that makes no mistakes sees on its pages."""
+    y, x = np.mgrid[:CELL, :CELL] + .5
+    cells = [np.where(seen(v, x, y, boxes)[1][..., None], (150, 90, 40), (238, 238, 238)).astype(np.uint8) for v in VIEWS]
+    picture = Image.fromarray(np.concatenate([np.concatenate(cells[:3], 1), np.concatenate(cells[3:], 1)]))
+    points = []
+    for i, (box, _) in enumerate(solid.views(picture)):
+        left, top, size = solid.page_of(box)
+        py, px = (np.mgrid[:solid.PAGE, :solid.PAGE] + .5) * size / solid.PAGE
+        points.append(seen(VIEWS[i], px + left - i % 3 * CELL, py + top - i // 3 * CELL, boxes)[0])
+    return picture, points
+
+
+def test_the_shape_of_a_chair_comes_from_the_views_of_its_sheet():
+    picture, points = sheet(CHAIR)
+    facts, shape, look = solid.made(picture, points)
+    assert facts["wide"] == pytest.approx(.8, abs=.04) and facts["deep"] == pytest.approx(.6, abs=.04)
+    right, left = facts["sides"][:2]
+    for side, (yaw, pitch) in ((right, VIEWS[4]), (left, VIEWS[5])):
+        assert np.dot(side["eye"], solid.turned(yaw, pitch)[:, 2]) > np.cos(np.radians(8))
+    assert [s["eye"][0] > .9 for s in facts["sides"] if s["straight" if "straight" in s else "row"] is True] == [False, True, False, False]
+    a = np.asarray(Image.open(io.BytesIO(shape))).astype(int)
+    assert a.shape == (solid.CELLS * 5, solid.CELLS * 3, 3)
+    x, y, z = (((a[..., 0] * 256 + a[..., 1] - 32768) / 1000)[:solid.CELLS, k * solid.CELLS:(k + 1) * solid.CELLS] for k in range(3))
+    skin = Image.open(io.BytesIO(look))
+    inside = np.asarray(skin.resize((solid.CELLS, solid.CELLS * 5)))[:solid.CELLS, :, 3] > 250
+    for v, (low, high) in ((x, (-.4, .4)), (y, (0, 1)), (z, (-.3, .3))):
+        assert np.percentile(v[inside], 1) == pytest.approx(low, abs=.06) and np.percentile(v[inside], 99) == pytest.approx(high, abs=.06)
+    assert skin.mode == "RGBA"
+
+
+def test_a_sheet_is_cut_and_its_node_gives_the_shape(pack):
+    picture, points = sheet(CHAIR)
+    assert [page.size for page in solid.cut(picture)] == [(solid.PAGE, solid.PAGE)] * 6
+    out = json.loads(pack.AnyStudioSolid().make(made.tensor(np.asarray(picture)[None] / 255), {"points": made.tensor(np.stack(points))})["ui"]["storyboard"][0])
+    assert out["wide"] == pytest.approx(.8, abs=.04) and Image.open(io.BytesIO(base64.b64decode(out["shape"]))).size == (solid.CELLS * 3, solid.CELLS * 5)
+
+
+def test_a_sheet_needs_its_six_views():
+    with pytest.raises(ValueError, match="six views"):
+        solid.cut(Image.new("RGB", (900, 600), (238, 238, 238)))

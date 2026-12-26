@@ -6,7 +6,7 @@ export { AssetStage, turnOf, type AssetPose, type AssetStageProps } from './Asse
 export { createStageTools, type StageToolsOptions } from './tools';
 export { createFiller, type Drawn, type FillContext } from './fill';
 export { drawThumbnail } from './thumbnail';
-export { measureBody } from './bodies';
+export { measureBody, useSolids } from './bodies';
 export { FrameThumb } from './FrameThumb';
 export { paintPlate, plateRequest, measureAgain, poseFrom, type PlaceText } from './jobs';
 export { keepViews, paintRoom, shapeRoom } from './panorama';

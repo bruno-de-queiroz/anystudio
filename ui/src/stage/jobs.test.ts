@@ -7,7 +7,7 @@ import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
 import { addView, updateState, type Project } from '../model';
 import { applyScene, swapScene } from './apply';
-import { measureBody } from './bodies';
+import { measureBody, measureSolids } from './bodies';
 import type { StageContext } from './context';
 import { arrange, pinProp, propsInPicture, propsInScenario, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
@@ -403,5 +403,28 @@ describe('the mannequin of a character', () => {
     frameCommands({ ctx, frame: 1 } as never).place('lantern');
     expect(Object.values(frame().stage!.who).map((p) => p.b)).toEqual([undefined, undefined]);
     expect(bodyOf({ ...mara().state, views: [{ i: 'other.png' }] } as never)).toBeUndefined();
+  });
+});
+
+describe('the shape of a prop', () => {
+  const made = { wide: 0.6, deep: 0.2, full: 0.7, sides: [{ row: 0, eye: [0.6, 0.4, 0.7] }] };
+
+  it('is measured once from its sheet, and drawn where it is pinned', async () => {
+    const film = placed({});
+    const prop = (id: string, sheet: boolean) => ({ id, t: 'Prop', n: id, states: [{ id: `${id}s`, n: 'Default', views: [{ id: `${id}v`, n: '', i: `${id}.png`, made: sheet ? { sheet: 'grid' } : {} }] }] });
+    film.assets.push(prop('shelf', true) as never, prop('photo', false) as never);
+    const pin = { x: 1, y: 0, z: 1, t: 0, h: 1.6 };
+    Object.assign(film.assets.find((a) => a.id === 'room')!.states[0]!, { props: { shelf: pin, photo: pin } });
+    const { ctx, api, answer } = await open(film);
+    const room = () => ctx.project().assets.find((a) => a.id === 'room')!.states[0]!;
+    const both = Promise.all([measureSolids(ctx, room()), measureSolids(ctx, room())]);
+    await answer(found({ ...made, shape: btoa('shape'), look: btoa('look') }));
+    await both;
+    expect(api.solidGraph.mock.calls).toEqual([['one', { image: 'shelf.png' }]]);
+    const files = { shape: expect.stringMatching(/^src:camera\/solid-shape-/), look: expect.stringMatching(/^src:camera\/solid-look-/) };
+    const [shelf] = sceneOfFrame(ctx.project(), 1, (file) => `src:${file}`).place!.props!;
+    expect(shelf).toMatchObject({ solid: { ...made, ...files } });
+    await measureSolids(ctx, room());
+    expect(api.solidGraph).toHaveBeenCalledTimes(1);
   });
 });

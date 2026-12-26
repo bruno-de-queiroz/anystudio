@@ -12,6 +12,7 @@ export const clipGraph = build('clip');
 export const extractGraph = build('extract');
 export const poseGraph = build('pose');
 export const bodyGraph = build('body');
+export const solidGraph = build('solid');
 export const depthGraph = build('depth');
 
 export async function collect(film: string, body: { prompt: string; folder: string; name: string }): Promise<string> {

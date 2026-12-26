@@ -4,6 +4,7 @@ import { asksMore, turnOf, type MakeInput, type MovedCamera, type PictureRequest
 import type { Shot } from '../lib/prompts/drawn';
 import { ASSET_FORMAT, stateById, type Id } from '../model';
 import type { ViewDraft } from '../make';
+import { measureSolids } from './bodies';
 import { srcIn, type StageContext } from './context';
 import type { createFiller, FillContext } from './fill';
 import { emptyPlace, roomSeen, wholeRoom, withoutView } from './panorama';
@@ -40,9 +41,9 @@ export function createAssetShot(at: FillContext & { jobs?: StageContext['jobs'] 
   }
 
   async function moved(form: MakeInput, [width, height]: [number, number]): Promise<MovedCamera | undefined> {
-    const project = at.project();
-    const from = stateById(project, asset, state).state;
-    const seen = withProps(project.assets, from);
+    const from = stateById(at.project(), asset, state).state;
+    if (at.jobs) await measureSolids({ ...at, jobs: at.jobs }, from).catch(() => {});
+    const seen = withProps(at.project().assets, from);
     if (!seen || camera?.i !== seen.i || !camera.cam || (!form.view && homeCam(camera.cam, seen.cam as Camera))) return undefined;
     const whole = at.jobs ? await wholeRoom({ ...at, jobs: at.jobs }, 'place', asset, state, seen) : seen;
     const room = { ...withoutView(whole, from, camera.cam), props: seen.props };

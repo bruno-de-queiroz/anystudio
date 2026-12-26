@@ -1,12 +1,13 @@
 import { hash, plateKey, type StageFigure } from '../lib/stage';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
-import { formatSize, megapixels, newSeed, seedOfFilm, sizeAt, stateById, type Id, type Project, type Resolved } from '../model';
+import { formatSize, megapixels, newSeed, seedOfFilm, sizeAt, type Id, type Project, type Resolved } from '../model';
 import { editState, type Toast } from '../state';
+import { measureSolids } from './bodies';
 import { busyWith, roll, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
 import { fitPlace } from './measured';
 import { emptyPlace, roomSeen, wholeRoom } from './panorama';
-import { placeRoom, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
+import { placeRoom, placeState, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 import { dot } from '../lib/prompts/shared';
 import { assetFilm } from '../lib/prompts/asset-form';
 import { roomRequest } from '../lib/prompts/picture';
@@ -76,8 +77,9 @@ export async function frameRoom(ctx: Omit<StageContext, 'film'>, frame: number):
   const n = stageFrame(p, frame)?.stage?.n;
   const room = placeRoom(p, cast, n);
   if (!room || !n) return room;
-  const state = cast.find((r) => r.asset.id === n)?.state.id ?? stateById(p, n).state.id;
-  return wholeRoom(ctx, frame, n, state, room);
+  const state = placeState(p, cast, n)!;
+  await measureSolids(ctx, state).catch(() => {}); // without its shape, a prop stays as the photo has it
+  return wholeRoom(ctx, frame, n, state.id, room);
 }
 
 export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: number, placeText: PlaceText) {

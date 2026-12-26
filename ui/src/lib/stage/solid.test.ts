@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { lensOf, type Vec3 } from '../poses';
+import { lensAt, sidesTo, surfaceOf, type SolidSide } from './solid';
+
+const corner = (row: number, x: number): SolidSide => ({ row, eye: [x, 0.4, 0.7] });
+const [right, left, front, back]: SolidSide[] = [corner(0, 0.6), corner(1, -0.6), { row: 2, eye: [0, 0, 1], straight: true }, { row: 3, eye: [0, 0, -1], straight: true }] as const;
+const rows = (sides: SolidSide[]) => sides.map((s) => s.row);
+
+describe('the shape of a prop', () => {
+  it('is seen from its nearest corner, and the other one fills the gaps', () => {
+    const all = [right!, left!, front!, back!];
+    expect(rows(sidesTo(all, [2, 1, 2]))).toEqual([0, 1]);
+    expect(rows(sidesTo(all, [-2, 1, 2]))).toEqual([1, 0]);
+    expect(rows(sidesTo(all, [0.2, 1, 3]))).toEqual([0, 1]);
+    expect(rows(sidesTo(all, [0, 0.5, -3]))).toEqual([3]);
+  });
+
+  it('is torn where something else is behind', () => {
+    const [w, h] = [4, 4];
+    const data = new Uint8ClampedArray(w * 3 * h * 4);
+    const put = (x: number, y: number, p: Vec3) =>
+      p.forEach((v, k) => {
+        const n = Math.round(v * 1000) + 32768;
+        data.set([n >> 8, n & 255, 255, 255], (y * w * 3 + x + k * w) * 4);
+      });
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(x, y, [x / 4, y / 4, x < 2 ? 0 : -9]);
+    const surface = surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1] });
+    expect([surface.whole, surface.index.length]).toEqual([2 * 3 * 6, 2 * 3 * 6]);
+    expect([...surface.points.slice(5, 8)]).toEqual([0.25, 0, 0]);
+    expect(surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1], mirrored: true }).points[5]).toBe(-0.25);
+  });
+
+  it('stands in the room as its camera sees it', () => {
+    const lens = lensOf({ yaw: 30, pitch: 12, dist: 5, lens: 30 }, 1600, 900);
+    const [at, turned, tall]: [Vec3, number, number] = [[1, 0.2, -0.5], 70, 1.6];
+    const own = lensAt(lens, at, turned, tall);
+    const [s, c] = [Math.sin((turned * Math.PI) / 180), Math.cos((turned * Math.PI) / 180)];
+    const [u, up, v] = [0.3, 0.8, -0.2];
+    const [x, y, z] = lens.toScreen([at[0] + (u * c + v * s) * tall, at[1] + up * tall, at[2] + (v * c - u * s) * tall]);
+    const d = [u - own.eye[0], up - own.eye[1], v - own.eye[2]];
+    const along = (way: Vec3) => way.reduce((sum, n, i) => sum + n * d[i]!, 0);
+    expect(along(own.forward) * tall).toBeCloseTo(z);
+    expect(800 + (along(own.right) * own.scale) / along(own.forward)).toBeCloseTo(x);
+    expect(450 - (along(own.up) * own.scale) / along(own.forward)).toBeCloseTo(y);
+  });
+});

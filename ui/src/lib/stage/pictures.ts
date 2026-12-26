@@ -8,7 +8,7 @@ import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
 import { evenFloor, isHole } from './panorama';
 import type { Resources } from './resources';
-import { propCards, type Card } from './roomProps';
+import { propCards } from './roomProps';
 import type { Seen } from './seen';
 import { behind, drawOne, type Spot } from './spots';
 import type { StageScene } from './types';
@@ -107,23 +107,11 @@ export function emptyView(scene: StageScene, res: Resources, W: number, H: numbe
   return v;
 }
 
-/* the same outline in the greys of how far it is */
-function filled({ picture, x, w, z, far }: Card, grey: (z: number) => number): HTMLCanvasElement {
-  const [v, g] = layer(picture.width, picture.height);
-  g.drawImage(picture, 0, 0);
-  g.globalCompositeOperation = 'source-in';
-  const shade = g.createLinearGradient(x, 0, x + w, 0);
-  for (const q of far.length ? far : [{ x, z }]) shade.addColorStop(Math.max(0, Math.min(1, (q.x - x) / w)), `rgb(${grey(q.z)} ${grey(q.z)} ${grey(q.z)})`);
-  g.fillStyle = shade;
-  g.fillRect(0, 0, v.width, v.height);
-  return v;
-}
-
 /** How far everything in a closed room is from the camera, near is white. */
 export function depthView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const [out, g] = layer(W, H);
   const depth = reachOf(place!.geo.box!, camera, W / H);
-  const { cards, gone } = propCards(place!, res, camera, W, H);
+  const { cards, gone } = propCards(place!, res, camera, W, H, depth);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'lighten'; // the nearest is seen
@@ -131,8 +119,7 @@ export function depthView({ place, camera }: StageScene, res: Resources, W: numb
   const photo = res.picture(place!.url)!;
   res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth, gone });
   for (const view of place!.views ?? []) res.drawView(g, place!, view, camera, W, H, { depth });
-  const grey = (z: number) => Math.round(Math.max(0, Math.min(255, (255 * (depth[1] - z)) / (depth[1] - depth[0]))));
-  for (const card of cards) g.drawImage(filled(card, grey), 0, 0);
+  for (const { picture } of cards) g.drawImage(picture, 0, 0);
   return out;
 }
 

@@ -4,7 +4,7 @@ import { useMake } from '../make';
 import { useStageSlot } from '../screens/frame/stage-slot';
 import { useFilmStore, useOverlayActions } from '../state';
 import type { StageApi } from './context';
-import { useBodies } from './bodies';
+import { useBodies, useSolids } from './bodies';
 import { dollsFor } from './dolls';
 import { figureFields, setFrame } from './edits';
 import { frameCommands, stepBack, type CommandContext } from './frame-commands';
@@ -28,10 +28,11 @@ const Frame = memo(function Frame({ frame, busy, controlNet, sizes, report, prov
   const { toast, fail } = useOverlayActions();
   const view = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
-  const { scene, cast, room, who, placed, selected, bare } = useFrameScene(frame);
+  const { scene, cast, scenario, room, who, placed, selected, bare } = useFrameScene(frame);
   const dolls = useMemo(() => dollsFor(store, frame), [store, frame]);
   useEffect(() => dolls.watch(), [dolls]);
   useBodies(ctx, cast, fail);
+  useSolids(ctx, scenario, fail);
   useArrange(ctx, frame, dolls.quietly, { cast, who, placed });
 
   const context = useMemo<CommandContext>(
