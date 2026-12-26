@@ -7,7 +7,6 @@ import pytest
 from PIL import Image
 
 import made
-import solid
 
 CELL = 480
 FAR = 6
@@ -16,7 +15,12 @@ CHAIR = [((-.4, .4), (0, .45), (-.3, .3)), ((-.4, .4), (.45, 1), (-.3, -.15))]  
 VIEWS = [(0, 0), (90, 0), (180, 0), (0, 0), (40, 25), (-40, 25)]
 
 
-def seen(view, x, y, boxes):
+@pytest.fixture
+def solid(pack):
+    return pack.solid
+
+
+def seen(solid, view, x, y, boxes):
     """What the camera of a view has at these spots of its cell: the points (x right, y down, z away) and whether the chair is there."""
     turn = solid.turned(*view)
     rays = np.stack([(x - CELL / 2) / LENS, -(y - CELL / 2) / LENS, -np.ones_like(x)], -1)
@@ -32,21 +36,21 @@ def seen(view, x, y, boxes):
     return rays * (1, -1, -1) * np.where(own, near, FAR + 3)[..., None], own
 
 
-def sheet(boxes):
+def sheet(solid, boxes):
     """A prop sheet and what a depth model that makes no mistakes sees on its pages."""
     y, x = np.mgrid[:CELL, :CELL] + .5
-    cells = [np.where(seen(v, x, y, boxes)[1][..., None], (150, 90, 40), (238, 238, 238)).astype(np.uint8) for v in VIEWS]
+    cells = [np.where(seen(solid, v, x, y, boxes)[1][..., None], (150, 90, 40), (238, 238, 238)).astype(np.uint8) for v in VIEWS]
     picture = Image.fromarray(np.concatenate([np.concatenate(cells[:3], 1), np.concatenate(cells[3:], 1)]))
     points = []
     for i, (box, _) in enumerate(solid.views(picture)):
         left, top, size = solid.page_of(box)
         py, px = (np.mgrid[:solid.PAGE, :solid.PAGE] + .5) * size / solid.PAGE
-        points.append(seen(VIEWS[i], px + left - i % 3 * CELL, py + top - i // 3 * CELL, boxes)[0])
+        points.append(seen(solid, VIEWS[i], px + left - i % 3 * CELL, py + top - i // 3 * CELL, boxes)[0])
     return picture, points
 
 
-def test_the_shape_of_a_chair_comes_from_the_views_of_its_sheet():
-    picture, points = sheet(CHAIR)
+def test_the_shape_of_a_chair_comes_from_the_views_of_its_sheet(solid):
+    picture, points = sheet(solid, CHAIR)
     facts, shape, look = solid.made(picture, points)
     assert facts["wide"] == pytest.approx(.8, abs=.04) and facts["deep"] == pytest.approx(.6, abs=.04)
     right, left = facts["sides"][:2]
@@ -63,19 +67,19 @@ def test_the_shape_of_a_chair_comes_from_the_views_of_its_sheet():
     assert skin.mode == "RGBA"
 
 
-def test_a_sheet_is_cut_and_its_node_gives_the_shape(pack):
-    picture, points = sheet(CHAIR)
+def test_a_sheet_is_cut_and_its_node_gives_the_shape(pack, solid):
+    picture, points = sheet(solid, CHAIR)
     assert [page.size for page in solid.cut(picture)] == [(solid.PAGE, solid.PAGE)] * 6
     out = json.loads(pack.AnyStudioSolid().make(made.tensor(np.asarray(picture)[None] / 255), {"points": made.tensor(np.stack(points))})["ui"]["storyboard"][0])
     assert out["wide"] == pytest.approx(.8, abs=.04) and Image.open(io.BytesIO(base64.b64decode(out["shape"]))).size == (solid.CELLS * 3, solid.CELLS * 5)
 
 
-def test_a_sheet_needs_its_six_views():
+def test_a_sheet_needs_its_six_views(solid):
     with pytest.raises(ValueError, match="six views"):
         solid.cut(Image.new("RGB", (900, 600), (238, 238, 238)))
 
 
-def test_a_pale_thing_stays_whole_though_its_outline_has_gaps():
+def test_a_pale_thing_stays_whole_though_its_outline_has_gaps(solid):
     a = np.full((400, 400, 3), 230, np.float32)
     a[100:300, 100:300] = 218
     a[98:100, 98:302] = a[300:302, 98:302] = a[98:302, 98:100] = a[98:302, 300:302] = 120
