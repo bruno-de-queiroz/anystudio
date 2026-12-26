@@ -24,7 +24,7 @@ export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset
 export type BodyJob = { kind: 'body' | 'solid'; f: string; img: string; asset: Id; state: Id };
 export type DepthJob = { kind: 'depth'; f: 'place'; img: string; view: string; cam: object; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
-export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[]; without?: Id[] };
+export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[]; without?: Id[]; r?: number };
 export type ClearedJob = { kind: 'cleared'; f: number | 'place'; img: string; view: string; of: Id[]; asset: Id; state: Id };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
@@ -218,7 +218,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     } else if (job.kind === 'pano' || job.kind === 'sharp') {
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string } | undefined;
-      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare ?? file, laid: job.laid, without: job.without }) } }));
+      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare ?? file, laid: job.laid, without: job.without, ...(!job.bare && { r: job.r }) }) } }));
     } else if (job.kind === 'cleared') {
       const { img, view, of } = job as Job & ClearedJob;
       film.result((p) => {

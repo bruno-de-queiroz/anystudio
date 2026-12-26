@@ -13,6 +13,7 @@ export interface Room {
   things?: number[][]; // where they are in the picture, 0..1
   sharp?: string; // the picture again, larger, with its things painted close up
   pano?: string; // the whole room as a panorama, painted when another camera needs it
+  r?: number; // its seed
   bare?: string; // the panorama before the views were painted into it
   laid?: string[]; // the pictures of the views that are painted into it
   depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them

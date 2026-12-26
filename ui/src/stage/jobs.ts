@@ -1,6 +1,6 @@
 import { hash, plateKey, type StageFigure } from '../lib/stage';
 import { ownJoints, POSE_LIBRARY, type Joints } from '../lib/poses';
-import { formatSize, megapixels, newSeed, seedOfFilm, sizeAt, type Id, type Project, type Resolved } from '../model';
+import { formatSize, megapixels, seedAfter, seedOfFilm, sizeAt, type Id, type Project, type Resolved } from '../model';
 import { editState, type Toast } from '../state';
 import { measureSolids } from './bodies';
 import { busyWith, roll, srcIn, type StageContext } from './context';
@@ -88,12 +88,13 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   const f = stageFrame(p, frame);
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
   if (!scene.place) throw new Error('This frame has no place with a 3D shape.');
-  const film = p.film as { format?: string; fmp?: number; pm?: string; seed?: number };
+  const film = p.film as { format?: string; fmp?: number; pm?: string; seed?: number; random?: boolean };
   const key = plateKey(scene.place, scene.camera, String(film.format));
   const mp = Math.min(Number(film.fmp) || 2, megapixels(film.pm ?? 'qwen').at(-1)!);
   const [width, height] = sizeAt(formatSize(film.format), mp);
-  const had = f?.stage?.plate?.k === key;
-  const seed = had ? newSeed() : seedOfFilm(film);
+  const plate = f?.stage?.plate;
+  const had = plate?.k === key;
+  const seed = had ? seedAfter(film, plate.r) : seedOfFilm(film);
   const again = had ? { r: seed } : {};
   if (scene.place.pano) {
     const n = f!.stage!.n!;

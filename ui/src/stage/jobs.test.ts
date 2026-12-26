@@ -182,6 +182,9 @@ describe('the jobs', () => {
     await t.answer({});
     await again;
     expect(pano()).toBe('camera/room.png');
+    const seeds = () => (t.api.pictureGraph.mock.calls as unknown[][]).map((c) => (c[1] as { seed: number }).seed);
+    expect(seeds()[1]).toBe(seeds()[0]! + 1);
+    expect(backgroundOf(stageResolved(data(), 1))!.state.room).toMatchObject({ r: seeds()[1] });
     toasts[0]!.undo!();
     expect(pano()).toBe('camera/old.png');
     const { asset, state } = backgroundOf(stageResolved(data(), 1))!;

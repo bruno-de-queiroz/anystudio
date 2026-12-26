@@ -1,7 +1,7 @@
 import { closedRoom, depthPanorama, depthView, draftView, emptyView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, spotsOver, stillThere, viewsInPanorama, withPanorama, PANORAMA, type Camera, type RoomSize, type StageScene } from '../lib/stage';
 import { cameraOf } from '../lib/prompts/asset-form';
 import { clearedRequest, panoramaRequest, ROOM_VIEW, viewsInPanoramaRequest, type PictureRequest, type RoomSeen } from '../lib/prompts/picture';
-import { newSeed, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
+import { seedAfter, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
 import { editState } from '../state';
 import { measureSolids } from './bodies';
 import { png, srcIn, type StageContext } from './context';
@@ -74,16 +74,18 @@ async function clear({ id, project, jobs, api, resources }: Asking, owner: numbe
   const [width, height] = [w, h].map((v) => Math.round((v * k) / 16) * 16) as [number, number];
   const spec = { kind: 'cleared' as const, f: owner, img: room.i, view: img, of: [...(was?.of ?? []), ...left], asset, state, says: 'Taking the props out of the place' };
   let from = was?.i ?? img;
+  let seed = seedOfFilm(project().film);
   for (let tries = 0; things.length && tries < TRIES; tries++) {
     const file = await jobs.start(spec, async () => {
       const [full, spots] = spotsOver(picture(src(from)), things.map((x) => x.b), width, height);
       const key = hash(JSON.stringify([from, things]));
       const send = async (kind: string, canvas: HTMLCanvasElement) => api.upload(id, 'camera', await png(canvas), `${kind}-${key}.png`, true);
       const files = { place: await send('full', full), spots: await send('props', spots) };
-      return api.pictureGraph(id, clearedRequest(files, things.map((x) => x.n), [width, height], tries ? newSeed() : seedOfFilm(project().film)));
+      return api.pictureGraph(id, clearedRequest(files, things.map((x) => x.n), [width, height], seed));
     });
     if (typeof file !== 'string') throw new Error('The props were not taken out of the place.');
     from = file;
+    seed = seedAfter(project().film, seed);
     await resources.ready(scene, [src(file)]);
     const left = stillThere(picture(src(img)), picture(src(file)), things.map((x) => x.b));
     things = things.filter((_, i) => left[i]);
@@ -118,7 +120,7 @@ async function repaint({ film, toast, ...ctx }: Asking & MeasureContext, asset: 
 /** Paints the panorama of a room, also when it has one. Its frames see the new walls when they are made again. */
 export const paintRoom = (ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> =>
   repaint(ctx, asset, state, 'The whole room was painted again', (at, was) =>
-    wholeRoom(at, 'place', asset, state, { ...was, pano: undefined, bare: undefined, laid: undefined, depths: undefined }, was.pano ? newSeed() : undefined),
+    wholeRoom(at, 'place', asset, state, { ...was, pano: undefined, bare: undefined, laid: undefined, depths: undefined }, was.pano ? seedAfter(ctx.project().film, was.r) : undefined),
   );
 
 /** After the props of a scenario have their sheets: its pictures and its panorama are painted without them, all at once. */
@@ -210,7 +212,7 @@ async function paint({ id, project, api }: Pick<Asking, 'id' | 'project' | 'api'
   return api.pictureGraph(id, ask(files, said, [PANORAMA.width, PANORAMA.height], seed ?? seedOfFilm(project().film)));
 }
 
-async function paintAround({ id, project, jobs, api, resources }: Asking, owner: number | 'place', asset: Id, state: Id, room: Room, seed?: number): Promise<unknown> {
+async function paintAround({ id, project, jobs, api, resources }: Asking, owner: number | 'place', asset: Id, state: Id, room: Room, seed = seedOfFilm(project().film)): Promise<unknown> {
   const src = srcIn(api, id);
   const scene = roomScene(room, src);
   await resources.ready(scene);
@@ -220,9 +222,9 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
   const key = hash(`${place.url} ${place.shapeUrl} ${room.sharp ?? ''} ${JSON.stringify(place.geo.box)}`);
   const [green, spots] = greenPanorama(place, picture(place.url));
   const pictures = { place: green, spots, depth: depthPanorama(place) };
-  for (let k = 0; k < TRIES; k++) {
-    const file = await jobs.start(spec, () =>
-      paint({ id, project, api }, asset, state, pictures, key, (files, _, ...rest) => panoramaRequest(files, room.cleared?.[room.i]?.i ?? room.i, !!place.geo.box!.ball, ...rest), k ? newSeed() : seed),
+  for (let k = 0, r = seed; k < TRIES; k++, r = seedAfter(project().film, r)) {
+    const file = await jobs.start({ ...spec, r }, () =>
+      paint({ id, project, api }, asset, state, pictures, key, (files, _, ...rest) => panoramaRequest(files, room.cleared?.[room.i]?.i ?? room.i, !!place.geo.box!.ball, ...rest), r),
     );
     if (typeof file !== 'string') return file;
     await resources.ready(scene, [src(file)]);
