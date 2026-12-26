@@ -58,7 +58,7 @@ export class Renderer {
     this.program = p;
   }
 
-  mesh(from: Camera, shape: Shape, picture: HTMLImageElement, bare: boolean): Mesh {
+  mesh(from: Camera, shape: Shape, picture: HTMLImageElement | HTMLCanvasElement, bare: boolean): Mesh {
     const D = distances(shape.P, lensOf(from, 16, 9).eye);
     const { cells, index } = triangles(shape, D);
     return this.load(new Float32Array(vertices(shape, bare ? clayLight(shape, D, cells) : null)), new Uint16Array(index), bare ? ramp(CLAY) : texture(picture));
@@ -159,7 +159,8 @@ function ramp([dark, middle, bright]: Ramp): HTMLCanvasElement {
   return s;
 }
 
-function texture(picture: HTMLImageElement): HTMLCanvasElement {
+function texture(picture: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement {
+  if (picture instanceof HTMLCanvasElement) return picture;
   const k = Math.min(1, MAX_TEXTURE / Math.max(picture.naturalWidth, picture.naturalHeight));
   const s = newCanvas(picture.naturalWidth * k, picture.naturalHeight * k);
   context2d(s).drawImage(picture, 0, 0, s.width, s.height);

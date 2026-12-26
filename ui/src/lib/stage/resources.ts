@@ -1,8 +1,9 @@
 import { Cache } from './cache';
-import { context2d, newCanvas } from './canvas';
+import { context2d, layer, newCanvas } from './canvas';
 import { cutOuts } from './cutouts';
 import { lensOf } from '../poses';
 import { FIGURE_COLOURS } from './colours';
+import { relit } from './light';
 import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
 import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
@@ -108,14 +109,19 @@ export class Resources {
     return true;
   }
 
-  /* a view of the room in its own shape, set into the room. What is stretched too far is left out */
+  /* a view of the room in its own shape and in the light of the panorama, set into the room. What is stretched too far is left out */
   drawView(ctx: CanvasRenderingContext2D, place: ScenePlace, view: PlacedView, cam: Camera, W: number, H: number): boolean {
     const [picture, shape] = [this.picture(view.url), this.shape(view.shapeUrl)];
-    if (!picture || !shape) return false;
-    const key = JSON.stringify([view, place.geo.box]);
+    if (!picture || !shape || !this.picture(place.panoUrl!)) return false;
+    const key = JSON.stringify([view, place.geo.box, place.panoUrl]);
     this.renderer ??= new Renderer();
-    const inside = intoRoom(place.geo.box!, view);
-    const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => p && inside(p)) }, picture, false));
+    let m = this.meshes.get(key);
+    if (!m) {
+      const [light, g] = layer(picture.naturalWidth / 4, picture.naturalHeight / 4);
+      this.drawWalls(g, place, view.cam, light.width, light.height);
+      const inside = intoRoom(place.geo.box!, view);
+      m = this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => p && inside(p)) }, relit(picture, light), false));
+    }
     this.renderer.draw(ctx, m, cam, W, H, { over: true, clean: picture.naturalWidth / picture.naturalHeight });
     return true;
   }

@@ -74,8 +74,9 @@ export const roomFromViewAsk = (style: string, wear: string): string =>
   [
     style,
     '<image1> is a draft of a room: one part of it is sharp, the parts around it are blurred. Paint the whole picture. The sharp part stays exactly where it is and as large as it is.',
-    'The walls, the floor and the ceiling go on from its corners to the edges of the picture, towards the camera. Only bare walls, floor and ceiling are there, of the same material and in the same light as in the sharp part,',
+    'The walls, the floor and the ceiling go on from its corners to the edges of the picture, towards the camera. Only bare walls, floor and ceiling are there, of the same material as in the sharp part,',
     'even and in the right perspective, the same from end to end, sharp, nothing stretched, torn or patched.',
+    'Keep the lighting of <image1>: what is lit there stays lit, and what is dark there, walls and ceiling too, stays as dark as it is, in deep shadow.',
     outsideOf(wear),
     'Nobody is in the picture, no text.',
   ]
