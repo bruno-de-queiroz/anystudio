@@ -1,5 +1,11 @@
 # Changelog
 
+# [0.4.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+### Features
+
+* choose the size of a frame, and one seed field with a random button everywhere ([498e3d7](https://github.com/bruno-de-queiroz/anystudio/commit/498e3d7c488b11c693efcdf130c3c8d4996942ab))
+
 # [0.3.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 ### Features
