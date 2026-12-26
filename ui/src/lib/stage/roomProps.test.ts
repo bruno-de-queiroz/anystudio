@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Asset } from '../../model/types';
 import { stillThere } from './pictures';
 import type { Resources } from './resources';
-import { asPhotographed, fromWall, partOf, pinned, propBoxes, shownOf, propsAside, type Placed } from './roomProps';
+import { asPhotographed, fromWall, inPanorama, partOf, pinned, propBoxes, shownOf, propsAside, type Placed } from './roomProps';
 import type { RoomBoxGeo, RoomProp, ScenePlace } from './types';
 
 const box: RoomBoxGeo = { x: [-300, 300], z: [-400, 500], h: 300 };
@@ -44,6 +44,15 @@ describe('the props of an emptied room', () => {
   it('stand in it for every camera when its pictures do not show them', () => {
     expect(propsAside(room([chair]), res, cam)).toEqual([]);
     expect(propsAside(room([chair], { apart: ['chair'] }), res, cam)).toEqual([{ at: expect.objectContaining({ x: 0 }) }]);
+  });
+
+  it('stand before its panorama, once that is loaded', () => {
+    const loaded = (there: boolean) => ({ picture: () => (there ? {} : null) }) as unknown as Resources;
+    const emptied = { apart: ['chair'], panoUrl: 'panorama.png' };
+    expect(inPanorama(room([chair], emptied), loaded(true))).toBe(true);
+    expect(inPanorama(room([chair], emptied), loaded(false))).toBe(false);
+    expect(inPanorama(room([chair], { panoUrl: 'panorama.png' }), loaded(true))).toBe(false);
+    expect(inPanorama(room([chair], { ...emptied, geo: { w: 1, h: 1, p: [], box: { ...box, open: true } } }), loaded(true))).toBe(false);
   });
 
   it('are where the photo shows them, until one is moved or taken away', () => {

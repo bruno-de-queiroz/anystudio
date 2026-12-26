@@ -1,6 +1,7 @@
 import type { Asset } from '../../model/types';
 import { lensOf, type Vec3 } from '../poses';
 import { layer } from './canvas';
+import { closedRoom } from './panorama';
 import type { Resources } from './resources';
 import { seenFrom } from './seen';
 import type { Solid } from './solid';
@@ -73,6 +74,9 @@ const moved = ({ x, z, t, was }: RoomProp) => !!was && (Math.hypot(x - was[0], z
 
 /** Whether the photo of a room still shows everything that is in it, where it is. */
 export const asPhotographed = ({ props = [], apart = [] }: ScenePlace): boolean => !props.some(moved) && apart.every((id) => props.some((prop) => prop.asset === id));
+
+/** Whether the panorama on the walls and the props before them are all of a room: it was emptied. The surface of its photo would only tear and double it. */
+export const inPanorama = ({ apart, geo, panoUrl }: ScenePlace, res: Pick<Resources, 'picture'>): boolean => !!apart?.length && closedRoom(geo) && !!panoUrl && !!res.picture(panoUrl);
 
 /** The props that the photo of the room does not show as this camera sees them: from another side only the photographed side is there, some were moved, and some were taken out of it. gone: where the photo has them. */
 export function propsAside(room: ScenePlace, res: Resources, camera: Camera): { at: Placed; gone?: Placed }[] {
