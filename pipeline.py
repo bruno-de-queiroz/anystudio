@@ -25,7 +25,7 @@ POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sent
            "crouches, bends forward or lies. Then what each arm does. Do not say left or right, do not say which way the person faces, do not mention feet, mannequin, colours or background.")
 
 SURFACE = ("What are the walls, the floor and the ceiling of this room made of? Answer in one line in this form: walls of ..., a floor of ..., a ceiling of ... "
-           "Say the material, its parts (stones, planks, boards, tiles, beams) and its colour. Nothing else.")
+           "Say the material, its parts (stones, planks, boards, tiles, beams), the pattern they are laid in (straight, herringbone, checkered) and its colour. Nothing else.")
 AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
           "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
 SEEN = {"made": (SURFACE, 80), "around": (AROUND, 120)}  # what the words {made} and {around} stand for, read from the good picture
