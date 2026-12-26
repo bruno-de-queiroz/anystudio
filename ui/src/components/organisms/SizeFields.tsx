@@ -32,6 +32,7 @@ export function SizeFields({ size, busy, onSize }: SizeFieldsProps) {
       className="tw:mt-10 tw:flex tw:flex-wrap tw:items-center tw:justify-center tw:gap-16"
       aria-label="Size of the place"
       data-size=""
+      noValidate // a measured size is no whole step
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
