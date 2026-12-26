@@ -24,7 +24,7 @@ export interface Surface {
 }
 
 const TORN = 6; // times as far apart as two points usually are: something else is behind
-const APART = 0.13; // of its height
+const APART = 0.4; // of its height
 const STRAIGHT = 45; // degrees. Two corners together show more of a thing
 
 /** The points of one side, in squares that hold together. */
@@ -51,6 +51,21 @@ export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'wid
       if (holds || far < APART) (holds ? index : torn).push(i, i + 1, i + w, i + w + 1, i + w, i + 1);
     }
   return { points, index: new Uint16Array([...index, ...torn]), whole: index.length };
+}
+
+/** What a mask covers when the gaps in it that are no wider than twice r are closed. */
+export function closedGaps(mask: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const spread = (from: Uint8Array, value: number) =>
+    [1, w].reduce((a, step) => {
+      const [across, along] = step === 1 ? [w, h] : [h, w];
+      const out = a.slice();
+      for (let line = 0; line < along; line++)
+        for (let i = 0, near = -Infinity, at = line * (step === 1 ? w : 1); i < across; i++) {
+          if (a[at + i * step] === value) for (let k = Math.max(near + 1, i - r, 0), end = Math.min(across - 1, i + r); k <= end; k++) out[at + (near = k) * step] = value;
+        }
+      return out;
+    }, from);
+  return spread(spread(mask, 1), 0);
 }
 
 /** The sides that show what is seen from there, the best one first. */

@@ -1,8 +1,8 @@
-import { newCanvas, context2d } from './canvas';
+import { newCanvas, context2d, layer } from './canvas';
 import { EMPTY, shade } from './colours';
 import { lensOf, type Lens } from '../poses';
 import { clayLight, distances, roomSides, triangles, vertices, type Shape } from './shape';
-import type { Surface } from './solid';
+import { closedGaps, type Surface } from './solid';
 import type { Camera, RoomBoxGeo } from './types';
 
 const VERTEX =
@@ -14,6 +14,8 @@ const FRAGMENT =
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
 const NEAR = 0.35;
+const SLIT = 0.065; // of the height of a thing. A wider gap is an opening, as in a shelf
+const COARSE = 4; // pixels, to look for slits
 const MAX_TEXTURE = 4096;
 const CLAY: Ramp = ['#2e2f33', '#8f9095', '#e4e4e6'];
 
@@ -111,19 +113,39 @@ export class Renderer {
     ctx.drawImage(this.canvas, 0, 0, W, H);
   }
 
-  /** The sides of one thing, all with its own measure: tall. What the first one does not show, or only stretched, is seen in the others. */
+  /** The sides of one thing, all with its own measure: tall. What the first one does not show, or only stretched, is seen in the others. Slits that none of them shows are closed. */
   drawSides(ctx: CanvasRenderingContext2D, sides: Mesh[], lens: Eye, tall: number, W: number, H: number, clean: number, depth: MeshDraw['depth'] = [0, 0]): void {
-    const { gl: g } = this;
-    this.begin(W, H, true);
-    g.enable(g.STENCIL_TEST);
-    g.stencilOp(g.KEEP, g.KEEP, g.REPLACE);
-    const passes = [...sides.map((m) => ({ m: { ...m, n: m.whole! }, clean })), ...sides.map((m) => ({ m: { ...m, n: m.whole! }, clean: 0 })), ...sides.map((m) => ({ m, clean: 0 }))];
-    passes.forEach(({ m, clean }, k) => {
-      g.stencilFunc(g.GEQUAL, passes.length - k, 255); // only where none was drawn before
-      this.put(m, lens, W, H, { over: true, clean, near: NEAR / tall, depth: [depth[0] / tall, depth[1] / tall] });
-    });
-    g.disable(g.STENCIL_TEST);
-    ctx.drawImage(this.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    const { width, height } = ctx.canvas;
+    const whole = sides.map((m) => ({ ...m, n: m.whole! }));
+    const draw = (passes: { m: Mesh; clean: number }[]) => {
+      const { gl: g } = this;
+      this.begin(W, H, true);
+      g.enable(g.STENCIL_TEST);
+      g.stencilOp(g.KEEP, g.KEEP, g.REPLACE);
+      passes.forEach((pass, k) => {
+        g.stencilFunc(g.GEQUAL, passes.length - k, 255); // only where none was drawn before
+        this.put(pass.m, lens, W, H, { over: true, clean: pass.clean, near: NEAR / tall, depth: [depth[0] / tall, depth[1] / tall] });
+      });
+      g.disable(g.STENCIL_TEST);
+    };
+    draw([...whole.map((m) => ({ m, clean })), ...whole.map((m) => ({ m, clean: 0 }))]);
+    ctx.drawImage(this.canvas, 0, 0, width, height);
+    const [w, h] = [Math.round(width / COARSE), Math.round(height / COARSE)];
+    const [mask, k] = layer(w, h);
+    k.drawImage(this.canvas, 0, 0, w, h);
+    const pixels = k.getImageData(0, 0, w, h);
+    const high = (lens.scale * h) / H / Math.hypot(lens.eye[0], lens.eye[1] - 0.5, lens.eye[2]);
+    const shut = closedGaps(Uint8Array.from({ length: w * h }, (_, i) => (pixels.data[i * 4 + 3]! > 127 ? 1 : 0)), w, h, Math.round((high * SLIT) / 2));
+    shut.forEach((v, i) => (pixels.data[i * 4 + 3] = v * 255));
+    k.putImageData(pixels, 0, 0);
+    draw(sides.map((m) => ({ m, clean: 0 })));
+    const [slits, s] = layer(width, height);
+    s.drawImage(this.canvas, 0, 0, width, height);
+    s.globalCompositeOperation = 'destination-in';
+    s.drawImage(mask, 0, 0, width, height);
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.drawImage(slits, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   private begin(W: number, H: number, clear: boolean): void {

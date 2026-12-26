@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lensOf, type Vec3 } from '../poses';
-import { lensAt, sidesTo, surfaceOf, type SolidSide } from './solid';
+import { closedGaps, lensAt, sidesTo, surfaceOf, type SolidSide } from './solid';
 
 const corner = (row: number, x: number): SolidSide => ({ row, eye: [x, 0.4, 0.7] });
 const [right, left, front, back]: SolidSide[] = [corner(0, 0.6), corner(1, -0.6), { row: 2, eye: [0, 0, 1], straight: true }, { row: 3, eye: [0, 0, -1], straight: true }] as const;
@@ -28,6 +28,13 @@ describe('the shape of a prop', () => {
     expect([surface.whole, surface.index.length]).toEqual([2 * 3 * 6, 2 * 3 * 6]);
     expect([...surface.points.slice(5, 8)]).toEqual([0.25, 0, 0]);
     expect(surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1], mirrored: true }).points[5]).toBe(-0.25);
+  });
+
+  it('has its slits closed, and not its openings', () => {
+    const rows = ['...................', '...................', '..##.######....##..', '..##.######....##..', '...................', '...................'];
+    const mask = Uint8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0));
+    const shut = closedGaps(mask, 19, 6, 1);
+    expect([...Array(6).keys()].map((y) => [...shut.slice(y * 19, y * 19 + 19)].map((v) => (v ? '#' : '.')).join('')).slice(2, 4)).toEqual(Array(2).fill('..#########....##..'));
   });
 
   it('stands in the room as its camera sees it', () => {
