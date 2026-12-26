@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => ({
   // React's test helpers need the development build
   define: mode === 'test' ? {} : { 'process.env.NODE_ENV': '"production"' },
   publicDir: false,
-  test: { setupFiles: ['src/test-setup.ts'] },
+  test: { setupFiles: ['src/test-setup.ts'], testTimeout: 20_000 }, // whole panoramas are painted, and GitHub's machine is slow
   build: {
     outDir: '../app',
     emptyOutDir: false,

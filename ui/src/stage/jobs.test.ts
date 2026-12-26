@@ -217,7 +217,7 @@ describe('the jobs', () => {
     expect(backgroundOf(stageResolved(out.store.get().project, 1))!.state.room).toMatchObject({ pano: 'camera/room.png', geo: { box: { ball: { r: 2000 } } } });
     expect((out.api.pictureGraph.mock.calls as unknown[][])[0]![1]).toMatchObject({ prompt: expect.stringContaining('{around}') });
     vi.restoreAllMocks();
-  }, 20_000);
+  });
 
   it('knows a pose of the list, and reads any other from a picture one time', async () => {
     const t = await open(placed({ mara: figure() }));

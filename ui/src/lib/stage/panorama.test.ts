@@ -76,16 +76,19 @@ describe('the whole room around the eye of its picture', () => {
     const from = { cam, walls: [null, null, null, null], photo: made, shape: { w, h, P } };
     const { picture: d } = laidIn(place, red, picture(W, H, () => [90, 90, 90]), [from]);
     /* the middle of the panorama looks to -z */
-    const seen = ([x, , z]: Vec3, of = d) => at(of, W, Math.round((Math.atan2(x, 4 - z) / (2 * Math.PI) + 0.5) * W), H / 2);
+    const seen = ([x, , z]: Vec3, of = d, wide = W) => at(of, wide, Math.round((Math.atan2(x, 4 - z) / (2 * Math.PI) + 0.5) * wide), wide / 4);
     const post = (c: number[]) => c[2]! > 2 * c[0]!;
     expect(post(seen([1, 1.5, 4.5]))).toBe(true);
     expect(post(seen([0.9, 1.5, 5]))).toBe(false);
-    const cleared = clearedWalls(place, { ...picture(W, H, () => []), data: new Uint8ClampedArray(d) }, [from]);
-    expect(seen([1, 1.5, 4.5], cleared).every((v) => Math.abs(v - 90) < 20)).toBe(true);
-    const window = d.slice();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W / 8; x++) window.set([250, 240, 160], (y * W + x) * 4);
-    for (let y = 0; y < H; y++) for (let x = W / 8 - 60; x < W / 8; x++) if (post(at(d, W, x, y))) window.set([0, 0, 250], (y * W + x) * 4);
-    const behind = seen([1, 1.5, 4.5], clearedWalls(place, { ...picture(W, H, () => []), data: window }, [from]));
+    const half = W / 2;
+    const small = picture(half, H / 2, (x, y) => at(d, W, 2 * x, 2 * y));
+    expect(post(seen([1, 1.5, 4.5], small.data, half))).toBe(true);
+    expect(seen([1, 1.5, 4.5], clearedWalls(place, small, [from]), half).every((v) => Math.abs(v - 90) < 20)).toBe(true);
+    const window = picture(half, H / 2, (x, y) => {
+      const c = at(small.data, half, x, y);
+      return x >= half / 8 || (x >= half / 8 - 30 && post(c)) ? c : [250, 240, 160];
+    });
+    const behind = seen([1, 1.5, 4.5], clearedWalls(place, window, [from]), half);
     expect(behind[0]! - behind[2]!).toBeLessThan(90);
   });
 
