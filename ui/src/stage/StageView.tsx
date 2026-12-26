@@ -1,6 +1,6 @@
 import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { useFloat } from '../components';
-import { createStage, type Camera, type Layers, type Stage, type StageOptions, type StageScene, type TurnMode } from '../lib/stage';
+import { createStage, viewSize, type Camera, type Layers, type Stage, type StageOptions, type StageScene, type TurnMode } from '../lib/stage';
 
 export type StageHandle = Pick<Stage, 'lookBack' | 'putCamera' | 'resetCamera' | 'lookAtSelected' | 'turnSelected'>;
 
@@ -56,7 +56,7 @@ export const StageView = memo(function StageView(props: StageViewProps) {
 
   return (
     <div className={className} style={{ position: 'relative' }} data-float-in="">
-      <canvas ref={canvas} width={960} height={540} aria-label={label} style={{ display: 'block', width: '100%', touchAction: 'none', cursor: 'grab' }} />
+      <canvas ref={canvas} width={960} height={viewSize(scene).height} aria-label={label} style={{ display: 'block', width: '100%', touchAction: 'none', cursor: 'grab' }} />
       {turntable ? (
         <canvas
           ref={small}
