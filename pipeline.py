@@ -318,6 +318,7 @@ def _people(g, job, people, pictures, have):
         look, lines, mannequin = (pictures.get(f"{name}{k}") for name in ("look", "lines", "body"))
         if not look or not lines or ("{pose}" in says and not mannequin):
             raise ValueError(f"people: connect look{k}, lines{k} and body{k}")
+        side = h // 8  # as wide as the room around a person allows: what is painted again is a little darker, and a narrow edge shows as a box in the sky
         big = math.sqrt(PERSON / (w * h))
         size = {"width": round(w * big / 32) * 32, "height": round(h * big / 32) * 32}
         cut = lambda image: node("ImageCrop", image=image, width=w, height=h, x=x, y=y)
@@ -330,7 +331,7 @@ def _people(g, job, people, pictures, have):
             "part": cut(end), "image1": enlarged(["part", 0]), "drawn": cut(lines), "image3": enlarged(["drawn", 0]),
             "small": node("ImageScale", image=["decode", 0], upscale_method="lanczos", width=w, height=h, crop="disabled"),
             "whole": node("SolidMask", value=1.0, width=w, height=h),
-            "soft": node("FeatherMask", mask=["whole", 0], left=16 * (x > 0), top=16 * (y > 0), right=16 * (x + w < job.width), bottom=16 * (y + h < job.height)),
+            "soft": node("FeatherMask", mask=["whole", 0], left=side * (x > 0), top=side // 2 * (y > 0), right=side * (x + w < job.width), bottom=side // 2 * (y + h < job.height)),
             "back": node("ImageCompositeMasked", destination=end, source=["small", 0], x=x, y=y, resize_source=False, mask=["soft", 0]),
         })
         own["text"]["inputs"].update({"resolution": 0, "images.image_2": look})

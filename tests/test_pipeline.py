@@ -525,6 +525,7 @@ def test_people_are_painted_one_after_the_other(pl, have):
     links = {v[0] for n in g.values() for v in n["inputs"].values() if isinstance(v, list) and not isinstance(v, pl.Outside)}
     assert links <= set(g)
     assert not any(g["person2_soft"]["inputs"][side] for side in ("left", "top", "right", "bottom")), "the edge of the picture is not soft"
+    assert [g["person1_soft"]["inputs"][side] for side in ("left", "top", "right", "bottom")] == [50, 25, 50, 25]
 
 
 def test_a_place_with_nothing_to_add_is_the_picture(pl, have):
