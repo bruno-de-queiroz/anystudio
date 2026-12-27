@@ -5,7 +5,7 @@ export const RECONNECT_DELAY = 2000;
 const saved = z.looseObject({ type: z.literal('anystudio.saved'), data: z.looseObject({ film: z.string(), rev: z.number() }) });
 
 const progress = z.looseObject({
-  type: z.enum(['execution_start', 'progress', 'progress_state', 'anystudio.steps']),
+  type: z.enum(['execution_start', 'executing', 'progress', 'progress_state', 'anystudio.steps']),
   data: z.looseObject({
     prompt_id: z.string(),
     value: z.number().optional(),

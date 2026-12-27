@@ -6,7 +6,7 @@ export interface HistoryEntry {
 }
 
 export interface ProgressEvent {
-  type: 'execution_start' | 'progress' | 'progress_state' | 'anystudio.steps';
+  type: 'execution_start' | 'executing' | 'progress' | 'progress_state' | 'anystudio.steps';
   id: string;
   /** The seconds that each step takes, about. */
   steps?: Record<string, number>;
@@ -14,6 +14,7 @@ export interface ProgressEvent {
   nodes?: Record<string, { value: number; max: number; state: string }>;
   value?: number;
   max?: number;
+  /** Executing without a node: the job is over. */
   node?: string;
 }
 

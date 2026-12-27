@@ -34,6 +34,8 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   let count = 0;
   /** The steps can be told before the page knows the id of its job. */
   let early: ProgressEvent | undefined;
+  /** Jobs that wait to be looked at again */
+  const over = new Map<string, () => void>();
 
   const list = () => store.get().jobs;
   const find = (uid: string) => list().find((j) => j.uid === uid);
@@ -56,7 +58,8 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
     const gone = () => mine !== era || !find(uid);
     let lost = 0;
     for (;;) {
-      await sleep(POLL);
+      await Promise.race([sleep(POLL), new Promise<void>((r) => over.set(prompt, r))]);
+      over.delete(prompt);
       if (gone()) return undefined;
       let entry: HistoryEntry | undefined;
       try {
@@ -101,6 +104,7 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   }
 
   function progressed(e: ProgressEvent) {
+    if (e.type === 'executing') return e.node ? undefined : over.get(e.id)?.();
     if (e.type === 'anystudio.steps') early = e;
     const job = list().find((j) => j.id === e.id);
     if (!job) return;

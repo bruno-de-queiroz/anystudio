@@ -38,6 +38,19 @@ describe('jobs', () => {
     expect(storage.map.get('storyboard.jobs.one')).toBe('[]');
   });
 
+  it('looks at once when ComfyUI says that a job is over', async () => {
+    const { backend, jobs } = setup();
+    const result = jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));
+    await tick(0);
+    backend.finish('p1');
+    backend.emit({ type: 'executing', id: 'p1', node: '7' });
+    await tick(1);
+    expect(jobs.store.get().jobs).toHaveLength(1);
+    backend.emit({ type: 'executing', id: 'p1' });
+    await tick(1);
+    expect(await result).toBe('done');
+  });
+
   it('counts every step that the node says is coming, without going back', async () => {
     const { backend, jobs, first } = setup();
     void jobs.actions.start({ kind: 'clip', f: 1 }, () => ({}));
