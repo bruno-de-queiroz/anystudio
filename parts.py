@@ -192,7 +192,7 @@ def applied(loras, have, mine, foreign=()):
 
 def chain(g, loras):
     """The LoRAs one after the other on the model. Gives the end of the chain."""
-    last = ["unet", 0]
+    last = ["quick" if "quick" in g else "unet", 0]
     for key, file, strength, _ in loras:
         if file == MODELS["klein_fast"]:  # this one has a loader of its own, which also gives the sigmas
             g[key] = node("Flux3PDDLoader", model=last, pdd_name=file, steps="8", lora_strength=strength)

@@ -125,15 +125,22 @@ def _refs(g, key, name, links, first=1):
         g[key]["inputs"][name.format(i)] = link
 
 
+def _quick(*asked):
+    """Qwen with the attention of ComfyUI that is quicker and paints the same. Without a card that can do it, ComfyUI takes the usual one."""
+    g = graphs._qwen(*asked)
+    del g["fast"]
+    g["quick"] = node("ModelAttentionBackend", model=["unet", 0], attention="comfy kitchen attention")
+    return g
+
+
 def qwen(job, have):
     if job.view is not None and job.place is None:
         raise ValueError("view needs place: the good picture of the same place")
     # the picture that is painted over, in its own size: at any other size everything in it moves
     over = job.view or (job.place if job.poses is None else None)
     images = [p for p in (over, job.view and job.place) if p] + list(job.images)
-    g = graphs._qwen(job.prompt or (REPAIR if job.view else ""), len(images), job.width, job.height, job.seed)
+    g = _quick(job.prompt or (REPAIR if job.view else ""), len(images), job.width, job.height, job.seed)
     _refs(g, "text", "images.image_{}", images)
-    del g["fast"]
     loras = applied(job.loras, have, [] if over else usual("qwen", have), foreign=(ANGLE, *SPEEDS) if over else (ANGLE,))
     last = chain(g, loras)
     speed = speed_lora(loras)
@@ -164,9 +171,8 @@ def qwen(job, have):
         side = round(math.sqrt(job.width * job.height))
         g["text"]["inputs"]["resolution"] = min(side, 1024)  # with larger references a large picture is white where depth is; with smaller ones a painted room ends in ragged strokes
         g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"  # with euler some seeds stay white at the borders, with euler_ancestral some are soft
-        last = ["control", 0]
-        g["shift"] = node("ModelSamplingAuraFlow", model=last, shift=3.0)  # more steps settle where everything is, or boards and mouldings stay faint
-        last = ["shift", 0]
+        free, last = last, ["shift", 0]
+        g["shift"] = node("ModelSamplingAuraFlow", model=["control", 0], shift=3.0)  # more steps settle where everything is, or boards and mouldings stay faint
         asked = {key: f"{{{key}}}" for key in SEEN if f"{{{key}}}" in job.prompt}
         for key in asked:
             g[key] = graphs.think(*SEEN[key])
@@ -187,11 +193,13 @@ def qwen(job, have):
             told("late", job.late_words, images)
             g["both"] = node("ConditioningCombine", conditioning_1=["late", 0], conditioning_2=["text", 0])
             steps, sampler = (g["sample"]["inputs"][k] for k in ("steps", "sampler_name"))
-            part = lambda first, end, text, latent: node(
-                "KSamplerAdvanced", model=["cache", 0], positive=[text, 0], negative=["text", 1], latent_image=[latent, 0], noise_seed=job.seed + bool(first), steps=steps, cfg=1,
-                sampler_name=sampler, scheduler="simple", start_at_step=first, end_at_step=end, add_noise="disable" if first else "enable", return_with_leftover_noise="disable" if first else "enable")
-            settled = max(1, round(steps / 4))
-            g["begin"], g["sample"] = part(0, settled, "both", "size"), part(settled, steps, "late", "begin")
+            part = lambda k, first, end, text, latent, model="cache": node(
+                "KSamplerAdvanced", model=[model, 0], positive=[text, 0], negative=["text", 1], latent_image=[latent, 0], noise_seed=job.seed + k, steps=steps, cfg=1,
+                sampler_name=sampler, scheduler="simple", start_at_step=first, end_at_step=end, add_noise="disable" if first else "enable", return_with_leftover_noise="enable" if end < steps else "disable")
+            settled, stands = max(1, round(steps / 4)), round(steps * 5 / 8)
+            g["begin"], g["middle"], g["sample"] = part(0, 0, settled, "both", "size"), part(1, settled, stands, "late", "begin"), part(2, stands, steps, "late", "middle", "free_cache")
+            g["free"] = {**g["shift"], "inputs": {**g["shift"]["inputs"], "model": free}}  # a model that never had a ControlNet keeps the pictures in its cache, which is many times quicker
+            g["free_cache"] = {**g["cache"], "inputs": {**g["cache"]["inputs"], "model": ["free", 0]}}
     g["cache"]["inputs"]["model"] = last
     return g
 
@@ -316,8 +324,8 @@ def _people(g, job, people, pictures, have):
         size = {"width": round(w * big / 32) * 32, "height": round(h * big / 32) * 32}
         cut = lambda image: node("ImageCrop", image=image, width=w, height=h, x=x, y=y)
         enlarged = lambda image: node("ImageScale", image=image, upscale_method="lanczos", crop="disabled", **size)
-        own = graphs._qwen(says, 3, size["width"], size["height"], job.seed)
-        del own["fast"], own["result"]
+        own = _quick(says, 3, size["width"], size["height"], job.seed)
+        del own["result"]
         own["cache"]["inputs"]["model"] = chain(own, [(f"own{i}", *rest) for i, (_, *rest) in enumerate(applied(job.loras, have, [], foreign=(ANGLE, *SPEEDS)), 1)])
         own["sample"]["inputs"].update(steps=FULL["qwen"], sampler_name="dpmpp_2m_sde")  # the pose is alike from seed to seed, with euler less
         own.update({
@@ -343,7 +351,7 @@ def _people(g, job, people, pictures, have):
             for name, text in texts.items():
                 own[f"{name}_words"] = node("StringReplace", string=text, find="{pose}", replace=["pose", 0])
                 own[name]["inputs"]["prompt"] = [f"{name}_words", 0]
-        shared = lambda name: name in ("unet", "clip", "vae", "cache") or name.startswith("own")
+        shared = lambda name: name in ("unet", "quick", "clip", "vae", "cache") or name.startswith("own")
         named = lambda name: ("person_" if name in ("cache",) else "") + name if shared(name) else f"person{k}_{name}"
         inside = lambda v: [named(v[0]), v[1]] if isinstance(v, list) and v is not end and not isinstance(v, Outside) else v
         g.update({named(name): {**n, "inputs": {i: inside(v) for i, v in n["inputs"].items()}} for name, n in own.items()})
@@ -357,7 +365,7 @@ def _front(g, job, words, front, spots, have):
     own = qwen(over, have)
     end = own.pop("result")
     own["laid"] = node("ImageCompositeMasked", destination=g["result"], source=front, x=0, y=0, resize_source=False, mask=["new", 0])
-    shared = ("unet", "clip", "vae")
+    shared = ("unet", "quick", "clip", "vae")
     inside = lambda v: [f"front_{v[0]}", v[1]] if isinstance(v, list) and v is not g["result"] and not isinstance(v, Outside) and v[0] not in shared else v
     g.update({k if k in shared else f"front_{k}": {**n, "inputs": {i: inside(v) for i, v in n["inputs"].items()}} for k, n in own.items()})
     g["result"] = [f"front_{end[0]}", end[1]]

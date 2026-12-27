@@ -48,6 +48,14 @@ def old(name):
     return g
 
 
+def quicker(g, model="qwen"):
+    """The model that paints first has the quicker attention, the parts after it do not."""
+    if model == "qwen":
+        g["quick"] = {"class_type": "ModelAttentionBackend", "inputs": {"model": ["unet", 0], "attention": "comfy kitchen attention"}}
+        g["fast"]["inputs"]["model"] = ["quick", 0]
+    return g
+
+
 def eight_steps(g):
     """A difference the design asks for: Qwen takes the 8 step LoRA whenever it is there. Before, only characters did."""
     from anystudio.graphs import MODELS as M
@@ -63,7 +71,7 @@ def test_a_picture_is_made_as_before(pl, have, model, count, fine):
     before = old(f"picture/{model}/{count}{'/fine' if fine else ''}")
     if model == "qwen" and not fine:
         eight_steps(before)
-    same(pl.build(model, P, 1344, 768, 7, files(count), have=have), before)
+    same(pl.build(model, P, 1344, 768, 7, files(count), have=have), quicker(before, model))
 
 
 @pytest.mark.parametrize("what", ["people", "object", "new", "drawn_people", "drawn_object"])
@@ -71,7 +79,7 @@ def test_a_picture_is_made_as_before(pl, have, model, count, fine):
 def test_lifelike_is_the_second_pass_as_before(pl, have, model, what):
     drawn, kind = what.startswith("drawn_"), what.removeprefix("drawn_")
     prompt = "A lamp, brand new" if kind == "new" else "A thing"
-    same(pl.build(model, prompt, 1344, 768, 7, files(1), lifelike="object" if kind == "new" else kind, drawn=drawn, have=have), old(f"finish/{model}/{what}"))
+    same(pl.build(model, prompt, 1344, 768, 7, files(1), lifelike="object" if kind == "new" else kind, drawn=drawn, have=have), quicker(old(f"finish/{model}/{what}"), model))
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -80,7 +88,7 @@ def test_a_skeleton_as_reference_as_before(pl, have, model):
     if model == "qwen":
         eight_steps(before)
     g = pl.build(model, P, 1856, 1056, 5, files(2), drawn_pose=True, have=have)
-    same(g, before)
+    same(g, quicker(before, model))
     if model == "klein":
         assert g[0]["refs"]["inputs"]["resolution.megapixels"] == 1.869, "it puts things where the reference has them"
         assert pl.build(model, P, 1856, 1056, 5, files(2), have=have)[0]["refs"]["inputs"]["resolution.megapixels"] == 1.0
@@ -93,7 +101,7 @@ PICTURES = lambda: {1: L("m.png"), 2: L("b.png")}
 @pytest.mark.parametrize("model", MODELS)
 def test_faces_are_painted_again_as_before(pl, have, model):
     g = pl.build(model, "x", 1344, 768, 7, files(1), faces=FACES, face_images=PICTURES(), have=have)
-    same(g, old(f"faces/{model}"))
+    same(g, quicker(old(f"faces/{model}"), model))
     loaded = [n for k, n in g[0].items() if k.startswith("face") and n["class_type"] == "UNETLoader"]
     assert len(loaded) == 1, "loaded once"
     assert "small boy" in g[0]["face2_text"]["inputs"]["prompt"] and "Ben" not in g[0]["face2_text"]["inputs"]["prompt"], "a name says nothing to the model"
@@ -106,7 +114,7 @@ def test_only_what_is_new_is_painted_over(pl, have, view):
     g = pl.build("qwen", prompt, 1920, 1088, 5, place=L("place.png"), spots=L("spots.png"), have=have, **knobs)[0]
     text = g["text"]["inputs"]
     assert [text[f"images.image_{n}"] for n in (1, 2)] == images and text["prompt"] == (prompt or pl.REPAIR)
-    assert text["resolution"] == 1445 and g["sample"]["inputs"]["steps"] == 25 and g["cache"]["inputs"]["model"] == ["unet", 0]
+    assert text["resolution"] == 1445 and g["sample"]["inputs"]["steps"] == 25 and g["cache"]["inputs"]["model"] == ["quick", 0]
     assert g["sample"]["inputs"]["latent_image"] == ["size", 0] and g["size"]["inputs"] == {"samples": ["known", 0], "mask": ["wider", 0]}
     assert g["sample"]["inputs"]["denoise"] == (1 if view else 0.9)
     assert g["known"]["inputs"]["pixels"] == images[0] and g["new"]["inputs"]["image"] == L("spots.png")
@@ -135,7 +143,7 @@ def test_the_things_of_a_place_are_painted_close_up(pl):
 
 def test_one_pass_with_the_controlnet_as_before(pl, have):
     g = pl.build("qwen", "<image1> <image2>", 1376, 736, 5, [L("mara.png"), L("map.png")], poses=L("poses.png"), place=L("place.png"), spots=L("spots.png"), have=have)
-    same(g, old("guided"))
+    same(g, quicker(old("guided")))
 
 
 @pytest.mark.parametrize("count", [0, 2, 9])
@@ -189,9 +197,12 @@ def test_a_room_follows_its_depth_picture(pack, pl, have):
     assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and late["late"]["inputs"]["images.image_2"] == L("shelf.png")
     assert not any(k.startswith("images.") for k in late["text"]["inputs"]), "the words alone, so that no camera of a picture wins"
     assert late["begin"]["inputs"]["positive"] == ["both", 0] and late["both"]["inputs"] == {"conditioning_1": ["late", 0], "conditioning_2": ["text", 0]}
-    begin, end = late["begin"]["inputs"], late["sample"]["inputs"]
-    assert end["latent_image"] == ["begin", 0] and end["positive"] == ["late", 0] and begin["end_at_step"] == end["start_at_step"] and begin["noise_seed"] != end["noise_seed"]
-    assert sum(pack.parts.costs(late)[k] for k in ("begin", "sample")) == end["steps"]
+    begin, middle, end = (late[k]["inputs"] for k in ("begin", "middle", "sample"))
+    assert middle["latent_image"] == ["begin", 0] and end["latent_image"] == ["middle", 0] and middle["positive"] == end["positive"] == ["late", 0]
+    assert begin["end_at_step"] == middle["start_at_step"] and middle["end_at_step"] == end["start_at_step"] and len({x["noise_seed"] for x in (begin, middle, end)}) == 3, "the same noise twice makes it grainy"
+    assert [x["return_with_leftover_noise"] for x in (begin, middle, end)] == ["enable", "enable", "disable"]
+    assert late[end["model"][0]]["inputs"]["model"] == ["free", 0] and late["free"]["inputs"] == {"model": ["fast", 0], "shift": 3.0}, "without the ControlNet its cache works"
+    assert sum(pack.parts.costs(late)[k] for k in ("begin", "middle", "sample")) == end["steps"]
     with pytest.raises(ValueError, match="depth"):
         pl.build("klein", "x", 640, 480, 1, depth=L("d"), have=have)
     with pytest.raises(ValueError, match="models/model_patches"):
@@ -243,7 +254,7 @@ def test_missing_files_leave_their_part_out(pl, pack, have):
     g = build("qwen", without("picture_fine"))
     assert g["fast"]["inputs"]["lora_name"] == M["picture_fast"] and g["sample"]["inputs"]["steps"] == 5
     g = build("qwen", without("picture_fine", "picture_fast"))
-    assert "fast" not in g and g["sample"]["inputs"]["steps"] == 25 and g["cache"]["inputs"]["model"] == ["unet", 0]
+    assert "fast" not in g and g["sample"]["inputs"]["steps"] == 25 and g["cache"]["inputs"]["model"] == ["quick", 0]
     assert "finish_sample" not in build("klein", without("picture_fine"), lifelike="people")
     faces = {"faces": FACES, "face_images": PICTURES()}
     for part in pack.graphs.FACES:
@@ -276,7 +287,7 @@ def chain(g, end):
         i = g[end[0]]["inputs"]
         out.append((i.get("lora_name") or i.get("pdd_name"), i.get("strength_model", i.get("lora_strength"))))
         end = i["model"]
-    assert g[end[0]]["class_type"] == "UNETLoader"
+    assert g[end[0]]["class_type"] in ("UNETLoader", "ModelAttentionBackend")
     return out[::-1]
 
 

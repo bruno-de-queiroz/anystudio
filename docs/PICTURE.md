@@ -99,4 +99,5 @@ One function for each model, with the same signature. It says what the model can
 - Ids inside the node are fixed. ComfyUI then keeps the loaded models when only the seed or the prompt changes.
 - Between two different pictures it forgets every part that only exists inside the node. So the workflow of the app also has the loaders outside, with the same inputs and connected to nothing.
 - Pictures go in as links, not as data, for the same reason.
+- A place is painted in three parts: its depth and its words, then its pictures, then the last steps on a model without the ControlNet. Only such a model keeps the pictures in its cache, and each part needs its own noise.
 - A missing optional file (the ControlNet, a LoRA) leaves its part out and never stops the picture. A missing model says which file it needs.
