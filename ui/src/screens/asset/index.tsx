@@ -127,8 +127,8 @@ const Page = memo(({ asset, state, onClose, onLeave, from, onFrom, onNext }: Pag
         )}
         <h2 className="tw:m-0 tw:text-lg">{n}</h2>
         <span className="tw:text-dim">{kind}</span>
-        <span className="tw:flex-1" />
         <IconButton icon="trash" label={`Delete ${n}`} onClick={() => setDeleting(true)} data-a="delA" />
+        <span className="tw:flex-1" />
         <IconButton icon="x" label="Close" onClick={onClose} data-a="close" />
       </div>
       <div className="tw:grid tw:min-h-0 tw:flex-1 tw:grid-rows-[minmax(0,1fr)] tw:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] tw:gap-24 tw:pt-8 tw:max-[900px]:block tw:max-[900px]:overflow-auto">
