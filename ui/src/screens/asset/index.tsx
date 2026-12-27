@@ -20,6 +20,17 @@ export interface AssetScreenProps {
   onLeave?: () => void;
 }
 
+interface Stop {
+  asset: Id;
+  state: Id;
+}
+
+interface PageProps extends AssetScreenProps {
+  from?: Stop;
+  onFrom: () => void;
+  onNext: (stop: Stop) => void;
+}
+
 function useOpen(asset: Id, onLeave?: () => void) {
   const router = useRouter({ warn: false });
   const over = useSelection((s) => s.asset === asset);
@@ -32,9 +43,9 @@ function useOpen(asset: Id, onLeave?: () => void) {
       [router, over, asset],
     ),
     asset: useCallback(
-      (id: Id) => {
-        if (router) void router.navigate({ to: '/asset/$asset', params: { asset: id } });
-        else selection.openAsset(id);
+      (asset: Id, state?: Id) => {
+        if (!router) selection.openAsset(asset, state);
+        else void router.navigate(state ? { to: '/asset/$asset/$state', params: { asset, state } } : { to: '/asset/$asset', params: { asset } });
       },
       [router, selection],
     ),
@@ -49,7 +60,7 @@ function useOpen(asset: Id, onLeave?: () => void) {
   };
 }
 
-const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
+const Page = memo(({ asset, state, onClose, onLeave, from, onFrom, onNext }: PageProps) => {
   const { state: openState, frame: openFrame, asset: openAsset } = useOpen(asset, onLeave);
   const n = useAsset(asset)!.n;
   const kind = useFilm((s) => kindOf(s.project.assets.find((a) => a.id === asset)!));
@@ -83,6 +94,13 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
       setWorking(undefined);
     }
   }, []);
+  const next = useCallback(
+    (id: Id) => {
+      onNext({ asset, state: chosen });
+      openAsset(id);
+    },
+    [asset, chosen, onNext, openAsset],
+  );
   const onView = useCallback((at: number) => show({ state: chosen, at }), [chosen]);
   const count = useFilm((s) => s.project.assets.find((a) => a.id === asset)!.states.find((x) => x.id === chosen)!.views.length);
   const onEdit = useCallback((view?: Id) => edit({ view, had: count }), [count]);
@@ -96,6 +114,17 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
   return (
     <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:p-20" data-place="asset" data-asset={asset} data-state={chosen}>
       <div className="tw:flex tw:items-center tw:gap-10">
+        {from && (
+          <IconButton
+            icon="back"
+            label="Back"
+            onClick={() => {
+              onFrom();
+              openAsset(from.asset, from.state);
+            }}
+            data-a="backA"
+          />
+        )}
         <h2 className="tw:m-0 tw:text-lg">{n}</h2>
         <span className="tw:text-dim">{kind}</span>
         <span className="tw:flex-1" />
@@ -114,7 +143,7 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
         <div className="tw:flex tw:min-h-0 tw:flex-col tw:gap-12 tw:overflow-auto tw:rounded-lg tw:bg-bg tw:px-16 tw:pt-6 tw:pb-16 tw:*:flex-none">
           <StateTabs asset={asset} state={chosen} onChoose={choose} />
           <StateFields id={asset} state={chosen} busy={!!working} work={work}>
-            <Views id={asset} state={chosen} busy={working} at={shown.state === chosen ? shown.at : 0} onView={onView} onEdit={onEdit} onAsset={openAsset} />
+            <Views id={asset} state={chosen} busy={working} at={shown.state === chosen ? shown.at : 0} onView={onView} onEdit={onEdit} onAsset={next} />
           </StateFields>
         </div>
       </div>
@@ -125,5 +154,8 @@ const Page = memo(({ asset, state, onClose, onLeave }: AssetScreenProps) => {
 
 export const AssetScreen = memo((props: AssetScreenProps) => {
   const there = useFilm((s) => s.project.assets.some((a) => a.id === props.asset));
-  return there ? <Page key={props.asset} {...props} /> : null;
+  const [trail, setTrail] = useState<Stop[]>([]);
+  const at = useFilm((s) => trail.map((t) => t.asset !== props.asset && s.project.assets.some((a) => a.id === t.asset)).lastIndexOf(true));
+  const onNext = useCallback((stop: Stop) => setTrail((t) => [...t, stop]), []);
+  return there ? <Page key={props.asset} {...props} from={trail[at]} onFrom={() => setTrail(trail.slice(0, at))} onNext={onNext} /> : null;
 });

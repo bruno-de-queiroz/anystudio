@@ -53,6 +53,7 @@ export function useFloat<T extends HTMLElement>(name: string, seen?: number) {
     if (!area || typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(() => setSpot(inside(kept(name))));
     watch.observe(area);
+    watch.observe(box.current!);
     return () => watch.disconnect();
     // the size is read when it changes, not when the panel moves
     // oxlint-disable-next-line react-hooks/exhaustive-deps
