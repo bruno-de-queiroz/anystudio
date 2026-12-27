@@ -71,7 +71,7 @@ const outsideOf = (wear: string) => {
   return outside && `Seen through a window it is: ${dot(outside)}`;
 };
 
-const onlyNew = (said: string) => `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and stands on the floor or hangs on the walls.`;
+const onlyNew = (said: string, round?: boolean) => `Only this is new in the place, in exactly the number that is said, and nothing of it is there again: ${dot(said)} It has its real size and ${round ? 'is where it belongs' : 'stands on the floor or hangs on the walls'}.`;
 
 const usesOf = (pics: MakeInput['pics'], first: number) => pics.map((p, k) => (p.use.trim() ? `Use <image${k + first}> for this: ${dot(p.use)}` : `<image${k + first}> shows how something in it looks.`));
 
@@ -96,11 +96,16 @@ const TURNED =
   '<image1> shows a place. Turn the camera all the way around in the same spot and take a new picture of the same place: what is behind the camera of <image1>. The horizon is straight. ' +
   'Nothing of what is seen in <image1> is there again. The same light, the same colours and the same art style as <image1>.';
 
+/* Where no picture was made yet, the words say what is there. The panorama only guessed it, so just its sky is kept, and the ground of the photo */
+const sayBehind = (said: string, wear: string) =>
+  `The picture shows, from near to far: {ground}. A little further away, from the left to the right of the picture: {far: ${said.replace(/[{}]/g, '').trim()}} Above it is the sky: {sky}. ${wear.trim() && `The time of day, the weather and the light: ${dot(wear)}`}`;
+
 /** A known place from a camera that is given as a depth picture. The first steps also hear the words alone, or the camera of a good picture may win.
-   Doors and windows are only named where one is new or the camera sees one, or they are painted where none are. One that is seen but not named becomes a bare wall in a drawn style. {inside}, {there} and {outside} are read from what the panorama has there. */
-export function roomAsk(views: number, style: string, { said = '', pics = [], wear = '', round, windows, props = [], small = [], wall, floor, behind }: RoomMore = {}): RoomWords {
+   Doors and windows are only named where one is new or the camera sees one, or they are painted where none are. One that is seen but not named becomes a bare wall in a drawn style. {inside}, {there}, {sky} and {outside} are read from what the panorama has there, {ground} from the photo, {far: …} is thought up from the words in it. */
+export function roomAsk(views: number, style: string, { said = '', pics = [], wear = '', round, horizon = -1, windows, props = [], small = [], wall, floor, behind }: RoomMore = {}): RoomWords {
   const place = round ? 'place' : 'room';
   const known = views + (wall ? 1 : 0) + (floor ? 1 : 0);
+  const told = behind && said.trim();
   const say = (pictures: boolean) =>
     [
       `A still of a film, a ${place}, in full resolution, sharp from edge to edge.`,
@@ -112,10 +117,11 @@ export function roomAsk(views: number, style: string, { said = '', pics = [], we
       !pictures && props.length > 0 && `In it are ${props.map(looksLike).join(', ')}.`,
       small.some((q) => !q.cut) && `Also there, small and whole: ${small.filter((q) => !q.cut).map(looksLike).join(', ')}.`,
       small.some((q) => q.cut) && `Also there: ${small.filter((q) => q.cut).map(looksLike).join(', ')}.`,
-      said.trim() ? onlyNew(said) : 'Nothing else is in it.',
+      told ? '' : said.trim() ? onlyNew(said, round) : 'Nothing else is in it.',
       /window/i.test(said) && outsideOf(wear),
       ...(pictures ? [...usesOf(pics, known + 1), ...props.map((prop, k) => sheetOf(prop, known + pics.length + 1 + k))] : []),
-      `The picture shows: ${round ? '{there}' : '{inside} Each material is crisp and in the right perspective.'}`,
+      horizon > 0 && horizon < 1 && `The horizon is a straight level line at ${Math.round(horizon * 100)} % of the height of the picture, measured from its top edge.`,
+      told ? sayBehind(said, wear) : `The picture shows: ${round ? '{there}' : '{inside} Each material is crisp and in the right perspective.'}`,
       style && `The art style: ${style}`,
       'Nobody is in the picture, no text.',
     ]

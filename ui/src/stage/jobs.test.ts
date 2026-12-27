@@ -14,7 +14,7 @@ import { arrange, cameraIn, movedIn, pinProp, propsAsSeen, propsInPicture, props
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
 import { fitPlace } from './measured';
-import { emptyRoom, keepViews, namedOf, paintRoom, withoutPicture, shapeRoom, withoutView } from './panorama';
+import { emptyRoom, keepViews, namedOf, paintRoom, withoutPicture, shapeRoom } from './panorama';
 import { backgroundOf, bodyOf, pinsIn, placeRoom, propsOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved, type Room } from './scene';
 import { fakeApi, fakeCanvas, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
@@ -176,7 +176,7 @@ describe('the jobs', () => {
     await frameRoom(ctx, 1);
     expect(t.api.roomGraph).toHaveBeenCalledTimes(1);
     const pano = () => (backgroundOf(stageResolved(t.store.get().project, 1))!.state.room as { pano?: string }).pano;
-    t.actions.result((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, states: a.states.map((s) => (s.room ? { ...s, room: { ...s.room, pano: 'camera/old.png', bare: 'camera/old.png' } } : s)) })) }));
+    t.actions.result((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, states: a.states.map((s) => (s.room ? { ...s, room: { ...s.room, pano: 'camera/old.png' } } : s)) })) }));
     const toasts: { undo?: () => void }[] = [];
     const again = paintRoom({ ...ctx, toast: (x) => void toasts.push(x) }, backgroundOf(stageResolved(data(), 1))!.asset.id, backgroundOf(stageResolved(data(), 1))!.state.id);
     await t.answer({});
@@ -201,9 +201,6 @@ describe('the jobs', () => {
     expect(sceneOfFrame(data(), 1, (file) => file).place).toMatchObject({ geo: { box: { z: [-400, 450] } }, views: [{ url: 'beds.png' }] });
     expect((t.api.roomGraph.mock.calls as unknown[][]).at(-1)![1]).toMatchObject({ pictures: [{ image: 'room.png' }, { image: 'beds.png', cam, walls: [null, null, null, 450] }], seed: expect.any(Number) });
     expect(t.api.pictureGraph).not.toHaveBeenCalled();
-    const now = backgroundOf(stageResolved(data(), 1))!.state;
-    expect(withoutView(room(), now, cam as never)).toEqual(room());
-    expect(withoutView(room(), now, ROOM.cam as never)).toEqual(room());
     const asked = t.api.roomGraph.mock.calls.length;
     t.actions.result((p) => addView(p, asset.id, state.id, { n: 'Not saved', i: 'moved.png', made: { camera: { cam: { ...cam, yaw: 90 }, i: 'room.png', props: { lamp: figure() } } } }).project);
     await keep();
@@ -213,11 +210,22 @@ describe('the jobs', () => {
     expect(await frameRoom(wide, 1)).not.toHaveProperty('pano');
     expect(out.api.pictureGraph).not.toHaveBeenCalled();
     const at = backgroundOf(stageResolved(out.store.get().project, 1))!;
-    const shaped = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, { round: true, radius: 20, wide: 6, deep: 9, high: 3 });
+    const size = { round: true, radius: 20, wide: 6, deep: 9, high: 3 };
+    const shaped = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, size);
     await out.answer({});
     await shaped;
-    expect(backgroundOf(stageResolved(out.store.get().project, 1))!.state.room).toMatchObject({ pano: 'camera/room.png', geo: { box: { ball: { r: 2000 } } } });
-    expect((out.api.pictureGraph.mock.calls as unknown[][])[0]![1]).toMatchObject({ around: true, soft: true, place: expect.stringMatching(/^camera\/green-/), depth: expect.stringMatching(/^camera\/around-/), prompt: expect.stringContaining('{around}') });
+    const place = () => backgroundOf(stageResolved(out.store.get().project, 1))!.state.room as unknown as Room;
+    expect(place()).toMatchObject({ pano: 'camera/room.png', geo: { box: { ball: { r: 2000 } } } });
+    expect(place().flat).toBeUndefined();
+    expect(await frameRoom(wide, 1)).toHaveProperty('pano');
+    out.actions.result((p) => addView(p, at.asset.id, at.state.id, { n: 'Behind', i: 'behind.png', made: { camera: { cam, i: 'room.png' } } }).project);
+    const behind = keepViews({ ...wide, toast: () => {} }, at.asset.id, at.state.id);
+    await out.answer(found({ shape: btoa('shape'), walls: [null, null, null, null] }));
+    await out.answer({});
+    await behind;
+    expect(place()).toMatchObject({ pano: 'camera/room.png', laid: ['behind.png'] });
+    expect(out.api.roomGraph).toHaveBeenLastCalledWith('one', { pictures: [{ image: 'room.png', cam: ROOM.cam }, { image: 'behind.png', cam, walls: [null, null, null, null] }], box: expect.objectContaining({ ball: { x: 0, z: 495, r: 2000 } }), seed: expect.any(Number) });
+    expect(out.api.pictureGraph).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 
@@ -312,6 +320,14 @@ describe('the jobs', () => {
     const cam = { ...ROOM.cam, dist: ROOM.cam.dist * 2 };
     const fitted = fitPlace(out, updateState(out, 'room', 'rooms', { room: { ...ROOM, cam } }), 'room', 'rooms');
     expect(Math.abs(seen(cam, pins(fitted).who['stove'])[0] - seen(ROOM.cam)[0])).toBeLessThan(6);
+
+    const round = { ...ROOM, geo: { ...ROOM.geo, box: { x: [-300, 300], z: [-400, 500], h: 300, ball: { x: 0, z: 0, r: 2000 } } } };
+    const other = { ...ROOM.cam, yaw: ROOM.cam.yaw + 90 };
+    const viewed = [ROOM.cam, other].reduce((p, c, k) => addView(p, 'room', 'rooms', { n: `${k}`, i: `${k}.png`, made: { camera: { cam: c, i: ROOM.i } } }).project, updateState(out, 'room', 'rooms', { room: round }));
+    const again = fitPlace(viewed, updateState(viewed, 'room', 'rooms', { room: { ...round, cam, geo: { ...round.geo, box: { x: [-300, 300], z: [-400, 500], h: 300, open: true } } } }), 'room', 'rooms');
+    const kept = again.assets.find((a) => a.id === 'room')!.states[0]!;
+    expect(kept.room).toMatchObject({ cam, geo: { box: { ball: { r: 2000 } } } });
+    expect(kept.views.slice(1).map((v) => (v.made as { camera: { cam: object } }).camera.cam)).toMatchObject([cam, { yaw: other.yaw, pitch: other.pitch }]);
 
     const { yaw } = ROOM.cam;
     const turned = { ...ROOM.cam, yaw: (yaw + 180) % 360 };
@@ -511,7 +527,7 @@ describe('the shape of a prop', () => {
     const shape = { ...made, i: 'shelf.png', shape: 'shape.png', look: 'look.png' };
     film.assets.push({ id: 'shelf', t: 'Prop', n: 'Shelf', states: [{ id: 'shelfs', n: 'Default', solid: shape, views: [{ id: 'shelfv', n: '', i: 'shelf.png', made: { sheet: 'grid' } }] }] } as never);
     const box = { x: [-300, 300], z: [-400, 500], h: 300 };
-    const old = { ...ROOM, geo: { ...ROOM.geo, box }, pano: 'camera/old.png', bare: 'camera/old.png', flat: true, sharp: 'camera/sharp.png' };
+    const old = { ...ROOM, geo: { ...ROOM.geo, box }, pano: 'camera/old.png', flat: true, sharp: 'camera/sharp.png' };
     const away = { ...ROOM.cam, yaw: ROOM.cam.yaw + 30 };
     const data = addView(updateState(film, 'room', 'rooms', { room: old, look: 'A room with a shelf' }), 'room', 'rooms', { n: 'Aside', i: 'aside.png', made: { camera: { cam: away, i: ROOM.i } } }).project;
     const b = [0.4, 0.5, 0.1, 0.3];

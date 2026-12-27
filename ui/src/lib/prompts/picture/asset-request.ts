@@ -115,10 +115,10 @@ function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, w
 
 /** A known place from another camera, in one go. */
 export function roomRequest(seen: RoomSeen, style: string, size: [number, number], seed: number, more: RoomMore = {}): PictureRequest {
-  const { photo, wall, floor, round, windows, props = [], small } = seen;
+  const { photo, horizon, wall, floor, round, windows, props = [], small } = seen;
   const own = photo ? [photo] : seen.images;
   const images = [...own, ...(wall ? [wall] : []), ...(floor ? [floor] : []), ...(more.pics ?? []).map((p) => p.i), ...props.map((p) => p.i)];
-  const { prompt, late_words } = roomAsk(own.length, style, { ...more, round, windows, props, small, wall: !!wall, floor: !!floor, behind: !!photo });
+  const { prompt, late_words } = roomAsk(own.length, style, { ...more, round, horizon, windows, props, small, wall: !!wall, floor: !!floor, behind: !!photo });
   return { ...pictureRequest({ model: 'qwen', prompt, images, size, seed }), depth: seen.depth, room: seen.look, late_words };
 }
 

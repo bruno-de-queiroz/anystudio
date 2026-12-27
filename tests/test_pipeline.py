@@ -115,27 +115,6 @@ def test_without_control_nothing_of_the_spots_is_kept(pl, have):
     assert g["size"]["inputs"]["mask"] == ["wider", 0]
 
 
-def test_soft_spots_are_released_step_by_step(pl, have):
-    g = pl.build("qwen", "Fill the green", 1536, 768, 5, place=L("green.png"), spots=L("spots.png"), soft=True, have=have)[0]
-    assert g["size"]["inputs"]["mask"] == ["new", 0] and "wider" not in g
-    assert (g["sample"]["inputs"]["denoise"], g["sample"]["inputs"]["sampler_name"]) == (1.0, "dpmpp_2m_sde")
-    assert g["soft"]["class_type"] == "DifferentialDiffusion" and g["cache"]["inputs"]["model"] == ["soft", 0]
-    all_around = {"place": L("green.png"), "spots": L("spots.png"), "depth": L("depth.png"), "soft": True, "have": have}
-    g = pl.build("qwen", "Fill the green: {around}", 1536, 768, 5, [L("pier.png")], late_words="A panorama: {around}", **all_around)[0]
-    assert g["control"]["inputs"]["strength"] == 1.0 and g["sample"]["inputs"]["positive"] == ["both", 0] and "begin" not in g
-    assert g["text"]["inputs"]["images.image_1"] != L("pier.png") and "images.image_2" not in g["text"]["inputs"], "over the green only the green is seen"
-    assert g["late"]["inputs"]["images.image_1"] == L("pier.png") == g["around"]["inputs"]["images.image1"]
-    assert g["late_around"]["inputs"]["find"] == "{around}" == g["text_around"]["inputs"]["find"]
-
-
-def test_the_two_ends_of_a_panorama_are_painted_as_one(pl, have):
-    g, end = pl.build("qwen", "Fill the green", 1536, 768, 5, [L("pier.png")], late_words="A panorama", place=L("green.png"), spots=L("spots.png"), depth=L("depth.png"), soft=True, around=True, have=have)
-    assert all(g[f"wide_{name}"]["inputs"] == {"image": L(f"{file}.png"), "more": 192} for name, file in (("place", "green"), ("spots", "spots"), ("depth", "depth")))
-    assert g["known"]["inputs"]["pixels"] == ["wide_place", 0] == g["text"]["inputs"]["images.image_1"] and g["control"]["inputs"]["image"] == ["wide_depth", 0]
-    assert g["cache"]["inputs"]["model"] == ["ends", 0] and g["ends"]["inputs"] == {"model": ["control", 0], "share": 384 / 1920}
-    assert end == ["cut", 0] and {k: g["cut"]["inputs"][k] for k in ("x", "width", "height")} == {"x": 192, "width": 1536, "height": 768}
-
-
 def test_the_things_of_a_place_are_painted_close_up(pl):
     stove, table = [.193, .431, .125, .149], [.602, .425, .095, .12]
     assert pl.close_ups([table, stove], 1344, 768) == [(184, 229, 319), (751, 251, 243)], "the largest first"
@@ -198,6 +177,9 @@ def test_a_room_follows_its_depth_picture(pack, pl, have):
     both = pl.build("qwen", "Seen: {inside}, outside {outside}", 640, 480, 5, [L("hall.png")], depth=L("depth.png"), late_words="Late {outside}", have=have)[0]
     assert both["text"]["inputs"]["prompt"] == ["text_outside", 0] and both["text_outside"]["inputs"]["string"] == ["text_inside", 0]
     assert both["late_outside"]["inputs"]["string"] == "Late {outside}"
+    far = pl.build("qwen", "On {ground}: {far: a village}", 640, 480, 5, [L("hall.png")], depth=L("depth.png"), room=L("there.png"), late_words="Late {far: a village}", have=have)[0]
+    assert "a village" in far["far"]["inputs"]["prompt"] and "images.image1" not in far["far"]["inputs"], "it is thought up from the words alone"
+    assert far["late_far"]["inputs"]["find"] == "{far: a village}" and far["ground"]["inputs"]["images.image1"] == L("hall.png"), "the ground is the one of the photo"
     late = pl.build("qwen", "A room. {inside}", 640, 480, 5, [L("hall.png"), L("shelf.png")], depth=L("depth.png"), late_words="Still {inside}", have=have)[0]
     assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and late["late"]["inputs"]["images.image_2"] == L("shelf.png")
     assert not any(k.startswith("images.") for k in late["text"]["inputs"]), "the words alone, so that no camera of a picture wins"

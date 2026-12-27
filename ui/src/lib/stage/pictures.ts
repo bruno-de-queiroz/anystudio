@@ -11,9 +11,10 @@ import type { Resources } from './resources';
 import { inPanorama, nearestProp, propCards } from './roomProps';
 import type { Seen } from './seen';
 import { drawOne, type Spot } from './spots';
-import type { StageScene } from './types';
+import type { Camera, StageScene } from './types';
 import { reachOf, sharedPart, touched } from './walls';
 
+const HORIZON = 20000; // cm: the ground of an open place goes on, or the edge of its half ball becomes the horizon
 const BESIDE = 1; // m: so close to the camera the surface of a photo that was taken elsewhere is torn
 
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
@@ -121,15 +122,22 @@ export function windowsView({ place, camera }: Pick<StageScene, 'place' | 'camer
   return out;
 }
 
+/** Where the horizon is in the picture of a camera, 0 on top to 1 */
+export function horizonAt(camera: Camera, aspect: number): number {
+  const { eye, forward, toScreen } = lensOf(camera, aspect, 1);
+  return toScreen([eye[0] + forward[0], eye[1], eye[2] + forward[2]])[1];
+}
+
 /** How far everything in a closed room is from the camera, near is white. */
 export function depthView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const [out, g] = layer(W, H);
-  const [near, far] = reachOf(place!.geo.box!, camera, W / H);
-  const depth: [number, number] = [Math.min(near, nearestProp(place!, res, camera, W / H)), far]; // all white, two near things are one
+  const box = place!.geo.box!;
+  const [near, far] = reachOf(box, camera, W / H);
+  const depth: [number, number] = [Math.min(near, nearestProp(place!, res, camera, W / H)), box.ball ? 0 : far]; // all white, two near things are one
   const { cards, gone } = propCards(place!, res, camera, W, H, depth);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  res.drawWalls(g, place!, camera, W, H, { depth });
+  res.drawWalls(g, box.ball ? { ...place!, geo: { ...place!.geo, box: { ...box, ball: { ...box.ball, r: HORIZON } } } } : place!, camera, W, H, { depth });
   const photo = res.picture(place!.url)!;
   const beside = inPanorama(place!, res) ? BESIDE : undefined;
   const seen = (free: boolean) => {

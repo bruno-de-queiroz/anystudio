@@ -296,6 +296,12 @@ describe('a new view of a scenario', () => {
     expect(behind.late_words).toContain('Turn the camera all the way around');
     expect(behind.prompt).toContain('The picture shows: {there}');
     expect(behind.prompt).not.toContain('Turn the camera');
+    const told = assetRequest({ ...form, say: 'a {small} village' }, film, { seed: 1, moved: { place: 'pier.png', more: false, made: true, room: { depth: 'depth.png', look: 'there.png', round: true, images: [], photo: 'pier.png', horizon: 0.438 } } }).request as { prompt: string; late_words: string };
+    for (const words of [told.prompt, told.late_words]) {
+      expect(words).toContain('The horizon is a straight level line at 44 % of the height');
+      expect(words).toContain('{far: a small village} Above it is the sky: {sky}.');
+      expect(words).not.toMatch(/\{there\}|Only this is new|Nothing else is in it/);
+    }
   });
 
   it('is only what the camera sees when there is no text', () => {

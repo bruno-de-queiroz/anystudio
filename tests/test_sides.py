@@ -147,4 +147,6 @@ def test_the_workflow_of_a_room(pack, call, new_film, tmp_path, photo):
     assert g["words"]["inputs"]["find"] == "{made}" and "{made}" in g["words"]["inputs"]["string"] and g["text"]["inputs"]["prompt"] == ["words", 0]
     assert sum(n["class_type"].startswith("KSampler") for n in g.values()) == 1, "it is painted once"
     assert g["whole"]["class_type"] == "AnyStudioWrap" and g["save"]["inputs"]["images"] == ["whole", 0]
+    status, g = call(f"/anystudio/room/{id}", {"pictures": pictures, "box": {**BOX, "ball": {"x": 0, "z": 0, "r": 2000}}, "seed": 7})
+    assert status == 200 and "{around}" in g["words"]["inputs"]["string"] and g["save"]["inputs"]["images"] == ["whole", 0]
     assert call(f"/anystudio/room/{id}", {"pictures": [{"image": "backgrounds/none.png", "cam": CAM}], "box": BOX, "seed": 7})[0] == 400

@@ -25,8 +25,6 @@ export interface PictureRequest {
   place?: string;
   spots?: string;
   view?: string;
-  soft?: boolean; // the greys of the spots say how long a part is kept
-  around?: boolean; // its two ends meet
   people?: PersonRequest[]; // painted into the place one after the other
   front?: string; // things that are laid over the people
   front_spots?: string;
@@ -197,6 +195,7 @@ export interface RoomSeen {
   floor?: string; // when the camera sees it: straight from above, with what is far from the camera on top
   images: string[];
   photo?: string; // of a round place, when none of the pictures shows this side
+  horizon?: number; // where it is then, 0 on top to 1
   windows?: string[]; // the camera sees one, and the edges of the picture where it goes on
   small?: PropSeen[]; // what is seen of the props besides, mostly too small for its sheet
   props?: (PropSeen & { i: string })[]; // what is seen from another side than in the pictures, as its sheet
@@ -210,6 +209,7 @@ export interface RoomMore {
   small?: RoomSeen['small'];
   windows?: string[];
   round?: boolean;
+  horizon?: number;
   wall?: boolean; // it is among the pictures
   floor?: boolean;
   behind?: boolean; // only the photo of another side is

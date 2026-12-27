@@ -214,7 +214,7 @@ async def picture(request):
     except ValueError as e:
         raise Refused(str(e)) from None
     knobs.update(width=int(b["width"]), height=int(b["height"]), seed=int(b["seed"]), control=float(b.get("control", 1.0)), lifelike=b.get("lifelike") or "off",
-                 soft=bool(b.get("soft")), around=bool(b.get("around")), drawn=bool(b.get("drawn")), drawn_pose=bool(b.get("drawn_pose")))
+                 drawn=bool(b.get("drawn")), drawn_pose=bool(b.get("drawn_pose")))
     if knobs["layout"] not in pipeline.LAYOUTS or knobs["lifelike"] not in pipeline.LIFELIKE:
         raise Refused("This layout or lifelike setting is not known")
     images = await asyncio.to_thread(references, project, b.get("images", []))
@@ -377,11 +377,12 @@ async def depth(request):
 @routes.post("/anystudio/room/{id}")
 @api
 async def room(request):
-    """The panorama of a room with corners whose size is known, from its photo and the views that were made of it."""
+    """The panorama of a place whose size is known, from its photo and the views that were made of it."""
     project, b = request.match_info["id"], await request.json()
     pictures = b["pictures"][:AnyStudioUnwrap.VIEWS]
     files = loadable(project, [p["image"] for p in pictures])
-    graph = graphs.room(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
+    paint = graphs.around if b["box"].get("ball") else graphs.room
+    graph = paint(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
     graph["save"] = graphs.node("SaveImage", images=["whole", 0], filename_prefix=f"storyboard/{project}/{stamp()}-room")
     return web.json_response(graph)
 
@@ -503,7 +504,7 @@ class AnyStudioPicture:
             "optional": {**{f"image{i}": link("A reference, in the order in which the text names them") for i in range(1, pipeline.REFERENCES + 1)},
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),
                          "depth": link("Where everything is: how far it is from the camera, near is white (Qwen Image 2.1)"),
-                         "room": link("With depth: the picture that {inside}, {there}, {around} and {outside} are read from. Empty: the last image"),
+                         "room": link("With depth: the picture that {inside}, {there}, {sky} and {outside} are read from. Empty: the last image"),
                          "late_words": text("With depth: what is said of the images at every step. Beside it prompt is said without any image in the first quarter of the steps, so that depth settles where everything is. With soft both are said at every step, prompt of the place and late_words of the images"),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
@@ -518,8 +519,6 @@ class AnyStudioPicture:
                          **{f"body{i}": link("The pose as a mannequin, as big as the picture. It is only told in words, for {pose}") for i in range(1, parts.PEOPLE + 1)},
                          "front": link("Things in front of the people or in their hands, on black, as big as the picture"), "front_spots": link("White where these things are"),
                          "front_words": text("What is said about them, once they are laid over the people in <image1>"),
-                         "soft": ("BOOLEAN", {"default": False, "tooltip": "What is grey in spots is kept for the first steps only, the brighter the shorter. No line is left where new and old meet"}),
-                         "around": ("BOOLEAN", {"default": False, "tooltip": "The picture goes all the way around, and its two ends meet (Qwen Image 2.1)"}),
                          "drawn": ("BOOLEAN", {"default": False, "tooltip": "The picture is drawn or painted, so lifelike keeps its art style"}),
                          "drawn_pose": ("BOOLEAN", {"default": False, "tooltip": "A reference is a drawn skeleton as big as the picture (Flux 3 Klein)"})},
             "hidden": {"unique_id": "UNIQUE_ID"},
@@ -600,21 +599,6 @@ class AnyStudioWrap:
     def wrap(self, sheet, room):
         painted, box = sides.pixels(paste.picture(sheet)), json.loads(room)["box"]
         return (paste.tensor(sides.image(sphere.closed(painted) if box.get("ball") else sides.closed(painted, box))),)
-
-
-class AnyStudioWide:
-    """A picture that goes all the way around, with a part of each end once more beside the other."""
-    CATEGORY = "video/AnyStudio/parts"
-    FUNCTION = "widen"
-    RETURN_TYPES = ("IMAGE",)
-
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {"image": ("IMAGE",), "more": ("INT", {"default": 384, "min": 16, "max": 2048, "step": 16})}}
-
-    def widen(self, image, more):
-        import torch
-        return (torch.cat([image[:, :, -more:], image, image[:, :, :more]], 2),)
 
 
 class AnyStudioEnds:
@@ -726,8 +710,6 @@ class AnyStudioFound:
         if pose is None:
             eye = look.far(items, space["points"][0].cpu().numpy(), up) if space else None
             return {"ui": {"storyboard": [json.dumps({"items": items, "eye": eye})]}}
-        if up is not None:
-            up = look.level(space["points"][0].cpu().numpy(), space["normal"][0].cpu().numpy(), up)
         bodies = lambda pose: [p["pred_keypoints_3d"][look.JOINTS] + p["pred_cam_t"].reshape(1, 3) for p in pose["frames"][0]]
         people = bodies(pose)
         fov_x = math.degrees(2 * math.atan(.5 / float(space["intrinsics"].reshape(-1, 3, 3)[0, 0, 0])))
@@ -737,13 +719,25 @@ class AnyStudioFound:
         twins = look.twins([look.np.asarray(p["pred_keypoints_2d"])[look.JOINTS] for p in pose["frames"][0][:len(who)]], [items[i]["b"] for i in who], width, height)
         order = sorted((k for k in range(len(who)) if k not in twins), key=lambda k: -items[who[k]]["b"][2] * items[who[k]]["b"][3])
         people = [people[k] for k in order]
-        image, points = space["image"][0].cpu().numpy(), space["points"][0].cpu().numpy()
+        image, raw = space["image"][0].cpu().numpy(), space["points"][0].cpu().numpy()
         focal = .5 * image.shape[1] / math.tan(math.radians(fov_x) / 2)
         empty = known is not None and not people and up is not None
-        things = look.known_things(known, up, focal, image.shape[1], image.shape[0]) if empty else []
-        points = points * (look.place_scale(points, up, next(iter(bodies(man)), None) if man else None, things) if empty else look.match_scale(points, people, focal))
-        cam, figures, place = look.camera(people, up, fov_x, image.shape[1] / image.shape[0], points)
-        geo = look.scene(points, image, people, focal, place, look.fixed(answer)) if place else None
+        fixed = look.fixed(answer)
+
+        def measured(up):
+            things = look.known_things(known, up, focal, image.shape[1], image.shape[0]) if empty else []
+            points = raw * (look.place_scale(raw, up, next(iter(bodies(man)), None) if man else None, things) if empty else look.match_scale(raw, people, focal))
+            cam, figures, place = look.camera(people, up, fov_x, image.shape[1] / image.shape[0], points)
+            return things, points, cam, figures, place, look.scene(points, image, people, focal, place, fixed) if place else None
+
+        if up is not None:
+            up = look.level(raw, space["normal"][0].cpu().numpy(), up)
+        things, points, cam, figures, place, geo = measured(up)
+        if empty and geo and geo["box"] and geo["box"]["open"]:
+            level = look.horizon(raw, space["normal"][0].cpu().numpy())
+            if level is not None:
+                up = level
+                things, points, cam, figures, place, geo = measured(up)
         if geo:
             geo["sizes"] = look.sizes(things, up, place)
         for k, figure in zip(order, figures):
@@ -966,14 +960,14 @@ class AnyStudioFaces:
 
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioDepth": AnyStudioDepth,
-                       "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioWide": AnyStudioWide, "AnyStudioEnds": AnyStudioEnds,
+                       "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioEnds": AnyStudioEnds,
                        "AnyStudioSides": AnyStudioSides, "AnyStudioSolid": AnyStudioSolid,
                        "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip", "AnyStudioUnwrap", "AnyStudioWrap")  # people see the nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioWide": "AnyStudio widen a panorama", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
                               "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",

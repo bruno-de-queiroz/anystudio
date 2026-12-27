@@ -190,6 +190,17 @@ def test_an_empty_place_is_measured_also_when_no_man_was_found_in_it(pack, look)
     assert out["geo"]["sizes"][0][0] == "door" and out["cam"]["lens"]
 
 
+def test_an_open_place_is_level_with_its_horizon(pack, look):
+    y, x = np.mgrid[0:180, 0:320]
+    rays, tilt = np.stack([(x - 160) / 200, (y - 90) / 200, np.ones_like(x, float)], -1), np.radians(5)
+    deep = 1.6 / np.maximum(rays @ [0, np.cos(tilt), np.sin(tilt)], 1e-3)
+    points = np.where((deep < 60)[..., None], rays * deep[..., None], np.inf)
+    leaning = np.tile([0, -np.cos(.35), -np.sin(.35)], (180, 320, 1))
+    space = {"points": made.tensor(points[None]), "normal": made.tensor(leaning[None]), "image": made.tensor(np.full((1, 180, 320, 3), .5)), "intrinsics": made.tensor(np.eye(3)[None] * 200 / 320)}
+    out = json.loads(pack.AnyStudioFound().found("[]", {"frames": [[]]}, space, known="[]")["ui"]["storyboard"][0])
+    assert out["geo"]["box"]["open"] and np.degrees(np.arctan(.75 * np.tan(np.radians(out["cam"]["pitch"])))) == pytest.approx(5, abs=.3)
+
+
 def test_a_description_does_not_tell_where_a_thing_is(look):
     said = lambda text: look.read(json.dumps([{"type": "object", "name": "Thing", "look": text, "box": [100, 100, 500, 500]}]))[0]["look"]
     assert said("Black cast-iron stove with pipe, sitting against stone wall.") == "Black cast-iron stove with pipe"

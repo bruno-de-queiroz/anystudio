@@ -1,6 +1,6 @@
 import { lensOf, type Vec3 } from '../lib/poses';
-import type { Who } from '../lib/stage';
-import { formatSize, type Id, type Project } from '../model';
+import { resized, sizeOf, type Who } from '../lib/stage';
+import { formatSize, type Id, type Project, type State, type View } from '../model';
 import { backgroundOf, roomOf, stageResolved, type Cam, type Room, type StageData, type StageFrame } from './scene';
 
 const roomIn = (p: Project, asset: Id, state: Id) => roomOf(p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state));
@@ -36,7 +36,7 @@ function between(was: Room, now: Room, W: number, H: number) {
   return { camera, people };
 }
 
-/** A place was measured anew: in its frames every camera keeps its view, and everybody stays where they stand in the photo. */
+/** A place was measured anew: in its frames and its other views every camera keeps its view, everybody stays where they stand in the photo, and a round place stays round. */
 export function fitPlace(before: Project, after: Project, asset: Id, state: Id): Project {
   const [was, now] = [roomIn(before, asset, state), roomIn(after, asset, state)];
   if (!was || !now || was === now) return after;
@@ -52,8 +52,13 @@ export function fitPlace(before: Project, after: Project, asset: Id, state: Id):
       ...(f.img && { old: true }),
     };
   });
-  const assets = after.assets.map((a) =>
-    a.id !== asset ? a : { ...a, states: a.states.map((s) => (s.id === state && s.props ? { ...s, props: people(s.props) } : s)) },
-  );
+  const { ball } = was.geo.box ?? {};
+  const room = ball && now.geo.box ? { ...now, geo: { ...now.geo, box: resized(now.geo.box, now.cam, sizeOf(was.geo.box!, was.cam)) } } : now;
+  const view = (v: View): View => {
+    const from = v.made?.camera as { cam?: Cam; i?: string } | undefined;
+    return from?.cam && from.i === now.i ? { ...v, made: { ...v.made, camera: { ...from, cam: camera(from.cam) } } } : v;
+  };
+  const fitted = (s: State): State => ({ ...s, room: { ...room }, views: s.views.map(view), ...(s.props && { props: people(s.props) }) });
+  const assets = after.assets.map((a) => (a.id !== asset ? a : { ...a, states: a.states.map((s) => (s.id === state ? fitted(s) : s)) }));
   return { ...after, assets, frames };
 }

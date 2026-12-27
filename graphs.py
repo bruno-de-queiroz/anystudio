@@ -277,10 +277,11 @@ AROUND = ("This picture shows one part of a place. The place goes on all around 
 UNDER = ("What is the ground right in front of the camera made of, in the middle of the lower edge of this picture? Answer with its material, its colour and its pattern in at most ten words, "
          "like: reddish brown bricks in a herringbone pattern. Nothing else.")
 ALL_AROUND = ("<image1> is an unfinished draft of one outdoor place, laid out as three flat pictures on a plain grey table. The long strip on top is a 360° panorama of the place at eye level. It fills the whole width, from the left edge of the picture to the right edge, "
-              "and goes once all the way around the camera: its left end goes on at its right end. Below it, on the left, is the bare ground under the camera, photographed exactly from above like a floor texture: {under}. Below it, on the right, is the open sky exactly overhead. "
-              "A part is painted already, the rest is magenta. Paint everything that is magenta, without any magenta left: the same place goes on there. All around the camera it has {around} The horizon in the strip is level and at the same height everywhere. "
+              "and goes once all the way around the camera: its left end goes on at its right end. Below it, on the left, is the bare ground under the camera, photographed exactly from above like a floor texture: {under}. Below it, on the right, is a square photo of the open sky exactly overhead. "
+              "A part is painted already, the rest is magenta: a part of the strip, the ground piece and the whole sky piece. Paint all three without any magenta left. In the strip the same place goes on there, without any border: "
+              "where two painted parts have another light, the sky and the water change slowly from one to the other, all the way between them. All around the camera it has {around} The horizon in the strip is level and at the same height everywhere. "
               "Open sky is seen above everything, along the whole upper edge of the strip. Whatever the painted part cuts off at its upper edge is finished above it. The ground piece shows only the bare ground, equally large from edge to edge: no building, no wall, no thing that stands on it. "
-              "The sky piece shows nothing but sky and clouds from edge to edge: no horizon, no sea, no land. The three pictures stay exactly where they are, with straight edges, and the grey table stays plain. "
+              "The sky piece is painted from edge to edge with the clouds and the colours that the sky has along the upper edge of the strip: no horizon, no sea, no land. It is never one plain colour. The three pictures stay exactly where they are, with straight edges, and the grey table stays plain. "
               "What is painted already stays as it is and is not repeated. The same light, the same colours and the same art style as in the painted part. Nobody, no text.")
 
 
