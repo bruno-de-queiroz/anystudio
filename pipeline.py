@@ -313,9 +313,7 @@ def lifelike_words(kind, drawn, prompt):
 def _people(g, job, people, pictures, have):
     """One person after the other is painted into the place, the last one on top. Only the part around them is painted, enlarged, and goes back with a soft edge.
     The pose comes as lines, and as a sentence that the text model writes about the mannequin: lines alone sometimes make a sitting person stand."""
-    end = g["result"] if "result" in g else ["place", 0]
-    if "result" not in g:
-        g["place"] = node("ImageScale", image=job.place, upscale_method="lanczos", width=job.width, height=job.height, crop="center")
+    end = g["result"]
     for k, ((x, y, w, h), says, without, strength) in enumerate(people, 1):
         look, lines, mannequin = (pictures.get(f"{name}{k}") for name in ("look", "lines", "body"))
         if not look or not lines or ("{pose}" in says and not mannequin):
@@ -421,7 +419,10 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
     if front is not None and not (crowd and front_spots is not None and front_words):
         raise ValueError("front needs people, front_spots and front_words")
     job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, depth, room, late_words)
-    g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
+    if place is not None and not prompt and (crowd or (view is None and spots is None)):  # without words the place is already good
+        g = {"place": node("ImageScale", image=place, upscale_method="lanczos", width=width, height=height, crop="center"), "result": ["place", 0]}
+    else:
+        g = how.paint(job, have)
     if crowd:
         _people(g, job, crowd, people_images or {}, have)
     if front is not None:

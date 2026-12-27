@@ -36,6 +36,7 @@ export function frameAsk(f: FrameInput, stage?: Stage): string {
   const q = textOf(f, stage);
   const cast = frameWay(stage) === 'cast' ? castIn(f, stage) : undefined;
   const people = cast ? peopleOf(cast) : [];
+  if (!cast && !q.text) return 'The place from this camera, as it is. Nothing is added to it.';
   return [
     q.text && withPictures(q.text, q.images.map((x) => x.n)),
     ...people.map(({ words }, k) => {
@@ -71,7 +72,7 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
     seed: seedOfFilm(film),
   };
   if (way === 'plain') return pictureRequest({ ...base, images, faces: faceRefs(f) });
-  if (way === 'empty') return pictureRequest({ ...base, images });
+  if (way === 'empty') return text.text ? pictureRequest({ ...base, images }) : { ...pictureRequest({ ...base, model: 'qwen', images }), place: '@stage' };
   if (!hasModel(stage!.models, 'qwen')) throw new Error('People and things are painted into a place by Qwen Image 2.1, and its files are not there.');
   const cast = castIn(f, stage);
   const behind = cast.things.some((x) => !x.front);

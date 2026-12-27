@@ -527,6 +527,11 @@ def test_people_are_painted_one_after_the_other(pl, have):
     assert not any(g["person2_soft"]["inputs"][side] for side in ("left", "top", "right", "bottom")), "the edge of the picture is not soft"
 
 
+def test_a_place_with_nothing_to_add_is_the_picture(pl, have):
+    g, end = pl.build("qwen", "", 1920, 1088, 7, place=L("place.png"), have=have)
+    assert end == ["place", 0] and [n["class_type"] for n in g.values()] == ["ImageScale"]
+
+
 def test_the_look_on_a_face_has_a_strength(pl, have):
     crowd = lambda **more: json.dumps([{"at": [0, 0, 900, 900], "words": "Add, angry. {pose}", "without": "Add. {pose}", **more}])
     build = lambda text: pl.build("qwen", "", 1920, 1088, 7, place=L("p"), people=text, people_images=drawn(), have=have)[0]

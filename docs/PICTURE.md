@@ -29,7 +29,7 @@ Always the same steps in the same order. A knob that is off leaves its step out,
    - The sampler is `dpmpp_2m_sde`: with `euler` some seeds stay white at the borders, with `euler_ancestral` some are soft. The words matter too: called a draft, a painted room ends in ragged strokes on paper, and a door or a window that is only mentioned is painted.
    - Without a closed room it is as before: `view` with its holes in `spots`.
    - `place` is then the photo and the panorama as seen from the eye of the photo towards the same spot. Outdoors there are no walls to lay it on, so there it stays the photo.
-3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out.
+3. **People**: `people` are painted into `place` (or into what step 2 made of it) one after the other. Without a `prompt` step 2 is left out, also when there are no people: a frame of only its place is that place, painted once.
    - Only the part `at` is painted, enlarged to about one million pixels, and goes back with a soft edge.
    - The model gets that part, `look` (the person from the side that is seen) and `lines` (the pose). `{pose}` in the words becomes a sentence that the text model writes about `body`, the mannequin in the same pose.
 4. **Lifelike**: real skin, cloth and surfaces, nothing moves.

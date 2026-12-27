@@ -19,8 +19,9 @@ interface Options {
   models?: typeof listModels;
 }
 
-/** The place from the camera of a frame. It answers as soon as its job is sent, so that the people are drawn while the place is painted. */
-async function placePicture(ctx: StageContext, frame: number, seen: Room): Promise<() => Promise<string>> {
+/** The place from the camera of a frame. It answers as soon as its job is sent, so that the people are drawn while the place is painted.
+    seed: for a frame that is only its place, so that another number paints another one. */
+async function placePicture(ctx: StageContext, frame: number, seen: Room, seed?: number): Promise<() => Promise<string>> {
   let p = ctx.project();
   const f = stageFrame(p, frame)!;
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
@@ -31,10 +32,11 @@ async function placePicture(ctx: StageContext, frame: number, seen: Room): Promi
   p = ctx.project();
   const key = plateKey({ id: room.i, pano: room.pano, sharp: room.sharp, props: placeRoom(p, stageResolved(p, frame), f.stage)?.props }, f.cam, String((p.film as { format?: string }).format));
   const plate = f.stage?.plate;
-  if (plate?.k === key) return async () => plate.i;
+  const other = seed !== undefined && !!f.img && (f.seeds as Record<string, number> | undefined)?.[f.img as string] !== seed;
+  if (plate?.k === key && !other) return async () => plate.i;
   let sent!: () => void;
   const started = new Promise<void>((r) => (sent = r));
-  const painted = paintPlate(ctx, frame, () => '', sent).then((file) => {
+  const painted = paintPlate(ctx, frame, () => '', sent, seed).then((file) => {
     if (!file) throw new Error('The place was not painted.');
     return file;
   });
@@ -63,12 +65,12 @@ export function createDraw({ api = serverApi, resources = stageResources, models
       let place = async () => '';
       let scene: Drawn['scene'];
       if (room) {
-        if (!read) {
-          if (!ctx) throw new Error('This frame cannot be painted from here.');
-          place = await placePicture(ctx, frame, room);
-        }
         const [width, height] = sizeAt(formatSize((p.film as { format?: string }).format), knobs.mp);
         scene = await factsOf(sceneOfFrame(p, frame, srcIn(api, at.id)), at.resources, width, height, read ? '' : '@stage');
+        if (!read) {
+          if (!ctx) throw new Error('This frame cannot be painted from here.');
+          place = await placePicture(ctx, frame, room, scene.people.length || scene.things.length ? undefined : knobs.seed);
+        }
       }
       return {
         scene,

@@ -37,6 +37,19 @@ describe('createDraw', () => {
     expect(jobs.start.mock.calls.map(([spec]: any) => spec.kind)).toEqual(['body']);
   });
 
+  it.each([[7, undefined], [8, 8]])('paints the place of a frame without people again for another seed: %i', async (seed, wanted) => {
+    const cam = { ...ROOM_CAM, yaw: 20 };
+    const plate = { k: plateKey({ id: 'room.png' }, cam, '16:9'), i: 'camera/room-1.png' };
+    let project = stageFilm({ cam, img: 'a.png', seeds: { 'a.png': 7 }, stage: { n: 'room', who: {}, sel: '', plate } });
+    vi.mocked(paintPlate).mockReset().mockResolvedValue('camera/room-2.png');
+    const jobs = { list: () => [], start: vi.fn(async () => undefined) };
+    const film = { result: (edit: (p: typeof project) => typeof project) => void (project = edit(project)) };
+    const draw = createDraw({ api: fakeApi(), resources: () => ({ ready: async () => {}, picture: () => ({ naturalWidth: 1344, naturalHeight: 768 }) }) as never, models: async () => [] });
+    const got = await draw({ id: 'film', project, work: { project: () => project, jobs, film } } as never, { frame: 1, knobs: { ...knobs, seed } });
+    await expect(got.fill({ place: '@stage', width: 8, height: 8 } as never)).resolves.toMatchObject({ place: wanted ? 'camera/room-2.png' : 'camera/room-1.png' });
+    expect(vi.mocked(paintPlate).mock.calls.map((c) => c[4])).toEqual(wanted ? [wanted] : []);
+  });
+
   it('draws the people while the place is painted', async () => {
     let project = stageFilm({ cam: { ...ROOM_CAM, yaw: 20 }, stage: { n: 'room', who: {}, sel: '' } });
     let painted!: (file: string) => void;

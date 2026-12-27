@@ -90,7 +90,10 @@ describe('frames in a real place', () => {
     const { prompt, images, people, ...rest } = send();
     expect(rest).toMatchObject({ width: c.body.width, height: c.body.height, seed: c.body.seed });
     for (const n of prompt.matchAll(/<image(\d+)>/g)) expect(Number(n[1])).toBeLessThanOrEqual(images.length + (rest.place ? 1 : 0));
-    if (frameWay(stage) === 'empty') return expect(rest.place).toBeUndefined();
+    if (frameWay(stage) === 'empty') {
+      expect({ prompt, images, place: rest.place }).toEqual(f.likes.length ? { prompt: expect.stringMatching(/^Finish <image1>/), images: expect.anything(), place: undefined } : { prompt: '', images: [], place: '@stage' });
+      return expect(frameAsk(f, stage)).toMatch(/^(Finish|The place from this camera)/);
+    }
     expect(rest).toMatchObject({ model: 'qwen', faces: [], place: facts.things.length ? '@cast' : '@stage' });
     expect(rest.spots).toBe(facts.things.length ? '@spots' : undefined);
     expect(people?.map((x) => x.lines) ?? []).toEqual(facts.people.map((q) => `@lines:${q.id}`));

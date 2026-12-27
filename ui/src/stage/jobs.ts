@@ -83,7 +83,7 @@ export async function frameRoom(ctx: Omit<StageContext, 'film'>, frame: number):
   return wholeRoom(ctx, frame, n, state.id, room);
 }
 
-export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: number, placeText: PlaceText) {
+export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: number, placeText: PlaceText, wanted?: number) {
   await frameRoom(ctx, frame);
   const p = ctx.project();
   const f = stageFrame(p, frame);
@@ -95,7 +95,7 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   const [width, height] = sizeAt(formatSize(film.format), mp);
   const plate = f?.stage?.plate;
   const had = plate?.k === key;
-  const seed = had ? seedAfter(film, plate.r) : seedOfFilm(film);
+  const seed = wanted ?? (had ? seedAfter(film, plate.r) : seedOfFilm(film));
   const again = had ? { r: seed } : {};
   if (scene.place.pano) {
     const n = f!.stage!.n!;
@@ -107,8 +107,8 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   return { body, key, ...again };
 }
 
-export async function paintPlate(ctx: StageContext, frame: number, placeText: PlaceText, sent?: () => void): Promise<string | undefined> {
-  const { body, key, r } = await plateRequest(ctx, frame, placeText);
+export async function paintPlate(ctx: StageContext, frame: number, placeText: PlaceText, sent?: () => void, seed?: number): Promise<string | undefined> {
+  const { body, key, r } = await plateRequest(ctx, frame, placeText, seed);
   const spec = { kind: 'room' as const, f: frame, key, r, says: 'Finishing the place from this camera' };
   const file = await ctx.jobs.start(spec, async () => {
     const graph = await ctx.api.pictureGraph(ctx.id, body);
