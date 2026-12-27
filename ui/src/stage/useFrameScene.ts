@@ -12,7 +12,7 @@ const pinsOf = (p: Project, id: number) => {
   return { scenario: placeState(p, cast, stage?.n), stage };
 };
 
-/** The props that a frame has from its scenario, as they are in the frame. all: also the ones that were taken out of it. */
+/** The props that stand in the scenario of a frame, as they are in the frame. all: also the ones that were taken out of it. */
 export function useFrameProps(id: number) {
   const { scenario, stage } = useFilm((s) => pinsOf(s.project, id), shallow);
   const assets = useFilm((s) => s.project.assets);

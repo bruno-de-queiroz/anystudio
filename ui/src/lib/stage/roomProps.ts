@@ -85,12 +85,12 @@ const inPhoto = (prop: RoomProp): RoomProp => (prop.was ? { ...prop, x: prop.was
 const moved = ({ x, z, t, was }: RoomProp) => !!was && (Math.hypot(x - was[0], z - was[1]) > MOVED || Math.abs(t - was[2]) > TURNED);
 
 /** Whether the photo of a room still shows everything that is in it, where it is. */
-export const asPhotographed = ({ props = [], apart = [] }: ScenePlace): boolean => !props.some(moved) && apart.every((id) => props.some((prop) => prop.asset === id));
+export const asPhotographed = ({ props = [], apart = [] }: ScenePlace): boolean => props.every((prop) => prop.was && !moved(prop)) && apart.every((id) => props.some((prop) => prop.asset === id));
 
 /** Whether the panorama on the walls and the props before them are all of a room: it was emptied. The surface of its photo would only tear and double it. */
 export const inPanorama = ({ apart, geo, panoUrl }: ScenePlace, res: Pick<Resources, 'picture'>): boolean => !!apart?.length && closedRoom(geo) && !!panoUrl && !!res.picture(panoUrl);
 
-/** The props that the photo of the room does not show as this camera sees them: from another side only the photographed side is there, some were moved, and some were taken out of it. gone: where the photo has them. */
+/** The props that the photo of the room does not show as this camera sees them: from another side only the photographed side is there, some were moved, some were taken out of it, and some were never there. gone: where the photo has them. */
 export function propsAside(room: ScenePlace, res: Resources, camera: Camera): { at: Placed; gone?: Placed }[] {
   if (!room.geo.box) return [];
   const [home, eye] = [room.cam, camera].map((c) => lensOf(c, 16, 9).eye) as [Vec3, Vec3];
@@ -98,7 +98,7 @@ export function propsAside(room: ScenePlace, res: Resources, camera: Camera): { 
     const { solid } = prop;
     if (!solid || !res.hasSolid(solid)) return [];
     const at = place(room, prop, solid);
-    if (room.apart?.includes(prop.asset)) return [{ at }];
+    if (!prop.was || room.apart?.includes(prop.asset)) return [{ at }];
     const gone = place(room, inPhoto(prop), solid);
     return moved(prop) || turned(home, eye, gone) > (solid.full < THIN ? AROUND_THIN : AROUND) ? [{ at, gone }] : [];
   });

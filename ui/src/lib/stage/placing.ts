@@ -1,3 +1,4 @@
+import { homeCam } from './camera';
 import { jointsOf, lensOf, placeFigure, type Figure } from '../poses';
 import type { Camera, ScenePlace, Stander, StageScene, Vec3, Who } from './types';
 
@@ -33,13 +34,14 @@ function aside(eye: number[], a: [number, number], b: [number, number]): number 
   return Math.abs(ax * bz - az * bx) / Math.max(Math.hypot(ax, az), Math.hypot(bx, bz));
 }
 
-/** seenBy: the camera for which nobody may stand right behind or in front of somebody else. */
-export function floorNear(place: ScenePlace, u: number, v: number, taken: [number, number][] = [], seenBy?: Camera): [number, number] | null {
+/** u, v: where in the picture, 0..1. seenBy: the camera of that picture, for which nobody may stand right behind or in front of somebody else, or as near to that as apart says. */
+export function floorNear(place: ScenePlace, u: number, v: number, taken: [number, number][] = [], seenBy?: Camera, apart = SIDE_BY_SIDE): [number, number] | null {
   const G = place.geo;
   const w = G.w + 1;
   const h = G.h + 1;
-  const e = lensOf(place.cam, 16, 9).eye;
-  const eye = seenBy && lensOf(seenBy, 16, 9).eye;
+  const lens = lensOf(seenBy ?? place.cam, 16, 9);
+  const e = lens.eye;
+  const elsewhere = !!seenBy && !homeCam(seenBy, place.cam);
   const flat = (q: number[] | null | undefined): q is number[] => !!q && Math.abs(q[1]!) < 9;
   let best = 9;
   let at: [number, number] | null = null;
@@ -50,10 +52,16 @@ export function floorNear(place: ScenePlace, u: number, v: number, taken: [numbe
       const x = q[0]! / 100;
       const z = q[2]! / 100;
       if (Math.hypot(e[0] - x, e[2] - z) < 1.5 || taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.55)) continue;
-      if (eye && taken.some((t) => aside(eye, t, [x, z]) < SIDE_BY_SIDE)) continue;
+      if (seenBy && taken.some((t) => aside(e, t, [x, z]) < apart)) continue;
+      let [across, down] = [c / (w - 1), r / (h - 1)];
+      if (elsewhere) {
+        const [sx, sy, far] = lens.toScreen([x, 0, z]);
+        [across, down] = [sx / 16, sy / 9];
+        if (far < 1 || across < 0.05 || across > 0.95 || down < 0 || down > 0.95) continue;
+      }
       let all = true;
       for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]] as const) if (!flat(G.p[(r + j) * w + c + i])) all = false;
-      const d = Math.hypot(1.6 * (c / (w - 1) - u), r / (h - 1) - v) + (all ? 0 : 0.12);
+      const d = Math.hypot(1.6 * (across - u), down - v) + (all ? 0 : 0.12);
       if (d < best) {
         best = d;
         at = [+x.toFixed(2), +z.toFixed(2)];
@@ -64,8 +72,8 @@ export function floorNear(place: ScenePlace, u: number, v: number, taken: [numbe
 
 export function freeSpot(place: ScenePlace | null, who: Who, k: number, seenBy?: Camera): [number, number] {
   const taken = Object.values(who).map((p): [number, number] => [p.x, p.z]);
-  const near = (from?: Camera) => place && floorNear(place, 0.5 + [0, -0.17, 0.17, -0.3, 0.3, -0.08][k % 6]!, 0.8 - 0.04 * (k % 3), taken, from);
-  const spot = near(seenBy) || near();
+  const near = (from?: Camera, apart?: number) => place && floorNear(place, 0.5 + [0, -0.17, 0.17, -0.3, 0.3, -0.08][k % 6]!, 0.8 - 0.04 * (k % 3), taken, from, apart);
+  const spot = near(seenBy) || near(seenBy, 0) || near();
   return spot || [((k % 3) - 1) * 0.7, 0];
 }
 

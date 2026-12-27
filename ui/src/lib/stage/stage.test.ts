@@ -116,7 +116,9 @@ describe('placing and the camera', () => {
     let who: Who = {};
     const heights = { Mara: 1.7, Ben: 1.7, Crate: 0.3, Lamp: 0.3 };
     for (const [name, h] of Object.entries(heights)) who = putOn({ ...scene, who }, name, h);
-    expect(who.Mara).toEqual(old.putOn.Mara);
+    const [x, y] = lensOf(scene.camera, 16, 9).toScreen([who.Mara!.x, 0, who.Mara!.z]);
+    expect(Math.abs(x / 16 - 0.5)).toBeLessThan(0.1);
+    expect(Math.abs(y / 9 - 0.8)).toBeLessThan(0.1);
     const all = Object.values(who);
     for (const [i, a] of all.entries()) {
       expect(a.t).toBe(facing(scene.camera, a.x, a.z));

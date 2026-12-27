@@ -107,15 +107,17 @@ export function withProps(assets: Asset[], state: State | undefined): Room | und
 export const placeState = (p: Project, cast: Resolved[], n: string | undefined): State | undefined =>
   n ? (cast.find((r) => r.asset.id === n)?.state ?? p.assets.find((a) => a.id === n)?.states[0]) : undefined;
 
-/** The props of a scenario as they are in a frame: what was moved there stands where it was put, and what was taken out is gone. */
-export const pinsIn = (scenario: State | undefined, stage: StageData | undefined): Who =>
-  Object.fromEntries(
-    Object.entries((scenario?.props ?? {}) as Who).flatMap(([id, pin]) => {
-      if (stage?.out?.[id]) return [];
-      const own = stage?.who[id];
-      return [[id, { ...pin, ...(own?.pin && { x: own.x, y: own.y, z: own.z, t: own.t, ...(own.s && { s: own.s }) }), pin: 1 as const }]];
-    }),
-  );
+/** The props that stand in a scenario in a frame: what was moved there stands where it was put, what was taken out is gone, and what was added is there too. */
+export function pinsIn(scenario: State | undefined, stage: StageData | undefined): Who {
+  const pins = (scenario?.props ?? {}) as Who;
+  const there = Object.entries(pins).flatMap(([id, pin]) => {
+    if (stage?.out?.[id]) return [];
+    const own = stage?.who[id];
+    return [[id, { ...pin, ...(own?.pin && { x: own.x, y: own.y, z: own.z, t: own.t, ...(own.s && { s: own.s }) }), pin: 1 as const }] as const];
+  });
+  const added = Object.entries(stage?.who ?? {}).filter(([id, figure]) => scenario && figure.pin && !pins[id]);
+  return Object.fromEntries([...there, ...added]);
+}
 
 export function placeRoom(p: Project, cast: Resolved[], stage: StageData | undefined): Room | undefined {
   const scenario = placeState(p, cast, stage?.n);

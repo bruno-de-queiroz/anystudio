@@ -6,16 +6,19 @@ import { useFilmActions } from '../../state';
 import { LikeFrames } from './LikeFrames';
 
 export const References = memo(function References({ id }: { id: number }) {
-  const { cast, all } = useFrameProps(id);
+  const { cast, scenario } = useFrameProps(id);
+  const real = !!scenario;
   const film = useFilmActions();
   const placed = useMemo(
-    () => ({
-      cast,
-      all,
-      putIn: (prop: string, state?: string) => void film.change('Put prop into frame', (p) => propIn(p, id, prop, state)),
-      takeOut: (prop: string) => void film.change('Take prop out of frame', (p) => propOut(p, id, prop)),
-    }),
-    [cast, all, film, id],
+    () =>
+      real
+        ? {
+            cast,
+            putIn: (prop: string, state?: string) => void film.change('Put prop into frame', (p) => propIn(p, id, prop, state)),
+            takeOut: (prop: string) => void film.change('Take prop out of frame', (p) => propOut(p, id, prop)),
+          }
+        : undefined,
+    [cast, real, film, id],
   );
   return <LinkedAssets at={{ level: 'frame', id }} placed={placed} before={(type) => (type === 'Sound' ? <LikeFrames id={id} /> : undefined)} />;
 });

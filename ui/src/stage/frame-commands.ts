@@ -57,10 +57,10 @@ export function frameCommands(c: CommandContext): StageCommands {
     const stage = now().stage;
     if (!stage) return;
     const cast = stageResolved(ctx.project(), frame);
-    const { [asset]: _out, ...out } = stage.out ?? {};
-    if (placeState(ctx.project(), cast, stage.n)?.props?.[asset]) return void ctx.film.change('Put in the view', (p) => propIn(p, frame, asset));
+    if (placeState(ctx.project(), cast, stage.n) && ctx.project().assets.find((a) => a.id === asset)?.t === 'Prop') return void ctx.film.change('Put in the view', (p) => propIn(p, frame, asset));
     const r = cast.find((x) => x.asset.id === asset);
     if (!r) return;
+    const { [asset]: _out, ...out } = stage.out ?? {};
     ctx.film.change('Put in the view', (p) => {
       const scene = sceneOfFrame(p, frame, (file) => file);
       return setFrame(p, frame, figureFields(p, frame, putOn({ ...scene, who: stage.who }, asset, heightOf(r)), { out, sel: asset }));

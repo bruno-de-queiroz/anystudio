@@ -15,10 +15,9 @@ const KINDS: [AssetType, string][] = [
 const NOTED: AssetType[] = ['Character', 'Background', 'Prop', 'Light', 'Style'];
 const NEW: AssetType[] = ['Character', 'Background', 'Prop'];
 
-/** The props that a frame has from its scenario. all: also the ones that were taken out of the frame. */
+/** The props that stand in the scenario of a frame: its own, and the ones that the frame adds. */
 export interface PlacedProps {
   cast: Resolved[];
-  all: Resolved[];
   putIn: (id: string, state?: string) => void;
   takeOut: (id: string) => void;
 }
@@ -69,8 +68,10 @@ const Group = memo(function Group({ at, type, title, placed }: { at: Place; type
     if (!router) return openAsset(asset, state);
     void router.navigate(state ? { to: '/asset/$asset/$state', params: { asset, state } } : { to: '/asset/$asset', params: { asset } });
   };
-  const from = (a: string) => !!placed?.cast.some((r) => r.asset.id === a);
-  const refs = [...useResolved(at).filter((r) => r.asset.t === type && !from(r.asset.id)), ...(placed?.cast ?? [])];
+  const linked = useResolved(at).filter((r) => r.asset.t === type);
+  const from = (a: string) => !linked.some((r) => r.asset.id === a); // it is there because the scenario has it
+  const stands = (a: string) => !!placed?.cast.some((r) => r.asset.id === a);
+  const refs = [...linked, ...(placed?.cast ?? []).filter((r) => from(r.asset.id))];
   const frame = at.level === 'frame' ? at : undefined;
   const own = useFilm((s) => {
     const h = holderOf(s.project, at);
@@ -83,7 +84,7 @@ const Group = memo(function Group({ at, type, title, placed }: { at: Place; type
 
   const items: Reference[] = refs.map((r) => ({
     ...tile(r, src),
-    notes: from(r.asset.id) ? ['From the scenario'] : r.views.length > 1 ? [`${r.views.length} views`] : [],
+    notes: from(r.asset.id) ? ['Scenario'] : r.views.length > 1 ? [`${r.views.length} views`] : [],
     warning: changed.includes(r.asset.id) ? `${r.asset.n} has changed. The picture of this frame still shows the former version. Generate it again to use the new one.` : undefined,
     busy: <AssetBusy asset={r.asset.id} state={r.state.id} />,
     states: r.asset.states,
@@ -101,10 +102,11 @@ const Group = memo(function Group({ at, type, title, placed }: { at: Place; type
         adding,
         onToggleAdd: () => setAdding((a) => !a),
         picker: <Picker at={frame} type={type} placed={placed} done={() => setAdding(false)} />,
-        onRemove: (a: string) => (from(a) ? placed!.takeOut(a) : film.unlink(frame, a)),
-        onState: (a: string, s: string) => (from(a) ? placed!.putIn(a, s) : film.setState(frame, a, s)),
+        onRemove: (a: string) => (stands(a) ? placed!.takeOut(a) : film.unlink(frame, a)),
+        onState: (a: string, s: string) => (stands(a) ? placed!.putIn(a, s) : film.setState(frame, a, s)),
         onHow: hows ? (a: string, how: string) => film.setHow(frame, a, how, { merge: `how:frame:${a}` }) : undefined,
       })}
+      small={type === 'Prop'}
       data-type={type}
     />
   );
@@ -121,7 +123,7 @@ function Picker({ at, type, placed, done }: { at: FramePlace; type: AssetType; p
   const [picked, setPicked] = useState<string | null>(null);
   const asset = assets.find((a) => a.id === picked);
   const add = (a: string, state?: string) => {
-    if (placed?.all.some((r) => r.asset.id === a)) placed.putIn(a, state);
+    if (placed) placed.putIn(a, state);
     else film.link(at, a, state);
     done();
   };

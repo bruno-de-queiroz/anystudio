@@ -87,7 +87,7 @@ export interface PlacedView {
 export interface StageFigure extends Figure {
   hand?: number;
   was?: [x: number, z: number, t: number]; // a prop: where the photo of its place shows it
-  pin?: 1; // it comes from the scenario of a frame, and only this frame has it here
+  pin?: 1; // a prop that stands in the place, and only this frame has it here
   s?: string; // the state that it has in this frame
   ph?: number;
   away?: number;

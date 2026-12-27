@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lensOf } from '../lib/poses';
+import { asPhotographed } from '../lib/stage';
 import { createFinish, type FinishContext } from '../state';
 import { fakeBackend } from '../state/fake';
 import { createFilm } from '../state/film';
@@ -435,6 +436,28 @@ describe('the jobs', () => {
     expect(out.frames[0]!.links!.some((l) => l.a === 'desk')).toBe(false);
     expect(there(propIn(out, 1, 'desk'))).toEqual([['new.png', 1]]);
     expect(out.assets.find((a) => a.id === 'room')!.states[0]!.props).toEqual(pins);
+  });
+
+  it('puts a prop that a frame adds into its place, where it can be moved, and the scenario knows nothing of it', () => {
+    const data = placed({ mara: figure() });
+    const view = (i: string) => ({ id: i, n: '', i, made: { sheet: 'grid' } });
+    data.assets.push({ id: 'vase', t: 'Prop', n: 'Vase', tall: 0.4, states: [{ id: 'full', n: 'Full', views: [view('full.png')] }, { id: 'broken', n: 'Broken', views: [view('broken.png')] }] } as never);
+    const there = (p: Project) => placeRoom(p, stageResolved(p, 1), stageFrame(p, 1)!.stage)?.props?.map(({ id, h }) => [id, h]) ?? [];
+    const added = propIn(data, 1, 'vase', 'broken');
+    expect(there(added)).toEqual([['broken.png', 0.4]]);
+    expect(added.frames[0]!.links).toContainEqual({ a: 'vase', s: 'broken' });
+    expect(added.assets.find((a) => a.id === 'room')).toEqual(data.assets.find((a) => a.id === 'room'));
+    expect(asPhotographed(sceneOfFrame(added, 1, (file) => file).place!)).toBe(false);
+    const { who } = stageFrame(added, 1)!.stage!;
+    expect(movedIn(added, 1, { ...who, vase: { ...who.vase!, x: 0, z: 0, t: 0 } })).toMatchObject({ vase: { x: 0 } });
+    const cam = { ...ROOM.cam, yaw: ROOM.cam.yaw + 25, tx: 0.4 };
+    const aside = stageFrame(propIn({ ...data, frames: data.frames.map((f) => ({ ...f, cam })) } as Project, 1, 'vase'), 1)!.stage!.who.vase!;
+    const [x, y] = lensOf(cam, 16, 9).toScreen([aside.x, 0, aside.z]);
+    expect(x > 0 && x < 16 && y > 4 && y < 9).toBe(true); // this camera sees it
+    expect(there(propIn(added, 1, 'vase', 'full'))).toEqual([['full.png', 0.4]]);
+    const out = propOut(added, 1, 'vase');
+    expect(there(out)).toEqual([]);
+    expect(out.frames[0]!.links!.some((l) => l.a === 'vase')).toBe(false);
   });
 
   it('turns a seat to its table and other furniture away from its wall, and remembers where the photo shows it', () => {
