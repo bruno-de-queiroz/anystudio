@@ -203,6 +203,7 @@ def test_reading_a_picture(call, new_film):
     assert '"Mara" (person)' in g["ask"]["inputs"]["prompt"] and g["known2"]["inputs"]["image"].endswith("mara.png")
     assert "man" not in g["found"]["inputs"]
     empty = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "empty": True})[1]
+    assert {k for k, n in empty.items() if "_meta" in n} >= {"space", "ask", "known"} and "_meta" not in empty["frame"], "the app counts these parts in its progress bar"
     assert empty["found"]["inputs"]["man"] == ["man_pose", 0]
     props = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "names": True, "props": True})[1]
     worn = call(f"/anystudio/extract/{id}", {"image": "frames/a.png", "known": [], "names": True, "props": "worn"})[1]

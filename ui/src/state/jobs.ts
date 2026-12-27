@@ -20,6 +20,12 @@ const keyOf = (film: Id) => `storyboard.jobs.${film}`;
 const passing = (j: Job) => (j.kind === 'sheet' && !j.put) || j.f === 'place';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How long the parts of a graph take, as the server says. A graph with a node of AnyStudio's says it while it runs. */
+function secondsOf(graph: unknown): Record<string, number> | undefined {
+  const parts = Object.entries(graph as Record<string, { _meta?: { seconds?: number } }>).flatMap(([id, { _meta }]) => (_meta?.seconds ? [[id, _meta.seconds] as const] : []));
+  return parts.length ? Object.fromEntries(parts) : undefined;
+}
+
 export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
   const store = createStore<{ jobs: Job[] }>({ jobs: [] });
   const progress = createProgress();
@@ -124,12 +130,13 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
       const mine = era;
       store.set({ jobs: [...list(), { ...spec, uid, id: undefined }] });
       try {
-        const prompt = await backend.send(await graph());
+        const parts = await graph();
+        const prompt = await backend.send(parts);
         if (mine !== era || !find(uid)) {
           await backend.cancel([prompt]);
           return undefined;
         }
-        change(uid, { id: prompt, steps: early?.id === prompt ? early.steps : undefined });
+        change(uid, { id: prompt, steps: early?.id === prompt ? early.steps : secondsOf(parts) });
         keep();
         return await follow(uid, prompt);
       } catch (e) {

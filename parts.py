@@ -66,13 +66,14 @@ def expand(g, result, prefix):
 
 
 # about how many seconds a step takes, for the progress bar. What is not here takes hardly any
-SECONDS = {"TextEncodeQwenImage21": 1, "CLIPTextEncode": 1, "TextGenerateV2": 1.7, "SAM3DBody_Predict": 1, "VAEDecode": .5, "VAEEncode": .5, "MiniMaxH3AddGuide": 1, "AnyStudioFaces": 3}
+SECONDS = {"TextEncodeQwenImage21": 1, "CLIPTextEncode": 1, "TextGenerateV2": 1.7, "SAM3DBody_Predict": 1, "VAEDecode": .5, "VAEEncode": .5, "MiniMaxH3AddGuide": 1, "AnyStudioFaces": 3, "LoadMoGeModel": 4, "MoGeInference": 1}
 # and for a million pixels of all its frames together, when it is a clip
 CLIP_SECONDS = {"MiniMaxH3ReferenceToVideo": .2, "MiniMaxH3ImageToVideo": .2, "SAM3DBody_Predict": .07, "VAEDecode": .07, "VAEEncode": .07}
 
 
-def costs(g):
-    """{id: seconds} of the parts that take time. A clip takes longer the bigger and longer it is, a picture is always about the same."""
+def costs(g, step=1):
+    """{id: seconds} of the parts that take time. A clip takes longer the bigger and longer it is, a picture is always about the same.
+    step: seconds of one step of a sampler."""
     def near(name, kinds):
         """The inputs of the nearest part of one of these kinds that this part is made from."""
         todo, seen = [name], set()
@@ -92,12 +93,18 @@ def costs(g):
         if kind in ("KSampler", "SamplerCustomAdvanced"):
             at = near(name, ("KSampler", "BasicScheduler", "ManualSigmas", "Flux3PDDLoader"))
             count = int(at["steps"]) if "steps" in at else at["sigmas"].count(",")
-            out[name] = count * max(1, size ** 1.5 * .01)  # a big clip takes more than its share
+            out[name] = step * count * max(1, size ** 1.5 * .01)  # a big clip takes more than its share
         elif kind == "KSamplerAdvanced":
-            out[name] = n["inputs"]["end_at_step"] - n["inputs"]["start_at_step"]
+            out[name] = step * (n["inputs"]["end_at_step"] - n["inputs"]["start_at_step"])
         elif kind in SECONDS or kind in CLIP_SECONDS:
             out[name] = max(SECONDS.get(kind, 0), size * CLIP_SECONDS.get(kind, 0))
     return out
+
+
+def timed(g):
+    """A workflow without a node of AnyStudio's that tells its steps: the app reads here how long each part takes. ComfyUI leaves _meta alone."""
+    seconds = costs(g, .35)
+    return {k: {**n, "_meta": {"seconds": seconds[k]}} if k in seconds else n for k, n in g.items()}
 
 
 def read_loras(text):

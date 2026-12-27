@@ -55,6 +55,17 @@ describe('jobs', () => {
     expect(saysJob(first())).toBe('Finishing');
   });
 
+  it('counts the parts whose time came with the graph', async () => {
+    const { backend, jobs, first } = setup();
+    void jobs.actions.start({ kind: 'place', f: 'place' }, () => ({ clip: { inputs: {} }, space: { _meta: { seconds: 1 } }, ask: { _meta: { seconds: 3 } } }));
+    await tick(0);
+    expect(first().steps).toEqual({ space: 1, ask: 3 });
+    backend.emit({ type: 'execution_start', id: 'p1' });
+    expect(saysJob(first())).toBe('Measuring the place, starting');
+    backend.emit({ type: 'progress_state', id: 'p1', nodes: { space: { value: 1, max: 1, state: 'finished' }, ask: { value: 30, max: 90, state: 'running' } } });
+    expect([saysJob(first()), jobs.progress.get(first().uid)]).toEqual(['Measuring the place', 0.5]);
+  });
+
   it('knows the steps that were told before the job had its id, and counts the sampler of other jobs', async () => {
     const { backend, jobs, first } = setup();
     backend.emit({ type: 'anystudio.steps', id: 'p1', steps: { a: 1 } });

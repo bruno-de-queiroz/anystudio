@@ -266,7 +266,7 @@ async def sharp(request):
         width, height = im.size
     graph, end = pipeline.sharp(file, [[float(v) for v in box] for box in b["things"]], width, height, int(b["seed"]))
     graph["save"] = graphs.node("SaveImage", images=end, filename_prefix=f"storyboard/{project}/{stamp()}-sharp")
-    return web.json_response(graph)
+    return web.json_response(parts.timed(graph))
 
 
 @routes.post("/anystudio/pose/{id}")
@@ -276,7 +276,7 @@ async def pose(request):
     text = " ".join(str(b["text"]).split())[:200]
     if not text:
         raise Refused("Describe the pose first")
-    return web.json_response(graphs.pose(text, int(b["seed"])))
+    return web.json_response(parts.timed(graphs.pose(text, int(b["seed"]))))
 
 
 @routes.post("/anystudio/clip/{id}")
@@ -335,21 +335,21 @@ async def extract(request):
     known = [(str(k["name"]), str(k["type"])) for k in b["known"]][:KNOWN]
     people = [(str(n), str(what)) for n, what in b.get("people", [])][:6]
     room = b.get("room")
-    return web.json_response(graphs.extract(look.WORN if b.get("props") == "worn" else look.PROPS if b.get("props") else look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
+    return web.json_response(parts.timed(graphs.extract(look.WORN if b.get("props") == "worn" else look.PROPS if b.get("props") else look.question(known, people), loadable(project, [b["image"], *(k["image"] for k in b["known"][:KNOWN])]), int(b.get("seed") or 0),
                                              room and (*loadable(project, [room["i"], room["shape"]]), room["cam"]), bool(b.get("names")),
-                                             bool(b.get("empty")), bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae"))))
+                                             bool(b.get("empty")), bool(b.get("empty")) and all(graphs.MODELS[m] in installed() for m in ("picture", "picture_vae")))))
 
 
 @routes.post("/anystudio/body/{id}")
 @api
 async def measure(request):
-    return web.json_response(graphs.body(loadable(request.match_info["id"], [(await request.json())["image"]])[0]))
+    return web.json_response(parts.timed(graphs.body(loadable(request.match_info["id"], [(await request.json())["image"]])[0])))
 
 
 @routes.post("/anystudio/solid/{id}")
 @api
 async def solid_of(request):
-    return web.json_response(graphs.solid(loadable(request.match_info["id"], [(await request.json())["image"]])[0]))
+    return web.json_response(parts.timed(graphs.solid(loadable(request.match_info["id"], [(await request.json())["image"]])[0])))
 
 
 def _seated(project, room, props):
@@ -371,7 +371,7 @@ async def seated(request):
 @api
 async def depth(request):
     b = await request.json()
-    return web.json_response(graphs.depth(loadable(request.match_info["id"], [b["image"]])[0], b["cam"], float(b.get("turn") or 0)))
+    return web.json_response(parts.timed(graphs.depth(loadable(request.match_info["id"], [b["image"]])[0], b["cam"], float(b.get("turn") or 0))))
 
 
 @routes.post("/anystudio/room/{id}")
@@ -384,7 +384,7 @@ async def room(request):
     paint = graphs.around if b["box"].get("ball") else graphs.room
     graph = paint(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
     graph["save"] = graphs.node("SaveImage", images=["whole", 0], filename_prefix=f"storyboard/{project}/{stamp()}-room")
-    return web.json_response(graph)
+    return web.json_response(parts.timed(graph))
 
 
 @routes.post("/anystudio/collect/{id}")
