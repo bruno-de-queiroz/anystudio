@@ -5,6 +5,13 @@ import { CheckField, FloatingPanel, Segmented } from '../molecules';
 export const LOOK_AROUND = 'Drag the view to look around, hold Shift to slide, scroll to move closer. The camera stays where it is.';
 export const LENSES = [24, 35, 50, 85];
 
+const WAYS = [
+  ['Left', 90],
+  ['Ahead', 0],
+  ['Right', -90],
+  ['Behind', 180],
+] as const;
+
 export interface CameraPanelProps extends DataProps {
   lens: number;
   onLens: (mm: number) => void;
@@ -16,6 +23,7 @@ export interface CameraPanelProps extends DataProps {
   sizes?: { on: boolean; onChange: (on: boolean) => void; says?: string };
   onRegeneratePlace?: () => void;
   onMeasure?: () => void;
+  onTurn?: (degrees: number) => void; // from the way the photo looks, to the left
   looking: boolean;
   onBack: () => void;
   onPut: () => void;
@@ -24,7 +32,7 @@ export interface CameraPanelProps extends DataProps {
 }
 
 export function CameraPanel(p: CameraPanelProps) {
-  const { lens, onLens, busy, lensLocked, texture, picture, controlNet, sizes, onRegeneratePlace, onMeasure, looking, onBack, onPut, onReset, children, ...rest } = p;
+  const { lens, onLens, busy, lensLocked, texture, picture, controlNet, sizes, onRegeneratePlace, onMeasure, onTurn, looking, onBack, onPut, onReset, children, ...rest } = p;
   const lenses = [...new Set([...LENSES, lens])].sort((a, b) => a - b);
   const small = 'tw:justify-center tw:px-4! tw:py-5! tw:text-sm tw:whitespace-nowrap';
   return (
@@ -61,6 +69,15 @@ export function CameraPanel(p: CameraPanelProps) {
           </Button>
         )}
       </div>
+      {onTurn && (
+        <div className="tw:grid tw:auto-cols-[minmax(0,1fr)] tw:grid-flow-col tw:gap-6" role="group" aria-label="Look">
+          {WAYS.map(([way, degrees]) => (
+            <Button key={way} className={small} title={degrees ? `Look ${way === 'Behind' ? 'behind' : `to the ${way.toLowerCase()} of`} the picture of the place` : 'Look where the picture of the place looks'} disabled={busy} onClick={() => onTurn(degrees)} data-turn={degrees}>
+              {way}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="tw:grid tw:auto-cols-[minmax(0,1fr)] tw:grid-flow-col tw:gap-6">
         <Button className={small} title="Back to camera" disabled={!looking} onClick={onBack} data-a="lookBack">
           Back

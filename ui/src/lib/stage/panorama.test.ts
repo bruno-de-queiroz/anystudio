@@ -4,7 +4,8 @@ import { closedRoom, flatParts, type Picture } from './panorama';
 import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
 import { horizonAt } from './pictures';
-import { boxSeen, fromRoom, intoRoom, laidFlat, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, windowsIn } from './walls';
+import { turnTo } from './camera';
+import { boxSeen, fromRoom, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, windowsIn } from './walls';
 
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
 const box = { x: [-300, 300] as [number, number], z: [-400, 500] as [number, number], h: 300 };
@@ -132,6 +133,27 @@ describe('the whole room around the eye of its picture', () => {
     expect(row(2)).toBeLessThan(row(floor.height - 3));
     const turned = flatParts(place, open, { ...HOME, yaw: 180 }).floor;
     expect(at(turned.data, turned.width, turned.width / 2, 2)[2]).toBeGreaterThan(row(2));
+  });
+});
+
+describe('onPanorama', () => {
+  const looks = (degrees: number) => turnTo(HOME, HOME.yaw + degrees, 0);
+
+  it('goes around an open place from the way its photo looks, which is the middle', () => {
+    const open = { cam: HOME, geo: { ...place.geo, box: resized(box, HOME, { ...sizeOf(box, HOME), round: true, radius: 20 }) } };
+    expect(onPanorama(open, HOME)[0]).toBeCloseTo(0.5);
+    expect(onPanorama(open, looks(-90))[0]).toBeCloseTo(0.75);
+    expect(onPanorama(open, looks(90))[0]).toBeCloseTo(0.25);
+    expect(Math.abs(onPanorama(open, looks(180))[0] - 0.5)).toBeCloseTo(0.5);
+  });
+
+  it('is on the wall of the open box that the camera looks at', () => {
+    const { sides, whole } = laidFlat(box);
+    const names = [0, -90, 180, 90].map((degrees) => {
+      const [x, y] = onPanorama(place, looks(degrees)).map((v, i) => v * whole[i]!) as [number, number];
+      return Object.entries(sides).find(([, { at, size }]) => x > at[0] && x < at[0] + size[0] && y > at[1] && y < at[1] + size[1])?.[0];
+    });
+    expect(names).toEqual(['far', 'right', 'near', 'left']);
   });
 });
 

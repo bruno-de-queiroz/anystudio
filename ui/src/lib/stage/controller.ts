@@ -1,4 +1,4 @@
-import { aimAt, viewSize, zoom } from './camera';
+import { aimAt, turnTo, viewSize, zoom } from './camera';
 import { drawCameraOutline, drawStage } from './draw';
 import { press } from './gestures';
 import { drawPoseOver } from './pictures';
@@ -31,6 +31,7 @@ export interface Stage {
   lookBack(): void;
   putCamera(): void;
   resetCamera(home: Camera): void;
+  lookTo(yaw: number, pitch: number): void;
   lookAtSelected(): void;
   turnSelected(degrees: number): void;
   destroy(): void;
@@ -138,6 +139,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     },
     resetCamera(home) {
       if (!props.busy) moveCamera({ ...home, ty: home.ty ?? 0.95 });
+    },
+    lookTo(yaw, pitch) {
+      if (props.busy) return;
+      state.look = turnTo(state.look ?? state.scene.camera, yaw, pitch);
+      state.looked();
+      redraw();
     },
     lookAtSelected() {
       const p = state.scene.who[state.selected];

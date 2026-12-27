@@ -123,6 +123,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   const [texture, setTexture] = useState(true);
   const [sizes, setSizes] = useState(false);
   const [beside, setBeside] = useState(true);
+  const [look, setLook] = useState<Camera | null>(null);
   const layers = useMemo(() => ({ texture, controlNet: false, sizes }), [texture, sizes]);
 
   useEffect(() => {
@@ -165,7 +166,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   };
   return (
     <>
-    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={steps.length > 0 && <IconButton icon="undo" look="over" label="Undo the last change to a prop (Ctrl+Z)" disabled={busy} onClick={undo} data-a="propBack" />} controls={
+    <Framed around={scene.inside} home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={steps.length > 0 && <IconButton icon="undo" look="over" label="Undo the last change to a prop (Ctrl+Z)" disabled={busy} onClick={undo} data-a="propBack" />} controls={
       prop && !fixed && (
         <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
           <StandingFields
@@ -182,8 +183,8 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
     }>
       {(ref, onLook) => (
         <>
-          <StageView ref={ref} onLook={(look) => (onLook(look), looks?.(look ? { cam: look, i: room.i } : undefined))} onCamera={move} onFigures={pin} onUndo={undo} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
-          {asset && state && <PanoramaThumb asset={asset} state={state} />}
+          <StageView ref={ref} onLook={(look) => (onLook(look), setLook(look), looks?.(look ? { cam: look, i: room.i } : undefined))} onCamera={move} onFigures={pin} onUndo={undo} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
+          {asset && state && <PanoramaThumb asset={asset} state={state} place={scene.place!} camera={look ?? scene.camera} />}
         </>
       )}
     </Framed>
@@ -193,6 +194,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
 }
 
 interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'picture' | 'controlNet' | 'sizes' | 'onMeasure'> {
+  around?: boolean; // the camera stands in the place
   home: Camera;
   camera: Camera;
   onLens: (mm: number) => void;
@@ -201,7 +203,7 @@ interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ra
   children: (ref: Ref<StageHandle>, onLook: (look: Camera | null) => void) => ReactNode;
 }
 
-function Framed({ home, camera, onLens, busy, job, texture, picture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
+function Framed({ around, home, camera, onLens, busy, job, texture, picture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
   const ref = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
   return (
@@ -218,6 +220,7 @@ function Framed({ home, camera, onLens, busy, job, texture, picture, controlNet,
         controlNet,
         sizes,
         onMeasure,
+        onTurn: around ? (degrees) => ref.current?.lookTo(home.yaw + degrees, home.pitch) : undefined,
         looking,
         onBack: () => ref.current?.lookBack(),
         onPut: () => ref.current?.putCamera(),

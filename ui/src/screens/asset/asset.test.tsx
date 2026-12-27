@@ -180,6 +180,22 @@ describe('asset page', () => {
     expect($('[data-a=paintRoom]').textContent).toBe('Paint again');
   });
 
+  it('shows on the panorama where its views look, and turns the camera with one click', async () => {
+    await mount(<AssetScreen asset="flat" onClose={() => {}} />);
+    const cam = { yaw: 0, pitch: 8, dist: 5, lens: 35 };
+    const room = { i: 'flat/day.png', shape: 'shape.png', cam, geo: { w: 1, h: 1, p: [], box: { x: [-300, 300], z: [-300, 300], h: 250, ball: { x: 0, z: 470, r: 1500 } } }, pano: 'camera/panorama.png' };
+    await act(async () => void film.change('Measure', (p) => addView(updateState(p, 'flat', 'day', { room }), 'flat', 'day', { n: 'Side', i: 'side.png', made: { camera: { cam: { ...cam, yaw: 270 }, i: 'flat/day.png' } } }).project));
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role=tab]')].find((x) => x.textContent === 'Panorama')!.click());
+    const left = (q: string) => Math.round(parseFloat($(q).style.left));
+    expect([...document.querySelectorAll<HTMLElement>('[data-mark]')].map((m) => m.title)).toEqual(['The picture', 'Side']);
+    expect(left('[data-mark]')).toBe(50);
+    expect(left('[data-marks] > :first-child')).toBe(50);
+    await click('[data-turn="90"]');
+    expect(left('[data-marks] > :first-child')).toBe(25);
+    await click('[data-a=lookBack]');
+    expect(left('[data-marks] > :first-child')).toBe(50);
+  });
+
   it('lists the props of a scenario, for each of its states', async () => {
     await mount(<AssetScreen asset="flat" onClose={() => {}} />);
     const props = () => project().assets.find((a) => a.id === 'flat')!.states[0]!.props ?? {};

@@ -44,13 +44,15 @@ export function orbit(c: Camera, dx: number, dy: number): Camera {
 }
 
 /** The camera stays on its spot and looks another way, as in a panorama. */
-export function turnHere(c: Camera, dx: number, dy: number): Camera {
-  const next = { ...c, yaw: +((c.yaw + dx * 0.2 + 360) % 360).toFixed(1), pitch: +clamp(c.pitch - dy * 0.15, -40, 60).toFixed(1) };
+export function turnTo(c: Camera, yaw: number, pitch: number): Camera {
+  const next = { ...c, yaw: +((yaw + 720) % 360).toFixed(1), pitch: +clamp(pitch, -40, 60).toFixed(1) };
   const was = lensOf(c, 16, 9).eye;
   const now = lensOf(next, 16, 9).eye;
   const by = (i: 0 | 1 | 2) => was[i] - now[i];
   return { ...next, tx: +((c.tx || 0) + by(0)).toFixed(3), ty: +((c.ty ?? 0.95) + by(1)).toFixed(3), tz: +((c.tz || 0) + by(2)).toFixed(3) };
 }
+
+export const turnHere = (c: Camera, dx: number, dy: number): Camera => turnTo(c, c.yaw + dx * 0.2, c.pitch - dy * 0.15);
 
 export function slide(c: Camera, dx: number, dy: number, width: number, height: number): Camera {
   const L = lensOf(c, width, height);

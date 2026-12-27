@@ -1,11 +1,47 @@
 import { useState } from 'react';
 import { Button, Dialog, IconButton, JobProgress, ZoomImage } from '../../components';
-import type { Id } from '../../model';
-import { saysJob, useFileSrc } from '../../state';
+import { cameraOf } from '../../lib/prompts/asset-form';
+import { homeCam, onPanorama, type Camera, type ScenePlace } from '../../lib/stage';
+import { viewName, type Id } from '../../model';
+import { saysJob, useAsset, useFileSrc } from '../../state';
 import { usePanorama } from './usePanorama';
 
+interface Props {
+  asset: Id;
+  state: Id;
+  place: ScenePlace;
+  camera: Camera;
+}
+
+const spot = (place: ScenePlace, cam: Camera) => {
+  const [left, top] = onPanorama(place, cam).map((v) => `${Math.max(5, Math.min(95, v * 100)).toFixed(1)}%`);
+  return { left, top };
+};
+
+/* where every view of the place looks, and the camera now */
+function Marks({ asset, state, place, camera }: Props) {
+  const found = useAsset(asset)!;
+  const own = found.states.find((s) => s.id === state)!;
+  const at = 'tw:absolute tw:-translate-1/2 tw:rounded-full tw:border tw:border-white';
+  return (
+    <span className="tw:pointer-events-none tw:absolute tw:inset-0" data-marks="">
+      <span className={`${at} tw:size-22 tw:border-2 tw:border-acc!`} style={spot(place, camera)} />
+      {own.views.map((v, n) => {
+        const from = cameraOf(v) as { cam?: Camera; i?: string } | undefined;
+        const cam = n ? from?.i === place.id && from.cam : place.cam;
+        return cam && (!n || !homeCam(cam, place.cam)) ? (
+          <span key={v.id} className={`${at} tw:grid tw:size-16 tw:place-items-center tw:bg-shade tw:text-xs tw:text-white`} style={spot(place, cam)} title={viewName(found, own, n)} data-mark={v.id}>
+            {n + 1}
+          </span>
+        ) : null;
+      })}
+    </span>
+  );
+}
+
 /** The panorama that the camera view of a closed room is standing in, in the corner of that view. */
-export function PanoramaThumb({ asset, state }: { asset: Id; state: Id }) {
+export function PanoramaThumb(props: Props) {
+  const { asset, state } = props;
   const room = usePanorama(asset, state);
   const src = useFileSrc();
   const [open, setOpen] = useState(false);
@@ -23,6 +59,7 @@ export function PanoramaThumb({ asset, state }: { asset: Id; state: Id }) {
           {file && (
             <Button variant="bare" title="See the whole panorama" className="tw:block tw:w-full tw:p-0!" onClick={() => setOpen(true)} data-a="seePanorama">
               <img className="tw:block tw:w-full" src={src(file)} alt="The whole room as a panorama" />
+              <Marks {...props} />
             </Button>
           )}
           {job && <JobProgress uid={job.uid} says={saysJob(job)} small />}

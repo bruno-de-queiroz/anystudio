@@ -1,6 +1,6 @@
 import { dot, lensOf, type Vec3 } from '../poses';
 import type { Shape } from './shape';
-import type { Camera, PlacedView, RoomBoxGeo, RoomSize } from './types';
+import type { Camera, PlacedView, RoomBoxGeo, RoomSize, ScenePlace } from './types';
 
 const LIKE = 2; // a wall that is farther off than this is another wall
 const ON_WALL = 0.02;
@@ -73,6 +73,28 @@ export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
     for (let i = 0; i < 3; i++) if (v[i]) far = Math.min(far, ((v[i]! > 0 ? to : from)[i]! / 100 - e[i]!) / v[i]!);
     return far > 0 && far < Infinity ? far : null;
   };
+}
+
+/** Where in the panorama of a place the middle of a view from another camera is, from 0 to 1. */
+export function onPanorama({ cam: home, geo }: Pick<ScenePlace, 'cam' | 'geo'>, cam: Camera): [x: number, y: number] {
+  const { eye, forward } = lensOf(cam, 16, 9);
+  const way: Vec3 = [forward[0], 0, forward[2]];
+  const far = toWall(geo.box!, eye)(way) ?? 1;
+  const at: Vec3 = [eye[0] + way[0] * far, eye[1], eye[2] + way[2] * far];
+  if (geo.box!.ball) {
+    const from = lensOf(home, 16, 9);
+    const d: Vec3 = [at[0] - from.eye[0], 0, at[2] - from.eye[2]];
+    return [0.5 + Math.atan2(dot(d, from.right), dot(d, from.forward)) / (2 * Math.PI), 0.5];
+  }
+  const { sides, whole } = laidFlat(geo.box!);
+  const { x, y } = [sides.left, sides.far, sides.right, sides.near]
+    .map(({ at: [x, y], size: [wide, high], corner, across, down }) => {
+      const d: Vec3 = [at[0] - corner[0], at[1] - corner[1], at[2] - corner[2]];
+      const [u, v] = [across, down].map((side) => dot(d, side) / dot(side, side)) as [number, number];
+      return { x: x + u * wide, y: y + v * high, off: Math.hypot(...d.map((w, i) => w - u * across[i]! - v * down[i]!)) + Math.max(0, -u, u - 1) * wide };
+    })
+    .reduce((a, b) => (b.off < a.off ? b : a));
+  return [x / whole[0], y / whole[1]];
 }
 
 /** The four walls as a spot of the room sees them, the nearest first. far: in metres, away: the way into the room from there. */

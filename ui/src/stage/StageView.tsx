@@ -2,7 +2,7 @@ import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { useFloat } from '../components';
 import { createStage, viewSize, type Camera, type Layers, type Stage, type StageOptions, type StageScene, type TurnMode } from '../lib/stage';
 
-export type StageHandle = Pick<Stage, 'lookBack' | 'putCamera' | 'resetCamera' | 'lookAtSelected' | 'turnSelected'>;
+export type StageHandle = Pick<Stage, 'lookBack' | 'putCamera' | 'resetCamera' | 'lookTo' | 'lookAtSelected' | 'turnSelected'>;
 
 export interface StageViewProps extends Omit<StageOptions, 'scene' | 'layers' | 'selected' | 'busy' | 'turntable'> {
   scene: StageScene;
@@ -48,6 +48,7 @@ export const StageView = memo(function StageView(props: StageViewProps) {
       lookBack: () => stage.current?.lookBack(),
       putCamera: () => stage.current?.putCamera(),
       resetCamera: (home: Camera) => stage.current?.resetCamera(home),
+      lookTo: (yaw: number, pitch: number) => stage.current?.lookTo(yaw, pitch),
       lookAtSelected: () => stage.current?.lookAtSelected(),
       turnSelected: (degrees: number) => stage.current?.turnSelected(degrees),
     }),
