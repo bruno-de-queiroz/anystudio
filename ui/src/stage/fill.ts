@@ -144,7 +144,14 @@ export function createFiller() {
       return name;
     };
     const out: T = { ...body };
-    // one after the other, so that the place is painted only once
+    if (body.people) { // first: the place may still be painted
+      const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
+      out.people = await Promise.all(body.people.map(async (person) => {
+        const drawn = await withPose(ctx, scene, person, body.width, body.height);
+        const [look, lines, mannequin] = await Promise.all([file(person.look), sendDrawn(ctx, 'lines', drawn.lines), person.body && sendDrawn(ctx, 'mannequin', drawn.body)]);
+        return { ...person, look, lines, ...(mannequin && { body: mannequin }) };
+      }));
+    }
     if (body.images) {
       const images: (string | { grid: string[] })[] = [];
       for (const image of body.images) images.push(typeof image === 'string' ? await file(image) : image);
@@ -156,19 +163,6 @@ export function createFiller() {
     if (body.front_spots) out.front_spots = await file(body.front_spots);
     if (body.poses) out.poses = await file(body.poses);
     if (body.view) out.view = await file(body.view);
-    if (body.people) {
-      const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
-      out.people = [];
-      for (const person of body.people) {
-        const { lines, body: mannequin } = await withPose(ctx, scene, person, body.width, body.height);
-        out.people.push({
-          ...person,
-          look: await file(person.look),
-          lines: await sendDrawn(ctx, 'lines', lines),
-          ...(person.body && { body: await sendDrawn(ctx, 'mannequin', mannequin) }),
-        });
-      }
-    }
     return out;
   }
 

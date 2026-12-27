@@ -19,20 +19,28 @@ interface Options {
   models?: typeof listModels;
 }
 
-async function placePicture(ctx: StageContext, frame: number, seen: Room): Promise<string> {
+/** The place from the camera of a frame. It answers as soon as its job is sent, so that the people are drawn while the place is painted. */
+async function placePicture(ctx: StageContext, frame: number, seen: Room): Promise<() => Promise<string>> {
   let p = ctx.project();
   const f = stageFrame(p, frame)!;
   const scene = sceneOfFrame(p, frame, srcIn(ctx.api, ctx.id));
   await ctx.resources.ready(scene);
   const picture = scene.place && ctx.resources.picture(scene.place.url);
-  if (!f.cam || !picture || (atHome(scene, picture) && asPhotographed(scene.place!))) return seen.i;
+  if (!f.cam || !picture || (atHome(scene, picture) && asPhotographed(scene.place!))) return async () => seen.i;
   const room = (await frameRoom(ctx, frame)) ?? seen;
   p = ctx.project();
   const key = plateKey({ id: room.i, pano: room.pano, sharp: room.sharp, props: placeRoom(p, stageResolved(p, frame), f.stage)?.props }, f.cam, String((p.film as { format?: string }).format));
-  if (f.stage?.plate?.k === key) return f.stage.plate.i;
-  const painted = await paintPlate(ctx, frame, () => '');
-  if (!painted) throw new Error('The place was not painted.');
-  return painted;
+  const plate = f.stage?.plate;
+  if (plate?.k === key) return async () => plate.i;
+  let sent!: () => void;
+  const started = new Promise<void>((r) => (sent = r));
+  const painted = paintPlate(ctx, frame, () => '', sent).then((file) => {
+    if (!file) throw new Error('The place was not painted.');
+    return file;
+  });
+  painted.catch(() => {}); // whoever waits for the picture hears it
+  await Promise.race([started, painted]);
+  return () => painted;
 }
 
 export function createDraw({ api = serverApi, resources = stageResources, models = listModels }: Options = {}): Draw {
@@ -52,7 +60,7 @@ export function createDraw({ api = serverApi, resources = stageResources, models
       }
       const p = project();
       const room = placeRoom(p, stageResolved(p, frame), stageFrame(p, frame)?.stage);
-      let place = '';
+      let place = async () => '';
       let scene: Drawn['scene'];
       if (room) {
         if (!read) {
@@ -60,13 +68,13 @@ export function createDraw({ api = serverApi, resources = stageResources, models
           place = await placePicture(ctx, frame, room);
         }
         const [width, height] = sizeAt(formatSize((p.film as { format?: string }).format), knobs.mp);
-        scene = await factsOf(sceneOfFrame(p, frame, srcIn(api, at.id)), at.resources, width, height, place);
+        scene = await factsOf(sceneOfFrame(p, frame, srcIn(api, at.id)), at.resources, width, height, read ? '' : '@stage');
       }
       return {
         scene,
         models: await known(),
         project: project(),
-        fill: (request) => filler.fill(at, frame, request, async () => place),
+        fill: (request) => filler.fill(at, frame, request, place),
       };
     }
     const { shot, fill } = createAssetShot({ ...at, jobs: film.work?.jobs }, filler, wanted);

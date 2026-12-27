@@ -3,9 +3,12 @@ import { plateKey } from '../lib/stage';
 import { migrate } from '../model/migrate';
 import { oldFilm } from '../model/sample';
 import { createDraw } from './drawn';
+import { paintPlate } from './jobs';
 import { fakeApi, ROOM_CAM, stageFilm } from './sample';
 
 vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castOf: () => ({ S: [], P: [], big: [], small: [], front: [] }) }));
+
+vi.mock('./jobs', async (real) => ({ ...(await real<typeof import('./jobs')>()), frameRoom: async () => undefined, paintPlate: vi.fn() }));
 
 const knobs = { model: 'qwen', mp: 1, seed: 1, random: false, layout: 'single' as const, lifelike: false, faces: true, control: 1, loras: {} };
 
@@ -29,8 +32,24 @@ describe('createDraw', () => {
     const film = { result: (edit: (p: typeof project) => typeof project) => void (project = edit(project)) };
     const draw = createDraw({ api, resources: () => ({ ready: async () => {}, picture: () => ({ naturalWidth: 1344, naturalHeight: 768 }) }) as never, models: async () => [] });
     const got = await draw({ id: 'film', project, work: { project: () => project, jobs, film } } as never, { frame: 1, knobs });
-    expect(got.scene).toMatchObject({ place: 'camera/room-1.png' });
+    await expect(got.fill({ model: 'qwen', prompt: '', images: [], place: '@stage', width: 8, height: 8 } as never)).resolves.toMatchObject({ place: 'camera/room-1.png' });
     expect(api.pictureGraph).not.toHaveBeenCalled();
     expect(jobs.start.mock.calls.map(([spec]: any) => spec.kind)).toEqual(['body']);
+  });
+
+  it('draws the people while the place is painted', async () => {
+    let project = stageFilm({ cam: { ...ROOM_CAM, yaw: 20 }, stage: { n: 'room', who: {}, sel: '' } });
+    let painted!: (file: string) => void;
+    vi.mocked(paintPlate).mockImplementation(async (_ctx, _frame, _text, sent) => {
+      sent?.();
+      return new Promise((r) => (painted = r));
+    });
+    const jobs = { list: () => [], start: vi.fn(async () => undefined) };
+    const film = { result: (edit: (p: typeof project) => typeof project) => void (project = edit(project)) };
+    const draw = createDraw({ api: fakeApi(), resources: () => ({ ready: async () => {}, picture: () => ({ naturalWidth: 1344, naturalHeight: 768 }) }) as never, models: async () => [] });
+    const got = await draw({ id: 'film', project, work: { project: () => project, jobs, film } } as never, { frame: 1, knobs });
+    const body = got.fill({ place: '@stage', width: 8, height: 8 } as never);
+    painted('camera/room-2.png');
+    await expect(body).resolves.toMatchObject({ place: 'camera/room-2.png' });
   });
 });

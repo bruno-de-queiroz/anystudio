@@ -107,9 +107,13 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
   return { body, key, ...again };
 }
 
-export async function paintPlate(ctx: StageContext, frame: number, placeText: PlaceText): Promise<string | undefined> {
+export async function paintPlate(ctx: StageContext, frame: number, placeText: PlaceText, sent?: () => void): Promise<string | undefined> {
   const { body, key, r } = await plateRequest(ctx, frame, placeText);
   const spec = { kind: 'room' as const, f: frame, key, r, says: 'Finishing the place from this camera' };
-  const file = await ctx.jobs.start(spec, () => ctx.api.pictureGraph(ctx.id, body));
+  const file = await ctx.jobs.start(spec, async () => {
+    const graph = await ctx.api.pictureGraph(ctx.id, body);
+    sent?.();
+    return graph;
+  });
   return file as string | undefined;
 }
