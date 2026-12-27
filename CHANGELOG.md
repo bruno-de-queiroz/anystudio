@@ -1,5 +1,32 @@
 # Changelog
 
+# [0.7.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.6.0...v0.7.0) (2026-12-27)
+
+### Bug Fixes
+
+* no faint box in the sky around the people of a frame ([4ac8dfd](https://github.com/bruno-de-queiroz/anystudio/commit/4ac8dfd9ba893e82f99421b464630c8574ec3d6e))
+* the button that deletes an asset is no longer where Save view was a moment before ([77897cc](https://github.com/bruno-de-queiroz/anystudio/commit/77897cc6224a8ac504b4557b830339c9ca9bb209))
+
+### Features
+
+* a frame lists the props of its scenario, and each can be taken out, added again or have another state in that frame only ([69cb562](https://github.com/bruno-de-queiroz/anystudio/commit/69cb562daa029bc725eb8feab38d2ad24758ca84))
+* a new view of a scenario begins turned to the side that no picture shows yet ([56e8632](https://github.com/bruno-de-queiroz/anystudio/commit/56e8632d489fd718cb685059b545d2cf1354df80))
+* a prop that a frame adds stands in its place and can be moved there, and the props of a frame have small pictures ([5f6cccb](https://github.com/bruno-de-queiroz/anystudio/commit/5f6cccb2f16704e7ffb1ff8f3cb53f80492acdc4))
+* an open place has a 360° panorama of flat pieces, and a new side of it is what the words say ([27a9a9d](https://github.com/bruno-de-queiroz/anystudio/commit/27a9a9d8d8f0c2a8e1f40de8c69bbfc40339fdff))
+* the camera of a scenario turns left, right and behind in one click, and its panorama shows where every view looks ([cbe800a](https://github.com/bruno-de-queiroz/anystudio/commit/cbe800aad7e9301a5ab1a047b1d4f44022c0f98e))
+* the panorama of a scenario is painted by itself after it was measured again ([b06bf7c](https://github.com/bruno-de-queiroz/anystudio/commit/b06bf7c918bda8e8ddf77ec09bc443a8e9229616))
+* the progress bar counts every part of measuring, and the first panorama is painted over the picture of its place ([85cd322](https://github.com/bruno-de-queiroz/anystudio/commit/85cd322c3dd1b5fd0d7d276cc380ebfd3ca4b7e1))
+* the Unwrap and Wrap nodes make a 360° panorama of an open place ([bc3f547](https://github.com/bruno-de-queiroz/anystudio/commit/bc3f54789cd49535f0fd47c4479efec65aad881d))
+
+### Performance Improvements
+
+* a finished job is noticed at once ([18ba768](https://github.com/bruno-de-queiroz/anystudio/commit/18ba768bde782c4274839611f26c0ff1ad02e225))
+* a frame without people is its place, painted once ([af15948](https://github.com/bruno-de-queiroz/anystudio/commit/af159481e9620ed9d7498ebc54d406a7f2b764ff))
+* a quicker attention, and the last steps of a place without the ControlNet ([5dcac8e](https://github.com/bruno-de-queiroz/anystudio/commit/5dcac8e03a5730a58343567d9d17f204d7cc0ed6))
+* Qwen reads the pictures once, without the negative text that nothing uses ([ecb2715](https://github.com/bruno-de-queiroz/anystudio/commit/ecb27154aed53ff8c9d9ef41fb275505cb156d44))
+* the models of one picture are still there for the next ([05d7173](https://github.com/bruno-de-queiroz/anystudio/commit/05d71737e909e824779c6350f30088b1eedf683d))
+* the people of a frame are drawn while its place is painted ([b227350](https://github.com/bruno-de-queiroz/anystudio/commit/b22735035429387256d723d16e06d7e5c0d4ffd9))
+
 # [0.6.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.5.0...v0.6.0) (2026-12-27)
 
 ### Bug Fixes
