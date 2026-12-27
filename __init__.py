@@ -603,6 +603,28 @@ class AnyStudioWrap:
         return (paste.tensor(sides.image(sphere.closed(painted) if box.get("ball") else sides.closed(painted, box))),)
 
 
+class AnyStudioText:
+    """The text of Qwen with its pictures. The node of ComfyUI also reads all pictures for a negative text, which a picture without cfg never uses."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "read"
+    RETURN_TYPES = ("CONDITIONING", "CONDITIONING")
+    RETURN_NAMES = ("positive", "nothing")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"clip": ("CLIP",), "vae": ("VAE",), "prompt": ("STRING", {"multiline": True}), "resolution": ("INT", {"default": 1024, "min": 0, "max": 4096})},
+                "optional": {f"images.image_{i}": ("IMAGE",) for i in range(1, pipeline.REFERENCES + 1)}}
+
+    def read(self, clip, vae, prompt, resolution, **images):
+        from nodes import NODE_CLASS_MAPPINGS as known
+
+        class Once:
+            tokenize = staticmethod(lambda text, **more: None if text is None else clip.tokenize(text, **more))
+            encode_from_tokens_scheduled = staticmethod(lambda tokens: [] if tokens is None else clip.encode_from_tokens_scheduled(tokens))
+
+        return known["TextEncodeQwenImage21"].execute(Once, prompt, None, vae, resolution, images).args[:2]
+
+
 class AnyStudioEnds:
     """What is there twice in a picture that goes all the way around is made the same at every step."""
     CATEGORY = "video/AnyStudio/parts"
@@ -962,14 +984,14 @@ class AnyStudioFaces:
 
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioDepth": AnyStudioDepth,
-                       "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioEnds": AnyStudioEnds,
+                       "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioEnds": AnyStudioEnds, "AnyStudioText": AnyStudioText,
                        "AnyStudioSides": AnyStudioSides, "AnyStudioSolid": AnyStudioSolid,
                        "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip", "AnyStudioUnwrap", "AnyStudioWrap")  # people see the nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioText": "AnyStudio text and pictures for Qwen", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
                               "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",

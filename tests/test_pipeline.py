@@ -40,7 +40,12 @@ def files(n):
 
 
 def old(name):
-    return json.loads(json.dumps(GOLDEN[name]))
+    g = json.loads(json.dumps(GOLDEN[name]))
+    for n in g.values():
+        if n["class_type"] == "TextEncodeQwenImage21":  # this one also reads all pictures for a negative text that nothing uses
+            n["class_type"] = "AnyStudioText"
+            assert n["inputs"].pop("negative_prompt") == ""
+    return g
 
 
 def eight_steps(g):
@@ -462,6 +467,20 @@ def test_naming_every_usual_lora_changes_nothing(pl, have, model, inputs):
     named = json.dumps([{"name": x["name"], "on": True, "strength": 1} for x in pl.loras(model, have)])
     one, other = (pl.build(model, "x", 640, 480, 1, loras=text, have=have, **inputs) for text in ("", named))
     assert one == other
+
+
+def test_the_pictures_are_read_once(pack, comfy, monkeypatch):
+    class Stock:
+        """As the node of ComfyUI does it."""
+        @classmethod
+        def execute(cls, clip, prompt, negative_prompt, vae, resolution, images):
+            read = lambda text: clip.encode_from_tokens_scheduled(clip.tokenize(text, images=list(images), prevent_empty_text=True))
+            return types.SimpleNamespace(args=(read(prompt), read(negative_prompt), "size"))
+
+    monkeypatch.setitem(sys.modules["nodes"].NODE_CLASS_MAPPINGS, "TextEncodeQwenImage21", Stock)
+    clip = types.SimpleNamespace(tokenize=lambda text, images, **more: (text, images), encode_from_tokens_scheduled=lambda tokens: [tokens])
+    read = lambda text: pack.AnyStudioText().read(clip, "vae", text, 1024, **{"images.image_1": "a"})
+    assert read("A fox") == ([("A fox", ["images.image_1"])], []) and read("")[0] == [("", ["images.image_1"])]
 
 
 def test_every_way_to_paint_says_its_steps(pack, comfy):

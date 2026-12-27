@@ -19,7 +19,7 @@ def _qwen(prompt, count, width, height, seed):
         "cache": node("QwenImage21Cache", model=["fast", 0], device="auto", dtype="default"),
         "clip": node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default"),
         "vae": node("VAELoader", vae_name=MODELS["picture_vae"]),
-        "text": node("TextEncodeQwenImage21", clip=["clip", 0], vae=["vae", 0], prompt=prompt, negative_prompt="", resolution=1024),
+        "text": node("AnyStudioText", clip=["clip", 0], vae=["vae", 0], prompt=prompt, resolution=1024),
         "size": node("EmptyLatentImage", width=width, height=height, batch_size=1),
         "sample": node("KSampler", model=["cache", 0], positive=["text", 0], negative=["text", 1], latent_image=["size", 0],
                        seed=seed, steps=5, cfg=1, sampler_name="euler", scheduler="simple", denoise=1),

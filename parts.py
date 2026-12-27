@@ -66,7 +66,7 @@ def expand(g, result, prefix):
 
 
 # about how many seconds a step takes, for the progress bar. What is not here takes hardly any
-SECONDS = {"TextEncodeQwenImage21": 1, "CLIPTextEncode": 1, "TextGenerateV2": 1.7, "SAM3DBody_Predict": 1, "VAEDecode": .5, "VAEEncode": .5, "MiniMaxH3AddGuide": 1, "AnyStudioFaces": 3, "LoadMoGeModel": 4, "MoGeInference": 1}
+SECONDS = {"AnyStudioText": .6, "CLIPTextEncode": 1, "TextGenerateV2": 1.7, "SAM3DBody_Predict": 1, "VAEDecode": .5, "VAEEncode": .5, "MiniMaxH3AddGuide": 1, "AnyStudioFaces": 3, "LoadMoGeModel": 4, "MoGeInference": 1}
 # and for a million pixels of all its frames together, when it is a clip
 CLIP_SECONDS = {"MiniMaxH3ReferenceToVideo": .2, "MiniMaxH3ImageToVideo": .2, "SAM3DBody_Predict": .07, "VAEDecode": .07, "VAEEncode": .07}
 
