@@ -19,10 +19,10 @@ export function PanoramaThumb({ asset, state }: { asset: Id; state: Id }) {
   return (
     <div className="tw:absolute tw:right-8 tw:bottom-8 tw:z-1 tw:grid tw:w-[26%] tw:gap-6" data-panorama="">
       {(file || job) && (
-        <div className="tw:relative tw:aspect-[2] tw:overflow-hidden tw:rounded-md tw:border tw:border-edge tw:bg-picture">
+        <div className="tw:relative tw:min-h-60 tw:overflow-hidden tw:rounded-md tw:border tw:border-edge tw:bg-picture">
           {file && (
-            <Button variant="bare" title="See the whole panorama" className="tw:block tw:size-full tw:p-0!" onClick={() => setOpen(true)} data-a="seePanorama">
-              <img className="tw:size-full tw:object-cover" src={src(file)} alt="The whole room as a panorama" />
+            <Button variant="bare" title="See the whole panorama" className="tw:block tw:w-full tw:p-0!" onClick={() => setOpen(true)} data-a="seePanorama">
+              <img className="tw:block tw:w-full" src={src(file)} alt="The whole room as a panorama" />
             </Button>
           )}
           {job && <JobProgress uid={job.uid} says={saysJob(job)} small />}

@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Button, CameraStage, IconButton, JobProgress } from '../../components';
 import { createStore, saysJob, shallow, useFilm, useFilmActions, useFrameJob, useResolved, useStoreValue } from '../../state';
+import { useFrameProps } from '../../stage/useFrameScene';
 import { useEditFrame, useF } from './data';
 import { FigureControls } from './FigureControls';
 import { StageSlotProvider, type StageCommands, type StageReport, type StageSlot } from './stage-slot';
@@ -78,14 +79,15 @@ export const CameraView = memo(function CameraView({ id, stage, children }: { id
 });
 
 function Who({ id, staged, busy, commands }: { id: number; staged: boolean; busy: boolean; commands: StageCommands | null }) {
-  const refs = useResolved({ level: 'frame', id });
+  const pins = useFrameProps(id);
+  const refs = useResolved({ level: 'frame', id }).filter((r) => !pins.all.some((x) => x.asset.id === r.asset.id));
   const sel = useF(id, (f) => f.stage?.sel);
   const there = useF(id, (f) => Object.keys(f.stage?.who ?? {}), shallow) ?? [];
   const edit = useEditFrame(id);
-  const people = refs.filter((r) => r.asset.t === 'Character' || (r.asset.t === 'Prop' && staged));
+  const people = [...refs.filter((r) => r.asset.t === 'Character' || (r.asset.t === 'Prop' && staged)), ...pins.all];
   if (!people.length) return <small className="tw:text-xs tw:text-dim">Add characters to this frame to place them here.</small>;
   return people.map(({ asset }) => {
-    const on = there.includes(asset.id);
+    const on = there.includes(asset.id) || !!pins.who[asset.id];
     return (
       <Button
         key={asset.id}

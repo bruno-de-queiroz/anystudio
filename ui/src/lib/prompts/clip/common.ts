@@ -1,7 +1,7 @@
 import type { AssetType } from '../../../model';
 import { formatSize } from '../../../model/formats';
 import { dot } from '../shared';
-export { cameraWords, dot, kindOf, sizeSay, tallOf as heightOf, upFirst, withNote, type Described, type SizeFacts as Sized } from '../shared';
+export { cameraWords, dot, kindOf, liesFlat, sizeSay, tallOf as heightOf, upFirst, withNote, type Described, type SizeFacts as Sized } from '../shared';
 import type { ClipFrame, ClipProject, Role } from './types';
 
 export const DRAFT_SIZES: Record<string, [number, number]> = {

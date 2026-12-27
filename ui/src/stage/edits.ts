@@ -1,10 +1,11 @@
 import { cameraOf } from '../lib/prompts/asset-form';
+import { liesFlat } from '../lib/prompts/shared';
 import { lensOf, ownJoints, type Joints } from '../lib/poses';
-import { facing, flatFigures, fromWall, putAll, putOn, standAt, type RoomBoxGeo, type StageFigure, type Who } from '../lib/stage';
-import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project } from '../model';
+import { facing, flatFigures, fromWall, putAll, putOn, pinOf, standAt, type RoomBoxGeo, type StageFigure, type Who } from '../lib/stage';
+import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project, type State } from '../model';
 import { editState } from '../state';
 import {
-  backgroundOf, heightOf, inFirstState, placeRoom, roomOf, stageFrame, stageResolved, standersOf, START_CAMERA,
+  backgroundOf, heightOf, inFirstState, placeRoom, placeState, roomOf, stageFrame, stageResolved, standersOf, START_CAMERA, withProps,
   type Cam, type StageData, type StageFrame,
 } from './scene';
 
@@ -18,8 +19,16 @@ function flat(stage: StageData, real: boolean): Partial<StageFrame> {
 
 export function figureFields(p: Project, frame: number, who: Who, more: Partial<StageData> = {}): Partial<StageFrame> {
   const f = stageFrame(p, frame)!;
-  const real = !!placeRoom(p, stageResolved(p, frame), f.stage?.n);
+  const real = !!placeRoom(p, stageResolved(p, frame), f.stage);
   return { ...flat({ ...f.stage!, ...more, who }, real), ...(f.img && { old: true }) };
+}
+
+const SPOT = ['x', 'y', 'z', 't'] as const;
+
+/** The figures of a frame without the props of its scenario that stand where they stand there. */
+export function movedIn(p: Project, frame: number, who: Who): Who {
+  const pins = (placeState(p, stageResolved(p, frame), stageFrame(p, frame)?.stage?.n)?.props ?? {}) as Who;
+  return Object.fromEntries(Object.entries(who).filter(([id, figure]) => !figure.pin || SPOT.some((k) => (figure[k] ?? 0) !== (pins[id]?.[k] ?? 0))));
 }
 
 export function syncHeights(p: Project): Project {
@@ -33,7 +42,7 @@ export function syncHeights(p: Project): Project {
       if (figure && figure.h !== h) who = { ...who, [r.asset.id]: { ...figure, h: h! } };
     }
     if (who === f.stage.who) continue;
-    const real = !!placeRoom(p, stageResolved(p, f.id), f.stage.n);
+    const real = !!placeRoom(p, stageResolved(p, f.id), f.stage);
     const fields = f.stage.mine ? flat({ ...f.stage, who }, real) : { stage: { ...f.stage, who } };
     out = setFrame(out, f.id, { ...fields, ...(f.img && { old: true }) });
   }
@@ -52,7 +61,7 @@ const dressed = (who: Who, was: Who): Who => Object.fromEntries(Object.entries(w
 
 function everybody(p: Project, frame: number, stage: StageData): Who {
   const cast = stageResolved(p, frame);
-  const room = placeRoom(p, cast, stage.n);
+  const room = placeRoom(p, cast, stage);
   const heights = new Map(cast.map((r) => [r.asset.id, heightOf(r)]));
   return putAll(
     {
@@ -117,18 +126,24 @@ function standing(p: Project, { eye, at }: Spots, cam: Cam, format: unknown, pro
   const assets = props.map((q) => q.asset);
   for (const asset of box ? assets.filter((a) => who[a.id]) : []) {
     const { x, z, t: ahead } = who[asset.id]!;
-    const t = turnIn(box!, asset, who, assets) ?? ahead ?? 0;
+    const t = liesFlat(asset.n) ? 0 : (turnIn(box!, asset, who, assets) ?? ahead ?? 0); // its picture from above has the front of the room below
     who[asset.id] = { ...who[asset.id]!, t, was: [x, z, t] };
   }
   return { project: tall.size ? { ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) } : p, who };
+}
+
+/** From where a picture of a scenario was taken. */
+export function cameraIn(state: State | undefined, img: string): Cam | undefined {
+  const room = roomOf(state);
+  const from = cameraOf(state?.views.find((v) => v.i === img)) as { cam?: Cam; i?: string } | undefined;
+  return img === room?.i ? room.cam : from?.i === room?.i ? from?.cam : undefined;
 }
 
 /** The things that were found in a view of a scenario stand in it where the view shows them, and are taken out of its pictures when their sheets are there. A view from an unknown camera only says that they are there. */
 export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots & { img: string }): Project {
   const found = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
   const room = roomOf(found);
-  const from = cameraOf(found?.views.find((v) => v.i === spots.img)) as { cam?: Cam; i?: string } | undefined;
-  const cam = spots.img === room?.i ? room.cam : from?.i === room?.i ? from?.cam : undefined;
+  const cam = cameraIn(found, spots.img);
   if (!cam) return Object.keys(spots.at).filter((id) => !found?.props?.[id]).reduce((q, id) => pinProp(q, asset, state, id), p);
   const { project, who } = standing(p, spots, cam, ASSET_FORMAT, p.assets.map(inFirstState), room?.geo.box);
   const pins: Who = found!.props ?? {};
@@ -136,6 +151,22 @@ export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots &
   const taken = { ...room!.taken };
   for (const [id, { b }] of Object.entries(spots.at)) taken[id] = { ...taken[id], [spots.img]: b };
   return editState(project, asset, state, { props: { ...pins, ...fresh }, room: { ...room!, taken } });
+}
+
+/** The props that nobody moved stand where the photo of the scenario shows them, as it was measured, and have the height that they have there. */
+export function propsAsSeen(p: Project, asset: Id, state: Id, found: Record<Id, { x: number; z: number; t: number; h: number }>): Project {
+  const at = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
+  const room = withProps(p.assets, at);
+  const props = { ...(at?.props as Who) };
+  const tall = new Map<string, number>();
+  for (const { asset: id, solid, was } of room?.props ?? []) {
+    const [spot, now] = [found[id], props[id]!];
+    if (!spot || !solid || !was || now.x !== was[0] || now.z !== was[1]) continue;
+    const [x, z] = pinOf(room!.cam, solid, spot);
+    props[id] = { ...now, x, z, t: spot.t, h: spot.h, was: [x, z, spot.t] };
+    tall.set(id, spot.h);
+  }
+  return editState({ ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) }, asset, state, { props });
 }
 
 /** A prop comes into a scenario, on a free spot of its floor. */
@@ -195,4 +226,4 @@ export function arrange(p: Project, frame: number, plain = false): Project {
 }
 
 const flatIfMine = (p: Project, frame: number, stage: StageData): Partial<StageFrame> =>
-  stage.mine ? flat(stage, !!placeRoom(p, stageResolved(p, frame), stage.n)) : { stage };
+  stage.mine ? flat(stage, !!placeRoom(p, stageResolved(p, frame), stage)) : { stage };

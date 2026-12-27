@@ -1,5 +1,7 @@
 import { addAsset, diskCategory, link, resolve, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
+import { liesFlat } from '../lib/prompts/shared';
 import { editState, knownFor } from '../state';
+import type { Cam } from '../stage/scene';
 import type { MoreDeps } from './more';
 
 const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
@@ -80,12 +82,12 @@ export function createFound(deps: MoreDeps) {
   }
 
   /** Undefined when another film was opened meanwhile. */
-  async function picturesOf(kept: Item[], F: Found, img: string): Promise<Made[] | undefined> {
+  async function picturesOf(kept: Item[], F: Found, img: string, cam?: Cam): Promise<Made[] | undefined> {
     const { id, project } = open();
     const made: Made[] = [];
     for (const x of kept) {
       if (project.assets.some((a) => a.n === x.n)) continue;
-      made.push({ x, file: await pictureOf(x, F, img) });
+      made.push({ x, file: await pictureOf(x, F, img, cam) });
       if (store.get().id !== id) return undefined;
     }
     return made;
@@ -130,7 +132,7 @@ export function createFound(deps: MoreDeps) {
     let sheets: Promise<unknown>;
     foundIn(asset, state, (now) => now && { ...now, busy: 'Saving what you ticked' });
     try {
-      const made = await picturesOf(kept, F, F.img);
+      const made = await picturesOf(kept, F, F.img, stage.cameraIn(stateAt(project, asset, state), F.img));
       if (!made) return;
       film.change('Use what was found', (p) => {
         const out = withNew(p, made);
@@ -146,10 +148,11 @@ export function createFound(deps: MoreDeps) {
     await emptyRoom(id, asset, state);
   }
 
-  async function pictureOf(x: Item, F: Found, frameImg: string): Promise<string> {
+  async function pictureOf(x: Item, F: Found, frameImg: string, cam?: Cam): Promise<string> {
     const { id, project } = open();
     const dir = newFolder(x.t, x.n);
-    if (x.t !== 'Background') return api.upload(id, dir, await media.crop(api.fileUrl(id, F.img), x.b), `${x.n}.png`);
+    const url = api.fileUrl(id, F.img);
+    if (x.t !== 'Background') return api.upload(id, dir, await (cam && liesFlat(x.n) ? media.above(url, x.b, cam) : media.crop(url, x.b)), `${x.n}.png`);
     if (!F.items.some((y) => y.t === 'Character')) return frameImg;
     const [w, h] = await media.size(api.fileUrl(id, frameImg));
     const step = (v: number) => Math.round(v / 32) * 32;

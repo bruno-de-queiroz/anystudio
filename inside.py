@@ -49,7 +49,7 @@ def closed(v, far):
     target = v[:3] - out
     pitch = math.atan2(out[1] / .75, math.hypot(out[0], out[2]))
     return {"yaw": round(math.degrees(v[3]), 1) % 360, "pitch": round(math.degrees(pitch), 1), "dist": round(math.hypot(out[0], out[2]) / math.cos(pitch), 2),
-            "lens": round(max(8, min(300, math.exp(v[5])))), "ty": round(float(target[1]), 2), "tx": round(float(target[0]), 3), "tz": round(float(target[2]), 3)}
+            "lens": round(max(8, min(300, math.exp(v[5]))), 1), "ty": round(float(target[1]), 2), "tx": round(float(target[0]), 3), "tz": round(float(target[2]), 3)}
 
 
 def project(points, v, w, h):

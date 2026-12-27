@@ -19,9 +19,8 @@ export function dollsFor(store: ReadStore<FilmState>, frame: number) {
   const figures = (): StageFigures => ({ who: stage()?.who ?? {}, out: stage()?.out, sel: stage()?.sel ?? '' });
   /* a place that was measured again is another one: the old steps would put people where they no longer fit */
   const place = () => {
-    const n = stage()?.n ?? '';
     const p = store.get().project;
-    return JSON.stringify([n, placeRoom(p, stageResolved(p, frame), n)?.cam]);
+    return JSON.stringify([stage()?.n ?? '', placeRoom(p, stageResolved(p, frame), stage())?.cam]);
   };
 
   function note() {

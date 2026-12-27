@@ -6,7 +6,7 @@ import { useFilmStore, useOverlayActions } from '../state';
 import type { StageApi } from './context';
 import { useBodies, useSolids } from './bodies';
 import { dollsFor } from './dolls';
-import { figureFields, setFrame } from './edits';
+import { figureFields, movedIn, setFrame } from './edits';
 import { frameCommands, stepBack, type CommandContext } from './frame-commands';
 import { sizeOfRoom, stageFrame } from './scene';
 import { StageView, type StageHandle } from './StageView';
@@ -47,7 +47,7 @@ const Frame = memo(function Frame({ frame, busy, controlNet, sizes, report, prov
     const now = () => stageFrame(ctx.project(), frame)!;
     return {
       onFigures: (figures: Who) => {
-        if (now().stage) ctx.film.change('Move figure', (p) => setFrame(p, frame, figureFields(p, frame, figures)));
+        if (now().stage) ctx.film.change('Move figure', (p) => setFrame(p, frame, figureFields(p, frame, movedIn(p, frame, figures))));
       },
       onCamera: (cam: Camera) =>
         ctx.film.change('Move camera', (p) => {

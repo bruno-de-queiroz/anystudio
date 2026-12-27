@@ -249,6 +249,34 @@ def depth(image, cam, turn):
     }
 
 
+MADE = ("<image1> shows the sides of one empty room, cut out and laid flat on a table: in the middle row its four walls, above them its ceiling, below them its floor. Some parts are only a blur of even colour. "
+        "<image2> is a photo of the same room. What is the room made of? Take the shades from <image1>, where the light is better. Answer with this text and nothing else. Put a few words in place of each bracket:\n"
+        "The walls are [exact shade, material, pattern]. Along the upper edge of the walls runs [exact shade and kind of moulding or beam, or the word nothing]. "
+        "Along the lower edge of the walls runs [exact shade and kind of skirting board, or the word nothing]. The floor is [exact shade, material, and the pattern in which its pieces are laid]. The ceiling, which the photo may show only in part, is [exact shade and material in the upper sheet of <image1>, and the number and shade of the dark beams that cross it there, or the word bare].")
+UNWRAPPED = ("<image1> is a rough draft: the sides of an empty room as six flat sheets of paper that lie apart on a plain dark grey table. The four in the middle row are the walls of the room: left wall, far wall, right wall, back wall. "
+             "The upper sheet is the ceiling, the lower sheet is the floor, each seen exactly from the front. Paint this same picture clean and finished. Keep the layout exactly: every sheet stays at exactly the same place and exactly as large as in <image1>, "
+             "with straight sharp edges and without any margin, and the dark grey between and around them stays plain and empty, without light or shadow. It is not a view into a room: no perspective anywhere. {made} "
+             "Every wall is one clean surface, the same on all four walls and from edge to edge, also where the draft is only blurred. What runs along the upper and the lower edge of the walls runs dead straight and equally high along all four walls. "
+             "Every window, every door and every picture that the draft shows on a wall is painted there too, and stays at exactly the same place and exactly as large as in <image1>, whole, with straight upright and level edges. A bare wall stays bare. What is seen through the glass of a window stays as it is. Nothing is added. "
+             "The floor and the ceiling have the same flat pattern from edge to edge. Beams that the draft shows on the ceiling are painted there, dead straight and all the way from edge to edge. The floor is bare: a rug and everything else that lies there is gone. The light is bright, soft and the same everywhere: every shadow, stain, reflection and patch of sunlight of the draft is gone. "
+             "The same colours and the same art style as in <image1>. Nobody, no text.")
+
+
+def room(pictures, known, seed):
+    """The panorama of a room with corners. Its sides are cut out of its pictures, laid out apart from each other and painted together, once; then the gaps between them are taken out.
+    pictures: the photo first. known: the size of the room, and the camera of each picture."""
+    g = _qwen(["words", 0], 1, ["image1", 1], ["image1", 2], seed)
+    for k, image in enumerate(pictures, 1):
+        g[f"picture{k}"] = node("LoadImage", image=image)
+    g["image1"] = node("AnyStudioUnwrap", picture=["picture1", 0], room=json.dumps(known), **{f"view{k}": [f"picture{k}", 0] for k in range(2, len(pictures) + 1)})
+    g["made"] = think(MADE, 200)
+    g["made"]["inputs"].update({"images.image1": ["image1", 0], "images.image2": ["picture1", 0]})
+    g["words"] = node("StringReplace", string=UNWRAPPED, find="{made}", replace=["made", 0])
+    g["text"]["inputs"]["resolution"] = 0  # the sheet as it is
+    g["whole"] = node("AnyStudioWrap", sheet=g.pop("result"), room=["image1", 3])
+    return g
+
+
 def solid(image):
     """The shape of a prop from its sheet."""
     return {

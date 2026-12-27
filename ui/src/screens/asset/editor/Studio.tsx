@@ -97,8 +97,8 @@ function Person({ asset, state, layout, height, view, pose, onPose, busy }: Prop
   );
 }
 
-/** The camera of a scenario. The props that belong to it stand where they are pinned; dragging one moves its pin. */
-export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'shown' | 'busy'>) {
+/** The camera of a scenario. The props that belong to it stand where they are pinned; dragging one moves its pin. fixed: only the camera moves. */
+export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, fixed = false }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'shown' | 'busy'> & { fixed?: boolean }) {
   const assets = useFilm((s) => s.project.assets);
   const at = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
   const { cast, who } = useMemo(() => propsOf(assets, at), [assets, at]);
@@ -136,8 +136,8 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy }
   const from = cameraOf(shown) as Pose | undefined;
   const laid = useMemo(() => (shown && room && closedRoom(room.geo) && from?.i === room.i && from.cam ? { url: src(shown.i)!, cam: from.cam } : undefined), [shown, room, from, src]);
   const scene = useMemo(
-    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room: withProps(assets, at), who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), laid: beside ? laid : undefined },
-    [room, assets, at, camera, src, cast, who, laid, beside],
+    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room: withProps(assets, at), who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), fixed, laid: beside ? laid : undefined },
+    [room, assets, at, camera, src, cast, who, laid, beside, fixed],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
   const move = (cam: Camera) => onPose({ cam, i: room.i });

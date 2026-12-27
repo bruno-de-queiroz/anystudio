@@ -49,12 +49,14 @@ export function createAssetShot(at: FillContext & { jobs?: StageContext['jobs'] 
     const room = { ...withoutView(whole, from, camera.cam), props: seen.props };
     const scene = sceneOf({ camera: camera.cam, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src: srcIn(at.api, at.id) });
     const key = plateKey(scene.place!, camera.cam, ASSET_FORMAT);
-    const empty = await emptyPlace(at, scene, key, width, height);
     const inside = scene.place!.pano ? await roomSeen(at, scene, key, width, height) : undefined;
-    files['@view'] = async () => empty.view;
-    files['@holes'] = async () => empty.spots;
+    if (!inside) {
+      const { view, spots } = await emptyPlace(at, scene, key, width, height);
+      files['@view'] = async () => view;
+      files['@holes'] = async () => spots;
+    }
     const stored = { look: form.look, wear: form.wear, say: from.views[0]?.say };
-    return { place: empty.place, room: inside, prompt: empty.prompt, more: asksMore(form, false, stored) || !!(form.view && form.say?.trim()), made: draft.pics[0]?.i !== room.i };
+    return { place: scene.place!.id, room: inside, more: asksMore(form, false, stored) || !!(form.view && form.say?.trim()), made: draft.pics[0]?.i !== room.i };
   }
 
   return {

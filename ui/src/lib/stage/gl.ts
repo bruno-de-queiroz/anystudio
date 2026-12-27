@@ -34,9 +34,11 @@ type Eye = Pick<Lens, 'eye' | 'right' | 'up' | 'forward' | 'scale'>;
 export interface MeshDraw {
   before?: number;
   over?: boolean;
-  around?: Lens; // the picture is a panorama as seen from here, and only the insides of the walls are drawn
-  thrown?: [number, number]; // with around: the picture is what is seen from there, this large, and not a panorama
+  inside?: boolean; // only the insides of the walls are drawn
+  around?: Lens; // the picture goes all around this eye
+  thrown?: [number, number]; // with around: the picture is what is seen from there, this large, and does not go all around
   depth?: [near: number, far: number]; // in the place of its look: how far it is, near is white
+  near?: number; // what is nearer than this, in metres, is left out
   clean?: number; // width / height of the picture: what is stretched too far is left out
 }
 
@@ -72,8 +74,8 @@ export class Renderer {
   }
 
   walls(box: RoomBoxGeo, picture: HTMLImageElement | HTMLCanvasElement): Mesh {
-    const { P, index } = roomSides(box);
-    return this.load(new Float32Array(P.flatMap((q) => [...q, 0, 0])), new Uint16Array(index), texture(picture));
+    const { P, uv, index } = roomSides(box);
+    return this.load(new Float32Array(P.flatMap((q, i) => [...q, ...(uv?.[i] ?? [0, 0])])), new Uint16Array(index), texture(picture));
   }
 
   /* light: from 0 to 1 for each point */
@@ -158,9 +160,9 @@ export class Renderer {
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
   }
 
-  private put(m: Mesh, L: Eye, W: number, H: number, how: MeshDraw & { near?: number }): void {
+  private put(m: Mesh, L: Eye, W: number, H: number, how: MeshDraw): void {
     const { gl: g, program: p } = this;
-    const { before = 0, over = false, clean = 0, around, thrown = [0, 0], depth = [0, 0], near = NEAR } = how;
+    const { before = 0, over = false, clean = 0, around, thrown = [0, 0], depth = [0, 0], near = NEAR, inside = false } = how;
     const un = (n: string) => g.getUniformLocation(p, n);
     g.uniform1f(un('o'), before);
     g.uniform1f(un('w'), over ? -clean : clean);
@@ -169,7 +171,7 @@ export class Renderer {
     g.uniform3fv(un('j'), around?.up ?? [0, 0, 0]);
     g.uniform2fv(un('k'), thrown);
     g.uniform2fv(un('y'), depth);
-    if (around) g.enable(g.CULL_FACE);
+    if (inside) g.enable(g.CULL_FACE);
     else g.disable(g.CULL_FACE);
     g.enable(g.DEPTH_TEST);
     g.bindBuffer(g.ARRAY_BUFFER, m.vb);

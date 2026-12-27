@@ -23,6 +23,7 @@ import {
   type SceneFacts,
   type AssetShot,
 } from '.';
+import type { RoomSeen } from './types';
 import { sinceThen } from './since';
 
 type Body = Partial<PictureRequest>;
@@ -253,37 +254,48 @@ describe('a new view of a scenario', () => {
     expect(night.request.prompt).toContain('Seen through a window it is: Night, rain. Nobody');
   });
 
-  it('is painted at once in a closed room, from its depth, its blocks and the good pictures of it', () => {
-    const room = { depth: 'depth.png', draft: 'blocks.png', images: ['side.png'] };
-    const ask = (say: string, seen = room) => {
+  it('is painted at once in a closed room, from its depth, the good pictures of it and what its sides are made of', () => {
+    const room = { depth: 'depth.png', look: 'there.png', wall: 'wall.png', floor: 'floor.png', images: ['side.png'] };
+    const ask = (say: string, more: Partial<RoomSeen> = {}) => {
+      const seen: RoomSeen = { ...room, ...more };
       const { first, request } = assetRequest({ ...form, say, view: { ...view!, look: 'Stone hall', wear: 'Night, rain, warm lamp' } }, { ...film, style: 'Ink' }, { seed: 1, moved: { place: 'hall.png', room: seen, more: !!say, made: true } });
       expect(first).toBeUndefined();
-      return request;
+      return request as { prompt: string; late_words: string; images: string[] };
     };
     const added = ask('a bunk bed');
-    expect(added).toMatchObject({ depth: 'depth.png', images: ['blocks.png', 'side.png'] });
-    expect(added.prompt).toContain('a bunk bed.');
-    expect(added.prompt).toContain('The art style is that of <image2>: Ink.');
-    expect(added.late_words).toContain('The art style is that of <image1>: Ink.');
-    expect(added.first_words).toContain('The art style: Ink.');
-    expect(added.first_words).not.toContain('<image2>');
-    expect(added.prompt).toContain('What its walls, floor and ceiling are made of: {made} ');
-    expect(added.prompt).not.toMatch(/window|door|draft/);
+    expect(added).toMatchObject({ depth: 'depth.png', room: 'there.png', images: ['side.png', 'wall.png', 'floor.png'] });
+    for (const words of [added.prompt, added.late_words]) {
+      expect(words).toContain('a bunk bed.');
+      expect(words).toContain('The picture shows: {inside} ');
+      expect(words).toContain('The art style: Ink.');
+      expect(words).not.toMatch(/window|door|draft|there\.png/);
+    }
+    expect(added.prompt).not.toContain('<image');
     expect(added.late_words).toContain('<image1> shows the same room from another camera: each thing looks');
-    expect(added.late_words).toContain('a bunk bed.');
-    expect(added.late_words).not.toMatch(/<image2>|pixel|window|door/);
-    const sheets = ask('', { ...room, props: [{ i: 'shelf.png', n: 'shelf', at: 0.8, large: 0.1 }] } as typeof room);
-    expect(sheets.images).toEqual(['blocks.png', 'side.png', 'shelf.png']);
-    expect(sheets.late_words).toContain('<image2> is a sheet that shows the shelf on the right from all its sides');
-    expect(sheets.prompt + sheets.first_words).not.toMatch(/sheet|<image3>/);
-    const lit = ask('', { ...room, windows: true, small: [{ n: 'radio', look: 'red, with an antenna', at: 0.5 }] } as typeof room);
-    for (const words of [lit.prompt, lit.first_words, lit.late_words]) expect(words).toContain('There is a window in the wall. Through it the outside is seen, clear and in full colour: {outside} Also there, small and whole: the radio in the middle (red, with an antenna). Nothing is added.');
-    expect(lit.images).toEqual(['blocks.png', 'side.png']);
+    expect(added.late_words).toContain('<image2> shows what its walls are made of');
+    expect(added.late_words).toContain('<image3> shows what its floor is made of');
+    const up = ask('', { floor: undefined });
+    expect(up.images).toEqual(['side.png', 'wall.png']);
+    expect(up.late_words).not.toContain('floor');
+    const sheets = ask('', { props: [{ i: 'shelf.png', n: 'shelf', look: 'tall, of oak', at: 0.8 }] });
+    expect(sheets.images).toEqual(['side.png', 'wall.png', 'floor.png', 'shelf.png']);
+    expect(sheets.late_words).toContain('<image4> is a sheet that shows the shelf on the right from all its sides');
+    expect(sheets.prompt).toContain('In it are the shelf on the right (tall, of oak).');
+    const cut = ask('', { props: [{ i: 'rug.png', n: 'rug', at: 0.5, cut: 'lower' }], small: [{ n: 'stool', at: 0.9, cut: 'right' }] });
+    expect(cut.prompt).toContain('In it are the rug at the lower edge of the picture, which cuts it off. Also there: the stool at the right edge of the picture, which cuts it off.');
+    expect(cut.late_words).toContain('there it is once, exactly this one');
+    expect(ask('', { windows: ['left'] }).prompt).toContain('There is a wide window in the wall, which goes on beyond the left edge of the picture. Through it');
+    const lit = ask('', { windows: [], small: [{ n: 'radio', look: 'red, with an antenna', at: 0.5 }] });
+    for (const words of [lit.prompt, lit.late_words]) expect(words).toContain('There is a window in the wall. Through it the outside is seen, clear and in full colour: {outside} Also there, small and whole: the radio in the middle (red, with an antenna). Nothing else is in it.');
     expect(ask('a window').prompt).toContain('Seen through a window it is: Night, rain.');
-    const alone = ask('', { ...room, images: [], photo: 'hall.png' } as typeof room);
-    expect(alone).toMatchObject({ images: ['blocks.png'], room: 'hall.png' });
-    expect(alone.prompt).toContain('Nothing is added. What its walls, floor and ceiling are made of: {made} ');
-    expect(alone.prompt).toContain('The art style: Ink.');
+  });
+
+  it('turns the camera around in a round place when no picture shows that side', () => {
+    const behind = assetRequest({ ...form, say: '' }, film, { seed: 1, moved: { place: 'pier.png', more: false, made: true, room: { depth: 'depth.png', look: 'there.png', round: true, images: [], photo: 'pier.png' } } }).request as { prompt: string; late_words: string; images: string[] };
+    expect(behind.images).toEqual(['pier.png']);
+    expect(behind.late_words).toContain('Turn the camera all the way around');
+    expect(behind.prompt).toContain('The picture shows: {there}');
+    expect(behind.prompt).not.toContain('Turn the camera');
   });
 
   it('is only what the camera sees when there is no text', () => {

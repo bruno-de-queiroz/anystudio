@@ -42,6 +42,8 @@ def views(picture):
             whole = np.zeros_like(seen)
             whole[rows, columns] = own
             found.append((box, whole))
+    if len(found) == 1:
+        return found  # a thing that lies flat, from above
     if len(found) != 6:
         raise ValueError(f"A prop sheet has six views, and {len(found)} were found on this one.")
     return sorted(found, key=lambda v: (v[0][1] + v[0][3] > len(a), v[0][0]))
@@ -186,11 +188,30 @@ def png(a):
     return out.getvalue()
 
 
+def skin(a, own):
+    """How a view looks. Its colour goes on beyond its outline, or the ground would shine through."""
+    _, near = nd.distance_transform_edt(~nd.binary_erosion(own, iterations=3), return_indices=True)
+    return Image.fromarray(np.dstack([a[near[0], near[1]], own * np.uint8(255)]))
+
+
+def lying(a, box, own):
+    """The shape of a thing that lies flat, from its view from straight above: 1 from its upper to its lower end."""
+    x0, y0, x1, y1 = box
+    wide = (x1 - x0) / (y1 - y0)
+    x, z = np.meshgrid((np.arange(CELLS) / (CELLS - 1) - .5) * wide, np.arange(CELLS) / (CELLS - 1) - .5)
+    look = skin(a, own).crop(box)
+    look.thumbnail((768, 768), Image.LANCZOS)
+    out = {"wide": round(wide, 3), "deep": 1, "full": round(float(own[y0:y1, x0:x1].mean()), 3), "flat": True, "sides": [{"row": 0, "eye": [0, 1, 0]}]}
+    return out, png(packed(np.stack([x, np.zeros_like(x), z], -1), np.ones(x.shape, bool))), png(np.asarray(look))
+
+
 def made(picture, points):
     """The shape of a prop: how wide and deep it is, how much of its outline from the front it fills, from where each of its sides is seen, and two pictures
     with the sides one below the other: where each point is, and how it looks."""
     a = np.asarray(picture.convert("RGB"))
     found = views(picture)
+    if len(found) == 1:
+        return lying(a, *found[0])
     of_page = lambda box, own: nd.map_coordinates(own.astype(np.float32), np.mgrid[:PAGE, :PAGE] * page_of(box)[2] / PAGE + np.array(page_of(box)[1::-1])[:, None, None], order=1) > .5
     sides = {i: Side(points[i] * (1, -1, -1), of_page(*found[i])) for i in (0, 1, 2, 4, 5)}
     ways, front, flank, view = aligned(sides)
@@ -207,9 +228,7 @@ def made(picture, points):
         xs, ys = (((at + o - p) * PAGE / ps).round().astype(int).clip(0, PAGE - 1) for o, p in ((left, px), (top, py)))
         wide = nd.binary_dilation(sides[i].own, iterations=round(room / CELLS * PAGE / ps) + 2)
         shapes.append(packed(placed[ys][:, xs], wide[ys][:, xs]))
-        _, near = nd.distance_transform_edt(~nd.binary_erosion(own, iterations=3), return_indices=True)
-        skin = np.dstack([a[near[0], near[1]], own * np.uint8(255)])  # its colour goes on beyond the outline, or the ground would shine through
-        looks.append(np.asarray(Image.fromarray(skin).transform((look_wide, look_wide), Image.AFFINE, (room / look_wide, 0, left, 0, room / look_wide, top), Image.BILINEAR)))
+        looks.append(np.asarray(skin(a, own).transform((look_wide, look_wide), Image.AFFINE, (room / look_wide, 0, left, 0, room / look_wide, top), Image.BILINEAR)))
         out.append({"row": row, "eye": [round(float(v), 3) for v in eye], **({"straight": True} if i not in CORNERS else {})})
         if i == view:
             out.append({**out[-1], "eye": [-out[-1]["eye"][0], *out[-1]["eye"][1:]], "mirrored": True})

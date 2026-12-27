@@ -1,5 +1,5 @@
 import type { Asset } from '../../../model';
-import { dot, sizeSay, upFirst, withNote, type Sized } from './common';
+import { dot, liesFlat, sizeSay, upFirst, withNote, type Sized } from './common';
 import { frameHas, viewNameOf, type Entry, type NamedFile, type Picture } from './sources';
 import type { Clip, ClipFrame, ClipProject, Ctx } from './types';
 
@@ -41,7 +41,7 @@ export function sizedOf(e: Entry): Sized {
 
 export function realSay(c: TextCtx, e: Entry): string {
   const say = sizeSay(sizedOf(e));
-  const sized = c.ctx.sizes && (e.asset.t === 'Character' || e.asset.t === 'Prop') && say;
+  const sized = c.ctx.sizes && (e.asset.t === 'Character' || (e.asset.t === 'Prop' && !liesFlat(e.asset.n))) && say;
   return sized ? ` ${e.asset.n} ${say}.` : '';
 }
 

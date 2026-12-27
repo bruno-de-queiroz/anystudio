@@ -7,13 +7,12 @@ import { lightOf, WHITE } from './light';
 import type { Resources } from './resources';
 import { behind, drawOne, gripsIn, spotsOf } from './spots';
 import { inPanorama, propCards } from './roomProps';
-import type { Camera, StageScene } from './types';
+import type { Camera, ScenePlace, StageScene } from './types';
 import { viewAhead } from './walls';
 
 export interface DrawOptions {
   texture?: boolean;
   empty?: boolean;
-  cleared?: boolean; // the walls without the flat pictures of what stands before them
   sizes?: boolean;
   marks?: { selected: string };
 }
@@ -66,6 +65,9 @@ export function drawSizes(g: CanvasRenderingContext2D, scene: StageScene, W: num
   }
 }
 
+/** The place with its props where they are while somebody drags one. */
+const asHeld = (place: ScenePlace, who: StageScene['who']): ScenePlace => ({ ...place, props: place.props?.map((prop) => ({ ...prop, ...who[prop.asset], h: prop.h })) });
+
 export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Resources, o: DrawOptions = {}): boolean {
   const { place, camera } = scene;
   const W = canvas.width;
@@ -74,19 +76,19 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const bare = !place || (o.texture === false && !o.empty);
   /* always the picture of the background itself, never what a model made of it */
   const loaded = place && !bare ? res.picture(place.url) : null;
-  const { cards, gone } = place && !bare && !o.empty ? propCards(place, res, camera, W, H) : { cards: [], gone: [] };
+  const { cards, gone } = place && !bare && !o.empty ? propCards(asHeld(place, scene.who), res, camera, W, H) : { cards: [], gone: [] };
   const home = loaded && !gone.length && atHome(scene, loaded) ? loaded : null;
   g.fillStyle = EMPTY;
   g.fillRect(0, 0, W, H);
   const whole = place?.pano && !bare ? res.picture(place.url) : null; // its walls are behind what is stretched too far
   const clean = whole ? { clean: whole.naturalWidth / whole.naturalHeight } : {};
   if (o.empty) return !!place && res.drawMesh(g, place, camera, W, H, clean);
-  const flat = !!place && !bare && !o.cleared && inPanorama(place, res);
+  const flat = !!place && !bare && inPanorama(place, res);
   let ok = true;
   if (home) cover(g, home, W, H);
   else {
     drawBackdrop(g, scene, bare, W, H);
-    if (place && !bare) res.drawWalls(g, place, camera, W, H, { cleared: o.cleared });
+    if (place && !bare) res.drawWalls(g, place, camera, W, H);
     if (place && !flat) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare, gone, ...clean });
     const view = place?.pano && !bare && !flat && viewAhead(place.geo.box!, place.cam, place.views ?? [], camera, W / H);
     if (view) res.drawView(g, place, view, camera, W, H);
@@ -100,7 +102,7 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {
     if (bare || !place?.props?.some((prop) => prop.asset === q.a.name)) g.drawImage(drawOne(q, flat ? { ...scene, place: null } : scene, res, W, H, tone), 0, 0);
-    if (o.marks && !scene.studio) tag(g, W, `${q.a.label ?? q.a.name}${o.sizes ? ` ${metres(scene.who[q.a.name]!.h)}` : ''}`, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
+    if (o.marks && !scene.studio && !scene.fixed) tag(g, W, `${q.a.label ?? q.a.name}${o.sizes ? ` ${metres(scene.who[q.a.name]!.h)}` : ''}`, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
   }
   if (o.sizes) drawSizes(g, scene, W, H);
   if (o.marks)

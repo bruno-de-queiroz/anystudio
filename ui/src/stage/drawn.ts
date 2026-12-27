@@ -28,7 +28,7 @@ async function placePicture(ctx: StageContext, frame: number, seen: Room): Promi
   if (!f.cam || !picture || (atHome(scene, picture) && asPhotographed(scene.place!))) return seen.i;
   const room = (await frameRoom(ctx, frame)) ?? seen;
   p = ctx.project();
-  const key = plateKey({ id: room.i, pano: room.pano, sharp: room.sharp, props: placeRoom(p, stageResolved(p, frame), f.stage?.n)?.props }, f.cam, String((p.film as { format?: string }).format));
+  const key = plateKey({ id: room.i, pano: room.pano, sharp: room.sharp, props: placeRoom(p, stageResolved(p, frame), f.stage)?.props }, f.cam, String((p.film as { format?: string }).format));
   if (f.stage?.plate?.k === key) return f.stage.plate.i;
   const painted = await paintPlate(ctx, frame, () => '');
   if (!painted) throw new Error('The place was not painted.');
@@ -51,7 +51,7 @@ export function createDraw({ api = serverApi, resources = stageResources, models
         ctx.film.result((p) => settle(p, frame));
       }
       const p = project();
-      const room = placeRoom(p, stageResolved(p, frame), stageFrame(p, frame)?.stage?.n);
+      const room = placeRoom(p, stageResolved(p, frame), stageFrame(p, frame)?.stage);
       let place = '';
       let scene: Drawn['scene'];
       if (room) {

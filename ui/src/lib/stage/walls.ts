@@ -1,4 +1,5 @@
 import { dot, lensOf, type Vec3 } from '../poses';
+import type { Shape } from './shape';
 import type { Camera, PlacedView, RoomBoxGeo, RoomSize } from './types';
 
 const LIKE = 2; // a wall that is farther off than this is another wall
@@ -28,6 +29,35 @@ function toBall({ x, z, r }: NonNullable<RoomBoxGeo['ball']>, eye: Vec3): (d: Ve
     if (root < 0) return null;
     const far = Math.min((Math.sqrt(root) - b) / a, d[1] < 0 ? -e[1] / d[1] : Infinity);
     return far > 0 ? far : null;
+  };
+}
+
+export interface FlatSide {
+  at: [x: number, y: number];
+  size: [wide: number, high: number];
+  /* its corner on the left and on top, as somebody in the room sees it, and from there to the next ones. The floor has the wall in front of the photo on top, the ceiling at the bottom */
+  corner: Vec3;
+  across: Vec3;
+  down: Vec3;
+}
+
+/** The sides of a room when its box is cut open and laid flat, as its panorama shows them, all in metres. sides.py on the server lays them in the same way. */
+export function laidFlat(box: RoomBoxGeo): { sides: Record<'left' | 'right' | 'far' | 'near' | 'floor' | 'ceiling', FlatSide>; whole: [wide: number, high: number] } {
+  const [, out] = turnOf(box);
+  const [left, right, far, near, high] = [...box.x, ...box.z, box.h].map((v) => v / 100) as [number, number, number, number, number];
+  const [wide, deep] = [right - left, near - far];
+  const side = (at: [number, number], size: [number, number], corner: Vec3, across: Vec3, down: Vec3): FlatSide => ({ at, size, corner: out(corner), across: out(across), down: out(down) });
+  const fall: Vec3 = [0, -high, 0];
+  return {
+    sides: {
+      left: side([0, deep], [deep, high], [left, high, near], [0, 0, -deep], fall),
+      far: side([deep, deep], [wide, high], [left, high, far], [wide, 0, 0], fall),
+      right: side([deep + wide, deep], [deep, high], [right, high, far], [0, 0, deep], fall),
+      near: side([deep + wide, deep + high], [wide, high], [right, high, near], [-wide, 0, 0], fall),
+      floor: side([deep, deep + high], [wide, deep], [left, 0, far], [wide, 0, 0], [0, 0, deep]),
+      ceiling: side([deep, 0], [wide, deep], [left, high, near], [wide, 0, 0], [0, 0, -deep]),
+    },
+    whole: [deep + wide + Math.max(wide, deep), deep + high + Math.max(deep, high)],
   };
 }
 
@@ -104,8 +134,8 @@ function fitOf(box: RoomBoxGeo, { cam, walls }: Pick<PlacedView, 'cam' | 'walls'
   return [by((v, k) => v * k), by((v, k) => v / k)];
 }
 
-/* a point of a view in the room, and how far behind the wall it would be */
-function pressed(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): (p: Vec3) => [at: Vec3, behind: number] {
+/* a point of a view in the room, where on a wall it is seen, and how far behind that it would be */
+function pressed(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): (p: Vec3) => { at: Vec3; on: Vec3; behind: number } {
   const [fit] = fitOf(box, view);
   const { eye } = lensOf(view.cam, 16, 9);
   const far = toWall(box, eye);
@@ -113,32 +143,51 @@ function pressed(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): (p: 
     const q = fit(p);
     const d: Vec3 = [q[0] - eye[0], q[1] - eye[1], q[2] - eye[2]];
     const t = far(d);
-    return t !== null && t < 1 - ON_WALL ? [[eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t], (1 - t) * Math.hypot(...d)] : [q, 0];
+    if (t === null) return { at: q, on: q, behind: 0 };
+    const on: Vec3 = [eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t];
+    return { at: t < 1 - ON_WALL ? on : q, on, behind: (1 - t) * Math.hypot(...d) };
   };
 }
 
 /** A point of a view in the room. What is seen through a window stays on the wall. */
 export function intoRoom(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): Move {
   const at = pressed(box, view);
-  return (p) => at(p)[0];
+  return (p) => at(p).at;
 }
 
 const OUTSIDE = 3; // metres behind a wall
+const NICHE = 0.12;
+const BAR = 8; // points
+const OFF = 0.6; // how far from its place a wall may be measured
 
-/** Where on the wall a point of a view is seen through a window, and nothing for a point of the room itself. */
-export function throughWindow(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): (p: Vec3) => Vec3 | null {
+/** Where on the walls the windows of a view are. The glass of a bright one is measured as the ground of a niche in its wall. */
+export function windowsIn(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>, { w, h, P }: Shape): (Vec3 | null)[] {
   const at = pressed(box, view);
-  return (p) => {
-    const [spot, behind] = at(p);
-    return behind > OUTSIDE ? spot : null;
-  };
+  const points = P.map((p) => p && at(p));
+  const out = points.map((p) => (p && p.behind > OUTSIDE ? p.on : null));
+  if (box.ball) return out;
+  const [into] = turnOf(box);
+  const sides = points.map((p) => p && into(p.on));
+  const niche = new Set<number>();
+  [...box.x, ...box.z].forEach((wall, k) => {
+    const here = points.flatMap((p, i) => (p && Math.abs(sides[i]![k < 2 ? 0 : 2] - wall / 100) < 1e-6 ? [{ i, behind: p.behind }] : []));
+    const plain = here.map((p) => p.behind).filter((v) => v > -NICHE && v < OFF).sort((a, b) => a - b);
+    const middle = plain[plain.length >> 1] ?? 0;
+    for (const p of here) if (p.behind - middle > NICHE) niche.add(p.i);
+  });
+  const edge = [...niche].filter((i) => i % w === 0 || i % w === w - 1 || i < w || i >= w * (h - 1)); // there the measure is often wrong
+  for (const i of edge) if (niche.delete(i)) edge.push(i - 1, i + 1, i - w, i + w);
+  for (let c = 0; c < w; c++) {
+    const down = Array.from({ length: h }, (_, r) => r * w + c);
+    const bar = down.filter((i) => !niche.has(i) && [-1, 1].every((way) => Array.from({ length: BAR }, (_, k) => i + way * (k + 1)).some((q) => niche.has(q))));
+    if (bar.length < down.filter((i) => niche.has(i)).length) for (const i of bar) niche.add(i); // half a bar stands in the window like a post
+  }
+  for (const i of niche) out[i] = points[i] && points[i].on;
+  return out;
 }
 
 /** The way from a point of the room to the same point in the view. */
 export const fromRoom = (box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls'>): Move => fitOf(box, view)[1];
-
-/** The panorama has the walls that the photo let guess. They go on the walls that were seen since. */
-export const fromGuess = (box: RoomBoxGeo, guess: RoomBoxGeo, cam: Camera): Move => fromRoom(box, { cam, walls: [...guess.x, ...guess.z] });
 
 /* the two walls that stand across the look of a camera, the one it looks at first, and the other two */
 function across(box: RoomBoxGeo, cam: Camera): { ahead: number; axis: 'x' | 'z'; other: 'x' | 'z' } {
@@ -181,6 +230,9 @@ function seenBy(box: RoomBoxGeo, cam: Camera, aspect: number): { at: Vec3; far: 
     return { at: [eye[0] + d[0] * far, eye[1] + d[1] * far, eye[2] + d[2] * far] as Vec3, far };
   });
 }
+
+/** If a camera sees the floor of a room. */
+export const seesFloor = (box: RoomBoxGeo, cam: Camera, aspect: number): boolean => seenBy(box, cam, aspect).some(({ at: [, y] }) => y < ON_WALL);
 
 /** How far the room is from a camera, where it is nearest and where it is farthest. */
 export function reachOf(box: RoomBoxGeo, cam: Camera, aspect: number): [near: number, far: number] {

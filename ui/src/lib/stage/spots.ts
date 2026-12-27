@@ -5,7 +5,7 @@ import { bodyOf, drawBody, type Capsule } from './figures';
 import { lit, smaller, WHITE, type Rgb } from './light';
 import { propCut, type PropCut } from './props';
 import type { Resources } from './resources';
-import type { Placed } from './roomProps';
+import { lyingIn, type Placed } from './roomProps';
 import type { Stander, StageFigure, StageScene } from './types';
 
 export interface Spot {
@@ -43,6 +43,8 @@ export function spotsOf(scene: StageScene, res: Resources, W: number, H: number)
       }
       const t = lens.toScreen([p.x, (p.y || 0) + p.h, p.z]);
       const cut = propCut(res, a, p, lens);
+      const lying = lyingIn(scene, a.name, W, H);
+      if (lying) return { a, p, order: n, cut, z: b[2], ...lying };
       const h = b[1] - t[1];
       const w = cut ? (h * cut.c.width) / cut.c.height : h * 0.3;
       if (cut?.top) {

@@ -13,8 +13,8 @@ export {
   posePicture,
   depthView,
   windowsView,
-  draftView,
   roomPictures,
+  aroundView,
   emptyView,
   holesOf,
   spotsOver,
@@ -27,7 +27,7 @@ export {
   type PosePicture,
 } from './pictures';
 export { ME, studioScene, studioHome, studioPose, dollsOf, drawTurntable, type StudioInput, type TurnMode } from './studio';
-export { asPhotographed, fromWall, pinned, propBoxes, propCards, shownOf, solidOf } from './roomProps';
-export { boxSeen, resized, sizeOf, viewAhead } from './walls';
-export { closedRoom, greenLeft, depthPanorama, greenPanorama, viewsInPanorama, withPanorama, PANORAMA } from './panorama';
+export { asPhotographed, fromWall, goesOn, pinned, pinOf, propBoxes, propCards, shownOf, solidOf } from './roomProps';
+export { boxSeen, resized, seesFloor, sizeOf, viewAhead } from './walls';
+export { closedRoom, greenLeft, depthPanorama, greenPanorama, viewsInPanorama, flatSides, PANORAMA } from './panorama';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

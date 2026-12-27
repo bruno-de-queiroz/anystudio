@@ -26,7 +26,7 @@ export function press(host: GestureHost, e: PointerEvent): () => void {
   const H = canvas.height;
   const at = (v: PointerEvent): [number, number] => [((v.clientX - b.left) / b.width) * W, ((v.clientY - b.top) / b.height) * H];
   const [x, y] = at(e);
-  const hit = spotAt(spotsOf(view, res, W, H), x, y);
+  const hit = view.fixed ? undefined : spotAt(spotsOf(view, res, W, H), x, y);
   const grip = gripsIn(view, state.selected, W, H)
     .map((q) => ({ ...q, d: Math.hypot(q.x - x, q.y - y) }))
     .sort((a, b) => a.d - b.d)[0];

@@ -6,6 +6,7 @@ export interface Solid {
   look: string;
   wide: number;
   deep: number;
+  flat?: boolean; // it lies on the floor, and is 1 long and not 1 high
   full: number; // how much of its outline from the front it fills
   sides: SolidSide[];
 }

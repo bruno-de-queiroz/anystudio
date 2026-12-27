@@ -128,6 +128,14 @@ def test_soft_spots_are_released_step_by_step(pl, have):
     assert g["late_around"]["inputs"]["find"] == "{around}" == g["text_around"]["inputs"]["find"]
 
 
+def test_the_two_ends_of_a_panorama_are_painted_as_one(pl, have):
+    g, end = pl.build("qwen", "Fill the green", 1536, 768, 5, [L("pier.png")], late_words="A panorama", place=L("green.png"), spots=L("spots.png"), depth=L("depth.png"), soft=True, around=True, have=have)
+    assert all(g[f"wide_{name}"]["inputs"] == {"image": L(f"{file}.png"), "more": 192} for name, file in (("place", "green"), ("spots", "spots"), ("depth", "depth")))
+    assert g["known"]["inputs"]["pixels"] == ["wide_place", 0] == g["text"]["inputs"]["images.image_1"] and g["control"]["inputs"]["image"] == ["wide_depth", 0]
+    assert g["cache"]["inputs"]["model"] == ["ends", 0] and g["ends"]["inputs"] == {"model": ["control", 0], "share": 384 / 1920}
+    assert end == ["cut", 0] and {k: g["cut"]["inputs"][k] for k in ("x", "width", "height")} == {"x": 192, "width": 1536, "height": 768}
+
+
 def test_the_things_of_a_place_are_painted_close_up(pl):
     stove, table = [.193, .431, .125, .149], [.602, .425, .095, .12]
     assert pl.close_ups([table, stove], 1344, 768) == [(184, 229, 319), (751, 251, 243)], "the largest first"
@@ -178,22 +186,22 @@ def test_poses_alone_or_with_the_place(pl, have):
 def test_a_room_follows_its_depth_picture(pack, pl, have):
     g = pl.build("qwen", "<image1>", 1856, 1056, 5, [L("blocks.png")], depth=L("depth.png"), have=have)[0]
     control = g["control"]["inputs"]
-    assert (control["image"], control["strength"], control["end_percent"]) == (L("depth.png"), 1.1, 0.6) and g["cache"]["inputs"]["model"] == ["control", 0]
-    assert g["text"]["inputs"]["resolution"] == 1400 and g["sample"]["inputs"]["latent_image"] == ["size", 0], "painted from nothing, with its pictures in full size"
-    assert g["sample"]["inputs"]["sampler_name"] == "dpmpp_2m_sde" and "made" not in g
-    told = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), have=have)[0]
-    assert told["made"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["text_made", 0]
-    assert told["text_made"]["inputs"]["replace"] == ["made", 0]
-    behind = pl.build("qwen", "Made of {made}", 640, 480, 5, [L("blocks.png")], depth=L("depth.png"), room=L("hall.png"), first_words="First", late_words="Late", have=have)[0]
-    assert behind["made"]["inputs"]["images.image1"] == L("hall.png") and L("hall.png") not in behind["late"]["inputs"].values(), "a side that no picture shows is made of the same"
-    both = pl.build("qwen", "Of {made}, outside {outside}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), first_words="Plain", late_words="Late {outside}", have=have)[0]
-    assert both["text"]["inputs"]["prompt"] == ["text_outside", 0] and both["text_outside"]["inputs"]["string"] == ["text_made", 0]
-    assert both["late_outside"]["inputs"]["string"] == "Late {outside}" and both["first"]["inputs"]["prompt"] == "Plain"
-    late = pl.build("qwen", "<image1> as <image2>, made of {made}", 640, 480, 5, [L("blocks.png"), L("hall.png"), L("shelf.png")], depth=L("depth.png"), first_words="First", late_words="Still {made}", have=have)[0]
-    assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and late["late"]["inputs"]["images.image_2"] == L("shelf.png") and "images.image_3" not in late["late"]["inputs"], "the blocks are gone"
-    assert late["text"]["inputs"]["images.image_2"] == L("hall.png") and "images.image_3" not in late["text"]["inputs"], "a sheet comes late"
-    assert late["first"]["inputs"]["images.image_1"] == L("blocks.png") and "images.image_2" not in late["first"]["inputs"], "beside them nothing competes"
-    assert late["begin"]["inputs"]["positive"] == ["both", 0] and late["less"]["inputs"]["conditioning"] == ["first", 0]
+    assert (control["image"], control["strength"], control["end_percent"]) == (L("depth.png"), .9, 0.6)
+    assert g["cache"]["inputs"]["model"] == ["shift", 0] and g["shift"]["inputs"]["model"] == ["control", 0]
+    assert g["text"]["inputs"]["resolution"] == 1024 and g["sample"]["inputs"]["latent_image"] == ["size", 0], "painted from nothing, and large references make a large picture foggy"
+    assert g["sample"]["inputs"]["sampler_name"] == "dpmpp_2m_sde" and "inside" not in g
+    told = pl.build("qwen", "It shows {inside}", 640, 480, 5, [L("blocks.png"), L("hall.png")], depth=L("depth.png"), have=have)[0]
+    assert told["inside"]["inputs"]["images.image1"] == L("hall.png") and told["text"]["inputs"]["prompt"] == ["text_inside", 0]
+    assert told["text_inside"]["inputs"]["replace"] == ["inside", 0]
+    behind = pl.build("qwen", "It shows {inside}", 640, 480, 5, [L("wall.png")], depth=L("depth.png"), room=L("hall.png"), late_words="Late", have=have)[0]
+    assert behind["inside"]["inputs"]["images.image1"] == L("hall.png") and L("hall.png") not in behind["late"]["inputs"].values(), "what the panorama has there is only read"
+    both = pl.build("qwen", "Seen: {inside}, outside {outside}", 640, 480, 5, [L("hall.png")], depth=L("depth.png"), late_words="Late {outside}", have=have)[0]
+    assert both["text"]["inputs"]["prompt"] == ["text_outside", 0] and both["text_outside"]["inputs"]["string"] == ["text_inside", 0]
+    assert both["late_outside"]["inputs"]["string"] == "Late {outside}"
+    late = pl.build("qwen", "A room. {inside}", 640, 480, 5, [L("hall.png"), L("shelf.png")], depth=L("depth.png"), late_words="Still {inside}", have=have)[0]
+    assert late["late"]["inputs"]["images.image_1"] == L("hall.png") and late["late"]["inputs"]["images.image_2"] == L("shelf.png")
+    assert not any(k.startswith("images.") for k in late["text"]["inputs"]), "the words alone, so that no camera of a picture wins"
+    assert late["begin"]["inputs"]["positive"] == ["both", 0] and late["both"]["inputs"] == {"conditioning_1": ["late", 0], "conditioning_2": ["text", 0]}
     begin, end = late["begin"]["inputs"], late["sample"]["inputs"]
     assert end["latent_image"] == ["begin", 0] and end["positive"] == ["late", 0] and begin["end_at_step"] == end["start_at_step"] and begin["noise_seed"] != end["noise_seed"]
     assert sum(pack.parts.costs(late)[k] for k in ("begin", "sample")) == end["steps"]
@@ -392,7 +400,7 @@ def test_the_node_has_the_inputs_of_the_design(pack, comfy):
     comfy.models = [*pack.graphs.MODELS.values(), "new.safetensors"]
     assert pack.AnyStudioPicture.IS_CHANGED() != before, "a LoRA that is added is used"
     shown = [name for name, part in pack.NODE_CLASS_MAPPINGS.items() if not part.DEV_ONLY]
-    assert shown == ["AnyStudio", "AnyStudioPicture", "AnyStudioClip"]
+    assert shown == ["AnyStudio", "AnyStudioPicture", "AnyStudioClip", "AnyStudioUnwrap", "AnyStudioWrap"]
 
 
 COMFY = os.environ.get("ANYSTUDIO_COMFYUI", os.path.dirname(os.path.dirname(os.path.dirname(HERE))))

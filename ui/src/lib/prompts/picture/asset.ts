@@ -1,6 +1,6 @@
 import { MADE } from '../../../model/assetTypes';
-import { dot, isMain, sizeSay, takes, tallOf, wearing } from '../shared';
-import type { MakeInput, RoomMore, RoomWords } from './types';
+import { dot, isMain, liesFlat, sizeSay, takes, tallOf, wearing } from '../shared';
+import type { MakeInput, PropSeen, RoomMore, RoomWords } from './types';
 
 export const VIEWS = { Character: MADE.Character.views, Prop: MADE.Prop.views, Background: MADE.Background.views };
 
@@ -46,7 +46,9 @@ function propSheet(c: MakeInput): string {
     ? `in the other forms it can take, each one time: ${dot(c.forms)}`
     : 'unchanged, seen at an angle: from its front left corner and from its front right corner, both a little from above.';
   const material = c.pics.some((p) => p.use.trim()) ? '' : ', material and colours';
-  return `Prop sheet of one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)} ${size ? `In reality it ${size}.` : ''} First row, four views of the very same object side by side, at the same size and well apart from each other: seen from the front, from its side, from the back, and straight from above. Second row, the same object ${second} Every view shows the whole object. Plain light grey background, even light. No people, no hands, no other objects, no labels, no text.`;
+  const one = `one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)}`;
+  if (liesFlat(c.n)) return `One picture of ${one} It lies flat and is seen one time, exactly from straight above, in its true shape without any perspective: a round one is a perfect circle. The whole object is in the picture, in its middle, with a plain light grey background all around it, even light. No people, no hands, no other objects, no labels, no text.`;
+  return `Prop sheet of ${one} ${size ? `In reality it ${size}.` : ''} First row, four views of the very same object side by side, at the same size and well apart from each other: seen from the front, from its side, from the back, and straight from above. Second row, the same object ${second} Every view shows the whole object. Plain light grey background, even light. No people, no hands, no other objects, no labels, no text.`;
 }
 
 export const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
@@ -75,42 +77,51 @@ const usesOf = (pics: MakeInput['pics'], first: number) => pics.map((p, k) => (p
 
 const WHERE = ['on the left', 'in the middle', 'on the right'];
 
-const whereAt = ({ n, at }: { n: string; at: number }) => `${n} ${WHERE[at < 0.36 ? 0 : at > 0.64 ? 2 : 1]}`;
+const whereAt = ({ n, at, cut }: PropSeen) => (cut ? `${n} at the ${cut} edge of the picture, which cuts it off` : `${n} ${WHERE[at < 0.36 ? 0 : at > 0.64 ? 2 : 1]}`);
+const looksLike = (prop: PropSeen) => `the ${whereAt(prop)}${prop.look ? ` (${prop.look})` : ''}`;
 
-const sheetOf = (prop: { n: string; at: number }, k: number) =>
-  `<image${k}> is a sheet that shows the ${whereAt(prop)} from all its sides: there it is once and whole, exactly this one, seen from where the camera is, in the light that is there.`;
+const sheetOf = (prop: PropSeen, k: number) =>
+  `<image${k}> is a sheet that shows the ${whereAt(prop)} from all its sides: there it is once${prop.cut ? '' : ' and whole'}, exactly this one, seen from where the camera is, in the light that is there.`;
 
-const fromBlocks = (place: string) =>
-  `<image1> is a still of a film, ${place}, that is heavily pixelated. Remove the pixelation and restore the still in full resolution, sharp from edge to edge, without a single square of it left: the same camera, and every wall, corner and thing where it is and as large as it is. ` +
-  'Each thing is whole, with all its details. The light stays as it is.';
-
-function looksAs(count: number, first: number, place: string): string {
+function looksAs(count: number, place: string): string {
   if (!count) return '';
-  const pictures = Array.from({ length: count }, (_, i) => `<image${i + first}>`).join(' and ');
-  return `${pictures} ${count > 1 ? 'show' : 'shows'} the same ${place} from ${count > 1 ? 'other cameras' : 'another camera'}: each thing ${first > 1 ? 'that is in <image1> ' : ''}looks exactly as there, in its shape, its parts, its material and its colour.`;
+  const pictures = Array.from({ length: count }, (_, i) => `<image${i + 1}>`).join(' and ');
+  return `${pictures} ${count > 1 ? 'show' : 'shows'} the same ${place} from ${count > 1 ? 'other cameras' : 'another camera'}: each thing looks exactly as there, in its shape, its parts, its material and its colour.`;
 }
 
-/** A closed room from a camera that is given as a depth picture and in coarse blocks. The first steps see the blocks and the good pictures, and the blocks alone, or the camera of a good picture may win. Once everything has its place only the good pictures are left, and the sheets of the props come, or squares are painted.
-   Doors and windows are only named where one is new or the camera sees one, or they are painted where none are. One that is seen but not named becomes a bare wall in a drawn style. Called a draft or with the style said first it becomes a sketch on paper. {made} and {outside} are read from the first of the good pictures, or from the photo of the room when none shows this side. */
-export function roomAsk(views: number, style: string, { said = '', pics = [], wear = '', round, windows, props = [], small = [] }: RoomMore = {}): RoomWords {
+const wallOf = (at: number) => `<image${at}> shows what its walls are made of, with their moulding and their skirting board, straight from the front.`;
+const floorOf = (at: number) => `<image${at}> shows what its floor is made of, straight from above, with what is far from the camera on top: the same pattern goes on in the right perspective.`;
+
+const TURNED =
+  '<image1> shows a place. Turn the camera all the way around in the same spot and take a new picture of the same place: what is behind the camera of <image1>. The horizon is straight. ' +
+  'Nothing of what is seen in <image1> is there again. The same light, the same colours and the same art style as <image1>.';
+
+/** A known place from a camera that is given as a depth picture. The first steps also hear the words alone, or the camera of a good picture may win.
+   Doors and windows are only named where one is new or the camera sees one, or they are painted where none are. One that is seen but not named becomes a bare wall in a drawn style. {inside}, {there} and {outside} are read from what the panorama has there. */
+export function roomAsk(views: number, style: string, { said = '', pics = [], wear = '', round, windows, props = [], small = [], wall, floor, behind }: RoomMore = {}): RoomWords {
   const place = round ? 'place' : 'room';
-  const say = (begin: string, first?: number, sheets = false) =>
+  const known = views + (wall ? 1 : 0) + (floor ? 1 : 0);
+  const say = (pictures: boolean) =>
     [
-      begin,
-      first && looksAs(views, first, place),
-      windows && 'There is a window in the wall. Through it the outside is seen, clear and in full colour: {outside}',
-      small.length > 0 && `Also there, small and whole: ${small.map((prop) => `the ${whereAt(prop)}${prop.look ? ` (${prop.look})` : ''}`).join(', ')}.`,
-      said.trim() ? onlyNew(said) : 'Nothing is added.',
+      `A still of a film, a ${place}, in full resolution, sharp from edge to edge.`,
+      pictures ? 'Each thing is whole, with all its details.' : 'The depth picture says where every wall, corner and thing is.',
+      pictures && (behind ? TURNED : looksAs(views, place)),
+      pictures && wall && wallOf(views + 1),
+      pictures && floor && floorOf(known),
+      windows && `There is a ${windows.length ? `wide window in the wall, which goes on beyond the ${windows.join(' and the ')} edge of the picture` : 'window in the wall'}. Through it the outside is seen, clear and in full colour: {outside}`,
+      !pictures && props.length > 0 && `In it are ${props.map(looksLike).join(', ')}.`,
+      small.some((q) => !q.cut) && `Also there, small and whole: ${small.filter((q) => !q.cut).map(looksLike).join(', ')}.`,
+      small.some((q) => q.cut) && `Also there: ${small.filter((q) => q.cut).map(looksLike).join(', ')}.`,
+      said.trim() ? onlyNew(said) : 'Nothing else is in it.',
       /window/i.test(said) && outsideOf(wear),
-      ...(first ? usesOf(pics, views + first) : []),
-      ...(sheets ? props.map((prop, k) => sheetOf(prop, views + pics.length + first! + k)) : []),
-      `${round ? 'What is all around in it' : 'What its walls, floor and ceiling are made of'}: ${round ? '{around}' : '{made}'} Each material is crisp and in the right perspective.`,
-      style && `The art style${first && views ? ` is that of <image${first}>` : ''}: ${style}`,
+      ...(pictures ? [...usesOf(pics, known + 1), ...props.map((prop, k) => sheetOf(prop, known + pics.length + 1 + k))] : []),
+      `The picture shows: ${round ? '{there}' : '{inside} Each material is crisp and in the right perspective.'}`,
+      style && `The art style: ${style}`,
       'Nobody is in the picture, no text.',
     ]
       .filter(Boolean)
       .join(' ');
-  return { prompt: say(fromBlocks(`a ${place}`), 2), first_words: say(fromBlocks(`a ${place}`)), late_words: say(`A still of a film, a ${place}, in full resolution, sharp from edge to edge. Each thing is whole, with all its details.`, 1, true) };
+  return { prompt: say(false), late_words: say(true) };
 }
 
 export function placedAsk(said: string | undefined, pics: MakeInput['pics'], style: string, wear: string): string {

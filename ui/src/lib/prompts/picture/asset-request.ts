@@ -23,7 +23,6 @@ export interface MovedCamera {
   room?: RoomSeen;
   more: boolean;
   made: boolean;
-  prompt?: string;
 }
 
 export interface AssetShot {
@@ -114,11 +113,13 @@ function promptOf(c: MakeInput, body: Body, pictures: number, film: AssetFilm, w
   return prompt.replace(/<image(\d+)>/g, (_m, n: string) => `<image${Number(n) >= body.images.length ? 1 : Number(n) + 1}>`).trim();
 }
 
-/** A closed room from another camera, in one go. */
+/** A known place from another camera, in one go. */
 export function roomRequest(seen: RoomSeen, style: string, size: [number, number], seed: number, more: RoomMore = {}): PictureRequest {
-  const images = [seen.draft, ...seen.images, ...(more.pics ?? []).map((p) => p.i), ...(seen.props ?? []).map((p) => p.i)];
-  const { prompt, ...words } = roomAsk(seen.images.length, style, { ...more, round: seen.round, windows: seen.windows, props: seen.props, small: seen.small });
-  return { ...pictureRequest({ model: 'qwen', prompt, images, size, seed }), depth: seen.depth, ...(seen.photo && { room: seen.photo }), ...words };
+  const { photo, wall, floor, round, windows, props = [], small } = seen;
+  const own = photo ? [photo] : seen.images;
+  const images = [...own, ...(wall ? [wall] : []), ...(floor ? [floor] : []), ...(more.pics ?? []).map((p) => p.i), ...props.map((p) => p.i)];
+  const { prompt, late_words } = roomAsk(own.length, style, { ...more, round, windows, props, small, wall: !!wall, floor: !!floor, behind: !!photo });
+  return { ...pictureRequest({ model: 'qwen', prompt, images, size, seed }), depth: seen.depth, room: seen.look, late_words };
 }
 
 export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): AssetRequests {
@@ -127,7 +128,7 @@ export function assetRequest(c: MakeInput, film: AssetFilm, shot: AssetShot): As
   const { moved, seed } = shot;
   const style = dot(film.style);
   if (moved?.room && (c.view || !moved.more)) return { request: roomRequest(moved.room, style, size, seed, { said: c.view && c.say, pics: moved.made ? [] : c.pics.slice(1), wear: c.view?.wear }) };
-  const first = moved && emptyPlaceRequest('@view', moved.place, size, seed, moved.prompt);
+  const first = moved && (moved.room ? roomRequest(moved.room, style, size, seed) : emptyPlaceRequest('@view', moved.place, size, seed));
   if (moved && !moved.more && !style) return { request: first! };
   const pictures: MakePicture[] = moved ? [{ i: '@plate', use: '' }, ...(moved.made ? [] : c.pics.slice(1))] : c.pics;
   const body = bodyOf(c, pictures, shot, model);

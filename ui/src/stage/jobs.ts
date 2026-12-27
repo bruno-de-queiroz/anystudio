@@ -74,8 +74,9 @@ export type PlaceText = (project: Project, frame: number) => string;
 export async function frameRoom(ctx: Omit<StageContext, 'film'>, frame: number): Promise<Room | undefined> {
   const p = ctx.project();
   const cast = stageResolved(p, frame);
-  const n = stageFrame(p, frame)?.stage?.n;
-  const room = placeRoom(p, cast, n);
+  const stage = stageFrame(p, frame)?.stage;
+  const n = stage?.n;
+  const room = placeRoom(p, cast, stage);
   if (!room || !n) return room;
   const state = placeState(p, cast, n)!;
   await measureSolids(ctx, state).catch(() => {}); // without its shape, a prop stays as the photo has it
@@ -102,7 +103,7 @@ export async function plateRequest(ctx: Omit<StageContext, 'film'>, frame: numbe
     return { body: roomRequest(seen, dot(assetFilm(p, n).style), [width, height], seed), key, ...again };
   }
   const empty = await emptyPlace(ctx, scene, key, width, height);
-  const body = { ...empty, width, height, seed, prompt: placeText(p, frame) || empty.prompt };
+  const body = { ...empty, width, height, seed, prompt: placeText(p, frame) };
   return { body, key, ...again };
 }
 

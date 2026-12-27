@@ -1,15 +1,19 @@
 import { Button, LOOK_AROUND, PoseControls, StandingFields, StrengthField, TextField } from '../../components';
 import { tallOf } from '../../lib/poses';
 import { LOOK_START, LOOK_STRENGTH } from '../../model/knobs';
+import { useFrameProps } from '../../stage/useFrameScene';
 import { useAsset, useFilmActions, useResolved } from '../../state';
 import { useEditFrame, useF, type Standing } from './data';
 import type { StageCommands } from './stage-slot';
 
 export function FigureControls({ id, busy, commands }: { id: number; busy: boolean; commands: StageCommands | null }) {
   const sel = useF(id, (f) => f.stage?.sel) ?? '';
-  const person = useF(id, (f) => f.stage?.who[sel]);
+  const pins = useFrameProps(id);
+  const own = useF(id, (f) => f.stage?.who[sel]);
+  const pin = pins.who[sel];
+  const person = pin ? { ...pin, t: pin.t ?? 0 } : own;
   const asset = useAsset(sel);
-  const resolved = useResolved({ level: 'frame', id }).find((r) => r.asset.id === sel);
+  const resolved = [...pins.all, ...useResolved({ level: 'frame', id })].find((r) => r.asset.id === sel);
   const mood = useF(id, (f) => f.moods?.[sel]) ?? '';
   const strong = useF(id, (f) => f.strong?.[sel]) ?? LOOK_START;
   const real = useF(id, (f) => !!f.stage?.n);
@@ -19,7 +23,7 @@ export function FigureControls({ id, busy, commands }: { id: number; busy: boole
   const stand = (fields: Partial<Standing> | null) =>
     edit((f) => {
       const who = { ...f.stage!.who };
-      if (fields) who[sel] = { ...who[sel]!, ...fields };
+      if (fields) who[sel] = { ...person!, ...fields };
       else delete who[sel];
       const stage = fields ? { ...f.stage!, who } : { ...f.stage!, who, sel: '', out: { ...f.stage!.out, [sel]: 1 } };
       return { stage, ...(f.img && { old: true }) };

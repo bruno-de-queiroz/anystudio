@@ -21,7 +21,7 @@ STATES = (' A name like "Ann / Wet" is Ann in the state Wet: the same person can
 
 
 PROPS = ('Image 1 is an empty place of a film. List the things in it as a JSON array and nothing else. Each item: {"type":"object","name":"short name, at most 4 words",'
-         '"look":"what it looks like by itself, at most 20 words: shape, parts, material and colours; not where it is or what is next to it","box":[x1,y1,x2,y2]}. '
+         '"look":"what it looks like by itself, at most 30 words: shape, parts, material and colours, and each thing that stands on it or lies in it; not where it is or what is next to it","box":[x1,y1,x2,y2]}. '
          "Box values go from 0 to 1000 across the width and height of image 1, and the box goes around the whole thing. "
          "List at most 12, the large ones first: each piece of furniture and each thing that could be carried out of the place and used as a prop, also what hangs on a wall or stands on another thing. "
          "List each thing once and give each its own name. Do not list what is built in: walls, windows, doors, floor, ceiling, beams, stairs. Do not list light, shadows or people.")
@@ -186,6 +186,21 @@ def floor_height(points, up):
     return float(np.median(near[np.abs(near - edges[at:at + 2].mean()) < .075]))
 
 
+def level(points, normal, up):
+    """up, straight out of the floor that is seen: over a few metres a degree lifts its far end by the height of a skirting board."""
+    step = max(1, points.shape[1] // 320)
+    start, p, n = up, *(v[::step, ::step].reshape(-1, 3) * FLIP for v in (points, normal))
+    p = p[np.isfinite(p).all(-1) & (np.linalg.norm(p, axis=1) < 15) & (n @ up > .95)]
+    for reach in (.12, .06, .04):
+        floor = floor_height(points, up)
+        on = p[np.abs(p @ up - floor) < reach] if floor is not None else p[:0]
+        if len(on) < 200:
+            return start
+        flat = np.linalg.svd(on - on.mean(0), full_matrices=False)[2][2]
+        up = flat * np.sign(flat @ up)
+    return up if up @ start > .998 else start
+
+
 def camera(people, up, fov_x, aspect=16 / 9, points=None):
     """people: joints 14x3 in camera space, metres; the first decides which way is front. points: the picture's point map.
     Returns the camera, the figures and (base, ground), which turns camera space into set space."""
@@ -201,12 +216,12 @@ def camera(people, up, fov_x, aspect=16 / 9, points=None):
         middle = np.array([0, 0, -max(.5, -float(np.mean([p[[1, 8, 11], 2].mean() for p in people])))])
     else:  # nobody: what is in the middle of the picture is the centre, and the camera is in front of it
         if points is None:
-            return {"lens": round(lens)}, [], None
+            return {"lens": round(lens, 1)}, [], None
         h, w = points.shape[:2]
         near = points[h // 3:h - h // 4, w // 3:w - w // 3].reshape(-1, 3)
         near = near[np.isfinite(near).all(-1)]
         if not len(near):
-            return {"lens": round(lens)}, [], None
+            return {"lens": round(lens, 1)}, [], None
         middle = np.array([0, 0, -min(5., max(1., float(np.median(near[:, 2]))))])
         feet = floor_height(points, up) if seen else None
         feet = float(middle @ up) - 1.2 if feet is None else feet
@@ -220,7 +235,7 @@ def camera(people, up, fov_x, aspect=16 / 9, points=None):
     flat = math.hypot(eye[0], eye[2])
     pitch = math.degrees(math.atan2((eye[1] - aim) / .75, flat))
     cam = {"yaw": round(math.degrees(math.atan2(eye[0], eye[2])), 1) % 360, "pitch": round(pitch, 1),
-           "dist": round(flat / max(.05, math.cos(math.radians(pitch))), 2), "lens": round(max(8, min(300, lens))), "ty": round(aim, 2)}
+           "dist": round(flat / max(.05, math.cos(math.radians(pitch))), 2), "lens": round(max(8, min(300, lens)), 1), "ty": round(aim, 2)}
     return cam, figures, (base, ground)
 
 
@@ -319,6 +334,8 @@ def scene(points, image, people, focal, place, parts=(), wide=56):
         if kind == "window":
             outside |= (gx >= u * w) & (gx <= (u + du) * w) & (gy >= v * h) & (gy <= (v + dv) * h)
     box = closed(np.where(outside[..., None], np.nan, space), color.reshape(tall, wide, 3), -base @ ground)
+    if box and not box["open"]:
+        box.update(fitted(box, points, place))
     return {"w": wide, "h": tall, "p": p, "c": "".join("%02x%02x%02x" % tuple(c) for c in color), "box": box,
             "blocks": blocks(space, hole, box, parts, base, ground, focal, w, h) if box else []}
 
@@ -470,6 +487,57 @@ def closed(space, color, eye):
     low = flat & (pts[:, 1] < .4)
     return {"a": round(math.degrees(turn), 1), "x": [round(float(lo[0]) * 100), round(float(hi[0]) * 100)], "z": [round(float(lo[1]) * 100), round(float(hi[1]) * 100)],
             "h": round(min(12., top) * 100), "c": [tone(low, .8), tone(side, 1), tone(flat & (pts[:, 1] > 2), .7)], "open": bool((hi - lo).max() > 25)}
+
+
+LEFT, RIGHT, FLOOR, CEILING, FAR = range(5)
+
+
+def sides_hit(size, eye, way):
+    """Which side of a box each ray meets. size: left, right, far, near and top, metres, and how it is turned, degrees."""
+    left, right, far, near, top, turn = size
+    s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+    into = lambda v: np.stack([v[..., 0] * c - v[..., 2] * s, v[..., 1], v[..., 0] * s + v[..., 2] * c], -1)
+    e, d = into(eye), into(way)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = np.where(d > 0, (np.array([right, top, near]) - e) / d, np.where(d < 0, (np.array([left, 0, far]) - e) / d, np.inf))
+    k = t.argmin(-1)
+    return 2 * k + (np.take_along_axis(d, k[..., None], -1)[..., 0] > 0)
+
+
+def fitted(box, points, place, wide=320):
+    """The box moved until its floor, its ceiling and its walls are where the picture shows them. Alone, each wall is some centimetres off, and
+    then what is painted around the picture does not go on from it."""
+    base, ground = place
+    step = max(1, points.shape[1] // wide)
+    p = (points[::step, ::step].astype(np.float64) * FLIP - ground) @ base.T
+    eye = -ground @ base.T
+    n = np.full(p.shape, np.nan)
+    n[1:-1, 1:-1] = np.cross(p[2:, 1:-1] - p[:-2, 1:-1], p[1:-1, 2:] - p[1:-1, :-2])
+    n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-12
+    start = np.array([*box["x"], *box["z"], box["h"]]) / 100
+    s, c = math.sin(math.radians(box["a"])), math.cos(math.radians(box["a"]))
+    across, deep = np.array([c, 0, -s]), np.array([s, 0, c])
+    side = np.full(p.shape[:2], -1)
+    for k, out, at, near in ((LEFT, across, start[0], 1), (RIGHT, across, start[1], 1), (FAR, deep, start[2], 1), (FLOOR, [0, 1, 0], 0, .25), (CEILING, [0, 1, 0], start[4], .5)):
+        side[(np.abs(n @ out) > .8) & (np.abs(p @ out - at) < near)] = k
+    seen = side >= 0
+    if seen.mean() < .2:
+        return {}
+    way, side, start = p[seen] - eye, side[seen], np.array([*start, box["a"]])
+    cell = np.array([.01, .01, .01, .01, .01, .1])
+    stays = np.array([1, 1, 1, 1, 1, 100]) * 1e-6  # a few degrees look much the same: there the walls themselves know it better
+    wrong = lambda size: (sides_hit(size, eye, way) != side).mean() + (stays * np.abs(size - start) / cell).sum()
+    moves = [np.eye(6)[k] * w for k in (0, 1, 2, 4, 5) for w in (-1, 1)]
+    moves += [np.eye(6)[k] * v + np.eye(6)[j] * w for k, j in ((0, 2), (1, 2), (2, 4), (0, 5), (1, 5), (2, 5)) for v in (-1, 1) for w in (-1, 1)]
+    best, least = start, wrong(start)
+    for reach in (16, 8, 4, 2, 1):
+        while True:
+            found = min(((wrong(size), k) for k, size in enumerate(best + m * reach * cell for m in moves)))
+            if found[0] >= least:
+                break
+            least, best = found[0], best + moves[found[1]] * reach * cell
+    left, right, far, near, top = (round(float(v) * 100) for v in best[:5])
+    return {"a": round(float(best[5]), 1), "x": [left, right], "z": [far, near], "h": top}
 
 
 def fill(a, hole):

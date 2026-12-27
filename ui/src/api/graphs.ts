@@ -14,6 +14,12 @@ export const poseGraph = build('pose');
 export const bodyGraph = build('body');
 export const solidGraph = build('solid');
 export const depthGraph = build('depth');
+export const roomGraph = build('room');
+
+const seats = z.record(z.string(), z.object({ x: z.number(), z: z.number(), t: z.number(), h: z.number() }));
+
+/** Where the props of a room stand, from its photo and their shapes. */
+export const seatProps = (film: string, body: object) => get(seats, at('seat', film), { body });
 
 export async function collect(film: string, body: { prompt: string; folder: string; name: string }): Promise<string> {
   return (await get(z.looseObject({ file: z.string() }), at('collect', film), { body })).file;

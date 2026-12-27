@@ -20,13 +20,13 @@ export interface PictureRequest {
   drawn_pose: boolean;
   poses?: string;
   depth?: string;
-  room?: string; // with depth: where {made} and {outside} are read from. Else it is the second picture
-  first_words?: string; // with depth: said of the first picture alone, next to the prompt
-  late_words?: string; // said of the others alone, once everything has its place
+  room?: string; // with depth: where {inside}, {there} and {outside} are read from
+  late_words?: string; // with depth: what is said of the pictures. The prompt is said without them while everything finds its place
   place?: string;
   spots?: string;
   view?: string;
   soft?: boolean; // the greys of the spots say how long a part is kept
+  around?: boolean; // its two ends meet
   people?: PersonRequest[]; // painted into the place one after the other
   front?: string; // things that are laid over the people
   front_spots?: string;
@@ -180,26 +180,39 @@ export interface ViewOf {
   one?: boolean;
 }
 
-/** A closed room from a camera: how far everything is, a draft of what is seen, and the good pictures that show it. */
+/** A prop that a camera sees. at: where, from left to right, 0 to 1. cut: the edge of the picture that cuts it off */
+export interface PropSeen {
+  n: string;
+  look?: string;
+  at: number;
+  cut?: string;
+}
+
+/** A known place from a camera: how far everything is, what it is made of, and the good pictures that show it. Never what the panorama has there: it would be painted as it is. */
 export interface RoomSeen {
   round?: boolean; // no room: a place that goes on all around
   depth: string;
-  draft: string;
+  look: string; // what the panorama has there, which only the words are read from
+  wall?: string; // of a room, straight from the front
+  floor?: string; // when the camera sees it: straight from above, with what is far from the camera on top
   images: string[];
-  photo?: string; // when none of the pictures shows this side
-  windows?: boolean; // the camera sees one
-  small?: { n: string; look?: string; at: number }[]; // what is seen of the props besides, mostly too small for its sheet
-  props?: { i: string; n: string; at: number }[]; // what is seen from another side than in the pictures, as its sheet, and where it is from left to right, 0 to 1
+  photo?: string; // of a round place, when none of the pictures shows this side
+  windows?: string[]; // the camera sees one, and the edges of the picture where it goes on
+  small?: PropSeen[]; // what is seen of the props besides, mostly too small for its sheet
+  props?: (PropSeen & { i: string })[]; // what is seen from another side than in the pictures, as its sheet
 }
 
-export type RoomWords = Required<Pick<PictureRequest, 'prompt' | 'first_words' | 'late_words'>>;
+export type RoomWords = Required<Pick<PictureRequest, 'prompt' | 'late_words'>>;
 
 /** What is said of a room besides: what it is made of, and what is new in a view of it */
 export interface RoomMore {
   props?: RoomSeen['props'];
   small?: RoomSeen['small'];
-  windows?: boolean;
+  windows?: string[];
   round?: boolean;
+  wall?: boolean; // it is among the pictures
+  floor?: boolean;
+  behind?: boolean; // only the photo of another side is
   said?: string;
   pics?: MakePicture[];
   wear?: string;

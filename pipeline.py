@@ -24,13 +24,16 @@ H3_PARTS = ("h3_refs", "h3_control", "h3_clip", "h3_vae")
 POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sentence of at most 30 words that starts with \"The person\". First the posture: stands, walks, runs, sits, kneels, "
            "crouches, bends forward or lies. Then what each arm does. Do not say left or right, do not say which way the person faces, do not mention feet, mannequin, colours or background.")
 
-SURFACE = ("What are the walls, the floor and the ceiling of this room made of? Answer in one line in this form: walls of ..., a floor of ..., a ceiling of ... "
-           "Say the material, its parts (stones, planks, boards, tiles, beams), the pattern they are laid in (straight, herringbone, checkered) and its colour. Nothing else.")
+INSIDE = ("What does this picture of an empty room show? Answer in two or three lines. First the sides of the room that are seen, each with its colour, its material and where it is in the picture, like: on the left a wall of brown planks, above a white ceiling. "
+          "Name the floor and the ceiling only when they are seen, and also the moulding and the skirting board. Then name each window, door, lamp and picture that is seen, with its colour and where it is in the picture. "
+          "If no floor is seen, end with: The floor is not in the picture. Nothing about the style, the light or how sharp it is. Nothing else.")
 AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
           "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
+THERE = ("What does this picture of a place show, from near to far? Answer in one or two lines: the ground, the buildings and things with where they are in the picture (on the left, in the middle, on the right), what is behind them, and the sky. "
+         "Say the materials and colours. No people, and nothing about the style or how sharp it is. Nothing else.")
 OUTSIDE = ("What is seen outside, through the windows of this room? Answer in one line of at most 20 words, only the things outside and their colours. "
            "Nothing about the room or the window itself. Nothing else.")
-SEEN = {"made": (SURFACE, 80), "around": (AROUND, 120), "outside": (OUTSIDE, 60)}  # what the words {made}, {around} and {outside} stand for, read from the good picture
+SEEN = {"inside": (INSIDE, 160), "around": (AROUND, 120), "there": (THERE, 120), "outside": (OUTSIDE, 60)}  # what these words in braces stand for, read from the picture of the room
 
 LARGE = 4096  # the longest side of a sharp photo
 CLOSE = 1024  # how large a thing in it is painted
@@ -89,9 +92,9 @@ class Job(NamedTuple):
     view: list = None
     drawn_pose: bool = False
     soft: bool = False
+    around: bool = False
     depth: list = None
     room: list = None
-    first_words: str = ""
     late_words: str = ""
 
 
@@ -121,7 +124,23 @@ def _refs(g, key, name, links, first=1):
         g[key]["inputs"][name.format(i)] = link
 
 
+def _all_around(job, have):
+    """A picture that goes all the way around. Its two ends are painted a second time beside each other and tied together at every step, or a line is left where they meet."""
+    more = job.width // 128 * 16  # at each end
+    width = job.width + 2 * more
+    wide = {name: node("AnyStudioWide", image=getattr(job, name), more=more) for name in ("place", "spots", "depth") if getattr(job, name) is not None}
+    g = qwen(job._replace(around=False, width=width, **{name: [f"wide_{name}", 0] for name in wide}), have)
+    g.update({f"wide_{name}": part for name, part in wide.items()})
+    g["ends"] = node("AnyStudioEnds", model=g["cache"]["inputs"]["model"], share=2 * more / width)
+    g["cache"]["inputs"]["model"] = ["ends", 0]
+    g["cut"] = node("ImageCrop", image=g["result"], x=more, y=0, width=job.width, height=job.height)
+    g["result"] = ["cut", 0]
+    return g
+
+
 def qwen(job, have):
+    if job.around:
+        return _all_around(job, have)
     if job.view is not None and job.place is None:
         raise ValueError("view needs place: the good picture of the same place")
     # the picture that is painted over, in its own size: at any other size everything in it moves
@@ -160,14 +179,18 @@ def qwen(job, have):
         last = ["control", 0]
     if job.depth is not None:  # it settles where everything is and is let go early, or its torn edges are painted too
         g["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
-        g["control"] = node("ZImageFunControlnet", model=last, model_patch=["patch", 0], vae=["vae", 0], image=job.depth, strength=1.0 if job.soft else 1.1, start_percent=0.0, end_percent=0.6)  # at 1 the camera of another picture may win, at 1.2 things on the walls get lost
-        g["text"]["inputs"]["resolution"] = round(math.sqrt(job.width * job.height))  # at a smaller size a painted room ends in ragged strokes
+        g["control"] = node("ZImageFunControlnet", model=last, model_patch=["patch", 0], vae=["vae", 0], image=job.depth, strength=1.0 if job.soft else .9, start_percent=0.0, end_percent=0.6)  # at 0.8 a rug may lie there twice, at 1 the pictures on the walls get lost
+        side = round(math.sqrt(job.width * job.height))
+        g["text"]["inputs"]["resolution"] = side if job.soft else min(side, 1024)  # with larger references a large picture is white where depth is; with smaller ones a painted room ends in ragged strokes
         g["sample"]["inputs"]["sampler_name"] = "dpmpp_2m_sde"  # with euler some seeds stay white at the borders, with euler_ancestral some are soft
         last = ["control", 0]
+        if not job.soft:  # more steps settle where everything is, or boards and mouldings stay faint
+            g["shift"] = node("ModelSamplingAuraFlow", model=last, shift=3.0)
+            last = ["shift", 0]
         asked = [key for key in SEEN if f"{{{key}}}" in job.prompt]
         for key in asked:
             g[key] = graphs.think(*SEEN[key])
-            g[key]["inputs"]["images.image1"] = job.room or images[1]
+            g[key]["inputs"]["images.image1"] = job.room or images[-1]
 
         def told(name, words, seen):
             for key in [key for key in asked if f"{{{key}}}" in words]:
@@ -176,17 +199,14 @@ def qwen(job, have):
             g[name] = {**g["text"], "inputs": {**{k: v for k, v in g["text"]["inputs"].items() if not k.startswith("images.")}, "prompt": words}}
             _refs(g, name, "images.image_{}", seen)
 
-        named = max((int(n) for n in re.findall(r"<image(\d+)>", job.prompt)), default=1)
-        told("text", job.prompt, images[:named] if job.late_words else images)  # one that only late_words name comes late: as the first steps see more pictures, squares are painted
+        told("text", job.prompt, images if not job.late_words else images[:1] if job.soft else [])
         if job.soft and job.late_words:  # what is painted over and the good picture, both at every step
             told("late", job.late_words, images[1:])
             g["both"] = node("ConditioningCombine", conditioning_1=["text", 0], conditioning_2=["late", 0])
             g["sample"]["inputs"]["positive"] = ["both", 0]
-        elif job.late_words:  # with the blocks alone beside them the camera of another picture does not win, and later without them no squares are painted
-            told("first", job.first_words, images[:1])
-            told("late", job.late_words, images[1:])
-            g["less"] = node("ConditioningSetAreaStrength", conditioning=["first", 0], strength=0.5)
-            g["both"] = node("ConditioningCombine", conditioning_1=["text", 0], conditioning_2=["less", 0])
+        elif job.late_words:  # with the words alone beside them, while everything finds its place, the camera of a good picture does not win. The words alone paint the greys of the depth picture
+            told("late", job.late_words, images)
+            g["both"] = node("ConditioningCombine", conditioning_1=["late", 0], conditioning_2=["text", 0])
             steps, sampler = (g["sample"]["inputs"][k] for k in ("steps", "sampler_name"))
             part = lambda first, end, text, latent: node(
                 "KSamplerAdvanced", model=["cache", 0], positive=[text, 0], negative=["text", 1], latent_image=[latent, 0], noise_seed=job.seed + bool(first), steps=steps, cfg=1,
@@ -389,7 +409,7 @@ def _faces(g, job, who, pictures, have):
 
 def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), poses=None, control=1.0, loras="", place=None, spots=None, view=None,
           layout="single", lifelike="off", faces="", face_images=None, people="", people_images=None, front=None, front_spots=None, front_words="",
-          soft=False, depth=None, room=None, first_words="", late_words="", drawn=False, drawn_pose=False, have=frozenset()):
+          soft=False, around=False, depth=None, room=None, late_words="", drawn=False, drawn_pose=False, have=frozenset()):
     """The workflow of one picture, and the link to it: references, paint, people, things in front of them, lifelike, faces."""
     if model not in PAINTERS:
         raise ValueError(f"model must be one of {', '.join(PAINTERS)}")
@@ -407,7 +427,7 @@ def build(model="qwen", prompt="", width=1024, height=1024, seed=0, images=(), p
         raise ValueError("people needs Qwen Image 2.1 and place, the picture they are painted into")
     if front is not None and not (crowd and front_spots is not None and front_words):
         raise ValueError("front needs people, front_spots and front_words")
-    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, depth, room, first_words, late_words)
+    job = Job(_laid_out(prompt, layout), width, height, seed, tuple(images), poses if how.poses else None, control, read_loras(loras), place, spots, view, drawn_pose, soft, around, depth, room, late_words)
     g = {} if crowd and not prompt else how.paint(job, have)  # without words the place is already good
     if crowd:
         _people(g, job, crowd, people_images or {}, have)

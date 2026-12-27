@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Asset } from '../../model/types';
 import { stillThere } from './pictures';
 import type { Resources } from './resources';
-import { asPhotographed, fromWall, inPanorama, partOf, pinned, propBoxes, shownOf, propsAside, type Placed } from './roomProps';
+import { asPhotographed, fromWall, goesOn, inPanorama, lyingIn, nearestProp, partOf, pinned, pinOf, propBoxes, shownOf, propsAside, type Placed } from './roomProps';
 import type { RoomBoxGeo, RoomProp, ScenePlace } from './types';
 
 const box: RoomBoxGeo = { x: [-300, 300], z: [-400, 500], h: 300 };
@@ -70,6 +70,60 @@ describe('the props of an emptied room', () => {
     const seen = propBoxes(room([sofa]), { ...cam, dist: 1, tz: chair.z - 1 }, 1.75)['chair']!;
     expect(seen[0]).toBeGreaterThan(0.5);
     expect(seen[0]! + seen[2]!).toBe(1);
+  });
+
+  it('stand where the photo has them, also when the box of the room ends before that, and new ones stay inside', () => {
+    const at = (prop: RoomProp) => propsAside(room([prop], { apart: ['chair'] }), res, cam)[0]!.at;
+    const close = { ...chair, x: 2.9, was: [2.9, 0, 0] as [number, number, number] };
+    expect(at(close).x).toBeGreaterThan(2.95);
+    expect(at({ ...close, was: undefined }).x).toBeCloseTo(2.75);
+    const middle = { x: 1.2, z: -2, t: 30, h: 1.4 };
+    const [x, z] = pinOf(cam, chair.solid!, middle);
+    const back = at({ ...chair, ...middle, x, z, was: [x, z, 30] });
+    expect(back.x).toBeCloseTo(middle.x, 1);
+    expect(back.z).toBeCloseTo(middle.z, 1);
+  });
+
+  it('take nothing of the floor with them when they lie on it', () => {
+    const rug = { ...shelf, prop: { ...shelf.prop, h: 1, solid: { ...chair.solid!, flat: true } } };
+    expect(partOf([shelf])([2.7, 0.5, 0.1])).toBe(true);
+    expect(partOf([rug])([2.7, 0.5, 0.1])).toBe(false);
+    const [, y, , h] = propBoxes(room([{ ...chair, solid: { ...chair.solid!, flat: true } }]), { ...cam, pitch: 20 }, 1.75)['chair']!;
+    expect(h!).toBeLessThan(propBoxes(room([chair]), { ...cam, pitch: 20 }, 1.75)['chair']![3]!);
+    expect(y!).toBeGreaterThan(0.5);
+  });
+});
+
+describe('the nearest prop', () => {
+  it('is measured where the camera sees it', () => {
+    const near = (one: RoomProp) => nearestProp(room([one], { apart: ['chair'] }), res, cam, 1.75);
+    expect(near(chair)).toBeCloseTo(4, 0);
+    expect(near({ ...chair, z: 2, was: [0, 2, 0] })).toBeCloseTo(2, 0);
+    expect(near({ ...chair, z: 7, was: [0, 7, 0] })).toBe(Infinity);
+  });
+});
+
+describe('a rug on the screen', () => {
+  it('fills only the floor that it lies on, where it was moved to', () => {
+    const rug = { ...chair, h: 1.6, solid: { ...chair.solid!, flat: true as const } };
+    const at = (who: object, prop: RoomProp = rug) => lyingIn({ place: room([prop]), who: who as never, camera: { ...cam, pitch: 20 } }, 'chair', 1750, 1000);
+    const lying = at({})!;
+    expect(lying.h).toBeLessThan(lying.w / 2);
+    expect(at({ chair: { x: 1, z: 0, t: 0, h: 1.6 } })!.x).toBeGreaterThan(lying.x + 100);
+    expect(at({}, chair)).toBeNull();
+  });
+});
+
+describe('a window that is cut off', () => {
+  it('goes on at the side where the picture shows it up to the edge', () => {
+    const picture = (from: number, to: number) => ({ from, to }) as unknown as HTMLCanvasElement;
+    let seen = { from: 0, to: 0 };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: (from: unknown) => (seen = from as typeof seen),
+      getImageData: (_x: number, _y: number, W: number, H: number) => ({ data: Uint8ClampedArray.from({ length: W * H * 4 }, (_, i) => ((i >> 2) % W >= seen.from * W && (i >> 2) % W < seen.to * W ? 255 : 0)) }),
+    } as never);
+    expect([picture(0, 0.4), picture(0.2, 0.8), picture(0.5, 1)].map(goesOn)).toEqual([['left'], [], ['right']]);
+    vi.restoreAllMocks();
   });
 });
 

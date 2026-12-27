@@ -1,4 +1,4 @@
-import { cameraWords, dot, kindOf, list, sizeSay, tallOf, upFirst, withNote } from '../shared';
+import { cameraWords, dot, kindOf, liesFlat, list, sizeSay, tallOf, upFirst, withNote } from '../shared';
 import { blockedText } from './blocked';
 import { sideOf } from './camera';
 import type { FaceRef, FrameInput, ImageRef, LikeSource, Model, PictureSource, SourceView } from './types';
@@ -51,7 +51,7 @@ export const noteOf = (a: PictureSource): string => (a.how || '').trim();
 export const moodOf = (a: PictureSource): string => (a.mood ? `The face of ${a.n}: ${dot(a.mood)}` : '');
 
 const sizeNote = (a: PictureSource): string => {
-  const size = a.t === 'Prop' && sizeSay(a);
+  const size = a.t === 'Prop' && !liesFlat(a.n) && sizeSay(a);
   return size ? ` ${a.n} ${size}.` : '';
 };
 

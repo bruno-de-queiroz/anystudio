@@ -6,15 +6,15 @@ import { drawBody } from './figures';
 import { faceLeft, sheetCut, trimEdge, type Pixels } from './sheet';
 import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
-import { evenFloor, isHole } from './panorama';
+import { isHole } from './panorama';
 import type { Resources } from './resources';
-import { propCards } from './roomProps';
+import { inPanorama, nearestProp, propCards } from './roomProps';
 import type { Seen } from './seen';
-import { behind, drawOne, type Spot } from './spots';
+import { drawOne, type Spot } from './spots';
 import type { StageScene } from './types';
 import { reachOf, sharedPart, touched } from './walls';
 
-const BLOCKS = 80; // in the width of a draft
+const BESIDE = 1; // m: so close to the camera the surface of a photo that was taken elsewhere is torn
 
 export function skeletonIn(scene: StageScene, res: Resources, people: Spot[], W: number, H: number): SkeletonFigure[] {
   return skeletonOf(
@@ -107,6 +107,13 @@ export function emptyView(scene: StageScene, res: Resources, W: number, H: numbe
   return v;
 }
 
+/** What the panorama of a place has before a camera, only for the model that reads it: painted from it, it would stay as it is. */
+export function aroundView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
+  const [out, g] = layer(W, H);
+  res.drawWalls(g, place!, camera, W, H);
+  return out;
+}
+
 /** The windows of a closed room in black, and nothing else. */
 export function windowsView({ place, camera }: Pick<StageScene, 'place' | 'camera'>, res: Resources, W: number, H: number): HTMLCanvasElement {
   const [out, g] = layer(W, H);
@@ -117,40 +124,24 @@ export function windowsView({ place, camera }: Pick<StageScene, 'place' | 'camer
 /** How far everything in a closed room is from the camera, near is white. */
 export function depthView({ place, camera }: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const [out, g] = layer(W, H);
-  const depth = reachOf(place!.geo.box!, camera, W / H);
+  const [near, far] = reachOf(place!.geo.box!, camera, W / H);
+  const depth: [number, number] = [Math.min(near, nearestProp(place!, res, camera, W / H)), far]; // all white, two near things are one
   const { cards, gone } = propCards(place!, res, camera, W, H, depth);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
   res.drawWalls(g, place!, camera, W, H, { depth });
-  g.drawImage(windowsView({ place, camera }, res, W, H), 0, 0);
-  g.globalCompositeOperation = 'lighten'; // the nearest is seen
   const photo = res.picture(place!.url)!;
-  res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth, gone });
-  for (const view of place!.views ?? []) res.drawView(g, place!, view, camera, W, H, { depth });
+  const beside = inPanorama(place!, res) ? BESIDE : undefined;
+  const seen = (free: boolean) => {
+    g.globalCompositeOperation = 'lighten'; // the nearest is seen
+    res.drawMesh(g, place!, camera, W, H, { over: true, clean: photo.naturalWidth / photo.naturalHeight, depth, near: beside, gone, free });
+    for (const view of place!.views ?? []) res.drawView(g, place!, view, camera, W, H, { depth, near: beside, free });
+  };
+  seen(false);
+  g.globalCompositeOperation = 'source-over';
+  g.drawImage(windowsView({ place, camera }, res, W, H), 0, 0); // also where another view has a plain wall
+  seen(true);
   for (const { picture } of cards) g.drawImage(picture, 0, 0);
-  return out;
-}
-
-/** What a camera sees of a closed room, in coarse blocks: where everything is, its colour and its light. The smears of the panorama would be painted too, and so would finer blocks. */
-export function draftView(scene: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
-  const drawn = newCanvas(W, H);
-  drawStage(drawn, { ...scene, who: {} }, res, { cleared: true });
-  const [w, h] = [BLOCKS, Math.round((BLOCKS * H) / W)];
-  const [small, s] = layer(w, h);
-  s.imageSmoothingQuality = 'high';
-  s.drawImage(drawn, 0, 0, w, h);
-  const all = s.getImageData(0, 0, w, h);
-  all.data.set(evenFloor(all, pixelsOf(depthView(scene, res, w, h)) as ImageData, scene.place!.geo.box!, scene.camera));
-  s.putImageData(all, 0, 0);
-  const [out, g] = layer(W, H);
-  g.imageSmoothingEnabled = false;
-  g.drawImage(small, 0, 0, W, H);
-  const { cards, gone } = propCards(scene.place!, res, scene.camera, W, H); // in blocks a shelf full of things becomes a quilt
-  for (const { picture, z } of cards) {
-    const cut = forMap(picture);
-    behind(context2d(cut), z, scene, res, W, H, gone);
-    g.drawImage(cut, 0, 0);
-  }
   return out;
 }
 

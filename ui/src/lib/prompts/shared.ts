@@ -41,6 +41,9 @@ export function kindOf(a: { look?: string; wear?: string }, height: number): str
   return small ? 'a small boy' : 'a man';
 }
 
+/** A rug has one side, and no height. */
+export const liesFlat = (name: string): boolean => /\b(rug|carpet|mat|doormat)\b/i.test(name);
+
 export function sizeSay(a: SizeFacts): string {
   const cm = a.cm != null ? Number(a.cm) : Math.round((a.tall || 0) * 100);
   const w = a.w != null ? Number(a.w) : Math.round((a.wide || 0) * 1000) / 10;

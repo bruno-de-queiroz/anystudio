@@ -5,12 +5,12 @@ import { lensOf, type Vec3 } from '../poses';
 import { FIGURE_COLOURS } from './colours';
 import { relit } from './light';
 import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
-import { clearedPanorama, closedRoom } from './panorama';
+import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { partOf, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
 import { lensAt, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
-import { intoRoom, onWall, throughWindow } from './walls';
+import { intoRoom, onWall, windowsIn } from './walls';
 import type { Camera, LaidPicture, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
@@ -139,8 +139,8 @@ export class Resources {
     return this.photos.get(key) ?? this.photos.set(key, this.inLight(place, picture, place.cam));
   }
 
-  private mesh(place: ScenePlace, bare: boolean, gone: Placed[] = [], walls = true): Mesh | null {
-    const key = JSON.stringify([gone, walls, bare, place.url, place.shapeUrl, place.cam, !!place.panoUrl && !!this.picture(place.panoUrl) && place.panoUrl]);
+  private mesh(place: ScenePlace, bare: boolean, gone: Placed[] = [], walls = true, depth = false): Mesh | null {
+    const key = JSON.stringify([gone, walls, depth, bare, place.url, place.shapeUrl, place.cam, !!place.panoUrl && !!this.picture(place.panoUrl) && place.panoUrl]);
     const known = this.meshes.get(key);
     if (known) return known;
     const picture = this.photo(place);
@@ -149,27 +149,29 @@ export class Resources {
     this.renderer ??= new Renderer();
     const things = partOf(gone, walls ? place.geo.box : undefined);
     const lost = walls || !closedRoom(place.geo) ? things : (p: Vec3) => things(p) || onWall(place.geo.box!, p); // a wall is not before anything in its room
-    const left = gone.length || !walls ? { ...shape, P: shape.P.map((p) => (p && lost(p) ? null : p)) } : shape;
+    const windows = depth && closedRoom(place.geo) ? windowsIn(place.geo.box!, { cam: place.cam, walls: [null, null, null, null] }, shape) : [];
+    const left = gone.length || !walls || depth ? { ...shape, P: shape.P.map((p, i) => (windows[i] || (p && lost(p)) ? null : p)) } : shape;
     return this.meshes.set(key, this.renderer.mesh(place.cam, left, picture, bare));
   }
 
-  drawMesh(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { bare?: boolean; gone?: Placed[] } = {}): boolean {
-    const m = this.mesh(place, !!how.bare, how.gone, how.before === undefined);
+  drawMesh(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { bare?: boolean; gone?: Placed[]; free?: boolean } = {}): boolean {
+    const m = this.mesh(place, !!how.bare, how.gone, how.before === undefined && !how.free, !!how.depth);
     if (!m) return false;
     this.renderer!.draw(ctx, m, cam, W, H, how);
     return true;
   }
 
   /* a view of the room in its own shape and in the light of the panorama, set into the room. What is stretched too far is left out */
-  drawView(ctx: CanvasRenderingContext2D, place: ScenePlace, view: PlacedView, cam: Camera, W: number, H: number, how: MeshDraw = {}): boolean {
+  drawView(ctx: CanvasRenderingContext2D, place: ScenePlace, view: PlacedView, cam: Camera, W: number, H: number, how: MeshDraw & { free?: boolean } = {}): boolean {
     const [picture, shape] = [this.viewPhoto(place, view), this.shape(view.shapeUrl)];
     if (!picture || !shape) return false;
-    const key = JSON.stringify([view, place.geo.box, place.panoUrl, !!how.depth]);
+    const key = JSON.stringify([view, place.geo.box, place.panoUrl, !!how.depth, !!how.free]);
     this.renderer ??= new Renderer();
     let m = this.meshes.get(key);
     if (!m) {
-      const [inside, outside] = [intoRoom(place.geo.box!, view), throughWindow(place.geo.box!, view)];
-      m = this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => (p && how.depth && outside(p) ? null : p && inside(p))) }, picture, false));
+      const inside = intoRoom(place.geo.box!, view);
+      const windows = how.depth && windowsIn(place.geo.box!, view, shape);
+      m = this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p, i) => (windows?.[i] || (p && how.free && onWall(place.geo.box!, inside(p))) ? null : p && inside(p))) }, picture, false));
     }
     this.renderer.draw(ctx, m, cam, W, H, { over: true, clean: picture.width / picture.height, ...how });
     return true;
@@ -182,25 +184,16 @@ export class Resources {
       const [picture, shape] = [this.picture(view.url), this.shape(view.shapeUrl)];
       if (!picture || !shape) continue;
       const key = JSON.stringify(['windows', view, place.geo.box]);
-      const outside = throughWindow(place.geo.box!, view);
       this.renderer ??= new Renderer();
-      const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: shape.P.map((p) => p && outside(p)) }, picture, false));
+      const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.mesh(view.cam, { ...shape, P: windowsIn(place.geo.box!, view, shape) }, picture, false));
       this.renderer.draw(ctx, m, cam, W, H, { over: true, depth: [1e-3, 2e-3] });
     }
   }
 
   /* the walls, the floor and the ceiling of a closed room with its panorama on them */
-  drawWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw & { cleared?: boolean } = {}): void {
+  drawWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
     const picture = place.panoUrl && this.picture(place.panoUrl);
-    if (!picture) return;
-    const key = JSON.stringify([place.panoUrl, place.shapeUrl, place.views]);
-    const made = how.cleared && closedRoom(place.geo) && (this.photos.get(key) ?? this.photos.set(key, this.cleared(place, picture)));
-    this.onWalls(ctx, place, made ? key : place.panoUrl!, made || picture, cam, W, H, { around: lensOf(place.cam, 16, 9), ...how });
-  }
-
-  private cleared(place: ScenePlace, panorama: HTMLImageElement): HTMLCanvasElement {
-    const photo = { cam: place.cam, walls: [null, null, null, null], shapeUrl: place.shapeUrl };
-    return clearedPanorama(place, panorama, [photo, ...(place.views ?? [])].map(({ cam, walls, shapeUrl }) => ({ cam, walls, shape: this.shape(shapeUrl) ?? undefined })));
+    if (picture) this.onWalls(ctx, place, place.panoUrl!, picture, cam, W, H, { ...(place.geo.box?.ball && { around: lensOf(place.cam, 16, 9) }), ...how });
   }
 
   drawLaid(ctx: CanvasRenderingContext2D, place: ScenePlace, laid: LaidPicture, cam: Camera, W: number, H: number): void {
@@ -216,7 +209,7 @@ export class Resources {
     const key = JSON.stringify([name, place.geo.box]);
     this.renderer ??= new Renderer();
     const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.walls(place.geo.box!, picture));
-    this.renderer.draw(ctx, m, cam, W, H, { over: true, ...how });
+    this.renderer.draw(ctx, m, cam, W, H, { over: true, inside: true, ...how });
   }
 
   /* false when the character has no body of its own, or it is still loading */

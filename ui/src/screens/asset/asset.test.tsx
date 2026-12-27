@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { calls, MadeUp, madeUp } from '../../../dev/made-up';
 import { addView, keepVersion, updateState, updateView, type Project } from '../../model';
-import { useFilm, useFilmActions, useFilmStore, type FilmActions } from '../../state';
+import { editState, useFilm, useFilmActions, useFilmStore, useSelection, type FilmActions } from '../../state';
 import { fakeBackend } from '../../state/fake';
 import { LibraryScreen } from '../library';
 import { typeOfFile } from '../library/Side';
@@ -165,7 +165,7 @@ describe('asset page', () => {
     await mount(<AssetScreen asset="flat" onClose={() => {}} />);
     const shown = () => decodeURIComponent($<HTMLImageElement>('[data-panorama] img')?.src ?? '').match(/[\w-]+\.png/)?.[0];
     const measure = (open: boolean, pano?: string) =>
-      act(async () => void film.change('Measure', (p) => updateState(p, 'flat', 'day', { room: { i: 'flat/day.png', shape: 'shape.png', cam: { yaw: 0, pitch: 8, dist: 5, lens: 35 }, geo: { w: 1, h: 1, p: [], box: { open, x: [-300, 300], z: [-300, 300], h: 250 } }, pano } })));
+      act(async () => void film.change('Measure', (p) => updateState(p, 'flat', 'day', { room: { i: 'flat/day.png', shape: 'shape.png', cam: { yaw: 0, pitch: 8, dist: 5, lens: 35 }, geo: { w: 1, h: 1, p: [], box: { open, x: [-300, 300], z: [-300, 300], h: 250 } }, pano, flat: true } })));
     await measure(true);
     await act(async () => [...document.querySelectorAll<HTMLElement>('[role=tab]')].find((x) => x.textContent === 'Panorama')!.click());
     expect($('canvas[aria-label="Camera view"]')).toBeTruthy();
@@ -238,6 +238,21 @@ describe('asset page', () => {
     expect(calls).toContain('close');
     expect(calls.find((c) => c.startsWith('remove'))).toContain('mara/rain.png');
   });
+});
+
+it('goes from a scenario to its prop and back, in the state that was open', async () => {
+  function Open() {
+    const { asset = 'flat', state = 'night' } = useSelection((s) => s);
+    return <AssetScreen asset={asset} state={state} onClose={() => {}} />;
+  }
+  await mount(<Open />);
+  await act(async () => void film.change('Pin', (p) => editState(p, 'flat', 'night', { props: { lamp: { x: 0, z: 0, h: 30 } } })));
+  expect($('[data-a=backA]')).toBeNull();
+  await click('[data-scenario-props] [title="Look closer"]');
+  expect($('[data-place=asset]').dataset.asset).toBe('lamp');
+  await click('[data-a=backA]');
+  expect($('[data-place=asset]').dataset).toMatchObject({ asset: 'flat', state: 'night' });
+  expect($('[data-a=backA]')).toBeNull();
 });
 
 describe('editor', () => {

@@ -34,6 +34,27 @@ def test_a_wall_is_where_it_is_and_not_where_its_window_is(look):
     assert abs(box["z"][0] + 100) < 4, box
 
 
+def test_a_floor_that_was_seen_a_degree_off_is_level(look):
+    points, normal, _ = made.room()
+    s, c = np.sin(np.radians(1.2)), np.cos(np.radians(1.2))
+    up = look.level(points, normal, np.array([0, c, s]))
+    assert up @ [0, 1, 0] > np.cos(np.radians(.1))
+    assert look.level(points, normal, np.array([0, 0, 1.])) @ [0, 0, 1] == 1, "without a floor nothing changes"
+
+
+def test_the_sides_of_a_box_are_where_the_picture_shows_them(look):
+    points = made.room(crate=False)[0]
+    place = np.eye(3), np.array([0, -1.2, -3.])
+    eye, way = np.array([0, 1.2, 3.]), points * look.FLIP
+    shows = lambda box: look.sides_hit([*(v / 100 for v in (*box["x"], *box["z"], box["h"])), box["a"]], eye, way)
+    true = shows({"a": 0, "x": [-250, 250], "z": [-100, 500], "h": 280})
+    off = {"a": 1.4, "x": [-231, 268], "z": [-113, 500], "h": 263}
+    box = look.fitted(off, points, place)
+    assert (shows(off) != true).mean() > .05 and (shows(box) != true).mean() < .02, box
+    assert box["z"][1] == 500, "nobody sees the wall behind the camera"
+    assert look.fitted(off, np.full_like(points, np.nan), place) == {}
+
+
 def item(kind="person", name="Mara", box=(100, 100, 300, 900), **more):
     return {"type": kind, "name": name, "look": "", "box": list(box), **more}
 
@@ -105,7 +126,7 @@ def test_the_camera_without_people(look):
     points, _, _ = made.room(crate=False)
     cam, figures, place = look.camera([], [0, 1, 0], made.FOV, 16 / 9, points)
     assert figures == [] and place and cam["yaw"] == 0 and 3 < cam["dist"] < 5
-    assert look.camera([], None, made.FOV) == ({"lens": 26}, [], None)
+    assert look.camera([], None, made.FOV) == ({"lens": 25.7}, [], None)
     assert look.camera([], None, made.FOV, points=np.full_like(points, np.nan))[2] is None
 
 

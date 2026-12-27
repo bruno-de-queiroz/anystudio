@@ -14,7 +14,8 @@ export interface Room {
   sharp?: string; // the picture again, larger, with its things painted close up
   pano?: string; // the whole room as a panorama, painted when another camera needs it
   r?: number; // its seed
-  bare?: string; // the panorama before the views were painted into it
+  flat?: true; // the panorama of a room with corners: its box, cut open and laid flat
+  bare?: string; // the panorama of a round place before the views were painted into it
   laid?: string[]; // the pictures of the views that are painted into it
   depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them
   taken?: Record<string, Record<string, number[]>>; // the props that were made of things in it, and where which picture shows them, 0..1
@@ -63,7 +64,9 @@ export const backgroundOf = (cast: Resolved[]) => cast.find((r) => r.asset.t ===
 
 export function roomOf(state: { views: { i: string }[]; room?: unknown } | undefined): Room | undefined {
   const room = state?.room as Room | undefined;
-  return room?.shape && room.geo && room.i === state!.views[0]?.i ? room : undefined;
+  if (!room?.shape || !room.geo || room.i !== state!.views[0]?.i) return undefined;
+  const { pano, bare: _bare, laid: _laid, flat, ...unpainted } = room;
+  return pano && !!flat === !!room.geo.box?.ball ? unpainted : room; // painted for the other shape
 }
 
 export function sizeOfRoom({ cam, geo }: Room): string {
@@ -105,7 +108,20 @@ export function withProps(assets: Asset[], state: State | undefined): Room | und
 export const placeState = (p: Project, cast: Resolved[], n: string | undefined): State | undefined =>
   n ? (cast.find((r) => r.asset.id === n)?.state ?? p.assets.find((a) => a.id === n)?.states[0]) : undefined;
 
-export const placeRoom = (p: Project, cast: Resolved[], n: string | undefined): Room | undefined => withProps(p.assets, placeState(p, cast, n));
+/** The props of a scenario as they are in a frame: what was moved there stands where it was put, and what was taken out is gone. */
+export const pinsIn = (scenario: State | undefined, stage: StageData | undefined): Who =>
+  Object.fromEntries(
+    Object.entries((scenario?.props ?? {}) as Who).flatMap(([id, pin]) => {
+      if (stage?.out?.[id]) return [];
+      const own = stage?.who[id];
+      return [[id, { ...pin, ...(own?.pin && { x: own.x, y: own.y, z: own.z, t: own.t }), pin: 1 as const }]];
+    }),
+  );
+
+export function placeRoom(p: Project, cast: Resolved[], stage: StageData | undefined): Room | undefined {
+  const scenario = placeState(p, cast, stage?.n);
+  return withProps(p.assets, scenario && { ...scenario, props: pinsIn(scenario, stage) });
+}
 
 export function inFirstState(asset: Asset): Resolved {
   const state = asset.states[0]!;
@@ -200,7 +216,7 @@ export function sceneOfFrame(p: Project, frame: number, src: (file: string) => s
     camera: f?.cam,
     format: (p.film as { format?: string }).format,
     cast,
-    room: placeRoom(p, cast, f?.stage?.n),
+    room: placeRoom(p, cast, f?.stage),
     who: f?.stage?.who,
     geo: f?.geo,
     walls: wallsOf(f, cast),

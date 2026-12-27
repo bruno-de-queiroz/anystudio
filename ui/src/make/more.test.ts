@@ -6,6 +6,7 @@ import { createJobs } from '../state/jobs';
 import { withDefaults } from '../state/server';
 import { testFilm } from '../state/test-film';
 import { clipPrompts } from './clips';
+import { cameraIn } from '../stage/edits';
 import { createMore } from './more';
 import { todoStage } from './tools';
 
@@ -27,14 +28,14 @@ async function setup() {
     upload: vi.fn(async (_id: string, folder: string, _blob: Blob, name: string) => `${folder}/${name}`),
     fileUrl: (_id: string, path: string) => path,
   };
-  const media = { size: async () => [1344, 768] as [number, number], crop: async () => new Blob(), frameAt: vi.fn(async () => new Blob()) };
+  const media = { size: async () => [1344, 768] as [number, number], crop: vi.fn(async () => new Blob()), above: vi.fn(async () => new Blob()), frameAt: vi.fn(async () => new Blob()) };
   const toast = vi.fn();
   const open = vi.fn();
   const go = vi.fn();
   const readScene = vi.fn();
   const sheet = vi.fn();
   const emptyRoom = vi.fn(async () => {});
-  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene, emptyRoom }, sheet, toast, open, go });
+  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene, emptyRoom, cameraIn }, sheet, toast, open, go });
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));
@@ -90,6 +91,16 @@ describe('what the frame screen asks for', () => {
     expect(hut().found).toBeUndefined();
     expect(project().frames).toBe(frames);
     expect(sheet.mock.calls).toEqual([[lamp.id, lamp.states[0].id]]);
+  });
+
+  it('looks at a rug from straight above when the camera of its picture is known', async () => {
+    const { more, finish, film, media } = await setup();
+    const cam = { yaw: 0, pitch: 8, dist: 5, lens: 24 };
+    film.actions.result((p) => ({ ...p, assets: [...p.assets, { id: 'hut', t: 'Background', n: 'Hut', states: [{ id: 'huts', n: 'Default', views: [{ id: 'hutv', n: '', i: 'hut.png' }], room: { i: 'hut.png', shape: 'shape.png', cam, geo: { w: 1, h: 1, p: [] } } }] }] }));
+    film.actions.change('Found', (p) => editState(p, 'hut', 'huts', { found: { img: 'hut.png', items: [{ t: 'Prop', n: 'Lamp', keep: true, b: [0, 0, 0.5, 0.5] }, { t: 'Prop', n: 'Round rug', keep: true, b: [0.2, 0.7, 0.4, 0.2] }] } }));
+    await finish(more.useProps!('hut', 'huts'));
+    expect(media.above.mock.calls).toEqual([['hut.png', [0.2, 0.7, 0.4, 0.2], cam]]);
+    expect(media.crop).toHaveBeenCalledTimes(1);
   });
 
   it('empties the room of a scenario once, after the last sheet of its props', async () => {

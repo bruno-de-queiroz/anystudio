@@ -1,5 +1,6 @@
 import { add, cross, len, sub, unit, type Vec3 } from '../poses';
 import type { RoomBoxGeo } from './types';
+import { laidFlat } from './walls';
 
 export interface Shape {
   w: number;
@@ -26,13 +27,19 @@ export function tears(distance: number[], w: number): boolean {
   return Math.min(...distance) > 0 && Math.max(...distance) / Math.min(...distance) < 1 + (0.05 * 256) / w;
 }
 
-/* The six sides of a room in metres, two triangles each. They turn clockwise as seen from outside, so that a wall in front of the room can be left out. */
-export function roomSides({ a = 0, x, z, h, ball }: RoomBoxGeo): { P: Vec3[]; index: number[] } {
-  if (ball) return ballSides(ball);
-  const [s, c] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
-  const P = [0, h].flatMap((y) => [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]].map(([u, v]): Vec3 => [(u! * c + v! * s) / 100, y / 100, (v! * c - u! * s) / 100]));
-  const sides = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]] as const;
-  return { P, index: sides.flatMap(([i, j, k, l]) => [i, j, k, i, k, l]) };
+const INSET = 0.0004; // of the whole picture: at the very border of a side the next one shines in
+
+/* The sides of a room in metres, two triangles each, and where they are in its panorama, 0 to 1. They turn clockwise as seen from outside, so that a wall in front of the room can be left out. */
+export function roomSides(box: RoomBoxGeo): { P: Vec3[]; uv?: [number, number][]; index: number[] } {
+  if (box.ball) return ballSides(box.ball);
+  const { sides, whole } = laidFlat(box);
+  const corners = Object.values(sides).flatMap(({ at, size, corner, across, down }) =>
+    [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => ({
+      p: corner.map((c, i) => c + across[i]! * u! + down[i]! * v!) as Vec3,
+      uv: [u!, v!].map((t, i) => (at[i]! + size[i]! * t) / whole[i]! + (t ? -INSET : INSET)) as [number, number],
+    })),
+  );
+  return { P: corners.map((q) => q.p), uv: corners.map((q) => q.uv), index: corners.flatMap((_, i) => (i % 4 ? [] : [i, i + 3, i + 2, i, i + 2, i + 1])) };
 }
 
 const ROUND = 64;

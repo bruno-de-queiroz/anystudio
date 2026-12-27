@@ -87,6 +87,7 @@ export interface PlacedView {
 export interface StageFigure extends Figure {
   hand?: number;
   was?: [x: number, z: number, t: number]; // a prop: where the photo of its place shows it
+  pin?: 1; // it comes from the scenario of a frame, and only this frame has it here
   ph?: number;
   away?: number;
 }
@@ -122,6 +123,7 @@ export interface StageScene {
   cast: Stander[];
   who: Who;
   studio?: boolean;
+  fixed?: boolean; // only its camera moves
   laid?: LaidPicture;
   inside?: boolean; // dragging turns the camera on its spot in the room, not around the room
   geo?: PlainGeo;

@@ -95,7 +95,7 @@ export const Views = memo(({ id, state, busy, at, onView, onEdit, onAsset }: Pro
       {scenario && <ScenarioProps id={id} state={state} onOpen={onAsset} />}
       {scenario && view && <Tabs label="Scenario" look="plain" tabs={TABS} value={tab} onChange={setTab} />}
       {scenario && view && tab === 'panorama' ? (
-        <Place asset={id} state={state} pose={pose} onPose={setPose} busy={!!busy} />
+        <Place asset={id} state={state} pose={pose} onPose={setPose} busy={!!busy} fixed />
       ) : (
         <>
           {asset.t === 'Sound' ? (

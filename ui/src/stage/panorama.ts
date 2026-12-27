@@ -1,9 +1,10 @@
-import { closedRoom, depthPanorama, depthView, draftView, emptyView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, shownOf, spotsOver, stillThere, viewsInPanorama, windowsView, withPanorama, PANORAMA, type Camera, type RoomSize, type StageScene } from '../lib/stage';
+import { closedRoom, depthPanorama, depthView, emptyView, flatSides, aroundView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillThere, viewsInPanorama, windowsView, PANORAMA, type Camera, type RoomSize, type StageScene } from '../lib/stage';
 import { cameraOf } from '../lib/prompts/asset-form';
-import { clearedRequest, panoramaRequest, ROOM_VIEW, viewsInPanoramaRequest, type PictureRequest, type RoomSeen } from '../lib/prompts/picture';
+import { clearedRequest, panoramaRequest, viewsInPanoramaRequest, type PictureRequest, type RoomSeen } from '../lib/prompts/picture';
 import { seedAfter, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
 import { editState } from '../state';
 import { measureSolids } from './bodies';
+import { propsAsSeen } from './edits';
 import { png, srcIn, type StageContext } from './context';
 import type { MeasureContext } from './jobs';
 import { roomOf, sceneOf, START_CAMERA, withProps, type Room } from './scene';
@@ -35,6 +36,7 @@ export async function wholeRoom(ctx: Asking, owner: number | 'place', asset: Id,
   const pano = await once(`${key} ${apart}`, async () => {
     if (await clear(ctx, owner, asset, state, seen.i, seen.cam)) seen = { ...seen, pano: undefined, bare: undefined };
     if (roomOf(own())?.cleared?.[seen.i]) await measureView(ctx, asset, state, seen.i, seen.cam);
+    if (!seen.geo.box!.ball) return paintBox(ctx, owner, asset, state, seed);
     const { cleared, depths } = roomOf(own()) ?? seen;
     const bare = seen.bare ?? seen.pano ?? (await paintAround(ctx, owner, asset, state, { ...seen, cleared, depths }, seed));
     return typeof bare === 'string' ? ((await paintViews(ctx, asset, state)) ?? bare) : bare;
@@ -69,6 +71,10 @@ async function clear({ id, project, jobs, api, resources }: Asking, owner: numbe
     const b = left.includes(prop) && (room.taken![prop]![img] ?? seen[prop]);
     return b ? [{ n: name.replace(/ \d+$/, ''), b }] : [];
   });
+  if (was) {
+    const there = stillThere(picture(src(img)), picture(src(was.i)), things.map((x) => x.b)); // the model paints something new where nothing is left to take out
+    things = things.filter((_, i) => there[i]);
+  }
   if (!things.length) return false;
   const k = Math.min(1, Math.sqrt(MOST / (w * h)));
   const [width, height] = [w, h].map((v) => Math.round((v * k) / 16) * 16) as [number, number];
@@ -117,21 +123,38 @@ async function repaint({ film, toast, ...ctx }: Asking & MeasureContext, asset: 
   toast({ text, undo: () => void film.change('Undo painting the room', (p) => editState(p, asset, state, { room: { ...before(was) } })) });
 }
 
+/* the props get their shapes, and with them their exact places */
+async function seat(ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
+  const own = () => stateById(ctx.project(), asset, state).state;
+  await measureSolids(ctx, own()).catch(() => {});
+  const first = roomOf(own())!;
+  if (!first.taken || !closedRoom(first.geo) || first.geo.box!.ball) return;
+  await clear(ctx, 'place', asset, state, first.i, first.cam);
+  const { i, shape, cam, geo, taken, cleared, props = [] } = withProps(ctx.project().assets, own())!;
+  const seen = props.flatMap(({ asset: id, solid, t, h, y }) => (solid && taken?.[id]?.[i] ? [[id, { solid, t, h, y, box: taken[id][i] }] as const] : []));
+  if (!seen.length || !cleared?.[i]) return;
+  const found = await ctx.api.seatProps(ctx.id, { room: { image: i, shape, empty: cleared[i].i, cam, box: geo.box }, props: Object.fromEntries(seen) });
+  ctx.film.result((p) => propsAsSeen(p, asset, state, found));
+}
+
 /** Paints the panorama of a room, also when it has one. Its frames see the new walls when they are made again. */
-export const paintRoom = (ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> =>
-  repaint(ctx, asset, state, 'The whole room was painted again', (at, was) =>
-    wholeRoom(at, 'place', asset, state, { ...was, pano: undefined, bare: undefined, laid: undefined, depths: undefined }, was.pano ? seedAfter(ctx.project().film, was.r) : undefined),
-  );
+export async function paintRoom(ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
+  await repaint(ctx, asset, state, 'The whole room was painted again', async (at, was) => {
+    await seat(ctx, asset, state);
+    return wholeRoom(at, 'place', asset, state, { ...was, pano: undefined, bare: undefined, laid: undefined, depths: undefined }, was.pano ? seedAfter(ctx.project().film, was.r) : undefined);
+  });
+}
 
 /** After the props of a scenario have their sheets: its pictures and its panorama are painted without them, all at once. */
 export async function emptyRoom(ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
   const now = stateById(ctx.project(), asset, state).state;
   const room = roomOf(now);
   if (!room?.taken || !closedRoom(room.geo)) return;
-  await measureSolids(ctx, now).catch(() => {});
-  if (!stale(room, apartIn(ctx.project(), asset, state))) return;
   const withThem = ({ taken: _taken, ...was }: Room): Room => was;
-  await repaint(ctx, asset, state, 'The props were taken out of the room', (at, was) => wholeRoom(at, 'place', asset, state, was), withThem);
+  await repaint(ctx, asset, state, 'The props were taken out of the room', async (at, was) => {
+    await seat(ctx, asset, state);
+    if (stale(was, apartIn(ctx.project(), asset, state))) await wholeRoom(at, 'place', asset, state, was);
+  }, withThem);
 }
 
 /** Gives the place of a scenario another size or shape, and paints it all around again. */
@@ -155,7 +178,7 @@ const viewsOf = (state: State, room: Room) =>
 
 /** The room as it was before a view from this camera was painted into it, to make that view again. */
 export function withoutView(room: Room, state: State, cam: Camera): Room {
-  const again = room.bare && viewsOf(state, room).some((v) => JSON.stringify(v.cam) === JSON.stringify(cam));
+  const again = room.bare && !room.flat && viewsOf(state, room).some((v) => JSON.stringify(v.cam) === JSON.stringify(cam));
   return again ? { ...room, pano: room.bare, laid: [] } : room;
 }
 
@@ -163,6 +186,7 @@ const TRIES = 3;
 const SHEETS = 4;
 const SMALL = 0.005; // of the picture
 const TINY = 0.0004;
+const CUT = 0.3; // of a thing
 
 const pictureOf = (resources: Asking['resources']) => (url: string) => {
   const found = resources.picture(url);
@@ -181,6 +205,7 @@ async function paintViews(ctx: Asking, asset: Id, state: Id): Promise<string | u
   const laid = views.map((v) => v.i);
   const without = apartIn(project(), asset, state);
   if (String(laid) === String(room.laid ?? []) && (!laid.length || (measured(room, laid) && !stale(room, without)))) return room.pano;
+  if (room.flat) return (await paintBox(ctx, 'place', asset, state, room.r)) as string | undefined;
   for (const { i: view, cam } of views) {
     await clear(ctx, 'place', asset, state, view, cam);
     await measureView(ctx, asset, state, view, cam);
@@ -196,6 +221,23 @@ async function paintViews(ctx: Asking, asset: Id, state: Id): Promise<string | u
     return paint({ id, project, api }, asset, state, { place: pictures[0], spots: pictures[1] }, hash([bare, ...laid, ...laid.map((i) => seen.depths?.[i]?.shape)].join(' ')), viewsInPanoramaRequest);
   });
   return typeof file === 'string' ? file : undefined;
+}
+
+/** The panorama of a room with corners: each side is cut out of all its pictures and painted by itself. */
+async function paintBox(ctx: Asking, owner: number | 'place', asset: Id, state: Id, seed = seedOfFilm(ctx.project().film)): Promise<unknown> {
+  const { id, project, jobs, api } = ctx;
+  const now = () => stateById(project(), asset, state).state;
+  const views = viewsOf(now(), roomOf(now())!);
+  for (const { i, cam } of views) {
+    await clear(ctx, owner, asset, state, i, cam);
+    await measureView(ctx, asset, state, i, cam);
+  }
+  const room = roomOf(now())!;
+  const laid = views.map((v) => v.i);
+  const { cam, geo } = roomScene({ ...room, laid }, (file) => file).place!;
+  const pictures = [{ i: room.i, cam }, ...views].map(({ i, cam }) => ({ image: room.cleared?.[i]?.i ?? i, cam, ...(i !== room.i && { walls: room.depths?.[i]?.walls }) }));
+  const spec = { kind: 'pano' as const, f: owner, img: room.i, asset, state, flat: true, laid, without: apartIn(project(), asset, state), r: seed, says: 'Painting the sides of the room' };
+  return jobs.start(spec, () => api.roomGraph(id, { pictures, box: geo.box, seed }));
 }
 
 const roomScene = (room: Room, src: ReturnType<typeof srcIn>) =>
@@ -219,14 +261,15 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
   await resources.ready(scene);
   const picture = pictureOf(resources);
   const place = scene.place!;
+  const photo = room.cleared?.[room.i]?.i ?? room.i;
   const spec = { kind: 'pano' as const, f: owner, img: room.i, asset, state, without: apartIn(project(), asset, state), says: 'Painting the whole room' };
   const key = hash(`${place.url} ${place.shapeUrl} ${room.sharp ?? ''} ${JSON.stringify(place.geo.box)}`);
-  const [green, spots] = greenPanorama(place, picture(place.url));
-  const pictures = { place: green, spots, depth: depthPanorama(place) };
+  const ask = (r: number) => {
+    const [green, spots] = greenPanorama(place, picture(place.url));
+    return paint({ id, project, api }, asset, state, { place: green, spots, depth: depthPanorama(place) }, key, (files, _, ...rest) => panoramaRequest(files, photo, ...rest), r);
+  };
   for (let k = 0, r = seed; k < TRIES; k++, r = seedAfter(project().film, r)) {
-    const file = await jobs.start({ ...spec, r }, () =>
-      paint({ id, project, api }, asset, state, pictures, key, (files, _, ...rest) => panoramaRequest(files, room.cleared?.[room.i]?.i ?? room.i, !!place.geo.box!.ball, ...rest), r),
-    );
+    const file = await jobs.start({ ...spec, r }, () => ask(r));
     if (typeof file !== 'string') return file;
     await resources.ready(scene, [src(file)]);
     if (!greenLeft(picture(src(file)))) return file;
@@ -234,40 +277,44 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
   throw new Error('A part of the room was left out. Paint it again.');
 }
 
+/* the edge of the picture that cuts off a good part of a thing */
+const cutAt = (x: number, y: number, w: number, h: number, width: number, height: number) =>
+  Object.entries({ left: -x / w, right: (x + w - width) / w, upper: -y / h, lower: (y + h - height) / h })
+    .filter(([, part]) => part > CUT)
+    .sort((a, b) => b[1] - a[1])[0]?.[0];
+
 /** What the model needs to paint a closed room from the camera of the scene. */
 export async function roomSeen({ id, api, resources }: Pick<StageContext, 'id' | 'api' | 'resources'>, scene: StageScene, name: string, width: number, height: number): Promise<RoomSeen> {
   await resources.ready(scene);
   const send = async (kind: string, canvas: HTMLCanvasElement) => api.upload(id, 'camera', await png(canvas), `${kind}-${name}.png`, true);
   const { cards } = propCards(scene.place!, resources, scene.camera, width, height);
-  const [windows, ...shown] = shownOf([{ picture: windowsView(scene, resources, width, height) }, ...cards]) as [number, ...number[]];
+  const windowed = windowsView(scene, resources, width, height);
+  const [windows, ...shown] = shownOf([{ picture: windowed }, ...cards]) as [number, ...number[]];
   const seen = cards
-    .map(({ prop, x, w }, k) => ({ i: prop.id, n: prop.name.replace(/ \d+$/, ''), look: prop.look, at: (Math.max(0, x) + Math.min(width, x + w)) / 2 / width, large: shown[k]! }))
+    .map(({ prop, x, y, w, h }, k) => ({ i: prop.id, n: prop.name.replace(/ \d+$/, ''), look: prop.look, at: (Math.max(0, x) + Math.min(width, x + w)) / 2 / width, cut: cutAt(x, y, w, h, width, height), large: shown[k]! }))
     .sort((a, b) => b.large - a.large);
+  const round = !!scene.place!.geo.box!.ball;
   const pictures = roomPictures(scene, resources, width / height);
+  const flat = round ? undefined : flatSides(scene.place!, resources.picture(scene.place!.panoUrl!)!, scene.camera);
   const sheets = seen.filter((q) => q.large > SMALL).slice(0, SHEETS);
   return {
     props: sheets,
     small: seen.filter((q) => q.large > TINY && !sheets.includes(q)),
-    windows: windows > SMALL,
+    windows: windows > SMALL ? goesOn(windowed) : undefined,
     depth: await send('depth', depthView(scene, resources, width, height)),
-    round: !!scene.place!.geo.box!.ball,
-    draft: await send('blocks', draftView(scene, resources, width, height)),
+    round,
+    ...(flat && { wall: await send('wall', flat.wall), ...(seesFloor(scene.place!.geo.box!, scene.camera, width / height) && { floor: await send('floor', flat.floor) }) }),
+    look: await send('there', aroundView(scene, resources, width, height)),
     images: await Promise.all(pictures.map((v, k) => send(`seen-${k}`, v))),
-    ...(!pictures.length && { photo: await send('photo', resources.photo(scene.place!) as HTMLCanvasElement) }),
+    ...(!pictures.length && round && { photo: await send('photo', resources.photo(scene.place!) as HTMLCanvasElement) }),
   };
 }
 
-/** The empty place from the camera of the scene: what is seen of it, where it has holes, and the same place to look at. */
+/** A place without a panorama from the camera of the scene: what is seen of it, where it has holes, and its picture. */
 export async function emptyPlace({ id, api, resources }: Pick<StageContext, 'id' | 'api' | 'resources'>, scene: StageScene, name: string, width: number, height: number) {
-  const place = scene.place!;
-  const pano = place.panoUrl;
   await resources.ready(scene);
   const view = emptyView(scene, resources, width, height);
   const spots = holesOf(view);
   const send = async (kind: string, canvas: HTMLCanvasElement) => api.upload(id, 'camera', await png(canvas), `${kind}-${name}.png`, true);
-  if (!pano) return { view: await send('view', view), spots: await send('holes', spots), place: place.id, prompt: '' };
-  const whole = resources.picture(pano);
-  if (!whole) throw new Error('The panorama of this room could not be opened.');
-  const near = withPanorama(place, resources.photo(place)!, whole, scene.camera, view);
-  return { view: await send('view', view), spots: await send('holes', spots), place: await send('near', near), prompt: ROOM_VIEW };
+  return { view: await send('view', view), spots: await send('holes', spots), place: scene.place!.id };
 }

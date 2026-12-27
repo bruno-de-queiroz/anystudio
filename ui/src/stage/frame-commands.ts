@@ -6,7 +6,7 @@ import { busyWith, roll, type StageContext } from './context';
 import type { dollsFor } from './dolls';
 import { figureFields, setFrame } from './edits';
 import { measureAgain, setPose } from './jobs';
-import { backgroundOf, heightOf, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
+import { backgroundOf, heightOf, placeState, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
 import { readScene } from './tools';
 import type { StageHandle } from './StageView';
 
@@ -55,11 +55,14 @@ export function frameCommands(c: CommandContext): StageCommands {
 
   function place(asset: Id) {
     const stage = now().stage;
-    const r = stageResolved(ctx.project(), frame).find((x) => x.asset.id === asset);
-    if (!stage || !r) return;
+    if (!stage) return;
+    const cast = stageResolved(ctx.project(), frame);
+    const { [asset]: _out, ...out } = stage.out ?? {};
+    if (placeState(ctx.project(), cast, stage.n)?.props?.[asset]) return void ctx.film.change('Put in the view', (p) => setFrame(p, frame, figureFields(p, frame, stage.who, { out, sel: asset })));
+    const r = cast.find((x) => x.asset.id === asset);
+    if (!r) return;
     ctx.film.change('Put in the view', (p) => {
       const scene = sceneOfFrame(p, frame, (file) => file);
-      const { [asset]: _out, ...out } = stage.out ?? {};
       return setFrame(p, frame, figureFields(p, frame, putOn({ ...scene, who: stage.who }, asset, heightOf(r)), { out, sel: asset }));
     });
   }

@@ -1,5 +1,6 @@
 import type { collect, MadeFilm, upload } from '../api';
-import { frameById, type Frame, type Id, type Project } from '../model';
+import { frameById, type Frame, type Id, type Project, type State } from '../model';
+import type { Cam } from '../stage/scene';
 import type { HistoryEntry } from './backend';
 import type { FilmActions } from './film';
 import type { Job } from './job';
@@ -24,7 +25,7 @@ export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset
 export type BodyJob = { kind: 'body' | 'solid'; f: string; img: string; asset: Id; state: Id };
 export type DepthJob = { kind: 'depth'; f: 'place'; img: string; view: string; cam: object; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
-export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[]; without?: Id[]; r?: number };
+export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; bare?: string; laid?: string[]; without?: Id[]; r?: number; flat?: boolean };
 export type ClearedJob = { kind: 'cleared'; f: number | 'place'; img: string; view: string; of: Id[]; asset: Id; state: Id };
 export type ClipJob = { kind: 'clip'; f: number; key: string; pv?: boolean; n?: number };
 export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
@@ -58,12 +59,13 @@ export interface StageTools {
   fitPlace(before: Project, after: Project, asset: Id, state: Id): Project;
   /** The things that were found in the picture of a frame go to where they are in it. */
   propsInPicture(project: Project, frame: number): Project;
-  /** The same for the picture of a scenario: they stay in it, for every frame. */
   /** The props that were made of things in a scenario are taken out of its pictures, and it is painted all around without them. */
   emptyRoom(context: FinishContext, asset: Id, state: Id): Promise<void>;
+  /** The same for the picture of a scenario: they stay in it, for every frame. */
+  cameraIn(state: State | undefined, img: string): Cam | undefined;
   propsInScenario(project: Project, asset: Id, state: Id, spots: { img: string; eye?: number | null; at: Record<string, { b: number[]; z?: number }> }): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project, emptyRoom: async () => {} };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project, cameraIn: () => undefined, emptyRoom: async () => {} };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -218,7 +220,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     } else if (job.kind === 'pano' || job.kind === 'sharp') {
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string } | undefined;
-      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare ?? file, laid: job.laid, without: job.without, ...(!job.bare && { r: job.r }) }) } }));
+      if (room?.i === job.img) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { bare: job.bare ?? file, laid: job.laid, without: job.without, flat: job.flat || undefined, ...(!job.bare && { r: job.r }) }) } }));
     } else if (job.kind === 'cleared') {
       const { img, view, of } = job as Job & ClearedJob;
       film.result((p) => {
