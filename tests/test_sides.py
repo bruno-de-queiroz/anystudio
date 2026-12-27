@@ -127,7 +127,7 @@ def test_the_two_nodes_open_and_close_a_room(pack, sides, photo, monkeypatch):
     monkeypatch.setattr(pack.paste, "tensor", lambda im: tensor(np.asarray(im, np.float32)[None] / 255))  # the tests run without torch
     known = {"box": BOX, "views": [{"cam": CAM}, {"cam": UP, "walls": [None, None, 0, None]}]}
     picture = tensor(photo[None] / 255)
-    sheet, width, height, room = pack.AnyStudioUnwrap().unwrap(picture, room=json.dumps(known), view2=picture)
+    sheet, width, height, room, _ = pack.AnyStudioUnwrap().unwrap(picture, room=json.dumps(known), view2=picture)
     assert (width, height) == (sheet.shape[2], sheet.shape[1]) and json.loads(room) == known
     whole, = pack.AnyStudioWrap().wrap(sheet, room)
     deep, wide = sides.laid(BOX)[1][::-1]

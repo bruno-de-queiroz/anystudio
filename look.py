@@ -201,6 +201,24 @@ def level(points, normal, up):
     return up if up @ start > .998 else start
 
 
+def horizon(points, normal):
+    """Up direction of an open place, or None when too little ground is seen. Grass and stones turn their near sides to the camera, so their surface
+    leans toward it. The inverse distance of flat ground is a straight function of the place in the picture, and it is 0 at the horizon."""
+    h = len(points)
+    p, n = (v[h // 3::4, ::4].reshape(-1, 3) for v in (points, normal))
+    on = np.isfinite(p).all(-1) & (p[:, 2] > 0) & (n[:, 1] < -.6)
+    if on.sum() < .03 * len(p):
+        return None
+    p = p[on]
+    rays, near = p / p[:, 2:], 1 / p[:, 2]
+    keep = np.ones(len(p), bool)
+    for _ in range(8):
+        ground = np.linalg.lstsq(rays[keep], near[keep], rcond=None)[0]
+        off = np.abs(rays @ ground - near)
+        keep = off <= np.quantile(off, .6)
+    return unit(-ground * FLIP) if ground[1] > 0 else None
+
+
 def camera(people, up, fov_x, aspect=16 / 9, points=None):
     """people: joints 14x3 in camera space, metres; the first decides which way is front. points: the picture's point map.
     Returns the camera, the figures and (base, ground), which turns camera space into set space."""

@@ -4,6 +4,7 @@ import json
 import math
 import re
 
+from . import sphere
 from .parts import MODELS, node
 
 def _named(prompt, form):
@@ -266,14 +267,51 @@ def room(pictures, known, seed):
     """The panorama of a room with corners. Its sides are cut out of its pictures, laid out apart from each other and painted together, once; then the gaps between them are taken out.
     pictures: the photo first. known: the size of the room, and the camera of each picture."""
     g = _qwen(["words", 0], 1, ["image1", 1], ["image1", 2], seed)
+    _unwrapped(g, pictures, known, think(MADE, 200), UNWRAPPED, "{made}")
+    g["made"]["inputs"].update({"images.image1": ["image1", 0], "images.image2": ["picture1", 0]})
+    return g
+
+
+AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
+          "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
+UNDER = ("What is the ground right in front of the camera made of, in the middle of the lower edge of this picture? Answer with its material, its colour and its pattern in at most ten words, "
+         "like: reddish brown bricks in a herringbone pattern. Nothing else.")
+ALL_AROUND = ("<image1> is an unfinished draft of one outdoor place, laid out as three flat pictures on a plain grey table. The long strip on top is a 360° panorama of the place at eye level. It fills the whole width, from the left edge of the picture to the right edge, "
+              "and goes once all the way around the camera: its left end goes on at its right end. Below it, on the left, is the bare ground under the camera, photographed exactly from above like a floor texture: {under}. Below it, on the right, is the open sky exactly overhead. "
+              "A part is painted already, the rest is magenta. Paint everything that is magenta, without any magenta left: the same place goes on there. All around the camera it has {around} The horizon in the strip is level and at the same height everywhere. "
+              "Open sky is seen above everything, along the whole upper edge of the strip. Whatever the painted part cuts off at its upper edge is finished above it. The ground piece shows only the bare ground, equally large from edge to edge: no building, no wall, no thing that stands on it. "
+              "The sky piece shows nothing but sky and clouds from edge to edge: no horizon, no sea, no land. The three pictures stay exactly where they are, with straight edges, and the grey table stays plain. "
+              "What is painted already stays as it is and is not repeated. The same light, the same colours and the same art style as in the painted part. Nobody, no text.")
+
+
+def _unwrapped(g, pictures, known, asked, words, find):
+    """The draft of a place, cut out of its pictures, is painted once and put together again. The vision model fills in what the place is made of."""
     for k, image in enumerate(pictures, 1):
         g[f"picture{k}"] = node("LoadImage", image=image)
     g["image1"] = node("AnyStudioUnwrap", picture=["picture1", 0], room=json.dumps(known), **{f"view{k}": [f"picture{k}", 0] for k in range(2, len(pictures) + 1)})
-    g["made"] = think(MADE, 200)
-    g["made"]["inputs"].update({"images.image1": ["image1", 0], "images.image2": ["picture1", 0]})
-    g["words"] = node("StringReplace", string=UNWRAPPED, find="{made}", replace=["made", 0])
+    g["made"] = asked
+    g["words"] = node("StringReplace", string=words, find=find, replace=["made", 0])
     g["text"]["inputs"]["resolution"] = 0  # the sheet as it is
     g["whole"] = node("AnyStudioWrap", sheet=g.pop("result"), room=["image1", 3])
+
+
+def around(pictures, known, seed):
+    """The panorama of an open place. What is all around it, its ground and its sky lie apart from each other and are painted together, once. Its photo stays: the nearer to its middle, the longer.
+    Nothing but the draft is a reference, or the photo is painted into the place a second time."""
+    g = _qwen(["words", 0], 1, ["image1", 1], ["image1", 2], seed)
+    _unwrapped(g, pictures, known, think(AROUND, 120), ALL_AROUND, "{around}")
+    g["under"] = think(UNDER, 40)
+    for asked in ("made", "under"):
+        g[asked]["inputs"]["images.image1"] = ["picture1", 0]
+    g["both"] = node("StringReplace", string=["words", 0], find="{under}", replace=["under", 0])
+    g["text"]["inputs"]["prompt"] = ["both", 0]
+    g["soft"] = node("DifferentialDiffusion", model=["unet", 0], strength=1.0)
+    g["ends"] = node("AnyStudioEnds", model=["soft", 0], share=sphere.SHARE)
+    g["cache"]["inputs"]["model"] = ["ends", 0]
+    g["draft"] = node("VAEEncode", pixels=["image1", 0], vae=["vae", 0])
+    g["size"] = node("SetLatentNoiseMask", samples=["draft", 0], mask=["image1", 4])
+    g["sample"]["inputs"].update(steps=25, sampler_name="dpmpp_2m_sde")
+    del g["fast"]
     return g
 
 

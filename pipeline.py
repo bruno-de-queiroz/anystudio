@@ -27,13 +27,11 @@ POSTURE = ("This grey mannequin shows the pose of a person. Write one plain sent
 INSIDE = ("What does this picture of an empty room show? Answer in two or three lines. First the sides of the room that are seen, each with its colour, its material and where it is in the picture, like: on the left a wall of brown planks, above a white ceiling. "
           "Name the floor and the ceiling only when they are seen, and also the moulding and the skirting board. Then name each window, door, lamp and picture that is seen, with its colour and where it is in the picture. "
           "If no floor is seen, end with: The floor is not in the picture. Nothing about the style, the light or how sharp it is. Nothing else.")
-AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
-          "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
 THERE = ("What does this picture of a place show, from near to far? Answer in one or two lines: the ground, the buildings and things with where they are in the picture (on the left, in the middle, on the right), what is behind them, and the sky. "
          "Say the materials and colours. No people, and nothing about the style or how sharp it is. Nothing else.")
 OUTSIDE = ("What is seen outside, through the windows of this room? Answer in one line of at most 20 words, only the things outside and their colours. "
            "Nothing about the room or the window itself. Nothing else.")
-SEEN = {"inside": (INSIDE, 160), "around": (AROUND, 120), "there": (THERE, 120), "outside": (OUTSIDE, 60)}  # what these words in braces stand for, read from the picture of the room
+SEEN = {"inside": (INSIDE, 160), "around": (graphs.AROUND, 120), "there": (THERE, 120), "outside": (OUTSIDE, 60)}  # what these words in braces stand for, read from the picture of the room
 
 LARGE = 4096  # the longest side of a sharp photo
 CLOSE = 1024  # how large a thing in it is painted
