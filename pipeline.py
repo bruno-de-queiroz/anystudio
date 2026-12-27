@@ -196,6 +196,12 @@ def qwen(job, have):
     return g
 
 
+def loaders():
+    """What every picture of Qwen loads, for the workflow around the node. Nothing uses these parts, but without them ComfyUI forgets the models of one picture before it paints the next."""
+    g = graphs._qwen("", 0, 0, 0, 0)
+    return {f"kept_{k}": n for k, n in {**{k: g[k] for k in ("unet", "clip", "vae")}, "patch": node("ModelPatchLoader", name=MODELS["picture_control"])}.items()}
+
+
 def klein(job, have):
     g = graphs._klein(job.prompt, len(job.images), job.width, job.height, job.seed)
     if job.images:

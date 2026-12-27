@@ -252,6 +252,8 @@ async def picture(request):
         except ValueError as e:
             raise Refused(str(e)) from None
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
+    if model == "qwen":
+        graph |= pipeline.loaders()
     graph["save"] = graphs.node("SaveImage", images=["picture", 0], filename_prefix=f"storyboard/{project}/{stamp()}-{'room' if b.get('view') else 'picture'}")
     return web.json_response(graph)
 

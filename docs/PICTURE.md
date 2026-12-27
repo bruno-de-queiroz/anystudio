@@ -97,5 +97,6 @@ One function for each model, with the same signature. It says what the model can
 ## Rules for the sub-graph
 
 - Ids inside the node are fixed. ComfyUI then keeps the loaded models when only the seed or the prompt changes.
+- Between two different pictures it forgets every part that only exists inside the node. So the workflow of the app also has the loaders outside, with the same inputs and connected to nothing.
 - Pictures go in as links, not as data, for the same reason.
 - A missing optional file (the ControlNet, a LoRA) leaves its part out and never stops the picture. A missing model says which file it needs.

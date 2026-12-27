@@ -89,7 +89,10 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     a, b = "frames/a.png", "frames/b.png"
     ask = {"prompt": "x", "images": [a], "width": 1344, "height": 768, "seed": 7}
     g = call(f"/anystudio/picture/{id}", ask)[1]
-    assert sorted(n["class_type"] for n in g.values()) == ["AnyStudioPicture", "LoadImage", "SaveImage"]
+    assert sorted(n["class_type"] for k, n in g.items() if not k.startswith("kept_")) == ["AnyStudioPicture", "LoadImage", "SaveImage"]
+    inside = [n for k, n in comfy.inside(g).items() if k.startswith("picture.")]
+    assert all(g[f"kept_{k}"] in inside for k in ("unet", "clip", "vae")), "the same loaders outside, or ComfyUI reads the models again for the next picture"
+    assert not any(k.startswith("kept_") for k in call(f"/anystudio/picture/{id}", {**ask, "model": "klein"})[1])
     knobs = g["picture"]["inputs"]
     assert knobs["image1"] == ["image1", 0] and (knobs["model"], knobs["seed"], knobs["width"]) == ("qwen", 7, 1344)
     assert g["save"]["inputs"]["images"] == ["picture", 0] and g["save"]["inputs"]["filename_prefix"].endswith("-picture")
