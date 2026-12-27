@@ -5,7 +5,7 @@ import { facing, flatFigures, fromWall, putAll, putOn, pinOf, standAt, type Room
 import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project, type State } from '../model';
 import { editState } from '../state';
 import {
-  backgroundOf, heightOf, inFirstState, placeRoom, placeState, roomOf, stageFrame, stageResolved, standersOf, START_CAMERA, withProps,
+  backgroundOf, heightOf, inFirstState, placeRoom, placeState, roomOf, sameSpot, stageFrame, stageResolved, standersOf, START_CAMERA, withProps,
   type Cam, type StageData, type StageFrame,
 } from './scene';
 
@@ -23,12 +23,10 @@ export function figureFields(p: Project, frame: number, who: Who, more: Partial<
   return { ...flat({ ...f.stage!, ...more, who }, real), ...(f.img && { old: true }) };
 }
 
-const SPOT = ['x', 'y', 'z', 't'] as const;
-
 /** The figures of a frame without the props of its scenario that stand where they stand there. */
 export function movedIn(p: Project, frame: number, who: Who): Who {
   const pins = (placeState(p, stageResolved(p, frame), stageFrame(p, frame)?.stage?.n)?.props ?? {}) as Who;
-  return Object.fromEntries(Object.entries(who).filter(([id, figure]) => !figure.pin || SPOT.some((k) => (figure[k] ?? 0) !== (pins[id]?.[k] ?? 0))));
+  return Object.fromEntries(Object.entries(who).filter(([id, figure]) => !figure.pin || !sameSpot(figure, pins[id])));
 }
 
 export function syncHeights(p: Project): Project {
@@ -161,7 +159,7 @@ export function propsAsSeen(p: Project, asset: Id, state: Id, found: Record<Id, 
   const tall = new Map<string, number>();
   for (const { asset: id, solid, was } of room?.props ?? []) {
     const [spot, now] = [found[id], props[id]!];
-    if (!spot || !solid || !was || now.x !== was[0] || now.z !== was[1]) continue;
+    if (!spot || !solid || !was || now.x !== was[0] || now.z !== was[1] || (now.t ?? 0) !== was[2]) continue;
     const [x, z] = pinOf(room!.cam, solid, spot);
     props[id] = { ...now, x, z, t: spot.t, h: spot.h, was: [x, z, spot.t] };
     tall.set(id, spot.h);

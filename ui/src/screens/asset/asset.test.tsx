@@ -9,6 +9,8 @@ import { fakeBackend } from '../../state/fake';
 import { LibraryScreen } from '../library';
 import { typeOfFile } from '../library/Side';
 import { AssetScreen } from '.';
+import { save, type Input } from './editor/actions';
+import { startFields, startPics } from './editor/draft';
 
 let root: Root;
 let film: FilmActions;
@@ -275,6 +277,42 @@ describe('editor', () => {
     await button('Generate');
     expect(calls).toEqual(['view mara home new body qwen']);
     expect(asset('mara').states[0]!.views.map((v) => v.n)).toEqual(['', 'Face close-ups', 'All angles']);
+  });
+});
+
+describe('props that were moved in a view', () => {
+  const at = { x: 1, z: 1, t: 0 };
+  const there = { x: 2, z: 1, t: 90 };
+  const day = () => asset('flat').states[0]!;
+  const input = (props: object | undefined, view?: string): Input => {
+    const target = { asset: 'flat', state: 'day', view };
+    return { film, project, type: 'Background', target, fresh: false, fields: startFields(project(), target, false), pics: startPics(project(), target), camera: { cam: { yaw: 90 }, i: 'flat/day.png', ...(props && { props }) } as never };
+  };
+  const made = (props?: object) =>
+    act(async () => void film.change('Make', (p) => {
+      const out = addView(updateState(p, 'flat', 'day', { props: { lamp: at, stove: at } as never }), 'flat', 'day', { n: 'Side', i: 'side.png', made: { pics: [{ i: 'flat/day.png', use: '' }], camera: { cam: { yaw: 90 }, i: 'flat/day.png', ...(props && { props }) } } });
+      return out.project;
+    }));
+  const side = () => day().views[1]!;
+
+  it('stay as they are in the scenario until the view is saved, which shows them there', async () => {
+    await mount(<AssetScreen asset="flat" onClose={() => {}} />);
+    await made({ lamp: there, stove: null });
+    expect(day().props).toEqual({ lamp: at, stove: at });
+    await act(async () => expect(save(input({ lamp: there, stove: null }, side().id))).toEqual({ asset: 'flat' }));
+    expect(day().props).toEqual({ lamp: there });
+    expect(side()).toMatchObject({ i: 'side.png', made: { camera: { cam: { yaw: 90 }, i: 'flat/day.png' } } });
+    expect(side().made!.camera).not.toHaveProperty('props');
+    act(() => void film.undo());
+    expect(day().props).toEqual({ lamp: at, stove: at });
+  });
+
+  it('need a new picture first', async () => {
+    await mount(<AssetScreen asset="flat" onClose={() => {}} />);
+    await made();
+    for (const view of [side().id, undefined]) expect(save(input({ lamp: there }, view))).toMatch(/^Generate the view again/);
+    await act(async () => expect(save(input(undefined, side().id))).toEqual({ asset: 'flat' }));
+    expect(day().props).toEqual({ lamp: at, stove: at });
   });
 });
 

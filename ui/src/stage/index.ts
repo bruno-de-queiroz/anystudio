@@ -11,7 +11,7 @@ export { FrameThumb } from './FrameThumb';
 export { paintPlate, plateRequest, measureAgain, poseFrom, type PlaceText } from './jobs';
 export { keepViews, paintRoom, shapeRoom } from './panorama';
 export { pinProp } from './edits';
-export { roomOf, sceneOfFrame } from './scene';
+export { roomOf, sceneOfFrame, withMoves, type Moves } from './scene';
 export { serverApi, stageResources, type StageApi, type StageContext } from './context';
 
 export const stage = createStageTools({ placeText: () => '' });

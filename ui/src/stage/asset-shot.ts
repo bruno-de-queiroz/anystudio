@@ -1,5 +1,6 @@
 import { tallOf } from '../lib/prompts/shared';
 import { homeCam, ME, plateKey, seenAs, studioScene, type Camera, type StageFigure } from '../lib/stage';
+import { cameraOf } from '../lib/prompts/asset-form';
 import { asksMore, turnOf, type MakeInput, type MovedCamera, type PictureRequest, type StudioFacts } from '../lib/prompts/picture';
 import type { Shot } from '../lib/prompts/drawn';
 import { ASSET_FORMAT, stateById, type Id } from '../model';
@@ -7,13 +8,14 @@ import type { ViewDraft } from '../make';
 import { measureSolids } from './bodies';
 import { srcIn, type StageContext } from './context';
 import type { createFiller, FillContext } from './fill';
-import { emptyPlace, roomSeen, wholeRoom, withoutView } from './panorama';
-import { withProps, sceneOf } from './scene';
+import { emptyPlace, roomSeen, wholeRoom, withoutPicture, withoutView } from './panorama';
+import { withMoves, withProps, sceneOf, type Moves } from './scene';
 
 export interface AssetCamera {
   cam?: Camera;
   who?: StageFigure;
   i?: string;
+  props?: Moves;
 }
 
 export interface AssetWanted {
@@ -43,11 +45,13 @@ export function createAssetShot(at: FillContext & { jobs?: StageContext['jobs'] 
   async function moved(form: MakeInput, [width, height]: [number, number]): Promise<MovedCamera | undefined> {
     const from = stateById(at.project(), asset, state).state;
     if (at.jobs) await measureSolids({ ...at, jobs: at.jobs }, from).catch(() => {});
-    const seen = withProps(at.project().assets, from);
+    const seen = withProps(at.project().assets, { ...from, props: withMoves(from.props, camera?.props) });
     if (!seen || camera?.i !== seen.i || !camera.cam || (!form.view && homeCam(camera.cam, seen.cam as Camera))) return undefined;
     const whole = at.jobs ? await wholeRoom({ ...at, jobs: at.jobs }, 'place', asset, state, seen) : seen;
     const room = { ...withoutView(whole, from, camera.cam), props: seen.props };
     const scene = sceneOf({ camera: camera.cam, format: ASSET_FORMAT, cast: [], room, who: undefined, geo: undefined, walls: false, src: srcIn(at.api, at.id) });
+    const before = (cameraOf(from.views.find((v) => v.id === draft.id)) as AssetCamera | undefined)?.cam;
+    if (before) scene.place = withoutPicture(scene.place!, before);
     const key = plateKey(scene.place!, camera.cam, ASSET_FORMAT);
     const inside = scene.place!.pano ? await roomSeen(at, scene, key, width, height) : undefined;
     if (!inside) {

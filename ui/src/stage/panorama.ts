@@ -1,4 +1,4 @@
-import { closedRoom, depthPanorama, depthView, emptyView, flatSides, aroundView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillThere, viewsInPanorama, windowsView, PANORAMA, type Camera, type RoomSize, type StageScene } from '../lib/stage';
+import { closedRoom, depthPanorama, depthView, emptyView, flatSides, aroundView, greenLeft, greenPanorama, hash, homeCam, holesOf, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillThere, viewsInPanorama, windowsView, PANORAMA, type Camera, type RoomSize, type ScenePlace, type StageScene } from '../lib/stage';
 import { cameraOf } from '../lib/prompts/asset-form';
 import { clearedRequest, panoramaRequest, viewsInPanoramaRequest, type PictureRequest, type RoomSeen } from '../lib/prompts/picture';
 import { seedAfter, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
@@ -7,7 +7,7 @@ import { measureSolids } from './bodies';
 import { propsAsSeen } from './edits';
 import { png, srcIn, type StageContext } from './context';
 import type { MeasureContext } from './jobs';
-import { roomOf, sceneOf, START_CAMERA, withProps, type Room } from './scene';
+import { roomOf, sceneOf, START_CAMERA, withProps, type Moves, type Room } from './scene';
 
 type Asking = Pick<StageContext, 'id' | 'project' | 'jobs' | 'api' | 'resources'>;
 
@@ -169,11 +169,11 @@ export const shapeRoom = (ctx: Asking & MeasureContext, asset: Id, state: Id, si
 export const keepViews = (ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> =>
   repaint(ctx, asset, state, 'The view was painted into the panorama', (at) => paintViews(at, asset, state));
 
-/* what was made of the room from another camera. One that did not move shows what the photo shows, whatever its words say */
+/* what was made of the room from another camera. One that did not move shows what the photo shows, whatever its words say. One with moved props has to be saved first */
 const viewsOf = (state: State, room: Room) =>
   state.views.slice(1).flatMap((v) => {
-    const from = cameraOf(v) as { cam?: Camera; i?: string } | undefined;
-    return from?.cam && from.i === room.i && !homeCam(from.cam, room.cam) ? [{ i: v.i, cam: from.cam }] : [];
+    const from = cameraOf(v) as { cam?: Camera; i?: string; props?: Moves } | undefined;
+    return from?.cam && from.i === room.i && !from.props && !homeCam(from.cam, room.cam) ? [{ i: v.i, cam: from.cam }] : [];
   });
 
 /** The room as it was before a view from this camera was painted into it, to make that view again. */
@@ -182,11 +182,15 @@ export function withoutView(room: Room, state: State, cam: Camera): Room {
   return again ? { ...room, pano: room.bare, laid: [] } : room;
 }
 
+/** A view that is made again does not see its own picture, or its surfaces get rougher each time. */
+export const withoutPicture = (place: ScenePlace, cam: Camera): ScenePlace => ({ ...place, views: place.views?.filter((v) => JSON.stringify(v.cam) !== JSON.stringify(cam)) });
+
 const TRIES = 3;
 const SHEETS = 4;
 const SMALL = 0.005; // of the picture
 const TINY = 0.0004;
 const CUT = 0.3; // of a thing
+const GONE = 0.8;
 
 const pictureOf = (resources: Asking['resources']) => (url: string) => {
   const found = resources.picture(url);
@@ -281,7 +285,20 @@ async function paintAround({ id, project, jobs, api, resources }: Asking, owner:
 const cutAt = (x: number, y: number, w: number, h: number, width: number, height: number) =>
   Object.entries({ left: -x / w, right: (x + w - width) / w, upper: -y / h, lower: (y + h - height) / h })
     .filter(([, part]) => part > CUT)
-    .sort((a, b) => b[1] - a[1])[0]?.[0];
+    .sort((a, b) => b[1] - a[1])[0];
+
+type Card = Pick<ReturnType<typeof propCards>['cards'][number], 'prop' | 'x' | 'y' | 'w' | 'h'>;
+
+/** The props that the words name, the large ones first. shown: the part of the picture that each of them covers. */
+export const namedOf = (cards: Card[], shown: number[], width: number, height: number) =>
+  cards
+    .flatMap(({ prop, x, y, w, h }, k) => {
+      const [cut, part = 0] = cutAt(x, y, w, h, width, height) ?? [];
+      const large = shown[k]!;
+      if (large <= SMALL && part > GONE) return []; // the model would paint all of it
+      return [{ i: prop.id, n: prop.name.replace(/ \d+$/, ''), look: prop.look, at: (Math.max(0, x) + Math.min(width, x + w)) / 2 / width, cut, large }];
+    })
+    .sort((a, b) => b.large - a.large);
 
 /** What the model needs to paint a closed room from the camera of the scene. */
 export async function roomSeen({ id, api, resources }: Pick<StageContext, 'id' | 'api' | 'resources'>, scene: StageScene, name: string, width: number, height: number): Promise<RoomSeen> {
@@ -290,9 +307,7 @@ export async function roomSeen({ id, api, resources }: Pick<StageContext, 'id' |
   const { cards } = propCards(scene.place!, resources, scene.camera, width, height);
   const windowed = windowsView(scene, resources, width, height);
   const [windows, ...shown] = shownOf([{ picture: windowed }, ...cards]) as [number, ...number[]];
-  const seen = cards
-    .map(({ prop, x, y, w, h }, k) => ({ i: prop.id, n: prop.name.replace(/ \d+$/, ''), look: prop.look, at: (Math.max(0, x) + Math.min(width, x + w)) / 2 / width, cut: cutAt(x, y, w, h, width, height), large: shown[k]! }))
-    .sort((a, b) => b.large - a.large);
+  const seen = namedOf(cards, shown, width, height);
   const round = !!scene.place!.geo.box!.ball;
   const pictures = roomPictures(scene, resources, width / height);
   const flat = round ? undefined : flatSides(scene.place!, resources.picture(scene.place!.panoUrl!)!, scene.camera);

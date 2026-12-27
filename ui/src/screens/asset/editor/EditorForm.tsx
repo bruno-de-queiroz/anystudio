@@ -58,7 +58,8 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
   const looking = useRef<Pose | undefined>(undefined); // what the camera view of a scenario shows is what is made
   const form = useForm({ defaultValues: start.fields });
 
-  const input = (): Input => ({ film, project: () => store.get().project, type, target, fresh, folder, fields: form.state.values, pics, camera: looking.current ?? pose ?? (inStudio.current ? {} : undefined) });
+  const seen = (): Pose | undefined => (looking.current ? { ...looking.current, ...(pose?.props && { props: pose.props }) } : pose);
+  const input = (): Input => ({ film, project: () => store.get().project, type, target, fresh, folder, fields: form.state.values, pics, camera: seen() ?? (inStudio.current ? {} : undefined) });
   const relayout = (next: Layout) => {
     if (next === layout) return;
     setLayout(next);
@@ -130,7 +131,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
             disabled={busy}
             onClick={() => {
               const same = JSON.stringify([form.state.values, pics]) === JSON.stringify([start.fields, start.pics]);
-              const done = view && same ? { asset: target.asset } : save(input());
+              const done = view && same && !pose?.props ? { asset: target.asset } : save(input());
               if (typeof done === 'string') return onError(done);
               if (single) panorama?.keep();
               onBack(done.asset);
@@ -152,7 +153,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                 first={made === 'Background' && !main && !view ? 'camera' : 'picture'}
                 onCamera={(open) => {
                   inStudio.current = open && made === 'Character';
-                  if (looking.current) setPose(looking.current);
+                  setPose(seen());
                   looking.current = undefined;
                 }}
                 camera={
@@ -169,6 +170,7 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                       onLook={(look) => (looking.current = look)}
                       shown={main ? undefined : view}
                       busy={busy}
+                      fixed={main}
                     />
                   ) : undefined
                 }
@@ -216,11 +218,11 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
               relayout(values.layout);
             }}
             onGenerate={(values) => {
-              if (looking.current) setPose(looking.current);
+              setPose(seen());
               onGenerate(input(), values);
             }}
             disabled={busy}
-            hint={single ? undefined : texts.hint}
+            hint={single ? undefined : made === 'Background' && Object.keys(state?.props ?? {}).length ? 'Its props stand where this picture shows them. Move them in another view.' : texts.hint}
           />
         </div>
       </div>

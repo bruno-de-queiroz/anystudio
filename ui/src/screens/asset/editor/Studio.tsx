@@ -3,9 +3,9 @@ import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, SizeFi
 import { cameraOf } from '../../../lib/prompts/asset-form';
 import { closedRoom, sizeOf, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
 import { ASSET_FORMAT, type Id, type Layout, type View } from '../../../model';
-import { editState, saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
+import { saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, useSolids, type AssetPose, type StageHandle } from '../../../stage';
-import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom, withProps } from '../../../stage/scene';
+import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom, movesFrom, withMoves, withProps, type Moves } from '../../../stage/scene';
 import { message } from '../changes';
 import { PanoramaThumb } from '../PanoramaThumb';
 import { usePanorama } from '../usePanorama';
@@ -15,6 +15,7 @@ export interface Pose {
   cam: Camera;
   who?: StageFigure;
   i?: string;
+  props?: Moves; // stored in the scenario when the view is saved
 }
 
 const UNDO_STEPS = 100;
@@ -31,6 +32,7 @@ interface Props {
   onLook?: (pose: Pose | undefined) => void; // from where somebody looks at a scenario without having put the camera there
   shown?: View; // the view that is edited: its picture is laid into the panorama
   busy: boolean;
+  fixed?: boolean; // the props of a scenario stay where they are
 }
 
 export const Studio = memo(function Studio(props: Props) {
@@ -97,12 +99,15 @@ function Person({ asset, state, layout, height, view, pose, onPose, busy }: Prop
   );
 }
 
-/** The camera of a scenario. The props that belong to it stand where they are pinned; dragging one moves its pin. fixed: only the camera moves. */
-export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, fixed = false }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'shown' | 'busy'> & { fixed?: boolean }) {
+/** The camera of a scenario. The props that belong to it stand where they are pinned; one that is moved stands elsewhere in this pose only. fixed: only the camera moves. */
+export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, fixed = false }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'shown' | 'busy' | 'fixed'>) {
   const assets = useFilm((s) => s.project.assets);
-  const at = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
+  const own = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
+  const moves = pose?.i === own?.views[0]?.i ? pose?.props : undefined;
+  const at = useMemo(() => own && { ...own, props: withMoves(own.props, moves) }, [own, moves]);
   const { cast, who } = useMemo(() => propsOf(assets, at), [assets, at]);
   const [picked, pick] = useState('');
+  const [steps, setSteps] = useState<(Moves | undefined)[]>([]);
   const prop = cast.find((r) => r.asset.id === picked)?.asset;
   const room = roomOf(at);
   const img = at?.views[0]?.i;
@@ -140,9 +145,19 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
     [room, assets, at, camera, src, cast, who, laid, beside, fixed],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
-  const move = (cam: Camera) => onPose({ cam, i: room.i });
-  const pin = (figures: Who, merge?: string) => film.change('Move prop', (p) => editState(p, asset!, state!, { props: figures }), { merge });
-  const turn = (figure: Partial<StageFigure>, merge?: string) => pin({ ...who, [picked]: { ...who[picked]!, ...figure } }, merge);
+  const put = (cam: Camera, props?: Moves) => onPose({ cam, i: room.i, ...(props && { props }) });
+  const move = (cam: Camera) => put(cam, moves);
+  const pin = (figures: Who) => {
+    setSteps((list) => [...list, moves].slice(-UNDO_STEPS));
+    put(scene.camera, movesFrom(own!.props, figures));
+  };
+  const undo = () => {
+    if (!steps.length) return false;
+    if (busy) return;
+    setSteps(steps.slice(0, -1));
+    put(scene.camera, steps.at(-1));
+  };
+  const turn = (figure: Partial<StageFigure>) => pin({ ...who, [picked]: { ...who[picked]!, ...figure } });
   const measure = async () => {
     if (!asset || !state) return;
     const found = await measureAgain({ id: store.get().id!, project: () => store.get().project, film, jobs, api: serverApi, toast }, 'place', asset, state);
@@ -150,8 +165,8 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   };
   return (
     <>
-    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} controls={
-      prop && (
+    <Framed home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={steps.length > 0 && <IconButton icon="undo" look="over" label="Undo the last change to a prop (Ctrl+Z)" disabled={busy} onClick={undo} data-a="propBack" />} controls={
+      prop && !fixed && (
         <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
           <StandingFields
             tall={who[picked]!.h}
@@ -159,7 +174,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
             tip={`Saved with ${prop.n}, for every scenario and frame`}
             busy={busy}
             onTall={(tall) => film.editAsset(picked, { tall }, { merge: `tall:${picked}` })}
-            onAbove={(y) => turn({ y }, `above:${picked}`)}
+            onAbove={(y) => turn({ y })}
             onOut={() => pin(Object.fromEntries(Object.entries(who).filter(([id]) => id !== picked)))}
           />
         </PoseControls>
@@ -167,7 +182,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
     }>
       {(ref, onLook) => (
         <>
-          <StageView ref={ref} onLook={(look) => (onLook(look), looks?.(look ? { cam: look, i: room.i } : undefined))} onCamera={move} onFigures={pin} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
+          <StageView ref={ref} onLook={(look) => (onLook(look), looks?.(look ? { cam: look, i: room.i } : undefined))} onCamera={move} onFigures={pin} onUndo={undo} onSelect={pick} scene={scene} layers={layers} selected={prop ? picked : ''} busy={busy} resources={resources} className="tw:w-full" />
           {asset && state && <PanoramaThumb asset={asset} state={state} />}
         </>
       )}

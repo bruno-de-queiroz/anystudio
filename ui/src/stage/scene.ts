@@ -1,5 +1,5 @@
 import { lensOf, tallOf, type Joints } from '../lib/poses';
-import { boxSeen, homeCam, pinned, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageScene, type Who } from '../lib/stage';
+import { boxSeen, homeCam, pinned, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageFigure, type StageScene, type Who } from '../lib/stage';
 import { formatSize, type Asset, type Frame, type Project, type Resolved, type State } from '../model';
 import { resolvedAt } from '../state';
 
@@ -158,6 +158,22 @@ export function propsOf(assets: Asset[], state: State | undefined): { cast: Reso
   const pins: Who = state?.props ?? {};
   const cast = assets.filter((a) => a.t === 'Prop' && pins[a.id]).map(inFirstState);
   return { cast, who: Object.fromEntries(cast.map((r) => [r.asset.id, { ...pins[r.asset.id]!, h: heightOf(r) }])) };
+}
+
+const SPOT = ['x', 'y', 'z', 't'] as const;
+
+export const sameSpot = (a: Partial<StageFigure>, b: Partial<StageFigure> | undefined): boolean => SPOT.every((k) => (a[k] ?? 0) === (b?.[k] ?? 0));
+
+/** What a view does with the props of its scenario until it is saved: where one was put, or null for one that was taken out. */
+export type Moves = Record<string, StageFigure | null>;
+
+export const withMoves = (pins: unknown, moves: Moves | undefined): Who =>
+  Object.fromEntries(Object.entries({ ...(pins as Who), ...moves }).flatMap(([id, figure]) => (figure ? [[id, figure]] : [])));
+
+export function movesFrom(pins: unknown, who: Who): Moves | undefined {
+  const all = (pins ?? {}) as Who;
+  const moved = Object.keys(all).filter((id) => !who[id] || !sameSpot(who[id], all[id]));
+  return moved.length ? Object.fromEntries(moved.map((id) => [id, who[id] ?? null])) : undefined;
 }
 
 export interface SceneParts {

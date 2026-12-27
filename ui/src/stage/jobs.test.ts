@@ -9,11 +9,12 @@ import { addView, updateState, type Project } from '../model';
 import { applyScene, swapScene } from './apply';
 import { measureBody, measureSolids } from './bodies';
 import type { StageContext } from './context';
+import { movesFrom, withMoves } from './scene';
 import { arrange, cameraIn, movedIn, pinProp, propsAsSeen, propsInPicture, propsInScenario, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
 import { fitPlace } from './measured';
-import { emptyRoom, keepViews, paintRoom, shapeRoom, withoutView } from './panorama';
+import { emptyRoom, keepViews, namedOf, paintRoom, withoutPicture, shapeRoom, withoutView } from './panorama';
 import { backgroundOf, bodyOf, pinsIn, placeRoom, propsOf, sceneOfFrame, sizeOfRoom, stageFrame, stageResolved, type Room } from './scene';
 import { fakeApi, fakeCanvas, figure, ROOM, ROOM_CAM, stageFilm } from './sample';
 import { createStageTools, readScene } from './tools';
@@ -204,6 +205,7 @@ describe('the jobs', () => {
     expect(withoutView(room(), now, cam as never)).toEqual(room());
     expect(withoutView(room(), now, ROOM.cam as never)).toEqual(room());
     const asked = t.api.roomGraph.mock.calls.length;
+    t.actions.result((p) => addView(p, asset.id, state.id, { n: 'Not saved', i: 'moved.png', made: { camera: { cam: { ...cam, yaw: 90 }, i: 'room.png', props: { lamp: figure() } } } }).project);
     await keep();
     expect(t.api.roomGraph).toHaveBeenCalledTimes(asked);
     const out = await open(film({ open: true }));
@@ -332,12 +334,35 @@ describe('the jobs', () => {
     const props = (p: Project) => p.assets.find((a) => a.id === 'room')!.states[0]!.props as Record<string, { x: number; z: number; h: number; t?: number; was?: number[] }>;
     const moved = updateState(start, 'room', 'rooms', { props: { ...props(start), lamp: { ...props(start)['lamp']!, x: 2 } } as never });
     const spot = { x: 0.3, z: -0.4, t: 80, h: 1.3 };
+    const turned = updateState(start, 'room', 'rooms', { props: { ...props(start), lamp: { ...props(start)['lamp']!, t: 10 } } as never });
+    expect(props(propsAsSeen(turned, 'room', 'rooms', { lamp: spot }))['lamp']).toEqual(props(turned)['lamp']);
     const out = propsAsSeen(moved, 'room', 'rooms', { desk: spot, lamp: spot });
     const { desk, lamp } = props(out);
     expect(desk).toMatchObject({ t: 80, h: 1.3, was: [desk!.x, desk!.z, 80] });
     expect(Math.hypot(desk!.x - spot.x, desk!.z - spot.z)).toBeLessThan(0.75);
     expect(lamp).toEqual(props(moved)['lamp']);
     expect(out.assets.find((a) => a.id === 'desk')).toMatchObject({ tall: 1.3 });
+  });
+
+  it('names the props in a picture and the edge that cuts them off, but not one of which only a sliver is left', () => {
+    const card = (name: string, x: number, w: number) => ({ prop: { id: name, name } as never, x, y: 40, w, h: 20 });
+    const cards = [card('round rug', -95, 100), card('stool 2', -5, 10), card('chair', -90, 100), card('shelf', 50, 20)];
+    expect(namedOf(cards, [0.002, 0.004, 0.1, 0.2], 100, 100).map((q) => [q.n, q.cut])).toEqual([['shelf', undefined], ['chair', 'left'], ['stool', 'left']]);
+  });
+
+  it('does not show a view its own picture when it is made again', () => {
+    const [own, other] = [{ yaw: 90 }, { yaw: 180 }].map((cam) => ({ cam, url: 'x.png' }));
+    expect(withoutPicture({ views: [own, other] } as never, { yaw: 90 } as never).views).toEqual([other]);
+    expect(withoutPicture({} as never, { yaw: 90 } as never).views).toBeUndefined();
+  });
+
+  it('knows what a view moved, and only that', () => {
+    const pins = { desk: figure({ x: 1 }), lamp: figure({ x: 2 }), stove: figure({ x: 3 }) };
+    const { stove: _out, ...rest } = pins;
+    const moves = movesFrom(pins, { ...rest, lamp: figure({ x: 2.5 }) });
+    expect(moves).toEqual({ lamp: figure({ x: 2.5 }), stove: null });
+    expect(withMoves({ ...pins, chair: figure() }, moves)).toEqual({ desk: pins.desk, lamp: figure({ x: 2.5 }), chair: figure() });
+    expect(movesFrom(pins, { ...pins, lamp: figure({ x: 2 }) })).toBeUndefined();
   });
 
   it('knows the camera of the photo and of the views that were made of it', () => {

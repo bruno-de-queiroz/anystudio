@@ -6,6 +6,8 @@ import type { Make, ViewDraft } from '../../../make';
 import type { FilmActions } from '../../../state';
 import { poseOf } from '../../../lib/poses';
 import { cameraWords } from '../../../model';
+import { cameraOf } from '../../../lib/prompts/asset-form';
+import { withMoves } from '../../../stage';
 import { sizeOf } from '../sizes';
 import { find, multiOf, type Fields, type Pic, type Target } from './draft';
 import type { Pose } from './Studio';
@@ -98,6 +100,14 @@ export async function generate(make: Make, project: () => Project, target: Targe
   return { ...target, view: target.view ?? ids().find((id) => !before.includes(id)) };
 }
 
+/** The props of a scenario go to where a view that was made shows them. */
+export function keepMoves(p: Project, asset: string, state: string, view: string): Project {
+  const { state: at, view: found } = find(p, { asset, state, view });
+  const { props, ...camera } = (cameraOf(found) ?? {}) as Partial<Pose>;
+  if (!props) return p;
+  return updateState(updateView(p, asset, state, view, { made: { ...found!.made, camera } }), asset, state, { props: withMoves(at!.props, props) });
+}
+
 export function save(input: Input): string | { asset: string } {
   const { type, fields, pics, target, project, film } = input;
   const { state, view, main } = find(project(), target);
@@ -121,9 +131,14 @@ export function save(input: Input): string | { asset: string } {
     keepFields(input);
   }
   const asset = target.asset;
+  const { props } = (cameraOf(view) ?? {}) as Partial<Pose>;
+  if (type === 'Background' && JSON.stringify(input.camera?.props) !== JSON.stringify(props)) return 'Generate the view again, so that its picture shows the props where you put them.';
   if (view) {
     const i = single && single !== view.i && single !== state!.views[0]!.i ? single : undefined;
-    film.change('Edit view', (p) => updateView(i ? keepVersion(p, asset, state!.id) : p, asset, state!.id, view.id, { n, say, ...(i && { i, made: undefined }) }));
+    film.change('Edit view', (p) => {
+      const next = updateView(i ? keepVersion(p, asset, state!.id) : p, asset, state!.id, view.id, { n, say, ...(i && { i, made: undefined }) });
+      return i ? next : keepMoves(next, asset, state!.id, view.id);
+    });
   } else {
     if (!single || state!.views.some((v) => v.i === single)) return 'Make the view first, or take out the reference and choose a picture you have.';
     film.change('Add view', (p) => addView(p, asset, state!.id, { n, i: single, ...(say && { say }) }).project);
