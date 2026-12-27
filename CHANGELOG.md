@@ -1,5 +1,22 @@
 # Changelog
 
+# [0.6.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.5.0...v0.6.0) (2026-12-27)
+
+### Bug Fixes
+
+* a herringbone floor stays one from every camera ([0c12996](https://github.com/bruno-de-queiroz/anystudio/commit/0c1299636191639c45e9421d9c454b141471f88a))
+* a place or a panorama that is painted again gets the next seed, not a random one ([113b485](https://github.com/bruno-de-queiroz/anystudio/commit/113b48555151e3f34ca97d3cb054e4c43186c435))
+* a prop that is moved while a view is edited changes the scenario only when the view is saved ([1eb3a8a](https://github.com/bruno-de-queiroz/anystudio/commit/1eb3a8a3d820b006a08d4eaa3a21e3d16a8f9ba3))
+* a room with a view through its window is measured to its wall ([ca836ec](https://github.com/bruno-de-queiroz/anystudio/commit/ca836ec52335aba5cd6cb5b9d96a0c9e9331e176))
+* an asset that was opened from another one has a way back, and the camera panel stays in view ([6988a28](https://github.com/bruno-de-queiroz/anystudio/commit/6988a28f8fb1bed44721ee63befee73bfef8be53))
+* the camera view has the shape of the film from its first moment, so the turntable in its corner does not jump ([67cd0cd](https://github.com/bruno-de-queiroz/anystudio/commit/67cd0cd9233695e494f44b580ff8d878b56655bc))
+* the view of an emptied room shows its panorama and its props, without the torn surface of the photo ([c0f1c19](https://github.com/bruno-de-queiroz/anystudio/commit/c0f1c19ffd0bbd9d7bc3599e305d864eeb942e58))
+* windows and small props stay in a frame from another camera, also in a drawn style ([4f76e33](https://github.com/bruno-de-queiroz/anystudio/commit/4f76e33db7763d81c603502a55cb11312cafc2fc))
+
+### Features
+
+* rooms have a flat panorama, and their props stand exactly where the photo shows them ([688cc8d](https://github.com/bruno-de-queiroz/anystudio/commit/688cc8db5bceaf368179175e5e57524eb6f875e0))
+
 # [0.5.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.4.0...v0.5.0) (2026-12-26)
 
 ### Bug Fixes
