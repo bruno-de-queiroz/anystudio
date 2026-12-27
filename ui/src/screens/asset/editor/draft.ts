@@ -1,7 +1,9 @@
 import type { GenerateModel, GenerateValues } from '../../../components';
 import { isSeed, seedOfFilm, type AssetType, type Layout, type Project, type View } from '../../../model';
 import { cameraOf } from '../../../lib/prompts/asset-form';
+import { closedRoom, emptySide, type Camera } from '../../../lib/stage';
 import type { ViewDraft } from '../../../make';
+import { roomOf } from '../../../stage/scene';
 import { sizeForm } from '../sizes';
 import type { Pose } from './Studio';
 
@@ -46,8 +48,16 @@ export function startPics(p: Project, t: Target): Pic[] {
   return from ? [{ i: from.i, use: '' }] : [];
 }
 
+/** The camera of a view. A new one begins where nothing shows the place yet. */
 export function startPose(p: Project, t: Target): Pose | undefined {
-  return cameraOf(find(p, t).view) as Pose | undefined;
+  const { state, view, main } = find(p, t);
+  const room = roomOf(state);
+  if (view || main || !room || !closedRoom(room.geo)) return cameraOf(view) as Pose | undefined;
+  const cams = state!.views.flatMap((v) => {
+    const from = cameraOf(v) as Pose | undefined;
+    return from?.i === room.i && from.cam ? [from.cam] : [];
+  });
+  return { cam: emptySide(room.geo.box!, room.cam as Camera, cams), i: room.i };
 }
 
 export const multiOf = (layout: Layout): View['multi'] => (layout === 'turntable' ? 'body' : layout === 'grid' ? 'face' : '');

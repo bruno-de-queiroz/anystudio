@@ -1,4 +1,4 @@
-import { aimAt, turnTo, viewSize, zoom } from './camera';
+import { aimAt, viewSize, zoom } from './camera';
 import { drawCameraOutline, drawStage } from './draw';
 import { press } from './gestures';
 import { drawPoseOver } from './pictures';
@@ -8,6 +8,7 @@ import { releaseResources, retainResources, type Resources } from './resources';
 import { StageState, type StageEvents } from './state';
 import { drawTurntable, type TurnMode } from './studio';
 import type { Camera, Layers, StageScene } from './types';
+import { faceTo } from './walls';
 
 export interface StageProps {
   scene: StageScene;
@@ -142,7 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     },
     lookTo(yaw, pitch) {
       if (props.busy) return;
-      state.look = turnTo(state.look ?? state.scene.camera, yaw, pitch);
+      state.look = faceTo(state.scene.place!.geo.box!, state.look ?? state.scene.camera, yaw, pitch);
       state.looked();
       redraw();
     },

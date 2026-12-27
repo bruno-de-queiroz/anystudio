@@ -5,7 +5,7 @@ import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
 import { horizonAt } from './pictures';
 import { turnTo } from './camera';
-import { boxSeen, fromRoom, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, windowsIn } from './walls';
+import { boxSeen, emptySide, faceTo, fromRoom, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, windowsIn } from './walls';
 
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
 const box = { x: [-300, 300] as [number, number], z: [-400, 500] as [number, number], h: 300 };
@@ -154,6 +154,27 @@ describe('onPanorama', () => {
       return Object.entries(sides).find(([, { at, size }]) => x > at[0] && x < at[0] + size[0] && y > at[1] && y < at[1] + size[1])?.[0];
     });
     expect(names).toEqual(['far', 'right', 'near', 'left']);
+  });
+});
+
+describe('a new view', () => {
+  const round = { ...box, ball: { x: 0, z: 0, r: 1500 } };
+  const looks = (...yaws: number[]) => yaws.map((yaw) => ({ ...HOME, yaw }));
+
+  it('begins behind the photo, then on the widest side that is left', () => {
+    expect(emptySide(round, HOME, [])).toEqual(turnTo(HOME, HOME.yaw + 180, HOME.pitch));
+    expect(emptySide(round, HOME, looks(HOME.yaw + 180)).yaw).toBeCloseTo((HOME.yaw + 90) % 360);
+    expect(emptySide(round, HOME, looks(HOME.yaw + 180, HOME.yaw + 90)).yaw).toBeCloseTo((HOME.yaw + 270) % 360);
+  });
+
+  it('steps back from a wall that it is turned to, and stays in the room', () => {
+    const ahead = (cam: Camera, way: number) => {
+      const { eye, forward } = lensOf(cam, 16, 9);
+      return toWall(box, eye)([forward[0] * way, 0, forward[2] * way])!;
+    };
+    const near = faceTo(box, faceTo(box, HOME, HOME.yaw, 0), HOME.yaw + 180, 0);
+    expect(ahead(near, 1)).toBeGreaterThan(2.9);
+    expect(ahead(near, -1)).toBeGreaterThan(0.29);
   });
 });
 

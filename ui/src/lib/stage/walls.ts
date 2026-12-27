@@ -1,4 +1,5 @@
 import { dot, lensOf, type Vec3 } from '../poses';
+import { turnTo } from './camera';
 import type { Shape } from './shape';
 import type { Camera, PlacedView, RoomBoxGeo, RoomSize, ScenePlace } from './types';
 
@@ -10,6 +11,7 @@ const LEAST = 0.3; // of a picture
 const TOUCHES = 0.12; // of the walls in a picture
 const MOST = 3;
 const ROOM = 0.3; // metres around the camera of the photo, which stays inside
+const CLOSE = 3; // metres to the wall that a camera is turned to
 const OUTDOORS = 15; // metres to what is all around, until somebody says it
 
 type Move = (v: Vec3) => Vec3;
@@ -73,6 +75,27 @@ export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
     for (let i = 0; i < 3; i++) if (v[i]) far = Math.min(far, ((v[i]! > 0 ? to : from)[i]! / 100 - e[i]!) / v[i]!);
     return far > 0 && far < Infinity ? far : null;
   };
+}
+
+/** The camera turns on its spot. In a room it steps back when it would stand right before a wall. */
+export function faceTo(box: RoomBoxGeo, cam: Camera, yaw: number, pitch: number): Camera {
+  const next = turnTo(cam, yaw, pitch);
+  if (box.ball) return next;
+  const { eye, forward } = lensOf(next, 16, 9);
+  const far = (way: number) => toWall(box, eye)([forward[0] * way, 0, forward[2] * way]) ?? 0;
+  const back = Math.max(0, Math.min(CLOSE - far(1), far(-1) - ROOM));
+  return { ...next, tx: +((next.tx ?? 0) - forward[0] * back).toFixed(3), tz: +((next.tz ?? 0) - forward[2] * back).toFixed(3) };
+}
+
+/** The camera of the photo, turned to the middle of the widest side that neither the photo nor a view shows. */
+export function emptySide(box: RoomBoxGeo, home: Camera, views: Camera[]): Camera {
+  const seen = [home, ...views].map(({ yaw, lens }) => ({ yaw: (yaw + 360) % 360, half: (Math.atan(18 / lens) * 180) / Math.PI })).sort((a, b) => a.yaw - b.yaw);
+  const gaps = seen.map(({ yaw, half }, i) => {
+    const next = seen[i + 1] ?? { ...seen[0]!, yaw: seen[0]!.yaw + 360 };
+    const [from, to] = [yaw + half, next.yaw - next.half];
+    return { wide: to - from, middle: (from + to) / 2 };
+  });
+  return faceTo(box, home, gaps.reduce((a, b) => (b.wide > a.wide ? b : a)).middle, home.pitch);
 }
 
 /** Where in the panorama of a place the middle of a view from another camera is, from 0 to 1. */

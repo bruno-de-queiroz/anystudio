@@ -10,7 +10,7 @@ import { LibraryScreen } from '../library';
 import { typeOfFile } from '../library/Side';
 import { AssetScreen } from '.';
 import { save, type Input } from './editor/actions';
-import { startFields, startPics } from './editor/draft';
+import { startFields, startPics, startPose } from './editor/draft';
 
 let root: Root;
 let film: FilmActions;
@@ -194,6 +194,19 @@ describe('asset page', () => {
     expect(left('[data-marks] > :first-child')).toBe(25);
     await click('[data-a=lookBack]');
     expect(left('[data-marks] > :first-child')).toBe(50);
+  });
+
+  it('begins a new view of a scenario where no picture shows it yet', async () => {
+    await mount(<AssetScreen asset="flat" onClose={() => {}} />);
+    const cam = { yaw: 0, pitch: 8, dist: 5, lens: 35 };
+    const measure = (ball?: object) =>
+      act(async () => void film.change('Measure', (p) => updateState(p, 'flat', 'day', { room: { i: 'flat/day.png', shape: 'shape.png', cam, geo: { w: 1, h: 1, p: [], box: { open: !ball, x: [-300, 300], z: [-300, 300], h: 250, ball } } } })));
+    const target = { asset: 'flat', state: 'day' };
+    await measure();
+    expect(startPose(project(), target)).toBeUndefined();
+    await measure({ x: 0, z: 0, r: 1500 });
+    expect(startPose(project(), target)).toMatchObject({ i: 'flat/day.png', cam: { yaw: 180, pitch: 8, lens: 35 } });
+    expect(startPose(project(), { ...target, view: project().assets.find((a) => a.id === 'flat')!.states[0]!.views[0]!.id })).toBeUndefined();
   });
 
   it('lists the props of a scenario, for each of its states', async () => {
