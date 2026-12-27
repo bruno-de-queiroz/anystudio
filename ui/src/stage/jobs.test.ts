@@ -187,6 +187,14 @@ describe('the jobs', () => {
     expect(backgroundOf(stageResolved(data(), 1))!.state.room).toMatchObject({ r: seeds()[1] });
     toasts[0]!.undo!();
     expect(pano()).toBe('camera/old.png');
+    const late = paintRoom({ ...ctx, toast: () => {} }, backgroundOf(stageResolved(data(), 1))!.asset.id, backgroundOf(stageResolved(data(), 1))!.state.id);
+    await vi.waitFor(() => expect(t.api.roomGraph).toHaveBeenCalledTimes(3));
+    const sized = (z: number) => t.actions.result((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, states: a.states.map((s) => (s.room ? { ...s, room: { ...s.room, geo: { ...ROOM.geo, box: { x: [-300, 300], z: [-400, z], h: 300 } } } } : s)) })) }));
+    sized(700);
+    await t.answer({});
+    await late;
+    expect(pano()).toBe('camera/old.png');
+    sized(500);
     const { asset, state } = backgroundOf(stageResolved(data(), 1))!;
     const room = () => backgroundOf(stageResolved(data(), 1))!.state.room as unknown as Room;
     const cam = { ...ROOM.cam, yaw: 180 };

@@ -162,7 +162,9 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   const measure = async () => {
     if (!asset || !state) return;
     const found = await measureAgain({ id: store.get().id!, project: () => store.get().project, film, jobs, api: serverApi, toast }, 'place', asset, state);
-    if (found) move({ ...(found.cam as Camera) });
+    if (!found) return;
+    move({ ...(found.cam as Camera) });
+    panorama?.paint();
   };
   return (
     <>

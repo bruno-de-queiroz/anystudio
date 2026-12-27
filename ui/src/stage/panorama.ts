@@ -134,9 +134,10 @@ async function seat(ctx: Asking & MeasureContext, asset: Id, state: Id): Promise
   ctx.film.result((p) => propsAsSeen(p, asset, state, found));
 }
 
-/** Paints the panorama of a room, also when it has one. Its frames see the new walls when they are made again. */
+/** Paints the panorama of a closed room, also when it has one. Its frames see the new walls when they are made again. */
 export async function paintRoom(ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
   await repaint(ctx, asset, state, 'The whole room was painted again', async (at, was) => {
+    if (!closedRoom(was.geo)) return undefined;
     await seat(ctx, asset, state);
     return wholeRoom(at, 'place', asset, state, { ...was, pano: undefined, laid: undefined, depths: undefined }, was.pano ? seedAfter(ctx.project().film, was.r) : undefined);
   });
@@ -212,7 +213,7 @@ async function paintBox(ctx: Asking, owner: number | 'place', asset: Id, state: 
   const laid = views.map((v) => v.i);
   const { cam, geo } = roomScene({ ...room, laid }, (file) => file).place!;
   const pictures = [{ i: room.i, cam }, ...views].map(({ i, cam }) => ({ image: room.cleared?.[i]?.i ?? i, cam, ...(i !== room.i && { walls: room.depths?.[i]?.walls }) }));
-  const spec = { kind: 'pano' as const, f: owner, img: room.i, asset, state, flat: !geo.box!.ball, laid, without: apartIn(project(), asset, state), r: seed, says: geo.box!.ball ? 'Painting the place all around' : 'Painting the sides of the room' };
+  const spec = { kind: 'pano' as const, f: owner, img: room.i, asset, state, box: JSON.stringify(room.geo.box), flat: !geo.box!.ball, laid, without: apartIn(project(), asset, state), r: seed, says: geo.box!.ball ? 'Painting the place all around' : 'Painting the sides of the room' };
   return jobs.start(spec, () => api.roomGraph(id, { pictures, box: geo.box, seed }));
 }
 
