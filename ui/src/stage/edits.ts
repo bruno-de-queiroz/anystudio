@@ -2,10 +2,10 @@ import { cameraOf } from '../lib/prompts/asset-form';
 import { liesFlat } from '../lib/prompts/shared';
 import { lensOf, ownJoints, type Joints } from '../lib/poses';
 import { facing, flatFigures, fromWall, putAll, putOn, pinOf, standAt, type RoomBoxGeo, type StageFigure, type Who } from '../lib/stage';
-import { ASSET_FORMAT, formatSize, type Asset, type Id, type Project, type State } from '../model';
+import { ASSET_FORMAT, formatSize, unlink, type Asset, type Id, type Project, type State } from '../model';
 import { editState } from '../state';
 import {
-  backgroundOf, heightOf, inFirstState, placeRoom, placeState, roomOf, sameSpot, stageFrame, stageResolved, standersOf, START_CAMERA, withProps,
+  backgroundOf, heightOf, inFirstState, pinsIn, placeRoom, placeState, roomOf, sameSpot, stageFrame, stageResolved, standersOf, START_CAMERA, withProps,
   type Cam, type StageData, type StageFrame,
 } from './scene';
 
@@ -26,7 +26,25 @@ export function figureFields(p: Project, frame: number, who: Who, more: Partial<
 /** The figures of a frame without the props of its scenario that stand where they stand there. */
 export function movedIn(p: Project, frame: number, who: Who): Who {
   const pins = (placeState(p, stageResolved(p, frame), stageFrame(p, frame)?.stage?.n)?.props ?? {}) as Who;
-  return Object.fromEntries(Object.entries(who).filter(([id, figure]) => !figure.pin || !sameSpot(figure, pins[id])));
+  return Object.fromEntries(Object.entries(who).filter(([id, figure]) => !figure.pin || figure.s || !sameSpot(figure, pins[id])));
+}
+
+/** A prop of the scenario is not in this frame. */
+export function propOut(p: Project, frame: number, prop: Id): Project {
+  const there = arrange(p, frame);
+  const stage = stageFrame(there, frame)!.stage!;
+  const { [prop]: _gone, ...who } = stage.who;
+  const fields = figureFields(there, frame, who, { out: { ...stage.out, [prop]: 1 }, sel: stage.sel === prop ? '' : stage.sel });
+  return setFrame(unlink(there, { level: 'frame', id: frame }, prop), frame, fields);
+}
+
+/** A prop of the scenario is in this frame, in a state that only this frame gives it. */
+export function propIn(p: Project, frame: number, prop: Id, state?: Id): Project {
+  const there = arrange(p, frame);
+  const stage = stageFrame(there, frame)!.stage!;
+  const { [prop]: _back, ...out } = stage.out ?? {};
+  const pin = pinsIn(placeState(there, stageResolved(there, frame), stage.n), { ...stage, out })[prop]!;
+  return setFrame(there, frame, figureFields(there, frame, state ? movedIn(there, frame, { ...stage.who, [prop]: { ...pin, s: state } }) : stage.who, { out, sel: prop }));
 }
 
 export function syncHeights(p: Project): Project {

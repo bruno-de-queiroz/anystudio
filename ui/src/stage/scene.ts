@@ -1,5 +1,5 @@
 import { lensOf, tallOf, type Joints } from '../lib/poses';
-import { boxSeen, homeCam, pinned, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageFigure, type StageScene, type Who } from '../lib/stage';
+import { boxSeen, homeCam, pinned, stateAt, type PlacedView, type PlainGeo, type PlaceGeo, type ScenePlace, type Stander, type StageFigure, type StageScene, type Who } from '../lib/stage';
 import { formatSize, type Asset, type Frame, type Project, type Resolved, type State } from '../model';
 import { resolvedAt } from '../state';
 
@@ -113,7 +113,7 @@ export const pinsIn = (scenario: State | undefined, stage: StageData | undefined
     Object.entries((scenario?.props ?? {}) as Who).flatMap(([id, pin]) => {
       if (stage?.out?.[id]) return [];
       const own = stage?.who[id];
-      return [[id, { ...pin, ...(own?.pin && { x: own.x, y: own.y, z: own.z, t: own.t }), pin: 1 as const }]];
+      return [[id, { ...pin, ...(own?.pin && { x: own.x, y: own.y, z: own.z, t: own.t, ...(own.s && { s: own.s }) }), pin: 1 as const }]];
     }),
   );
 
@@ -122,8 +122,9 @@ export function placeRoom(p: Project, cast: Resolved[], stage: StageData | undef
   return withProps(p.assets, scenario && { ...scenario, props: pinsIn(scenario, stage) });
 }
 
-export function inFirstState(asset: Asset): Resolved {
-  const state = asset.states[0]!;
+export const inFirstState = (asset: Asset): Resolved => inState(asset, asset.states[0]!);
+
+function inState(asset: Asset, state: State): Resolved {
   return { asset, state, how: '', views: state.views, look: state.look ?? asset.look ?? '', wear: state.wear ?? '', tall: state.tall ?? asset.tall };
 }
 
@@ -155,7 +156,7 @@ export function standersOf(cast: Resolved[], real: boolean, src: (file: string) 
 /** The props of a scenario, and where they stand in it. Their height is the one of the prop itself. */
 export function propsOf(assets: Asset[], state: State | undefined): { cast: Resolved[]; who: Who } {
   const pins: Who = state?.props ?? {};
-  const cast = assets.filter((a) => a.t === 'Prop' && pins[a.id]).map(inFirstState);
+  const cast = assets.filter((a) => a.t === 'Prop' && pins[a.id]).map((a) => inState(a, stateAt(a, pins[a.id]!)));
   return { cast, who: Object.fromEntries(cast.map((r) => [r.asset.id, { ...pins[r.asset.id]!, h: heightOf(r) }])) };
 }
 
@@ -227,11 +228,12 @@ export const wallsOf = (frame: StageFrame | undefined, cast: Resolved[]): boolea
 export function sceneOfFrame(p: Project, frame: number, src: (file: string) => string): StageScene {
   const f = stageFrame(p, frame);
   const cast = stageResolved(p, frame);
+  const room = placeRoom(p, cast, f?.stage);
   return sceneOf({
     camera: f?.cam,
     format: (p.film as { format?: string }).format,
-    cast,
-    room: placeRoom(p, cast, f?.stage),
+    cast: cast.filter((r) => !room?.props?.some((prop) => prop.asset === r.asset.id)), // they are in the place already
+    room,
     who: f?.stage?.who,
     geo: f?.geo,
     walls: wallsOf(f, cast),

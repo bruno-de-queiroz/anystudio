@@ -7,6 +7,7 @@ export interface Reference extends TileInfo {
   stateId?: string;
   how?: string;
   hint?: string;
+  bare?: boolean; // it has no note
 }
 
 export interface ReferenceItemProps extends DataProps {
@@ -25,7 +26,7 @@ export function ReferenceItem({ item: r, place = 'frame', onOpen, onRemove, onSt
       title="Look closer"
       onPick={onOpen}
       corner={onRemove && { icon: 'x', label: `Take ${r.name} out of this ${place}`, tip: 'Take out', onClick: onRemove }}
-      note={onHow && { label: `How to use ${r.name} in this frame`, value: r.how ?? '', onChange: onHow, inherited: r.hint, props: { 'data-how': r.id } }}
+      note={onHow && !r.bare ? { label: `How to use ${r.name} in this frame`, value: r.how ?? '', onChange: onHow, inherited: r.hint, props: { 'data-how': r.id } } : undefined}
       {...rest}
     >
       {onState && r.states && r.states.length > 1 && (

@@ -2,21 +2,25 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { Project } from '../model';
 import { atHome, homeCam, type Resources, type StageScene } from '../lib/stage';
 import { shallow, useFilm, useFileSrc, useResolved } from '../state';
-import { pinsIn, placeRoom, placeState, propsOf, sceneOf, stageFrame, stageResolved, wallsOf, type StageFrame } from './scene';
+import { backgroundOf, pinsIn, placeRoom, placeState, propsOf, roomOf, sceneOf, stageFrame, stageResolved, wallsOf, type StageFrame } from './scene';
 
 const pinsOf = (p: Project, id: number) => {
   const stage = stageFrame(p, id)?.stage;
-  const scenario = placeState(p, stageResolved(p, id), stage?.n);
-  return { scenario, stage };
+  const cast = stageResolved(p, id);
+  const linked = backgroundOf(cast);
+  if (linked && stage?.n !== linked.asset.id && roomOf(linked.state)) return { scenario: linked.state, stage: undefined }; // its 3D view was not opened yet
+  return { scenario: placeState(p, cast, stage?.n), stage };
 };
 
-/** The props of the scenario of a frame, where they stand in it. all: also the ones that were taken out of it. */
+/** The props that a frame has from its scenario, as they are in the frame. all: also the ones that were taken out of it. */
 export function useFrameProps(id: number) {
   const { scenario, stage } = useFilm((s) => pinsOf(s.project, id), shallow);
   const assets = useFilm((s) => s.project.assets);
   return useMemo(() => {
-    const pins = pinsIn(scenario, stage);
-    return { ...propsOf(assets, scenario && { ...scenario, props: pins }), all: propsOf(assets, scenario).cast };
+    const here = scenario && { ...scenario, props: pinsIn(scenario, stage) };
+    const props = propsOf(assets, here);
+    const gone = propsOf(assets, scenario).cast.filter((r) => !props.who[r.asset.id]);
+    return { ...props, all: [...props.cast, ...gone], scenario: here };
   }, [assets, scenario, stage]);
 }
 
@@ -30,7 +34,6 @@ export function useFrameScene(id: number) {
   const geo = useFilm(pick((f) => f?.geo));
   const walls = useFilm((s) => wallsOf(stageFrame(s.project, id), stageResolved(s.project, id)));
   const room = useFilm((s) => placeRoom(s.project, stageResolved(s.project, id), stageFrame(s.project, id)?.stage));
-  const scenario = useFilm((s) => placeState(s.project, stageResolved(s.project, id), stageFrame(s.project, id)?.stage?.n));
   const format = useFilm((s) => (s.project.film as { format?: string }).format);
   const bare = useFilm((s) => !!(s.project.film as { bare?: boolean }).bare);
   const src = useFileSrc();
@@ -40,7 +43,7 @@ export function useFrameScene(id: number) {
     () => sceneOf({ camera, format, cast: [...cast.filter((r) => !props.who[r.asset.id]), ...props.cast], room, who: everyone, geo, walls, src }),
     [camera, format, cast, room, props, everyone, geo, walls, src],
   );
-  return { scene, cast, scenario, room, who, placed, selected, bare };
+  return { scene, cast, scenario: props.scenario, room, who, placed, selected, bare };
 }
 
 export function useOwnPlace(scene: StageScene, resources: Resources): boolean {

@@ -1,4 +1,4 @@
-import type { Asset } from '../../model/types';
+import type { Asset, State } from '../../model/types';
 import { lensOf, type Vec3 } from '../poses';
 import { layer } from './canvas';
 import { closedRoom } from './panorama';
@@ -27,13 +27,17 @@ export function solidOf(state: { views: { i: string }[]; solid?: unknown } | und
   return solid?.i && solid.i === state!.views[0]?.i ? solid : undefined;
 }
 
+/** The state that a prop has where it stands: its first one, if no frame says otherwise. */
+export const stateAt = (prop: Asset, { s }: { s?: string }): State => prop.states.find((x) => x.id === s) ?? prop.states[0]!;
+
 /** The props of a scenario that have a sheet, where they are pinned. */
 export function pinned(assets: Asset[], state: { props?: unknown } | undefined): Omit<RoomProp, 'url'>[] {
-  return Object.entries((state?.props ?? {}) as Who).flatMap(([id, { x, y = 0, z, t = 0, h, was }]) => {
+  return Object.entries((state?.props ?? {}) as Who).flatMap(([id, { x, y = 0, z, t = 0, h, was, s }]) => {
     const prop = assets.find((a) => a.id === id);
-    const sheet = prop?.states[0]!.views[0];
-    const solid = solidOf(prop?.states[0]);
-    return sheet?.made?.sheet ? [{ id: sheet.i, asset: id, name: prop!.n, ...(prop!.look && { look: prop!.look }), x, y, z, t, h: prop!.states[0]!.tall ?? prop!.tall ?? h, ...(was && { was }), ...(solid && { solid }) }] : [];
+    const state = prop && stateAt(prop, { s });
+    const sheet = state?.views[0];
+    const solid = solidOf(state);
+    return sheet?.made?.sheet ? [{ id: sheet.i, asset: id, name: prop!.n, ...(prop!.look && { look: prop!.look }), x, y, z, t, h: state!.tall ?? prop!.tall ?? h, ...(was && { was }), ...(solid && { solid }) }] : [];
   });
 }
 

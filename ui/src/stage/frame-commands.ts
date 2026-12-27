@@ -4,7 +4,7 @@ import type { StageCommands } from '../screens/frame/stage-slot';
 import type { FilmState, ReadStore, Toast } from '../state';
 import { busyWith, roll, type StageContext } from './context';
 import type { dollsFor } from './dolls';
-import { figureFields, setFrame } from './edits';
+import { figureFields, propIn, setFrame } from './edits';
 import { measureAgain, setPose } from './jobs';
 import { backgroundOf, heightOf, placeState, sceneOfFrame, stageFrame, stageResolved, START_CAMERA } from './scene';
 import { readScene } from './tools';
@@ -58,7 +58,7 @@ export function frameCommands(c: CommandContext): StageCommands {
     if (!stage) return;
     const cast = stageResolved(ctx.project(), frame);
     const { [asset]: _out, ...out } = stage.out ?? {};
-    if (placeState(ctx.project(), cast, stage.n)?.props?.[asset]) return void ctx.film.change('Put in the view', (p) => setFrame(p, frame, figureFields(p, frame, stage.who, { out, sel: asset })));
+    if (placeState(ctx.project(), cast, stage.n)?.props?.[asset]) return void ctx.film.change('Put in the view', (p) => propIn(p, frame, asset));
     const r = cast.find((x) => x.asset.id === asset);
     if (!r) return;
     ctx.film.change('Put in the view', (p) => {

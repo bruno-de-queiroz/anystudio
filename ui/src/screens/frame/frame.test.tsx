@@ -152,6 +152,30 @@ describe('frame screen', () => {
     expect(frame().links[0]!.how).toBe('only the face');
   });
 
+  it('lists the props of its scenario, and takes one out or adds it again for this frame only', async () => {
+    const pins = { lamp: { x: 1, z: 1, h: 1, t: 0 }, vase: { x: 2, z: 1, h: 1, t: 0 } };
+    await act(async () =>
+      film.change('Test', (p) => {
+        const flat = p.assets.find((a) => a.id === 'flat')!;
+        const day = { ...flat.states[0]!, props: pins, room: { i: flat.states[0]!.views[0]!.i, shape: 'shape.png', cam: { yaw: 0, pitch: 8, dist: 4, lens: 35 }, geo: { p: [], w: 1, h: 1 } } };
+        const vase = { id: 'vase', t: 'Prop', n: 'Vase', states: [{ id: 'v', n: 'Default', views: [{ id: 'vv', n: '', i: 'vase.png' }] }] };
+        return { ...p, assets: [...p.assets.map((a) => (a === flat ? { ...a, states: [day, flat.states[1]!] } : a)), vase] } as typeof p;
+      }),
+    );
+    const names = () => [...section('Prop').querySelectorAll('[title="Look closer"]')].length;
+    expect(names()).toBe(2);
+    expect(section('Prop').textContent).toContain('Vase');
+    await click('[aria-label="Take Vase out of this frame"]');
+    expect(names()).toBe(1);
+    expect(frame()).toMatchObject({ old: true, stage: { n: 'flat', out: { vase: 1 } } });
+    await click('[aria-label="Add to Props"]');
+    await act(async () => q('[data-slot="picker"] button').click());
+    expect(names()).toBe(2);
+    expect(frame().stage!.out).toEqual({});
+    expect(frame().links.some((l) => l.a === 'vase')).toBe(false);
+    expect(store.get().project.assets.find((a) => a.id === 'flat')!.states[0]!.props).toEqual(pins);
+  });
+
   it('opens an asset from its tile', async () => {
     await act(async () => section('Prop').querySelector<HTMLElement>('[title="Look closer"]')!.click());
     expect(shown.asset).toBe('lamp');

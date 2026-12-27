@@ -10,7 +10,7 @@ import { applyScene, swapScene } from './apply';
 import { measureBody, measureSolids } from './bodies';
 import type { StageContext } from './context';
 import { movesFrom, withMoves } from './scene';
-import { arrange, cameraIn, movedIn, pinProp, propsAsSeen, propsInPicture, propsInScenario, settle, syncHeights } from './edits';
+import { arrange, cameraIn, movedIn, propIn, propOut, pinProp, propsAsSeen, propsInPicture, propsInScenario, settle, syncHeights } from './edits';
 import { frameCommands } from './frame-commands';
 import { frameRoom, readPlace, setPose } from './jobs';
 import { fitPlace } from './measured';
@@ -415,6 +415,26 @@ describe('the jobs', () => {
     t.actions.editFrame(1, { stage: { ...stage(), out: { lamp: 1 } } } as never);
     expect(there()).toEqual([['desk', 3]]);
     expect(scenario().props).toEqual(pins);
+  });
+
+  it('gives a prop of its scenario another state in one frame only, and takes it out and puts it back there', async () => {
+    const view = (i: string) => ({ id: i, n: '', i, made: { sheet: 'grid' } });
+    const data = placed({ mara: figure() });
+    data.assets.push({ id: 'desk', t: 'Prop', n: 'Desk', states: [{ id: 'new', n: 'New', views: [view('new.png')] }, { id: 'old', n: 'Old', views: [view('old.png')] }] } as never);
+    data.frames[0]!.links!.push({ a: 'desk', s: 'new' });
+    const pins = { desk: { x: 1, z: 1, h: 1, t: 0 } };
+    const start = updateState(data, 'room', 'rooms', { props: pins as never });
+    const there = (p: Project) => placeRoom(p, stageResolved(p, 1), stageFrame(p, 1)!.stage)!.props?.map(({ id, x }) => [id, x]) ?? [];
+    const src = (file: string) => file;
+    expect(sceneOfFrame(start, 1, src).cast.map((a) => a.name)).toEqual(['mara']); // it was linked too: once is enough
+    const old = propIn(start, 1, 'desk', 'old');
+    expect(there(old)).toEqual([['old.png', 1]]);
+    const out = propOut(old, 1, 'desk');
+    expect(there(out)).toEqual([]);
+    expect(stageFrame(out, 1)).toMatchObject({ old: true, stage: { out: { desk: 1 } } });
+    expect(out.frames[0]!.links!.some((l) => l.a === 'desk')).toBe(false);
+    expect(there(propIn(out, 1, 'desk'))).toEqual([['new.png', 1]]);
+    expect(out.assets.find((a) => a.id === 'room')!.states[0]!.props).toEqual(pins);
   });
 
   it('turns a seat to its table and other furniture away from its wall, and remembers where the photo shows it', () => {

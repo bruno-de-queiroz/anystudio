@@ -7,7 +7,7 @@ import { busyWith, roll, srcIn, type StageContext } from './context';
 import { figureFields, setFrame } from './edits';
 import { fitPlace } from './measured';
 import { emptyPlace, roomSeen, wholeRoom } from './panorama';
-import { placeRoom, placeState, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
+import { pinsIn, placeRoom, placeState, roomOf, sceneOfFrame, stageFrame, stageResolved, type Room } from './scene';
 import { dot } from '../lib/prompts/shared';
 import { assetFilm } from '../lib/prompts/asset-form';
 import { roomRequest } from '../lib/prompts/picture';
@@ -79,7 +79,7 @@ export async function frameRoom(ctx: Omit<StageContext, 'film'>, frame: number):
   const room = placeRoom(p, cast, stage);
   if (!room || !n) return room;
   const state = placeState(p, cast, n)!;
-  await measureSolids(ctx, state).catch(() => {}); // without its shape, a prop stays as the photo has it
+  await measureSolids(ctx, { ...state, props: pinsIn(state, stage) }).catch(() => {}); // without its shape, a prop stays as the photo has it
   return wholeRoom(ctx, frame, n, state.id, room);
 }
 
