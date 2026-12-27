@@ -1,7 +1,7 @@
 import { assetById, chain, type Frame, type Project } from '../../../model/project';
 import { resolve } from '../../../model/links';
 import type { Resolved } from '../../../model/types';
-import { figureFacts } from './figures';
+import { figureFacts, realPlace } from './figures';
 import { MODELS } from './models';
 import { aspectOf } from './size';
 import type { FrameInput, LightWords, LikeSource, LookWords, Model, PictureSource, ViewOf } from './types';
@@ -50,6 +50,22 @@ const lightWords = (p: Project, frame: Frame): LightWords => ({
   temp: inherited(p, frame, 'photo', 'temp'),
 });
 
+function standingIn(p: Project, frame: Frame, place?: Resolved): FrameInput['standing'] {
+  const { who = {}, out = {} } = (frame.stage ?? {}) as { who?: Record<string, { pin?: 1 }>; out?: Record<string, unknown> };
+  const ids = new Set([...Object.keys((place?.state.props as object | undefined) ?? {}), ...Object.keys(who).filter((id) => who[id]!.pin)]);
+  return p.assets
+    .filter((a) => ids.has(a.id) && !out[a.id])
+    .map(({ id, n, how }) => ({ id, n, how: frame.how?.[id] || frame.links.find((l) => l.a === id)?.how || how || '' }));
+}
+
+/** The place of a frame as its camera sees it, while nobody is in it */
+function emptyOf(p: Project, frame: Frame): string | undefined {
+  if (!realPlace(p, frame)) return undefined;
+  const there = resolve(p, { level: 'frame', id: frame.id });
+  if (!there.some((r) => r.asset.t === 'Character')) return undefined;
+  return (frame.stage as { plate?: { i?: string } }).plate?.i ?? there.find((r) => r.asset.t === 'Background')?.views[0]?.i;
+}
+
 function likesOf(p: Project, frame: Frame): LikeSource[] {
   const list = (frame.like as number[] | undefined) ?? [];
   const out: LikeSource[] = [];
@@ -57,7 +73,7 @@ function likesOf(p: Project, frame: Frame): LikeSource[] {
     const g = p.frames.find((f) => f.id === id);
     if (!g || g.id === frame.id || !g.img) continue;
     const how = (frame.how as Record<string, string> | undefined)?.[`frame:${g.id}`];
-    out.push({ id: g.id, number: p.frames.indexOf(g) + 1, img: g.img as string, how });
+    out.push({ id: g.id, number: p.frames.indexOf(g) + 1, img: g.img as string, place: emptyOf(p, g), light: (g.d as { photo?: LightWords } | undefined)?.photo?.light, how });
   }
   return out;
 }
@@ -82,6 +98,7 @@ export function frameInput(p: Project, frameId: number): FrameInput {
     assets,
     characters: assets.filter((a) => a.t === 'Character').map((a) => a.n),
     likes: likesOf(p, frame),
+    standing: standingIn(p, frame, resolved.find((r) => r.asset.t === 'Background')),
     faces: resolved.filter((r) => r.asset.t === 'Character').map(pictureSource).sort((x, y) => assetOrder(p, x.id) - assetOrder(p, y.id)),
     noFaces: !!film.noFaces,
     model: MODELS.includes(pm as Model) ? (pm as Model) : DEFAULT_MODEL,

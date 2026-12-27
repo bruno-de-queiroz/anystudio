@@ -1,9 +1,8 @@
 import { faceRefs, framePicture, type FrameText } from './frame';
 import { hasModel, type ModelInfo } from './models';
 import { castOf, type Cast } from './place/common';
-import { emptyText } from './place/empty';
 import type { SceneFacts } from './place/facts';
-import { frontText, thingsText } from './place/guided';
+import { frontText, placeText } from './place/guided';
 import { peopleOf } from './place/people';
 import { pictureRequest, type FilmFacts } from './request';
 import { frameMegapixels, sizeAt } from './size';
@@ -25,17 +24,14 @@ export function frameWay(stage?: Stage): FrameWay {
 
 const castIn = (f: FrameInput, stage?: Stage): Cast => castOf(f, stage!.facts);
 
-function textOf(f: FrameInput, stage?: Stage): FrameText {
-  const way = frameWay(stage);
-  return way === 'plain' ? framePicture(f) : way === 'empty' ? emptyText(f) : thingsText(f, castIn(f, stage));
-}
+const textOf = (f: FrameInput, stage?: Stage): FrameText => (stage ? placeText(f, castIn(f, stage)) : framePicture(f));
 
 const withPictures = (text: string, pictures: string[]) => text + (pictures.length ? '\n\n' + pictures.map((n, i) => `<image${i + 1}>  ${n}`).join('\n') : '');
 
 export function frameAsk(f: FrameInput, stage?: Stage): string {
   const q = textOf(f, stage);
   const cast = frameWay(stage) === 'cast' ? castIn(f, stage) : undefined;
-  const people = cast ? peopleOf(cast) : [];
+  const people = cast ? peopleOf(cast, f.art.wardrobe) : [];
   if (!cast && !q.text) return 'The place from this camera, as it is. Nothing is added to it.';
   return [
     q.text && withPictures(q.text, q.images.map((x) => x.n)),
@@ -63,7 +59,7 @@ export function framePictures(f: FrameInput, stage?: Stage): UsedPicture[] {
 
 export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): PictureRequest {
   const way = frameWay(stage);
-  const text = textOf(f, stage);
+  const text = stage ? placeText(f, castIn(f, stage)) : { ...framePicture(f), whole: false };
   const images = text.images.map((x) => (x.i === '@stage' ? stage!.facts.place : x.i));
   const base = {
     model: f.model,
@@ -72,7 +68,8 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
     seed: seedOfFilm(film),
   };
   if (way === 'plain') return pictureRequest({ ...base, images, faces: faceRefs(f) });
-  if (way === 'empty') return text.text ? pictureRequest({ ...base, images }) : { ...pictureRequest({ ...base, model: 'qwen', images }), place: '@stage' };
+  if (way === 'empty' && text.text && f.model !== 'qwen') return pictureRequest({ ...base, images });
+  if (way === 'empty') return { ...pictureRequest({ ...base, model: 'qwen', images: images.slice(1) }), place: '@stage' };
   if (!hasModel(stage!.models, 'qwen')) throw new Error('People and things are painted into a place by Qwen Image 2.1, and its files are not there.');
   const cast = castIn(f, stage);
   const behind = cast.things.some((x) => !x.front);
@@ -80,8 +77,8 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
   return {
     ...pictureRequest({ ...base, model: 'qwen', images: images.slice(1) }),
     place: behind ? '@cast' : '@stage',
-    ...(behind && { spots: '@spots' }),
-    ...(cast.people.length && { people: peopleOf(cast) }),
+    ...(behind && !text.whole && { spots: '@spots' }),
+    ...(cast.people.length && { people: peopleOf(cast, f.art.wardrobe) }),
     ...(front && { front: '@front', front_spots: '@frontSpots', front_words: front }),
   };
 }

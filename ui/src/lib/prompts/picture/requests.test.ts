@@ -16,6 +16,7 @@ import {
   remakeForms,
   viewOf,
   type FilmFacts,
+  type FrameInput,
   type MakeInput,
   type ModelInfo,
   type PictureRequest,
@@ -91,11 +92,12 @@ describe('frames in a real place', () => {
     expect(rest).toMatchObject({ width: c.body.width, height: c.body.height, seed: c.body.seed });
     for (const n of prompt.matchAll(/<image(\d+)>/g)) expect(Number(n[1])).toBeLessThanOrEqual(images.length + (rest.place ? 1 : 0));
     if (frameWay(stage) === 'empty') {
-      expect({ prompt, images, place: rest.place }).toEqual(f.likes.length ? { prompt: expect.stringMatching(/^Finish <image1>/), images: expect.anything(), place: undefined } : { prompt: '', images: [], place: '@stage' });
-      return expect(frameAsk(f, stage)).toMatch(/^(Finish|The place from this camera)/);
+      if (!prompt) expect({ images, place: rest.place }).toEqual({ images: [], place: '@stage' });
+      expect(rest.place).toBe(prompt && f.model !== 'qwen' ? undefined : '@stage');
+      return expect(frameAsk(f, stage)).toContain(prompt || 'The place from this camera');
     }
     expect(rest).toMatchObject({ model: 'qwen', faces: [], place: facts.things.length ? '@cast' : '@stage' });
-    expect(rest.spots).toBe(facts.things.length ? '@spots' : undefined);
+    expect(rest.spots).toBe(facts.things.length && !prompt.includes('Nobody is added') ? '@spots' : undefined);
     expect(people?.map((x) => x.lines) ?? []).toEqual(facts.people.map((q) => `@lines:${q.id}`));
     for (const [k, q] of facts.people.entries()) {
       const { words, look, body } = people![k]!;
@@ -117,11 +119,79 @@ describe('frames in a real place', () => {
     };
     expect(sent({})).not.toHaveProperty('front');
     const held = sent({ front: true, held: true });
-    expect(held).toMatchObject({ prompt: '', place: '@stage', front: '@front', front_spots: '@frontSpots' });
+    expect(held.prompt).not.toContain('really be there');
+    expect(held).toMatchObject({ place: '@stage', front: '@front', front_spots: '@frontSpots' });
     expect(held).not.toHaveProperty('spots');
     expect(held.front_words).toMatch(/^Make the .* really be there: .*The person holds the .*Keep everything else/);
     expect(held.ask).toContain(held.front_words);
     expect(sent({ front: true }).front_words).not.toContain('holds');
+  });
+
+  describe('what is said of a frame', () => {
+    const [, c] = cases.find(([, x]) => x.facts.people.length === 1 && !x.facts.things.length && x.models.some((m) => m.id === 'qwen'))!;
+    const p = projects[c.film]!;
+    const facts = factsOf(p, c.facts);
+    const place = p.assets.find((a) => a.t === 'Background')!;
+    const bare: FrameInput = { ...frameInput(p, c.frame), art: {}, photo: {}, likes: [], standing: [], assets: frameInput(p, c.frame).assets.filter((a) => ['Character', 'Background'].includes(a.t)).map((a) => ({ ...a, how: '' })), model: 'qwen' };
+    const send = (more: Partial<typeof bare>, people = facts.people, things: SceneFacts['things'] = []) =>
+      frameRequest({ ...bare, ...more }, filmOf(old.place.films[c.film]!), { facts: { ...facts, people, things }, models: c.models });
+    const like = { id: 9, number: 5, img: 'frames/five.png', how: 'the frames on the wall' };
+
+    it('leaves the place as it is when nothing is said', () => {
+      expect(send({})).toMatchObject({ prompt: '', images: [], place: '@stage' });
+    });
+
+    it.each([['with people', facts.people], ['without people', []]])('reaches the place %s', (_n, people) => {
+      expect(send({ photo: { light: 'Moonlight' } }, people)).toMatchObject({ prompt: expect.stringContaining('Relight <image1>: Moonlight.'), images: [], place: '@stage' });
+      const { prompt, images } = send({ likes: [like], art: { palette: 'Warm greys', dressing: 'Plates', feature: 'A letter' } }, people);
+      expect(images).toEqual(['frames/five.png']);
+      for (const said of ['<image2> is another frame', 'the frames on the wall', 'Warm greys.', 'Plates.', 'A letter.']) expect(prompt).toContain(said);
+    });
+
+    it('shows the place of another frame without its people', () => {
+      const { prompt, images } = send({ likes: [{ ...like, place: 'camera/room-5.png', light: 'Moonlight' }] });
+      expect(images).toEqual(['camera/room-5.png']);
+      expect(prompt).toMatch(/<image2> is the same place .*The light there: Moonlight\. .*note says otherwise: the frames on the wall\./);
+      const other: Project['frames'][number] = { ...p.frames.find((x) => x.id === c.frame)!, id: 99, img: 'five.png' };
+      const film = (stage: object, links = other.links): Project => ({ ...p, frames: [...p.frames.map((x) => (x.id === c.frame ? { ...x, like: [99] } : x)), { ...other, links, stage: { ...(other.stage as object), ...stage } }] });
+      const placeOf = (q: Project) => frameInput(q, c.frame).likes[0]!.place;
+      expect(placeOf(film({ plate: { i: 'camera/room-5.png' } }))).toBe('camera/room-5.png');
+      expect(placeOf(film({ plate: undefined }))).toBe(place.states[0]!.views[0]!.i);
+      expect(placeOf(film({}, other.links.filter((l) => l.a === place.id)))).toBeUndefined();
+    });
+
+    it('takes the notes on the place and on what stands in it', () => {
+      const assets = bare.assets.map((a) => (a.t === 'Background' ? { ...a, how: 'the door is open' } : a));
+      const { prompt } = send({ assets, standing: [{ id: 'chair', n: 'chair', how: 'on its side' }, { id: 'rug', n: 'rug', how: '' }] });
+      expect(prompt).toContain('The place: the door is open. The chair: on its side.');
+      expect(prompt).not.toContain('rug');
+    });
+
+    it('lets a light change more than the things that are painted in', () => {
+      const a = { ...bare.assets[0]!, id: 'cup', t: 'Prop', n: 'cup', i: 'cup.png' };
+      const cup = { id: 'cup', tiny: false };
+      const assets = [...bare.assets, a];
+      expect(send({ assets }, facts.people, [cup])).toMatchObject({ place: '@cast', spots: '@spots' });
+      expect(send({ assets, photo: { light: 'Moonlight' } }, facts.people, [cup])).not.toHaveProperty('spots');
+    });
+
+    it('says the wardrobe with each person', () => {
+      const { prompt, people } = send({ art: { wardrobe: 'Wet coats' } });
+      expect(prompt).toBe('');
+      expect(people![0]!.words).toContain('Wet coats.');
+    });
+
+    it('knows that a note on a prop of the scenario makes the picture old', () => {
+      const chair = { ...place, id: 'chair', t: 'Prop' as const, n: 'chair', how: undefined };
+      const film = (how?: Record<string, string>): Project => ({
+        ...p,
+        assets: [...p.assets, chair],
+        frames: p.frames.map((x) => (x.id === c.frame ? { ...x, how, stage: { ...(x.stage as object), who: { chair: { x: 0, z: 0, pin: 1 } } } } : x)),
+      });
+      const noted = film({ chair: 'on its side' });
+      expect(frameInput(noted, c.frame).standing).toEqual([{ id: 'chair', n: 'chair', how: 'on its side' }]);
+      expect(pictureSignature(noted, c.frame)).not.toBe(pictureSignature(film(), c.frame));
+    });
   });
 
   it('says what is cut off by the lower edge', () => {

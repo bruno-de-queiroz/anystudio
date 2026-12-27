@@ -1,6 +1,6 @@
-import { dot } from '../../shared';
+import { dot, withNote } from '../../shared';
 import { likeImage, likeSay, noteOf, thing, type FrameText } from '../frame';
-import type { FrameInput, ImageRef } from '../types';
+import type { FrameInput, ImageRef, LikeSource } from '../types';
 import { noted, type Cast } from './common';
 
 const beThere = ({ a }: Cast['things'][number], shown: string): string =>
@@ -14,23 +14,48 @@ export function frontText(cast: Cast): string {
   return [...each, 'Keep everything else in <image1>.'].join(' ');
 }
 
-/** The place with every thing in it is the picture to finish. Empty when no thing is in the picture. */
-export function thingsText(f: FrameInput, cast: Cast): FrameText {
+/** Of a frame with people, only its empty place is shown: words alone do not keep them out. */
+const sameThere = (g: LikeSource, shown: string): string =>
+  withNote(`${shown} is the same place from the camera of another frame. The place, its things, the light, the colours and the style match it.${g.light ? ` The light there: ${dot(g.light)}` : ''} Its camera and its framing are not copied.`, g.how ?? '');
+
+type Pic = (i: ImageRef, n: string) => string;
+
+/** What a frame says of its place, beside the things and people that are painted into it */
+function lookOf(f: FrameInput, shown: string, pic: Pic): string[] {
+  const { feature, dressing, palette } = f.art;
+  const light = [f.photo.light, f.photo.temp].map(dot).filter(Boolean).join(' ');
+  const of = (t: string) => f.assets.filter((a) => a.i && a.t === t);
+  return [
+    light && `Relight ${shown}: ${light} The shadows, and the colours that come from the light, change with it.`,
+    ...of('Light').map((a) => withNote(`Light the scene like ${pic(a.i, a.n)}.`, noteOf(a))),
+    ...of('Style').map((a) => withNote(`Use only the painting style of ${pic(a.i, a.n)}, not its people, place or camera.`, noteOf(a))),
+    ...f.likes.map((g) => (g.place ? sameThere(g, pic(g.place, `The place of frame ${g.number}`)) : likeSay(f.model, g, pic(likeImage(f.model, g), `Frame ${g.number}`)))),
+    palette && `The colours: ${dot(palette)}`,
+    dressing && `This is there too: ${dot(dressing)}`,
+    feature && `This is featured: ${dot(feature)}`,
+    ...[...of('Background').map((a) => ({ n: 'place', how: noteOf(a) })), ...f.standing].map(({ n, how }) => how.trim() && `The ${n}: ${dot(how)}`),
+  ].filter((x): x is string => !!x);
+}
+
+/** The place with every thing in it is the picture to finish, before the people are painted into it. Empty when nothing is said of it and no thing is in the picture.
+    whole: it changes everywhere, not only where the things are. */
+export function placeText(f: FrameInput, cast: Cast): FrameText & { whole: boolean } {
   const behind = cast.things.filter((x) => !x.front);
-  const loose = noted(f, cast);
-  if (!behind.length && !loose.length) return { images: [], text: '' };
   const images: FrameText['images'] = [];
-  const pic = (i: ImageRef, n: string): string => {
+  const pic: Pic = (i, n) => {
     images.push({ i, n });
     return `<image${images.length}>`;
   };
   const shown = pic(behind.length ? '@cast' : '@stage', behind.length ? 'The place, with every thing where it belongs' : 'The place');
-  const text = [
+  const things = [
     ...behind.map((x) => beThere(x, shown)),
-    ...loose.map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
-    ...f.assets.filter((a) => a.i && a.t === 'Light').map((a) => `Light the scene like ${pic(a.i, a.n)}.`),
-    ...f.likes.map((g) => likeSay(f.model, g, pic(likeImage(f.model, g), `Frame ${g.number}`))),
-    `Keep everything else in ${shown}.`,
+    ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
   ];
-  return { images, text: text.filter(Boolean).join(' ') };
+  const look = lookOf(f, shown, pic);
+  const whole = look.length > 0;
+  if (!things.length && !whole) return { images: [], text: '', whole };
+  const end = whole
+    ? `The camera, the place and every thing in ${shown} stay exactly where they are. Nobody is added. One single full-frame picture, no text.`
+    : `Keep everything else in ${shown}.`;
+  return { images, text: [...things, ...look, end].join(' '), whole };
 }

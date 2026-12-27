@@ -55,7 +55,7 @@ export const LikeFrames = memo(function LikeFrames({ id }: { id: number }) {
         edit((f) => {
           const { [k]: _, ...notes } = f.how ?? {};
           const next = text ? { ...notes, [k]: text } : notes;
-          return { how: Object.keys(next).length ? next : undefined };
+          return { how: Object.keys(next).length ? next : undefined, ...stale(f) };
         }, `how:${k}`)
       }
     />

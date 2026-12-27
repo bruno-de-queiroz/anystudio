@@ -104,6 +104,8 @@ export interface LikeSource {
   id: number;
   number: number;
   img: string;
+  place?: string; // its place without the people
+  light?: string; // what only that frame says of its light
   how?: string;
 }
 
@@ -129,6 +131,7 @@ export interface FrameInput {
   assets: PictureSource[];
   characters: string[];
   likes: LikeSource[];
+  standing: { id: string; n: string; how: string }[]; // the props of its scenario, which are in the picture of the place
   turns: Record<string, number>;
   blocked?: BlockedFacts;
   faces: PictureSource[];

@@ -13,9 +13,9 @@ const sideSeen = (p: Person): string => `${p.turnDeg < 55 ? 0 : p.turnDeg < FROM
 
 const moodOf = (p: Person): string => (p.turnDeg < FROM_BEHIND ? (p.a.mood || '').trim().replace(/[.\s]+$/, '') : '');
 
-function personText(p: Person, mood = ''): string {
+function personText(p: Person, wardrobe: string, mood = ''): string {
   const same = p.turnDeg < FROM_BEHIND ? `The same face, hair, clothes and shoes.${mood && ` The look on the face: ${mood}.`}` : 'The same hair, clothes and shoes.';
-  const own = [dot(noteOf(p.a)), p.child && p.liftsClothes && COVERED];
+  const own = [wardrobe, dot(noteOf(p.a)), p.child && p.liftsClothes && COVERED];
   const alone = 'Nothing else of <image3> is seen in the picture.';
   const room = 'Keep the room and the camera of <image1>.';
   const text =
@@ -34,12 +34,12 @@ function personText(p: Person, mood = ''): string {
 }
 
 /** Each person is painted on their own, the last one on top. The words say only what the pictures cannot show; {pose} is read from the mannequin. */
-export const peopleOf = (cast: Cast): PersonRequest[] =>
+export const peopleOf = (cast: Cast, wardrobe = ''): PersonRequest[] =>
   cast.people.map((p) => ({
     look: p.a.one ? p.a.i : '@one' + sideSeen(p),
     lines: '@lines:' + p.id,
     ...(p.cut !== 'chest' && { body: '@body:' + p.id }),
     at: p.at,
-    words: personText(p, moodOf(p)),
-    ...(moodOf(p) && { without: personText(p), strength: p.a.strong ?? LOOK_START }),
+    words: personText(p, dot(wardrobe), moodOf(p)),
+    ...(moodOf(p) && { without: personText(p, dot(wardrobe)), strength: p.a.strong ?? LOOK_START }),
   }));

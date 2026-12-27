@@ -17,6 +17,6 @@ export function castOf(f: FrameInput, facts: SceneFacts): Cast {
 
 /** Props that nobody put in the view come in only with a note that says how they are used. */
 export function noted(f: FrameInput, cast: Cast): PictureSource[] {
-  const placed = new Set(cast.things.map((x) => x.id));
+  const placed = new Set([...cast.things, ...f.standing].map((x) => x.id));
   return f.assets.filter((a) => a.i && a.t === 'Prop' && !placed.has(a.id) && (a.how || '').trim());
 }
