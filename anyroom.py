@@ -1,4 +1,5 @@
 """A room with any number of walls as flat pictures of its sides, like sides.py does it for a box. Each side is cut straight out of the pictures where the corners say that it is.
+A wall is one flat print: of what stands at it only the front is there, seen straight from ahead.
 The walls lie in one row as they follow each other, the ceiling above them and the floor below, both in the shape of the room."""
 import colorsys
 import math
@@ -14,6 +15,7 @@ DETAIL = 70  # pixels for a metre on the sheet
 LARGE = 3.2e6  # pixels of the whole sheet at most
 LINES = 5  # how far the lines between tiles are from their colour
 INK = .76  # of the way from the colour of the paper to a side is where the side begins
+FOOT = 2  # pixels under a wall that are painted as a line of the floor
 LATE = 9  # pixels that a side is painted smaller at most
 FINE = 130  # pixels for a metre of a side while it is cut out
 BLUNT = 25  # pixels of a picture for a metre of a side: less is smeared
@@ -21,10 +23,16 @@ ENOUGH = 1.2  # square metres: less of a side is not worth another picture
 EDGE = .12  # metres beside the edge of a wall in front that still show that wall
 EAVES = .25  # metres that the upper part of a wall stands out over its foot at most: it hides the ceiling
 OUT = .7  # metres that a cabinet stands out of its wall at most
-AWAY = 1.  # metres from a wall: what is further away hides it, also when the wall was found a little beside its place
-LEAN = 1.2  # metres beside its place that a cabinet is seen on its wall at most: seen flatter it hides the wall
 LOW = .12  # metres above the floor or under the ceiling: what is further away stands there
 TALL = .6  # metres under the ceiling: a cabinet that ends there hides it
+CORNER = .1  # metres at the ends of a wall that go on like the rest of it: a corner is found no better than that
+REACH = .5  # metres that the end of a wall is seen beside its place at most
+FACES = .75  # how much a surface looks the way of its wall
+LEVEL = .06  # metres that the front of a cabinet is uneven
+CELL = .03  # metres of a wall that are looked at together
+CLEAR = .3  # how sharp a picture shows a front at least
+STANDS = .2  # metres that a cabinet stands out of its wall at least
+PIECE = .12  # square metres of the smallest front
 AROUND = .06  # metres around such a thing that still show it
 TILE = .4, 1.6  # metres
 SHY = .5  # metres from the walls that a ceiling still shows traces of their moulding
@@ -170,27 +178,253 @@ def _taken(views, depths, loop, height, side):
     return out
 
 
-def _cut(photo, cam, depth, loop, height, side, taken=False):
-    """A side as a picture shows it, where it is seen, and how sharp. What stands in front of it is left out."""
+def _sharp(photo, cam, p, face):
+    """How many pixels of a picture there are for a metre at these points of a surface that looks this way."""
+    eye, (h, w) = corners.opened(cam)[0], photo.shape[:2]
+    return max(h / 20.25, w / 36) * cam["lens"] * ((eye - p) @ face) / np.linalg.norm(p - eye, axis=-1) ** 2
+
+
+def _soft(photo, sharp):
+    """A picture without what is finer than a side can show."""
+    blur = max(0, .4 * float(np.median(sharp)) / FINE - .3)
+    return nd.gaussian_filter(photo, (blur, blur, 0))
+
+
+def _surface(cam, points, depth):
+    """What is measured in a picture where the room has it, and the way it looks."""
+    eye, base, _ = corners.opened(cam)
+    with np.errstate(all="ignore"):
+        p = eye + (points - eye) * (depth / ((points - eye) @ base[2]))[..., None]
+        return p, corners.normals(p)
+
+
+def _at(maps, x, y, z, w, h):
+    """The values of measured maps at spots of their picture, nan beside it."""
+    rows, columns = maps[0].shape[:2]
+    there = (z > .1) & (x > RIM * w) & (y > RIM * w) & (x < w - RIM * w) & (y < h - RIM * w)
+    at = np.where(there, y / h * rows, 0).astype(int), np.where(there, x / w * columns, 0).astype(int)
+    return [np.where(there[..., None], m[at], np.nan) for m in maps]
+
+
+def _step(share, places):
+    """Where a row of shares goes from none to all, nothing when it does not."""
+    known = np.isfinite(share)
+    if known.sum() < 6:
+        return None
+    share, places = share[known], places[known]
+    wrong = np.append(0, np.cumsum(share)) + np.append(np.cumsum((1 - share)[::-1])[::-1], 0)
+    k = int(wrong.argmin())
+    if k < 2 or k > len(share) - 2 or share[:k][-6:].mean() > .3 or share[k:][:6].mean() < .7:
+        return None
+    return (places[k - 1] + places[k]) / 2
+
+
+def _placed(wall, look, u, y, height, out=0.):
+    """The points of a wall as one picture has it. out: how far they stand in front of it."""
+    a, b, long, into = wall
+    (first, last, foot, top), plane = look
+    along, up = first + (last - first) * u / long, foot + (top - foot) * y / height
+    p = a + (b - a) / long * along[..., None] + into * (plane[0] + plane[1] * along / long + plane[2] * up / height + out)[..., None]
+    return np.stack([p[..., 0], up, p[..., 1]], -1)
+
+
+def _relief(photo, cam, surface, wall, look, u, y, height):
+    """How far what a picture shows at these spots of a wall is in front of it, and how much it looks the way of the wall, along it and up."""
+    a, b, long, into = wall
+    p = _placed(wall, look, u, y, height)
+    h, w = photo.shape[:2]
+    there, n = _at(surface, *corners.project(p, cam, w, h), w, h)
+    with np.errstate(all="ignore"):
+        return (there - p)[..., [0, 2]] @ into, n[..., [0, 2]] @ into, n[..., [0, 2]] @ (b - a) / long, n[..., 1], p
+
+
+def _look(photo, cam, surface, loop, height, side):
+    """Where a picture shows a wall: its left and its right end, its foot and its top in metres, and the plane that it is measured in. The room is some centimetres off in each picture, and then a strip of the next wall or of the floor would be cut out with it."""
+    wall = list(corners.walls(loop))[side]
+    a, _, long, into = wall
+    eye = corners.opened(cam)[0]
+    ends, plane = np.array([0, long, 0, height]), np.zeros(3)
+    if (eye[[0, 2]] - a) @ into <= .3:
+        return None
+    u, y = np.meshgrid(np.arange(CELL / 2, long, CELL), np.arange(CELL / 2, height, CELL))
+    for turn in range(3):
+        out, faces, _, _, p = _relief(photo, cam, surface, wall, (ends, plane), u, y, height)
+        with np.errstate(all="ignore"):
+            on = (faces > FACES) & (np.abs(out) < (OUT if not turn else 1.5 * LOW)) & _open(p, eye, loop, side)
+        if on.sum() < PIECE / CELL ** 2:
+            return None
+        if not turn:  # the wall is behind all that stands at it, which seldom reaches up to the ceiling
+            high = on & (y > .85 * height)
+            n, edges = np.histogram(out[high if high.sum() * CELL ** 2 > PIECE else on], np.arange(-OUT, OUT + LEVEL, LEVEL))
+            n = n + np.append(n[1:], 0)
+            on &= np.abs(out - edges[np.flatnonzero(n > .25 * n.max())[0] + 1]) < 1.5 * LEVEL
+        terms = np.stack([np.ones(on.sum()), u[on] / long, y[on] / height], -1)
+        rest, fit = out[on], np.zeros(3)
+        for _ in range(8):
+            trust = 1 / (1 + ((rest - terms @ fit) / .03) ** 2)
+            fit = np.linalg.solve((terms * trust[:, None]).T @ terms + np.diag([.01, 30, 30]), (terms * trust[:, None]).T @ rest)
+        plane = plane + fit
+
+    def share(own, other, axis):
+        n = (own | other).sum(axis)
+        return np.where(n > .3 * own.shape[axis], own.sum(axis) / np.maximum(n, 1), np.nan)
+
+    with np.errstate(all="ignore"):
+        near = np.arange(-min(REACH, .35 * long), min(REACH, .35 * long), CELL / 2)
+        found = []
+        for at in (near, long - near):
+            out, faces, along, _, _ = _relief(photo, cam, surface, wall, (ends, plane), *np.meshgrid(at, np.arange(.78, .96, .02) * height), height)
+            found.append(_step(share((faces > FACES) & (np.abs(out) < LOW), (np.abs(along) > FACES) | (np.abs(out) > LOW), 0), at))
+        left, right = found
+        if left is None and right is not None:
+            left = right - long
+        if left is not None:
+            ends[0], ends[1] = left, right if right is not None else long + left
+        near, found = near[np.abs(near) < REACH / 2], []
+        for at, way in ((near, 1), (height - near, -1)):
+            out, faces, _, up, _ = _relief(photo, cam, surface, wall, (np.array([0, long, 0, height]), plane), *np.meshgrid(np.linspace(ends[0] + .1, ends[1] - .1, 80), at), height)
+            found.append(_step(share((faces > FACES) & (np.abs(out) < LOW), up * way > FACES, 1), at))
+        ends[2:] = [value if value is not None else ends[k + 2] for k, value in enumerate(found)]
+    return ends, plane
+
+
+def _stacked(piece):
+    """The rows of a front, in two parts where a narrow one stands on a wide one."""
+    def apart(some):
+        wide = some.mean(0) > .5
+        return (some != wide).sum() if len(some) else 0
+    best = min(range(len(piece)), key=lambda k: apart(piece[:k]) + apart(piece[k:]))
+    return [(0, best), (best, len(piece))] if apart(piece) - apart(piece[:best]) - apart(piece[best:]) > .06 * piece.size and best else [(0, len(piece))]
+
+
+def _fronts(view, surface, look, wall, loop, height, side):
+    """The fronts of what stands at a wall in a picture, as upright rectangles: how well it shows them, their left, right, low and high edge, and how far they are from the wall."""
+    photo, cam, _ = view
+    long, into = wall[2:]
+    eye = corners.opened(cam)[0]
+    fronts, u, y = [], *np.meshgrid(np.arange(CELL / 2, long, CELL), np.arange(CELL / 2, height, CELL))
+    out, faces, *_, p = _relief(photo, cam, surface, wall, look, u, y, height)
+    with np.errstate(all="ignore"):
+        left = (faces > FACES) & (out > STANDS) & (out < OUT) & _open(p, eye, loop, side)
+    while left.sum() > PIECE / CELL ** 2:
+        n, edges = np.histogram(out[left], np.arange(STANDS, OUT + CELL, CELL))
+        far = np.array([edges[nd.uniform_filter1d(n.astype(float), 3).argmax()] + CELL / 2, 0])
+        left &= np.abs(out - far[0]) > LEVEL
+        h, w = photo.shape[:2]
+        for _ in range(3):  # it is measured a little askew
+            spot = _placed(wall, look, u, y, height, far[0] + far[1] * u)
+            there, n = _at(surface, *corners.project(spot, cam, w, h), w, h)
+            with np.errstate(all="ignore"):
+                off = (there - spot)[..., [0, 2]] @ into
+                front = (np.abs(off) < LEVEL) & (n[..., [0, 2]] @ into > FACES)
+            if front.sum() < PIECE / CELL ** 2:
+                break
+            slope = np.clip(np.polyfit(u[front], off[front], 1)[0], -.05, .05)
+            far = far + [np.median(off[front] - slope * u[front]), slope]
+        front = nd.binary_opening(nd.binary_closing(np.pad(front, 5), np.ones((7, 7)))[5:-5, 5:-5], np.ones((5, 5)))
+        sharp = np.minimum(_sharp(photo, cam, spot, [into[0], 0, into[1]]) / FINE, 1)
+        parts, _ = nd.label(front)
+        for k, at in enumerate(nd.find_objects(parts), 1):
+            for low, high in _stacked(parts[at] == k):
+                piece = (parts[at] == k)[low:high]
+                across, up = (np.flatnonzero(piece.mean(axis) > .4) for axis in (0, 1))
+                if not len(across) or not len(up):
+                    continue
+                u0, u1, y0, y1 = at[1].start + across[0], at[1].start + across[-1] + 1, at[0].start + low + up[0], at[0].start + low + up[-1] + 1
+                piece, good = front[y0:y1, u0:u1], float(sharp[y0:y1, u0:u1].mean())
+                if piece.sum() * CELL ** 2 > PIECE and piece.mean() > .7 and min(piece.shape) * CELL > .25 and good > CLEAR:
+                    fronts.append((good * piece.sum() * CELL ** 2, u0 * CELL, u1 * CELL, 0. if y0 * CELL < .3 else y0 * CELL, height if height - y1 * CELL < .1 else y1 * CELL, *far.tolist()))
+    return fronts
+
+
+def _front(view, surface, look, wall, height, front):
+    """A front as a picture shows it, straight from ahead, and the edges that it really has there."""
+    photo, cam, _ = view
+    into = wall[3]
+    _, u0, u1, y0, y1, *far = front
+    h, w = photo.shape[:2]
+    more = 2 * AROUND
+    u, y = np.meshgrid(np.arange(u0 - more, u1 + more, 1 / FINE), np.arange(y1 + more, y0 - more, -1 / FINE))
+    p = _placed(wall, look, u, y, height, far[0] + far[1] * u)
+    x, at, z = corners.project(p, cam, w, h)
+    there, _ = _at(surface, x, at, z, w, h)
+    with np.errstate(all="ignore"):
+        seen = np.abs((there - p)[..., [0, 2]] @ into) < LOW
+    flat = sides.sampled(_soft(photo, _sharp(photo, cam, p, [into[0], 0, into[1]])), x, at)
+    edge = 2 * round(more * FINE)
+    grey = nd.gaussian_filter(flat.mean(-1), 1.5)
+    cut = []
+    for steps in (np.abs(np.gradient(grey, axis=0)).T, np.abs(np.gradient(grey, axis=1))):  # rows, then columns
+        strong = np.median(steps[len(steps) // 6:-len(steps) // 6], 0)
+        middle = len(strong) // 2
+        ends_at = min(edge, middle)
+        weight = np.exp(-((np.arange(ends_at) - ends_at / 2) / (ends_at / 3)) ** 2)
+        first, last = (strong[:ends_at] * weight).argmax(), len(strong) - 1 - (strong[::-1][:ends_at] * weight).argmax()
+        cut.append((int(first) + 1, int(last)))
+    (up, low), (first, last) = cut
+    if y0 == 0:
+        low = len(flat) - round(more * FINE)
+    if y1 == height:
+        up = round(more * FINE)
+    flat, seen = flat[up:low, first:last], seen[up:low, first:last]
+    if not seen.any():
+        return None
+    near = nd.distance_transform_edt(~seen, return_distances=False, return_indices=True)
+    return np.where(seen[..., None], flat, flat[tuple(near)]) if seen.mean() < .98 else flat, u0 - more + first / FINE, y1 + more - up / FINE
+
+
+def _apart(fronts):
+    """Each front once, from the picture that shows it best."""
+    out = []
+    for front in sorted(fronts, reverse=True):
+        _, u0, u1, y0, y1, *_ = front
+        if all(max(min(u1, o[2]) - max(u0, o[1]), 0) * max(min(y1, o[4]) - max(y0, o[3]), 0) < .15 * (u1 - u0) * (y1 - y0) for o in out):
+            out.append(front)
+    return out
+
+
+def _wall(view, surface, look, loop, height, side, fronts):
+    """A wall as a picture shows it, where it is seen, and how sharp. Nothing that stands in front of it is on it."""
+    photo, cam, _ = view
+    wall = list(corners.walls(loop))[side]
+    w, h = round(wall[2] * FINE), round(height * FINE)
+    if look is None:
+        return np.zeros((h, w, 3)), np.zeros((h, w), bool), np.zeros((h, w))
+    u, y = np.meshgrid((np.arange(w) + .5) / FINE, height - (np.arange(h) + .5) / FINE)
+    out, faces, *_, p = _relief(photo, cam, surface, wall, look, u, y, height)
+    tall, wide = photo.shape[:2]
+    x, at, _ = corners.project(p, cam, wide, tall)
+    sharp = _sharp(photo, cam, p, [wall[3][0], 0, wall[3][1]])
+    with np.errstate(all="ignore"):
+        before = nd.binary_opening((out > LOW) | (out > LOW / 3) & (faces < .5), np.ones((9, 9)))
+    before = nd.maximum_filter(before, 2 * round(AROUND * FINE) + 1)
+    seen = np.isfinite(out) & ~before & (sharp > BLUNT) & (np.minimum(u, wall[2] - u) > CORNER)
+    n = len(loop)
+    for other, at_end in ((side - 1) % n, False), ((side + 1) % n, True):  # what stands in the corner at the next wall
+        long = np.linalg.norm(loop[(other + 1) % n] - loop[other])
+        for _, u0, u1, y0, y1, far, _ in fronts[other]:
+            if (u0 if at_end else long - u1) < .4:
+                seen &= ((wall[2] - u if at_end else u) > far + 2 * AROUND) | (y > y1 + 2 * AROUND) | (y < y0 - 2 * AROUND)
+    if seen.any():
+        photo = _soft(photo, sharp[seen])
+    return sides.sampled(photo, x, at), seen, np.minimum(np.maximum(sharp, 0) / FINE, 1) * seen
+
+
+def _cut(photo, cam, depth, loop, height, side, taken):
+    """The floor or the ceiling as a picture shows it, where it is seen, and how sharp. What stands in front of it is left out."""
     p, face, own = _points(loop, height, side)
     h, w = photo.shape[:2]
     x, y, z = corners.project(p, cam, w, h)
     eye = corners.opened(cam)[0]
-    far = np.linalg.norm(p - eye, axis=-1)
-    sharp = max(h / 20.25, w / 36) * cam["lens"] * ((eye - p) @ face) / far ** 2
+    sharp = _sharp(photo, cam, p, face)
     edge = 2 * round((EAVES if side == "ceiling" else EDGE) * FINE) + 1
     hidden = nd.maximum_filter(~_open(p, eye, loop, side) & own, edge)
     shown = depth[np.clip(np.nan_to_num(y) / h * len(depth), 0, len(depth) - 1).astype(int), np.clip(np.nan_to_num(x) / w * depth.shape[1], 0, depth.shape[1] - 1).astype(int)]
     moved = (shown / np.maximum(z, .1) - 1)[..., None] * (p - eye)  # from the side to what is seen there
-    before = moved @ face > (AWAY if isinstance(side, int) else LOW)
-    if isinstance(side, int):
-        before |= (moved @ face > LOW) & (np.linalg.norm(moved - (moved @ face)[..., None] * face, axis=-1) > LEAN)
-    before |= taken
-    hidden |= nd.maximum_filter(before & own, 2 * round(AROUND * FINE) + 1)
+    hidden |= nd.maximum_filter(((moved @ face > LOW) | taken) & own, 2 * round(AROUND * FINE) + 1)
     seen = own & ~hidden & (z > .1) & (np.minimum(x, w - x) > RIM * w) & (np.minimum(y, h - y) > RIM * w) & (sharp > BLUNT)
     if seen.any():
-        blur = max(0, .4 * float(np.median(sharp[seen])) / FINE - .3)
-        photo = nd.gaussian_filter(photo, (blur, blur, 0))
+        photo = _soft(photo, sharp[seen])
     return sides.sampled(photo, x, y), seen, np.minimum(sharp / FINE, 1) * seen
 
 
@@ -246,13 +480,17 @@ def _tiles(flat, seen):
 
 
 def _own(flat, seen, rows):
-    """Where a wall is seen, without the slivers of the next wall and its cabinets at its two ends."""
+    """Where a wall is seen, without the slivers of the next wall and its cabinets at its two ends, and of what a picture cuts off."""
     strange = nd.binary_dilation(seen & (np.abs(flat - rows).max(-1) > PLAIN), iterations=3)
-    parts, _ = nd.label(strange)
-    foreign = np.zeros(seen.shape, bool)
-    for k, (_, across) in enumerate(nd.find_objects(parts), 1):
-        if across.stop - across.start < SLIVER * FINE and (across.start < AROUND * FINE or across.stop > seen.shape[1] - AROUND * FINE):
-            foreign |= parts == k
+    foreign, thin = np.zeros(seen.shape, bool), strange & ~nd.binary_opening(strange, np.ones((1, round(SLIVER * FINE))))
+    beside = nd.binary_dilation(~seen, np.ones((1, 9)))
+    for some, at_ends in (strange, True), (thin, False):
+        parts, _ = nd.label(some)
+        for k, (up, across) in enumerate(nd.find_objects(parts), 1):
+            part = parts[up, across] == k
+            end = min(across.start, seen.shape[1] - across.stop) / FINE
+            if part.shape[1] < SLIVER * FINE and (end < CORNER + AROUND if at_ends else end > 2 * SLIVER and len(part) > .7 * TALL * FINE and (part & beside[up, across]).any(1).mean() > .8):
+                foreign[up, across] |= part
     return seen & ~nd.binary_dilation(foreign, iterations=4)
 
 
@@ -274,7 +512,13 @@ def sheet(views, loop, height):
     with ThreadPoolExecutor() as pool:
         depths = list(pool.map(lambda view: _depth(view[1], view[2], loop, height), views))
         taken = {side: _taken(views, depths, loop, height, side) for side in names[-2:]}
-        cuts = dict(zip(names, pool.map(lambda side: _joined([_cut(photo, cam, depth, loop, height, side, taken.get(side, False)) for (photo, cam, _), depth in zip(views, depths)]), names)))
+        surfaces = list(pool.map(lambda view, depth: _surface(view[1], view[2], depth), views, depths))
+        walls = list(corners.walls(loop))
+        looks = {side: list(pool.map(lambda view, surface: _look(*view[:2], surface, loop, height, side), views, surfaces)) for side in names[:-2]}
+        fronts = {side: _apart([(*front, k) for k, look in enumerate(looks[side]) if look for front in _fronts(views[k], surfaces[k], look, walls[side], loop, height, side)]) for side in looks}
+        bare = {side: [front[:7] for front in fronts[side]] for side in fronts}
+        cuts = dict(zip(names, pool.map(lambda side: _joined([_wall(view, surface, look, loop, height, side, bare) for view, surface, look in zip(views, surfaces, looks[side])] if side in looks else [_cut(photo, cam, depth, loop, height, side, taken[side]) for (photo, cam, _), depth in zip(views, depths)]), names)))
+        prints = {side: [_front(views[k], surfaces[k], looks[side][k], walls[side], height, front) for *front, k in fronts[side]] for side in fronts}
     kind = lined(*cuts["ceiling"])
     rows = {side: _plain(*cuts[side]) for side in names[:-2] if cuts[side][1].any()}
     whole = {}
@@ -284,9 +528,13 @@ def sheet(views, loop, height):
             most = side in rows and seen.mean() > MOST
             if side in rows:
                 seen = _own(flat, seen, rest)
-            if most:
+            if most and seen.any():
                 far, near = nd.distance_transform_edt(~seen, return_indices=True)
-                rest = np.where((far < NEAR * FINE)[..., None], nd.gaussian_filter(flat[tuple(near)], (4, 4, 0)), rest)
+                near = nd.gaussian_filter(flat[tuple(near)], (4, 4, 0))
+                low = slice(-round(TALL * FINE), -round(.25 * FINE))
+                hue = (near - rest)[low] - (near - rest)[low].mean(-1, keepdims=True)
+                door = np.median(np.abs(hue).max(-1), 0) > PLAIN  # what stands on the floor does not go on
+                rest = np.where(((far < NEAR * FINE) & ~door)[..., None], near, rest)
         else:
             seen = nd.binary_erosion(seen & inside(loop, side, seen.shape[1], seen.shape[0]).astype(bool), iterations=round((SHY if side == "ceiling" else EDGE) * FINE))
             even = _tiles(flat, seen) if side == "ceiling" and kind == "grid" else None
@@ -296,6 +544,10 @@ def sheet(views, loop, height):
             if side == "ceiling" and not kind:
                 seen = np.zeros(seen.shape, bool)  # a ceiling without lines is plain
         whole[side] = np.where(seen[..., None], flat, rest)
+        for piece, u, y in filter(None, prints.get(side, [])):
+            x, down = max(round(u * FINE), 0), max(round((height - y) * FINE), 0)
+            piece = piece[:whole[side].shape[0] - down, :whole[side].shape[1] - x]
+            whole[side][down:down + piece.shape[0], x:x + piece.shape[1]] = piece
     grey = float(np.median(np.concatenate([flat[::8, ::8].reshape(-1, 3) for flat in whole.values()]) @ sides.GREY)) / 255
     lift = min(1, math.log(sides.BRIGHT) / math.log(min(max(grey, .01), .99)))
     out = Image.new("RGB", (width, tall), sides.PAPER)
@@ -346,7 +598,7 @@ def closed(painted, box):
     size, at = places(loop, height)[0], found(painted, loop, height)
     parts = {}
     for side, (x, y, right, low) in at.items():
-        flat = Image.fromarray(painted[y + 1:low - 1, x + 1:right - 1].astype(np.uint8))
+        flat = Image.fromarray(painted[y + 1:low - (FOOT if side in order(loop) else 1), x + 1:right - 1].astype(np.uint8))
         parts[side] = np.asarray(flat.resize((size[side][2] - size[side][0], size[side][3] - size[side][1]), Image.LANCZOS))
     strip = np.concatenate([parts[k] for k in order(loop)], 1)
     ends, before = [], sum(parts[k].shape[1] for k in order(loop)[:1])

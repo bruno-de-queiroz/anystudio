@@ -12,13 +12,14 @@ SLANTED = [[0, 0], [400, 0], [600, 200], [600, 500], [0, 500]]
 SQUARE = [[0, 0], [600, 0], [600, 450], [0, 450]]
 CAMS = [{"yaw": -20, "pitch": 4, "dist": 2.5, "lens": 17, "tx": 1.2, "ty": 1.35, "tz": 1.6}, {"yaw": 150, "pitch": 4, "dist": 2.5, "lens": 17, "tx": 2.4, "ty": 1.35, "tz": 2.6},
         {"yaw": 215, "pitch": 4, "dist": 2.5, "lens": 17, "tx": 2.3, "ty": 1.35, "tz": 2.3}]
+FRONT, SIDE = (30, 30, 30), (250, 0, 250)
 COLOURS = np.array([(200, 60, 60), (60, 180, 60), (60, 90, 200), (180, 60, 190), (200, 180, 60), (60, 180, 190), (120, 90, 50), (230, 225, 200)], np.float32)
 
 
 @pytest.fixture(scope="module")
 def taken(pack):
     """What a camera sees of a room whose every side has its own colour, and what MoGe measures there."""
-    def take(loop, cam, high=2.6, w=672, h=384):
+    def take(loop, cam, high=2.6, w=672, h=384, cabinet=None):
         eye, (right, up, ahead), lens = pack.corners.opened(cam)
         s = max(h / 20.25, w / 36) * lens
         a, b = (np.arange(w) + .5 - w / 2) / s, (h / 2 - np.arange(h) - .5) / s
@@ -33,7 +34,15 @@ def taken(pack):
                 at = (eye[[0, 2]] + way[..., [0, 2]] * t[..., None] - p) @ np.array([into[1], -into[0]])
                 near = (t > 0) & (t < far) & (at >= -1e-6) & (at <= long + 1e-6)
                 far, side = np.where(near, t, far), np.where(near, k, side)
-        return COLOURS[side], (np.stack([x, -y, np.ones_like(x)], -1) * far[..., None]).astype(np.float32)
+        colour = COLOURS[side]
+        if cabinet:  # x, y and z of its two corners; it looks towards us
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ends = np.stack([(np.array(c) - eye) / way for c in zip(*cabinet)])
+            into, out = ends.min(0), ends.max(0).min(-1)
+            hit = (into.max(-1) < out) & (into.max(-1) > 0) & (into.max(-1) < far)
+            colour = np.where(hit[..., None], np.where((into.argmax(-1) == 2)[..., None], FRONT, SIDE), colour).astype(np.float32)
+            far = np.where(hit, into.max(-1), far)
+        return colour, (np.stack([x, -y, np.ones_like(x)], -1) * far[..., None]).astype(np.float32)
     return take
 
 
@@ -99,6 +108,26 @@ def test_every_side_of_the_draft_is_flat_and_has_its_own_colour(pack, found):
     assert np.allclose(sheet[low - 6, right - 6], pack.sides.PAPER), "the part outside of the room is cut away"
 
 
+def test_what_stands_at_a_wall_is_only_its_front_on_one_wall(pack, taken):
+    loop, cams = np.array(LOOP) / 100, [{**CAMS[0], "yaw": 25, "dist": .01, "tx": 1.6, "tz": 2.6}, {**CAMS[0], "yaw": -20, "dist": .01, "tx": 4.6, "tz": 2.7}]
+    views = [pack.corners.seen(*taken(LOOP, cam, cabinet=((4.4, 5.9), (0, .9), (0, .6))), cam) for cam in cams]
+    for beside in (0, .15):  # a room that is found a little beside its place gives the same walls
+        sheet, _ = pack.anyroom.sheet(views, loop + [beside, 0], 2.6)
+        like = lambda side, colour: np.abs(sheet[(at := pack.anyroom.places(loop, 2.6)[0][side])[1]:at[3], at[0]:at[2]] - colour).max(-1) < 60
+        front = like(0, FRONT)
+        tall, wide = front.shape
+        assert front[round(tall * .7):, round(wide * .76):round(wide * .96)].mean() > .97 and front[:round(tall * .6)].mean() < .01 and front[:, :round(wide * .7)].mean() < .01
+        assert not any(like(side, SIDE).any() for side in range(6)), "neither its side nor its top is seen"
+        assert not like(1, FRONT).any() and not like(5, FRONT).any(), "nothing of it is on the next wall"
+        assert like(0, COLOURS[1]).mean() < .005 and like(0, COLOURS[6]).mean() < .005, "nor is anything of the next wall or the floor on this one"
+
+
+def test_two_that_stand_on_each_other_are_two_fronts(pack):
+    piece = np.zeros((60, 40), bool)
+    piece[:30] = piece[30:, 10:28] = True
+    assert pack.anyroom._stacked(piece) == [(0, 30), (30, 60)] and pack.anyroom._stacked(piece[:30]) == [(0, 30)]
+
+
 def test_the_painted_sheet_is_closed_without_its_gaps(pack):
     loop = np.array(LOOP) / 100
     at, (width, tall) = pack.anyroom.places(loop, 2.6)
@@ -161,7 +190,7 @@ def test_the_tiles_of_a_ceiling_go_on_where_no_picture_shows_them(pack):
 def test_the_nodes_open_and_close_a_room(pack, find, found):
     box, (sheet, width, height, room, question, prompt), whole = found
     assert (width, height) == (sheet.shape[2], sheet.shape[1]) and json.loads(room) == {"box": box}
-    assert "same corners" in prompt and "bare walls" in question
+    assert "only its front" in prompt and "same corners" in prompt and "bare walls" in question
     long = sum(w[2] for w in pack.corners.walls(np.array(box["loop"]) / 100))
     assert whole.shape[2] / whole.shape[1] == pytest.approx(long / 15.6, abs=.02)
     box, (sheet, _, _, _, *words), whole = find(SQUARE, [{**CAMS[0], "tx": 2.5, "tz": 2.8}, {**CAMS[1], "tx": 3, "tz": 1.6}])
