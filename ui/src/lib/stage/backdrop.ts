@@ -76,14 +76,23 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
       [X1, Z1],
       [X0, Z1],
     ];
-    if (!room.open && !room.ball) {
+    const loop = room.loop ?? [];
+    if (loop.length) {
+      if (E[1] < h) poly(loop.map(([x, z]) => at(x, h, z)), tone.top);
+      poly(loop.map(([x, z]) => at(x, 0, z)), tone.floor);
+      loop
+        .map(([x, z], i) => ({ x, z, i, to: loop[(i + 1) % loop.length]! }))
+        .filter(({ x, z, to: [a, b] }) => (z - b) * (E[0] - x) + (a - x) * (E[2] - z) > 0)
+        .sort((p, q) => Math.hypot(q.x + q.to[0] - 2 * E[0], q.z + q.to[1] - 2 * E[2]) - Math.hypot(p.x + p.to[0] - 2 * E[0], p.z + p.to[1] - 2 * E[2]))
+        .forEach(({ x, z, i, to: [a, b] }) => poly([at(x, 0, z), at(a, 0, b), at(a, h, b), at(x, h, z)], tone.walls[i % 4]!));
+    } else if (!room.open && !room.ball) {
       if (E[1] < h) poly(C.map(([x, z]) => at(x, h, z)), tone.top);
       C.forEach(([x, z], i) => {
         const [a, b] = C[(i + 1) % 4]!;
         if (seen[i]) poly([at(x, 0, z), at(a, 0, b), at(a, h, b), at(x, h, z)], tone.walls[i]!);
       });
     }
-    poly(C.map(([x, z]) => at(x, 0, z)), tone.floor);
+    if (!loop.length) poly(C.map(([x, z]) => at(x, 0, z)), tone.floor);
     for (const [kind, a0, a1, y0, y1, b0, b1] of parts) {
       if (kind === 'furniture') {
         const faces: Face[] = [

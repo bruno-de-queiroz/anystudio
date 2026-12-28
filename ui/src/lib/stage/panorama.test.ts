@@ -5,7 +5,7 @@ import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
 import { horizonAt } from './pictures';
 import { turnTo } from './camera';
-import { boxSeen, emptySide, faceTo, fromRoom, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, windowsIn } from './walls';
+import { boxSeen, emptySide, faceTo, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, wallsNear, windowsIn } from './walls';
 
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
 const box = { x: [-300, 300] as [number, number], z: [-400, 500] as [number, number], h: 300 };
@@ -62,7 +62,7 @@ describe('the whole room around the eye of its picture', () => {
   });
 
   it('makes a room larger or smaller around its photo, and round', () => {
-    expect(sizeOf(box, HOME)).toMatchObject({ round: false, wide: 6, high: 3 });
+    expect(sizeOf(box, HOME)).toMatchObject({ shape: 'box', wide: 6, high: 3 });
     const { eye } = lensOf(HOME, 16, 9);
     const size = { ...sizeOf(box, HOME), wide: 8, deep: 12, high: 3 };
     const next = resized(box, HOME, size);
@@ -70,10 +70,10 @@ describe('the whole room around the eye of its picture', () => {
     expect(sizeOf(next, HOME)).toMatchObject({ wide: 8, deep: 12, high: 3 });
     expect(boxSeen(next, HOME, [{ walls: [null, null, null, 620] }])).toBe(next);
     expect(resized(box, HOME, { ...size, deep: 1 }).z[1] / 100).toBeGreaterThan(eye[2]);
-    const round = resized({ ...box, open: true }, HOME, { ...size, round: true, radius: 15 });
+    const round = resized({ ...box, open: true }, HOME, { ...size, shape: 'ball', radius: 15 });
     expect(closedRoom({ box: round } as never)).toBe(true);
-    expect(sizeOf(round, HOME)).toMatchObject({ round: true, radius: 15, wide: 6 });
-    expect(resized(round, HOME, { ...sizeOf(round, HOME), round: false })).not.toHaveProperty('ball');
+    expect(sizeOf(round, HOME)).toMatchObject({ shape: 'ball', radius: 15, wide: 6 });
+    expect(resized(round, HOME, { ...sizeOf(round, HOME), shape: 'box' })).not.toHaveProperty('ball');
     expect(toWall(round, eye)([0, -1, 0])).toBeCloseTo(eye[1]);
     expect(toWall(round, [eye[0], 0, eye[2]])([0, 0, -2])).toBeCloseTo(7.5);
     expect(toWall(round, [eye[0], 0, eye[2]])([0, 1, 0])).toBeCloseTo(15);
@@ -136,11 +136,93 @@ describe('the whole room around the eye of its picture', () => {
   });
 });
 
+describe('a room with any number of walls', () => {
+  const loop: [number, number][] = [[-300, -400], [300, -400], [300, -100], [0, -100], [0, 500], [-300, 500]];
+  const ell = { ...box, own: true, loop };
+  const middle: Vec3 = [-1.5, 1, -2.5];
+
+  it('ends at its walls, not at its box, also when it is turned', () => {
+    const to = toWall(ell, middle);
+    expect([to([1, 0, 0]), to([-1, 0, 0]), to([0, 0, -1]), to([0, 0, 1]), to([0, -1, 0]), to([0, 1, 0])].map((v) => +v!.toFixed(5))).toEqual([4.5, 1.5, 1.5, 7.5, 1, 2]);
+    expect(toWall(ell, [2, 1, -2])([0, 0, 1])).toBeCloseTo(1);
+    expect(toWall(ell, [-1.5, 1, 3])([1, 0, 0])).toBeCloseTo(1.5);
+    expect(toWall({ ...ell, a: 90 }, [-2.5, 1, 1.5])([-1, 0, 0])).toBeCloseTo(1.5);
+    expect(toWall(ell, [2, 9, -2])([0, 1, 0])).toBeNull();
+  });
+
+  it('keeps a camera in the room, away from every wall and out of the part that is not there', () => {
+    expect(wallsNear(ell, 2, -2)[0]!.far).toBeCloseTo(1);
+    expect(wallsNear(ell, 2, 3)[0]!.far).toBeCloseTo(-2);
+    expect(insideOf(ell, -1.5, 0, 0.3)).toEqual([-1.5, 0]);
+    for (const [px, pz] of [[2, 3], [2.95, -3.95], [0.1, -0.9], [-9, 9], [9, -2]] as [number, number][]) {
+      const [x, z] = insideOf(ell, px, pz, 0.3);
+      expect(wallsNear(ell, x, z)[0]!.far).toBeGreaterThan(0.29);
+    }
+  });
+
+  it('lies cut open as one strip of walls, with the floor and the ceiling in the shape of the room', () => {
+    const { sides, whole } = laidFlat(ell);
+    expect(whole).toEqual([30, 21]);
+    expect(Object.values(sides).map(({ at, size }) => [...at, ...size])).toEqual([[0, 9, 9, 3], [9, 9, 6, 3], [15, 9, 3, 3], [18, 9, 3, 3], [21, 9, 6, 3], [27, 9, 3, 3], [9, 12, 6, 9], [9, 0, 6, 9]]);
+    const wallAt = (yaw: number) => onPanorama({ cam: HOME, geo: { ...place.geo, box: ell } }, { ...turnTo(HOME, yaw, 0), tx: -1.5, tz: -2.5, dist: 0.01 });
+    expect(wallAt(0)[0]! * 30).toBeCloseTo(10.5, 1);
+    expect(wallAt(0)[1]! * 21).toBeGreaterThan(9);
+  });
+
+  it.each([[loop], [[[-300, -400], [100, -400], [300, -200], [300, 500], [-300, 500]]]] as [number, number][][][])('has every side turned to the inside, and as much floor as ceiling', (corners) => {
+    const { P, uv, index } = roomSides({ ...ell, loop: corners });
+    expect(uv!.every(([u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1)).toBe(true);
+    const size = { floor: 0, ceiling: 0 };
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = index.slice(i, i + 3).map((k) => P[k]!) as [Vec3, Vec3, Vec3];
+      const out = cross(sub(b, a), sub(c, a));
+      if (Math.abs(out[1]) > 1e-6) size[a[1] === 0 ? 'floor' : 'ceiling'] += out[1] / 2;
+      else {
+        const [x, z] = [0, 2].map((k) => (a[k]! + b[k]! + c[k]!) / 3 + (out[k]! / Math.hypot(...out)) * 0.1) as [number, number];
+        expect(wallsNear({ ...ell, loop: corners }, x, z)[0]!.far).toBeGreaterThan(0);
+      }
+    }
+    const area = Math.abs(corners.reduce((sum, [x, z], i) => sum + x * corners[(i + 1) % corners.length]![1] - corners[(i + 1) % corners.length]![0] * z, 0)) / 2e4;
+    expect(size.floor).toBeCloseTo(area);
+    expect(size.ceiling).toBeCloseTo(-area);
+  });
+
+  it('finds the glass of a window behind any of its walls', () => {
+    const cam = { ...HOME, tx: -1.5, tz: 0, dist: 0.01 };
+    const { eye } = lensOf(cam, 16, 9);
+    const P = Array.from({ length: 12 * 8 }, (_, i): Vec3 => {
+      const [c, r] = [i % 12, Math.floor(i / 12)];
+      return [eye[0] + (c - 5.5) * 0.1, eye[1] + (3.5 - r) * 0.1, -4 - (c > 4 && c < 8 && r > 2 && r < 5 ? 0.3 : 0)];
+    });
+    expect(windowsIn(ell, { cam, walls: [null, null, null, null] }, { w: 12, h: 8, P }).flatMap((p, i) => (p ? [i] : []))).toEqual([41, 42, 43, 53, 54, 55]);
+  });
+
+  it('is a box until its corners are found, and keeps its size', () => {
+    const size = { ...sizeOf(box, HOME), shape: 'loop' as const };
+    const next = resized(box, HOME, size);
+    expect(next).toMatchObject({ loop: [], own: true, x: box.x });
+    expect(sizeOf(next, HOME)).toMatchObject({ shape: 'loop', wide: 6, high: 3 });
+    expect(laidFlat(next)).toEqual(laidFlat(box));
+    expect(resized(ell, HOME, { ...size, shape: 'box' })).not.toHaveProperty('loop');
+  });
+
+  it('takes its piece of floor where there is most of it', () => {
+    const { sides, whole } = laidFlat(ell);
+    const { at: [fx, fy] } = sides.floor;
+    const open = picture(600, 420, (x, y) => {
+      const [u, v] = [(x / 600) * whole[0] - fx, (y / 420) * whole[1] - fy];
+      return v < 0 || u < 0 || u > 6 ? [90, 90, 90] : u < 3 || v < 3 ? [0, 0, 200] : [38, 38, 38];
+    });
+    const { floor } = flatParts({ ...place, geo: { ...place.geo, box: ell } }, open, HOME);
+    for (const [x, y] of [[2, 2], [floor.width - 3, 2], [2, floor.height - 3], [floor.width - 3, floor.height - 3]] as const) expect(at(floor.data, floor.width, x, y)).toEqual([0, 0, 200]);
+  });
+});
+
 describe('onPanorama', () => {
   const looks = (degrees: number) => turnTo(HOME, HOME.yaw + degrees, 0);
 
   it('goes around an open place from the way its photo looks, which is the middle', () => {
-    const open = { cam: HOME, geo: { ...place.geo, box: resized(box, HOME, { ...sizeOf(box, HOME), round: true, radius: 20 }) } };
+    const open = { cam: HOME, geo: { ...place.geo, box: resized(box, HOME, { ...sizeOf(box, HOME), shape: 'ball', radius: 20 }) } };
     expect(onPanorama(open, HOME)[0]).toBeCloseTo(0.5);
     expect(onPanorama(open, looks(-90))[0]).toBeCloseTo(0.75);
     expect(onPanorama(open, looks(90))[0]).toBeCloseTo(0.25);

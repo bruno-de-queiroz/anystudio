@@ -6,6 +6,7 @@ import { calls, MadeUp, madeUp } from '../../../dev/made-up';
 import { addView, keepVersion, updateState, updateView, type Project } from '../../model';
 import { editState, useFilm, useFilmActions, useFilmStore, useSelection, type FilmActions } from '../../state';
 import { fakeBackend } from '../../state/fake';
+import { SizeFields } from '../../components';
 import { LibraryScreen } from '../library';
 import { typeOfFile } from '../library/Side';
 import { AssetScreen } from '.';
@@ -377,6 +378,17 @@ describe('library', () => {
     await type('[data-ck=look]', 'Old man with a beard');
     await button('Generate');
     expect(project().assets.find((a) => a.n === 'Tom')).toMatchObject({ look: 'Old man with a beard', states: [{ views: [{}] }] });
+  });
+
+  it('sends the shape of a place with the sizes that were typed, also after a field was empty', async () => {
+    const sent: unknown[] = [];
+    const size = { shape: 'box' as const, wide: 6, deep: 5, high: 2.5, radius: 15 };
+    await mount(<SizeFields size={size} onSize={(x) => sent.push(x)} />);
+    await type('[data-sz=wide]', '');
+    await type('[data-sz=wide]', '7.6');
+    await type('[data-sz=deep]', '');
+    await button('Any walls');
+    expect(sent).toEqual([{ ...size, shape: 'loop', wide: 7.6 }]);
   });
 
   it('knows what a folder takes', () => {

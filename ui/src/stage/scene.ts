@@ -14,7 +14,7 @@ export interface Room {
   sharp?: string; // the picture again, larger, with its things painted close up
   pano?: string; // the whole room as a panorama, painted when another camera needs it
   r?: number; // its seed
-  flat?: true; // the panorama of a room with corners: its box, cut open and laid flat. The one of a round place goes all the way around
+  flat?: true | 'loop'; // the panorama of a room with corners: its box, or its loop of walls, cut open and laid flat. The one of a round place goes all the way around
   laid?: string[]; // the pictures of the views that are painted into it
   depths?: Record<string, Pick<PlacedView, 'cam' | 'walls'> & { shape: string }>; // what was measured of each of them
   taken?: Record<string, Record<string, number[]>>; // the props that were made of things in it, and where which picture shows them, 0..1
@@ -65,7 +65,8 @@ export function roomOf(state: { views: { i: string }[]; room?: unknown } | undef
   const room = state?.room as Room | undefined;
   if (!room?.shape || !room.geo || room.i !== state!.views[0]?.i) return undefined;
   const { pano, laid: _laid, flat, ...unpainted } = room;
-  return pano && !!flat === !!room.geo.box?.ball ? unpainted : room; // painted for the other shape
+  const { ball, loop } = room.geo.box ?? {};
+  return pano && flat !== (ball ? undefined : loop?.length ? 'loop' : true) ? unpainted : room; // painted for another shape
 }
 
 export function sizeOfRoom({ cam, geo }: Room): string {

@@ -10,6 +10,7 @@ export interface SizeFieldsProps {
 
 const SHAPES = [
   { id: 'box', label: 'Box', title: 'A room with four walls and a ceiling' },
+  { id: 'loop', label: 'Any walls', title: 'A room with more than four walls, like an L or a T, or with a slanted one. Give the longest width and depth: its corners are found in its pictures' },
   { id: 'ball', label: 'Sphere', title: 'A place outdoors, or a round one: the ground, and what is all around' },
 ];
 const BOX = [
@@ -40,9 +41,9 @@ export function SizeFields({ size, busy, onSize }: SizeFieldsProps) {
       }}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && done()}
     >
-      <Segmented label="Shape" look="tools" segments={SHAPES} value={size.round ? 'ball' : 'box'} disabled={busy} onChange={(id) => (id === 'ball') !== size.round && onSize({ ...next, round: id === 'ball' })} />
-      {(size.round ? BALL : BOX).map(([key, label]) => (
-        <NumberField key={key} inline label={label} unit="m" min={1} max={500} step={0.1} disabled={busy} value={Number(next[key].toFixed(2))} onChange={(m) => setTyped({ ...typed, [key]: m || undefined })} data-sz={key} />
+      <Segmented label="Shape" look="tools" segments={SHAPES} value={size.shape} disabled={busy} onChange={(id) => id !== size.shape && onSize({ ...next, shape: id as RoomSize['shape'] })} />
+      {(size.shape === 'ball' ? BALL : BOX).map(([key, label]) => (
+        <NumberField key={key} inline label={label} unit="m" min={1} max={500} step={0.1} disabled={busy} value={Number(next[key].toFixed(2))} onChange={(m) => setTyped(({ [key]: _, ...rest }) => (m ? { ...rest, [key]: m } : rest))} data-sz={key} />
       ))}
       <button type="submit" hidden />
     </form>

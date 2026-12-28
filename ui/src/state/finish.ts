@@ -202,7 +202,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
     return undefined;
   }
 
-  function took(job: Job, file: string, context: FinishContext) {
+  function took(job: Job, file: string, entry: HistoryEntry, context: FinishContext) {
     const { film, project, toast } = context;
     const id = job.f as number;
     if (job.kind === 'pic') {
@@ -221,7 +221,10 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string; geo?: { box?: object } } | undefined;
       const same = room?.i === job.img && (!job.box || job.box === JSON.stringify(room?.geo?.box)); // it may have another size by now
-      if (same) film.result((p) => editState(p, job, { room: { ...room, [job.kind]: file, ...(job.kind === 'pano' && { laid: job.laid, without: job.without, flat: job.flat || undefined, r: job.r }) } }));
+      const box = JSON.parse(said(entry, 'found') ?? 'null') as { loop: unknown[] } | null; // its corners were found while it was painted
+      const found = box && { geo: { ...room?.geo, box } };
+      const flat = box?.loop.length ? 'loop' : job.flat || undefined;
+      if (same) film.result((p) => editState(p, job, { room: { ...room, ...found, [job.kind]: file, ...(job.kind === 'pano' && { laid: job.laid, without: job.without, flat, r: job.r }) } }));
     } else if (job.kind === 'cleared') {
       const { img, view, of } = job as Job & ClearedJob;
       film.result((p) => {
@@ -273,7 +276,7 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
       default: {
         const [folder, name] = target(job);
         const file = await collect(context.id, { prompt: job.id!, folder, name });
-        took(job, file, context);
+        took(job, file, entry, context);
         return file;
       }
     }

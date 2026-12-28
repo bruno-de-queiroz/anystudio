@@ -1,8 +1,8 @@
 import { dot, lensOf, type Vec3 } from '../poses';
 import { layer } from './canvas';
 import { EMPTY } from './colours';
-import type { Camera, ScenePlace } from './types';
-import { laidFlat, type FlatSide } from './walls';
+import type { Camera, RoomBoxGeo, ScenePlace } from './types';
+import { laidFlat, wallsNear, type FlatSide } from './walls';
 
 const WIDE = 1.6; // times as wide as it is high: a piece of a wall
 const PIECE = 1.2; // metres, half of a piece of the floor
@@ -63,6 +63,18 @@ function barest(panorama: Picture, walls: FlatSide[], scale: number): { side: Fl
   return parts.reduce((a, b) => (b.other < a.other ? b : a));
 }
 
+const SPOTS = 24;
+
+/* the piece of the floor of a room with any number of walls that is farthest from all of them, and half of how wide it is */
+function openFloor(box: RoomBoxGeo, { corner, across, down, size }: FlatSide): { middle: number[]; half: number } {
+  const spots = Array.from({ length: SPOTS ** 2 }, (_, i) => {
+    const [u, v] = [((i % SPOTS) + 0.5) / SPOTS, (Math.floor(i / SPOTS) + 0.5) / SPOTS];
+    const [x, z] = [0, 2].map((k) => corner[k]! + across[k]! * u + down[k]! * v) as [number, number];
+    return { middle: [u * size[0], v * size[1]], half: Math.min(PIECE, wallsNear(box, x, z)[0]!.far / Math.SQRT2) };
+  });
+  return spots.reduce((a, b) => (b.half > a.half ? b : a));
+}
+
 /** What a room is made of, for a camera in it, cut out of its open box: the barest part of a wall, and a piece of the floor, turned so that what is far from the camera is on top. */
 export function flatParts({ cam: home, geo }: Pick<ScenePlace, 'cam' | 'geo'>, panorama: Picture, cam: Camera): { wall: Picture; floor: Picture } {
   const { sides, whole } = laidFlat(geo.box!);
@@ -79,8 +91,9 @@ export function flatParts({ cam: home, geo }: Pick<ScenePlace, 'cam' | 'geo'>, p
   };
   const { side, from, wide } = barest(panorama, Object.values(walls), scale);
   const onFloor = (v: Vec3) => [floor.across, floor.down].map((way, i) => dot(v, way) / floor.size[i]!);
-  const half = Math.min(PIECE, ...floor.size.map((v) => v / 2 / Math.SQRT2));
-  const middle = onFloor(lensOf(home, 16, 9).eye.map((v, i) => v - floor.corner[i]!) as Vec3).map((v, i) => Math.max(half * Math.SQRT2, Math.min(floor.size[i]! - half * Math.SQRT2, v)));
+  const open = geo.box!.loop?.length && openFloor(geo.box!, floor);
+  const half = open ? open.half : Math.min(PIECE, ...floor.size.map((v) => v / 2 / Math.SQRT2));
+  const middle = open ? open.middle : onFloor(lensOf(home, 16, 9).eye.map((v, i) => v - floor.corner[i]!) as Vec3).map((v, i) => Math.max(half * Math.SQRT2, Math.min(floor.size[i]! - half * Math.SQRT2, v)));
   const { right } = lensOf(cam, 16, 9);
   const [r, f] = [onFloor(right), onFloor([right[2], 0, -right[0]])];
   return {

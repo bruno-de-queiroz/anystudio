@@ -14,7 +14,7 @@ from comfy_execution.progress import get_progress_state
 from PIL import Image
 from server import PromptServer
 
-from . import body, clips, faces, film, graphs, inside, look, parts, paste, pipeline, seat, sheet, sides, solid, sphere, track
+from . import anyroom, body, clips, corners, faces, film, graphs, inside, look, parts, paste, pipeline, seat, sheet, sides, solid, sphere, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -383,7 +383,7 @@ async def room(request):
     project, b = request.match_info["id"], await request.json()
     pictures = b["pictures"][:AnyStudioUnwrap.VIEWS]
     files = loadable(project, [p["image"] for p in pictures])
-    paint = graphs.around if b["box"].get("ball") else graphs.room
+    paint = graphs.around if b["box"].get("ball") else graphs.any_room if "loop" in b["box"] else graphs.room
     graph = paint(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
     graph["save"] = graphs.node("SaveImage", images=["whole", 0], filename_prefix=f"storyboard/{project}/{stamp()}-room")
     return web.json_response(parts.timed(graph))
@@ -600,7 +600,39 @@ class AnyStudioWrap:
 
     def wrap(self, sheet, room):
         painted, box = sides.pixels(paste.picture(sheet)), json.loads(room)["box"]
+        if box.get("loop"):
+            return (paste.tensor(sides.image(anyroom.closed(painted, box))),)
         return (paste.tensor(sides.image(sphere.closed(painted) if box.get("ball") else sides.closed(painted, box))),)
+
+
+class AnyStudioCorners:
+    """Finds the corners of a room with any number of walls in its pictures, and cuts its sides out of them like AnyStudio Unwrap does it for a box. Only its size has to be known."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "find"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("IMAGE", "INT", "INT", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("sheet", "width", "height", "room", "question", "prompt")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"room": ("STRING", {"tooltip": 'The size of the room and the camera of each picture: {"box": its size, "views": [{"cam": camera}]}'})},
+                "optional": {name: kind for k in range(1, AnyStudioUnwrap.VIEWS + 1) for name, kind in ((f"picture{k}", ("IMAGE",)), (f"space{k}", ("MOGE_GEOMETRY",)))}}
+
+    def find(self, room, **seen):
+        known = json.loads(room)
+        box = known["box"]
+        wide, deep, high = (box["x"][1] - box["x"][0]) / 100, (box["z"][1] - box["z"][0]) / 100, box["h"] / 100
+        views = [corners.seen(sides.pixels(paste.picture(seen[f"picture{k}"])), seen[f"space{k}"]["points"][0].cpu().numpy(), corners.within(v["cam"], box)) for k, v in enumerate(known["views"], 1)]
+        loop, turn, views = corners.found(views, wide, deep, high)
+        x, z = ([round(low * 100) + round((v - low) * 100) for v in line] for low, line in zip(loop.min(0).tolist(), loop.T.tolist()))
+        box = {**box, "a": round((box.get("a") or 0) + turn, 2), "x": [min(x), max(x)], "z": [min(z), max(z)], "loop": [list(corner) for corner in zip(x, z)] if len(loop) > 4 else []}  # four walls are a box
+        if box["loop"]:
+            sheet, ceiling = anyroom.sheet(views, loop, high)
+            words = graphs.MADE_ANY, graphs.any_words(ceiling, anyroom.tint(sheet, loop, high))
+        else:
+            sheet = sides.sheet([(photo, v["cam"], look.walls(points, corners.opened(cam)[0], 0) if n else [None] * 4) for n, ((photo, cam, points), v) in enumerate(zip(views, known["views"]))], box)
+            words = graphs.MADE, graphs.UNWRAPPED
+        return {"ui": {"storyboard": [json.dumps(box)]}, "result": (paste.tensor(sides.image(sheet)), sheet.shape[1], sheet.shape[0], json.dumps({"box": box}), *words)}
 
 
 class AnyStudioText:
@@ -984,14 +1016,14 @@ class AnyStudioFaces:
 
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioDepth": AnyStudioDepth,
-                       "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioEnds": AnyStudioEnds, "AnyStudioText": AnyStudioText,
+                       "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioCorners": AnyStudioCorners, "AnyStudioEnds": AnyStudioEnds, "AnyStudioText": AnyStudioText,
                        "AnyStudioSides": AnyStudioSides, "AnyStudioSolid": AnyStudioSolid,
                        "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip", "AnyStudioUnwrap", "AnyStudioWrap")  # people see the nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioText": "AnyStudio text and pictures for Qwen", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioCorners": "AnyStudio corners of a room", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioText": "AnyStudio text and pictures for Qwen", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
                               "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",

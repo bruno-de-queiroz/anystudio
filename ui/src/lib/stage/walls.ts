@@ -34,6 +34,43 @@ function toBall({ x, z, r }: NonNullable<RoomBoxGeo['ball']>, eye: Vec3): (d: Ve
   };
 }
 
+interface Wall {
+  a: [x: number, z: number]; // its left end, as somebody in the room sees it, in the box and in metres
+  way: [x: number, z: number]; // from there to its right end
+  long: number;
+  away: [x: number, z: number]; // into the room
+}
+
+/* the walls of a room that has any number of them */
+const wallsOf = ({ loop = [] }: RoomBoxGeo): Wall[] =>
+  loop.map(([x, z], i) => {
+    const [right, near] = loop[(i + 1) % loop.length]!;
+    const way: [number, number] = [(right - x) / 100, (near - z) / 100];
+    const long = Math.hypot(...way);
+    return { a: [x / 100, z / 100], way, long, away: [-way[1] / long, way[0] / long] };
+  });
+
+/* where a point is along a wall, 0 to 1, and how far before it */
+const onto = ({ a, way, long, away }: Wall, x: number, z: number): [along: number, before: number] => [((x - a[0]) * way[0] + (z - a[1]) * way[1]) / long ** 2, (x - a[0]) * away[0] + (z - a[1]) * away[1]];
+
+function toLoop(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
+  const [into] = turnOf(box);
+  const e = into(eye);
+  const walls = wallsOf(box).map((wall) => ({ wall, before: onto(wall, e[0], e[2])[1] }));
+  return (d) => {
+    const v = into(d);
+    let far = v[1] ? ((v[1] > 0 ? box.h / 100 : 0) - e[1]) / v[1] : Infinity;
+    if (far <= 0) return null;
+    for (const { wall, before } of walls) {
+      const t = -before / (v[0] * wall.away[0] + v[2] * wall.away[1]);
+      if (before <= 0 || !(t > 0 && t < far)) continue;
+      const [along] = onto(wall, e[0] + v[0] * t, e[2] + v[2] * t);
+      if (along > -1e-6 && along < 1 + 1e-6) far = t;
+    }
+    return far < Infinity ? far : null;
+  };
+}
+
 export interface FlatSide {
   at: [x: number, y: number];
   size: [wide: number, high: number];
@@ -43,13 +80,30 @@ export interface FlatSide {
   down: Vec3;
 }
 
-/** The sides of a room when its box is cut open and laid flat, as its panorama shows them, all in metres. sides.py on the server lays them in the same way. */
-export function laidFlat(box: RoomBoxGeo): { sides: Record<'left' | 'right' | 'far' | 'near' | 'floor' | 'ceiling', FlatSide>; whole: [wide: number, high: number] } {
+/** The sides of a room when its box is cut open and laid flat, as its panorama shows them, all in metres. sides.py and anyroom.py on the server lay them in the same way. */
+export function laidFlat(box: RoomBoxGeo): { sides: Record<string, FlatSide> & Record<'floor' | 'ceiling', FlatSide>; whole: [wide: number, high: number] } {
   const [, out] = turnOf(box);
   const [left, right, far, near, high] = [...box.x, ...box.z, box.h].map((v) => v / 100) as [number, number, number, number, number];
   const [wide, deep] = [right - left, near - far];
   const side = (at: [number, number], size: [number, number], corner: Vec3, across: Vec3, down: Vec3): FlatSide => ({ at, size, corner: out(corner), across: out(across), down: out(down) });
   const fall: Vec3 = [0, -high, 0];
+  if (box.loop?.length) {
+    const walls = wallsOf(box);
+    const deepIn = ({ a, way }: Wall) => 2 * a[1] + way[1];
+    const ahead = walls.reduce((best, wall, i) => (deepIn(wall) < deepIn(walls[best]!) ? i : best), 0);
+    const row = walls.map((_, i) => walls[(ahead - 1 + i + walls.length) % walls.length]!);
+    const total = row.reduce((sum, { long }) => sum + long, 0);
+    const first = Math.min(row[0]!.long, total - wide);
+    let x = 0;
+    return {
+      sides: {
+        ...Object.fromEntries(row.map(({ a, way, long }, i) => [`wall${i}`, side([(x += long) - long, deep], [long, high], [a[0], high, a[1]], [way[0], 0, way[1]], fall)])),
+        floor: side([first, deep + high], [wide, deep], [left, 0, far], [wide, 0, 0], [0, 0, deep]),
+        ceiling: side([first, 0], [wide, deep], [left, high, near], [wide, 0, 0], [0, 0, -deep]),
+      },
+      whole: [total, 2 * deep + high],
+    };
+  }
   return {
     sides: {
       left: side([0, deep], [deep, high], [left, high, near], [0, 0, -deep], fall),
@@ -66,6 +120,7 @@ export function laidFlat(box: RoomBoxGeo): { sides: Record<'left' | 'right' | 'f
 /* how far a ray goes until it meets the walls, the floor or the ceiling. Nothing when it starts outside and leaves */
 export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
   if (box.ball) return toBall(box.ball, eye);
+  if (box.loop?.length) return toLoop(box, eye);
   const [into] = turnOf(box);
   const e = into(eye);
   const [from, to] = [[box.x[0], 0, box.z[0]], [box.x[1], box.h, box.z[1]]];
@@ -110,7 +165,8 @@ export function onPanorama({ cam: home, geo }: Pick<ScenePlace, 'cam' | 'geo'>, 
     return [0.5 + Math.atan2(dot(d, from.right), dot(d, from.forward)) / (2 * Math.PI), 0.5];
   }
   const { sides, whole } = laidFlat(geo.box!);
-  const { x, y } = [sides.left, sides.far, sides.right, sides.near]
+  const { floor: _, ceiling: __, ...walls } = sides;
+  const { x, y } = Object.values(walls)
     .map(({ at: [x, y], size: [wide, high], corner, across, down }) => {
       const d: Vec3 = [at[0] - corner[0], at[1] - corner[1], at[2] - corner[2]];
       const [u, v] = [across, down].map((side) => dot(d, side) / dot(side, side)) as [number, number];
@@ -120,10 +176,27 @@ export function onPanorama({ cam: home, geo }: Pick<ScenePlace, 'cam' | 'geo'>, 
   return [x / whole[0], y / whole[1]];
 }
 
-/** The four walls as a spot of the room sees them, the nearest first. far: in metres, away: the way into the room from there. */
+/* whether a point is between the walls of a room that has any number of them */
+const within = ({ loop = [] }: RoomBoxGeo, x: number, z: number): boolean =>
+  loop.filter(([ax, az], i) => {
+    const [bx, bz] = loop[(i + 1) % loop.length]!;
+    return az / 100 > z !== bz / 100 > z && x < (ax + ((bx - ax) * (z * 100 - az)) / (bz - az)) / 100;
+  }).length % 2 === 1;
+
+/** The walls as a spot of the room sees them, the nearest first. far: in metres, away: the way into the room from there. */
 export function wallsNear(box: RoomBoxGeo, x: number, z: number): { far: number; away: [x: number, z: number] }[] {
   const [into, out] = turnOf(box);
   const at = into([x, 0, z]);
+  if (box.loop?.length) {
+    const walls = wallsOf(box).map((wall) => {
+      const [along] = onto(wall, at[0], at[2]);
+      const u = Math.max(0, Math.min(1, along));
+      const v = out([wall.away[0], 0, wall.away[1]]);
+      return { far: Math.hypot(at[0] - wall.a[0] - u * wall.way[0], at[2] - wall.a[1] - u * wall.way[1]), away: [v[0], v[2]] as [number, number] };
+    });
+    const way = within(box, at[0], at[2]) ? 1 : -1;
+    return walls.sort((a, b) => a.far - b.far).map((wall) => ({ ...wall, far: wall.far * way }));
+  }
   return [...box.x, ...box.z]
     .map((wall, i) => {
       const [axis, way] = [i < 2 ? 0 : 2, i % 2 ? -1 : 1];
@@ -141,6 +214,14 @@ export const onWall = (box: RoomBoxGeo, [x, , z]: Vec3, far = FLAT): boolean => 
 /** The nearest spot that is this far from all walls. */
 export function insideOf(box: RoomBoxGeo, x: number, z: number, air: number): [x: number, z: number] {
   if (box.open || box.ball) return [x, z];
+  if (box.loop?.length) {
+    for (let tries = 0; tries < 2 * box.loop.length; tries++) {
+      const wall = wallsNear(box, x, z).find(({ far }) => far < air - 1e-6);
+      if (!wall) break;
+      [x, z] = [x + wall.away[0] * (air - wall.far), z + wall.away[1] * (air - wall.far)];
+    }
+    return [x, z];
+  }
   const [into, out] = turnOf(box);
   const at = into([x, 0, z]);
   const between = (v: number, [from, to]: [number, number]) => Math.max(from / 100 + air, Math.min(to / 100 - air, v));
@@ -168,7 +249,7 @@ function fitOf(box: RoomBoxGeo, { cam, walls }: Pick<PlacedView, 'cam' | 'walls'
   const { eye } = lensOf(cam, 16, 9);
   const e = into(eye);
   const grow = [...box.x, ...box.z].map((at, i) => {
-    const k = walls[i] == null || box.ball ? 1 : (at / 100 - e[i < 2 ? 0 : 2]) / (walls[i] / 100 - e[i < 2 ? 0 : 2]);
+    const k = walls[i] == null || box.ball || box.loop?.length ? 1 : (at / 100 - e[i < 2 ? 0 : 2]) / (walls[i] / 100 - e[i < 2 ? 0 : 2]);
     return k > 1 / LIKE && k < LIKE ? k : 1;
   });
   const by = (change: (v: number, k: number) => number): Move => (p) => {
@@ -214,8 +295,14 @@ export function windowsIn(box: RoomBoxGeo, view: Pick<PlacedView, 'cam' | 'walls
   const [into] = turnOf(box);
   const sides = points.map((p) => p && into(p.on));
   const niche = new Set<number>();
-  [...box.x, ...box.z].forEach((wall, k) => {
-    const here = points.flatMap((p, i) => (p && Math.abs(sides[i]![k < 2 ? 0 : 2] - wall / 100) < 1e-6 ? [{ i, behind: p.behind }] : []));
+  const before = box.loop?.length
+    ? wallsOf(box).map((wall) => (v: Vec3) => {
+        const [along, far] = onto(wall, v[0], v[2]);
+        return along > -1e-6 && along < 1 + 1e-6 ? far : Infinity;
+      })
+    : [...box.x, ...box.z].map((wall, k) => (v: Vec3) => v[k < 2 ? 0 : 2] - wall / 100);
+  before.forEach((off) => {
+    const here = points.flatMap((p, i) => (p && Math.abs(off(sides[i]!)) < 1e-6 ? [{ i, behind: p.behind }] : []));
     const plain = here.map((p) => p.behind).filter((v) => v > -NICHE && v < OFF).sort((a, b) => a - b);
     const middle = plain[plain.length >> 1] ?? 0;
     for (const p of here) if (p.behind - middle > NICHE) niche.add(p.i);
@@ -245,13 +332,13 @@ function across(box: RoomBoxGeo, cam: Camera): { ahead: number; axis: 'x' | 'z';
 export function sizeOf(box: RoomBoxGeo, cam: Camera): RoomSize {
   const { axis, other } = across(box, cam);
   const [wide, deep] = [box[other], box[axis]].map(([from, to]) => (to - from) / 100) as [number, number];
-  return { round: !!box.ball, wide, deep, high: box.h / 100, radius: box.ball ? box.ball.r / 100 : box.open ? OUTDOORS : Math.round(Math.max(wide, deep) * 5) / 10 };
+  return { shape: box.ball ? 'ball' : box.loop ? 'loop' : 'box', wide, deep, high: box.h / 100, radius: box.ball ? box.ball.r / 100 : box.open ? OUTDOORS : Math.round(Math.max(wide, deep) * 5) / 10 };
 }
 
 /** The place in another size. The wall that its photo looks at stays where it is, and its camera stays inside. */
-export function resized({ open: _, ball: __, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
+export function resized({ open: _, ball: __, loop: ___, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
   const { eye } = lensOf(cam, 16, 9);
-  if (size.round) return { ...box, own: true, ball: { x: Math.round(eye[0] * 100), z: Math.round(eye[2] * 100), r: Math.round(Math.max(size.radius, eye[1] + 1) * 100) } };
+  if (size.shape === 'ball') return { ...box, own: true, ball: { x: Math.round(eye[0] * 100), z: Math.round(eye[2] * 100), r: Math.round(Math.max(size.radius, eye[1] + 1) * 100) } };
   const { ahead, axis, other } = across(box, cam);
   const at = turnOf(box)[0](eye);
   const [e, o] = [at[axis === 'x' ? 0 : 2], at[other === 'x' ? 0 : 2]];
@@ -261,7 +348,7 @@ export function resized({ open: _, ball: __, ...box }: RoomBoxGeo, cam: Camera, 
   const half = size.wide / 2;
   const middle = Math.max(o + ROOM - half, Math.min(o - ROOM + half, (box[other][0] + box[other][1]) / 200));
   const cm = (from: number, to: number) => [Math.round(from * 100), Math.round(to * 100)] as [number, number];
-  return { ...box, own: true, [axis]: ahead ? cm(back, wall) : cm(wall, back), [other]: cm(middle - half, middle + half), h: Math.round(Math.max(size.high, eye[1] + ROOM) * 100) };
+  return { ...box, own: true, [axis]: ahead ? cm(back, wall) : cm(wall, back), [other]: cm(middle - half, middle + half), h: Math.round(Math.max(size.high, eye[1] + ROOM) * 100), ...(size.shape === 'loop' && { loop: [] }) };
 }
 
 /* what a camera sees of the walls, the floor and the ceiling, at points all over its picture, and how far ahead each is */

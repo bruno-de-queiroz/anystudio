@@ -52,8 +52,8 @@ export function fitPlace(before: Project, after: Project, asset: Id, state: Id):
       ...(f.img && { old: true }),
     };
   });
-  const { ball } = was.geo.box ?? {};
-  const room = ball && now.geo.box ? { ...now, geo: { ...now.geo, box: resized(now.geo.box, now.cam, sizeOf(was.geo.box!, was.cam)) } } : now;
+  const { ball, loop } = was.geo.box ?? {};
+  const room = (ball || loop) && now.geo.box ? { ...now, geo: { ...now.geo, box: resized(now.geo.box, now.cam, sizeOf(was.geo.box!, was.cam)) } } : now;
   const view = (v: View): View => {
     const from = v.made?.camera as { cam?: Cam; i?: string } | undefined;
     return from?.cam && from.i === now.i ? { ...v, made: { ...v.made, camera: { ...from, cam: camera(from.cam) } } } : v;

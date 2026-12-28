@@ -1,6 +1,6 @@
 import { add, cross, len, sub, unit, type Vec3 } from '../poses';
 import type { RoomBoxGeo } from './types';
-import { laidFlat } from './walls';
+import { laidFlat, type FlatSide } from './walls';
 
 export interface Shape {
   w: number;
@@ -33,13 +33,52 @@ const INSET = 0.0004; // of the whole picture: at the very border of a side the 
 export function roomSides(box: RoomBoxGeo): { P: Vec3[]; uv?: [number, number][]; index: number[] } {
   if (box.ball) return ballSides(box.ball);
   const { sides, whole } = laidFlat(box);
-  const corners = Object.values(sides).flatMap(({ at, size, corner, across, down }) =>
+  if (box.loop?.length) return loopSides(box, sides, whole);
+  return quads(Object.values(sides), whole);
+}
+
+function quads(sides: FlatSide[], whole: number[]): { P: Vec3[]; uv: [number, number][]; index: number[] } {
+  const corners = sides.flatMap(({ at, size, corner, across, down }) =>
     [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => ({
       p: corner.map((c, i) => c + across[i]! * u! + down[i]! * v!) as Vec3,
       uv: [u!, v!].map((t, i) => (at[i]! + size[i]! * t) / whole[i]! + (t ? -INSET : INSET)) as [number, number],
     })),
   );
   return { P: corners.map((q) => q.p), uv: corners.map((q) => q.uv), index: corners.flatMap((_, i) => (i % 4 ? [] : [i, i + 3, i + 2, i, i + 2, i + 1])) };
+}
+
+/* three corners of a flat shape at a time, until nothing of it is left */
+function cutUp(q: [number, number][]): number[] {
+  const turn = (a: number, b: number, c: number) => (q[b]![0] - q[a]![0]) * (q[c]![1] - q[a]![1]) - (q[b]![1] - q[a]![1]) * (q[c]![0] - q[a]![0]);
+  const left = q.map((_, i) => i);
+  const out: number[] = [];
+  while (left.length > 2) {
+    const ear = left.findIndex((b, i) => {
+      const [a, c] = [left.at(i - 1)!, left[(i + 1) % left.length]!];
+      return turn(a, b, c) > 0 && !left.some((p) => p !== a && p !== b && p !== c && turn(a, b, p) >= 0 && turn(b, c, p) >= 0 && turn(c, a, p) >= 0);
+    });
+    const at = Math.max(ear, 0);
+    out.push(left.at(at - 1)!, left[at]!, left[(at + 1) % left.length]!);
+    left.splice(at, 1);
+  }
+  return out;
+}
+
+/* a room with any number of walls: its floor and its ceiling have the same corners */
+function loopSides(box: RoomBoxGeo, { floor, ceiling, ...walls }: ReturnType<typeof laidFlat>['sides'], whole: [number, number]): { P: Vec3[]; uv: [number, number][]; index: number[] } {
+  const out = quads(Object.values(walls), whole);
+  const at = box.loop!.map(([x, z]): [number, number] => [(x - box.x[0]) / (box.x[1] - box.x[0]), (z - box.z[0]) / (box.z[1] - box.z[0])]);
+  const cut = cutUp(at);
+  for (const [side, way] of [[floor, 1], [ceiling, -1]] as const) {
+    const first = out.P.length;
+    for (const [u, z] of at) {
+      const v = way > 0 ? z : 1 - z;
+      out.P.push(side.corner.map((c, i) => c + side.across[i]! * u + side.down[i]! * v) as Vec3);
+      out.uv.push([(side.at[0] + side.size[0] * u) / whole[0], (side.at[1] + side.size[1] * v) / whole[1]]);
+    }
+    out.index.push(...(way > 0 ? [...cut].reverse() : cut).map((i) => first + i));
+  }
+  return out;
 }
 
 const ROUND = 64;
