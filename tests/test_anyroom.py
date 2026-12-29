@@ -112,7 +112,7 @@ def test_what_stands_at_a_wall_is_only_its_front_on_one_wall(pack, taken):
     loop, cams = np.array(LOOP) / 100, [{**CAMS[0], "yaw": 25, "dist": .01, "tx": 1.6, "tz": 2.6}, {**CAMS[0], "yaw": -20, "dist": .01, "tx": 4.6, "tz": 2.7}]
     views = [pack.corners.seen(*taken(LOOP, cam, cabinet=((4.4, 5.9), (0, .9), (0, .6))), cam) for cam in cams]
     for beside in (0, .15):  # a room that is found a little beside its place gives the same walls
-        sheet, _ = pack.anyroom.sheet(views, loop + [beside, 0], 2.6)
+        sheet = pack.anyroom.sheet(views, loop + [beside, 0], 2.6)
         like = lambda side, colour: np.abs(sheet[(at := pack.anyroom.places(loop, 2.6)[0][side])[1]:at[3], at[0]:at[2]] - colour).max(-1) < 60
         front = like(0, FRONT)
         tall, wide = front.shape
@@ -130,7 +130,7 @@ def test_two_that_stand_on_each_other_are_two_fronts(pack):
 
 def test_a_ceiling_seen_only_near_the_walls_has_its_own_colour(pack, taken):
     loop, cam = SQUARE, {**CAMS[0], "yaw": 0, "pitch": 5, "dist": .01, "tx": 3, "tz": 3.5}
-    sheet, _ = pack.anyroom.sheet([pack.corners.seen(*taken(loop, cam), cam)], np.array(loop) / 100, 2.6)
+    sheet = pack.anyroom.sheet([pack.corners.seen(*taken(loop, cam), cam)], np.array(loop) / 100, 2.6)
     colour = np.median(middle(pack, sheet, "ceiling", loop), 0)
     assert np.abs(colour / colour.max() - COLOURS[7] / COLOURS[7].max()).max() < .1
 
@@ -164,15 +164,6 @@ def test_a_camera_in_a_turned_room_is_the_same_camera_in_its_box(pack):
     assert {k: pytest.approx(v) for k, v in CAMS[0].items()} == back
 
 
-def test_a_floor_that_a_painter_would_make_brown_is_named(pack):
-    loop = np.array(LOOP) / 100
-    sheet = lambda colour: np.full((*pack.anyroom.places(loop, 2.6)[1][::-1], 3), colour, np.float32)
-    names = [pack.anyroom.tint(sheet(c), loop, 2.6) for c in ((150, 110, 70), (120, 130, 145), (60, 90, 200), (60, 170, 80), (130, 130, 130), (245, 245, 245), (20, 20, 20))]
-    assert names == ["", "blue-grey", "blue", "green", "grey", "white", "black"]
-    assert "not brown" in pack.graphs.any_words("", "blue") and "not brown" not in pack.graphs.any_words("", "")
-    assert "square tiles" in pack.graphs.any_words("grid", "") and "Beams" in pack.graphs.any_words("beams", "")
-
-
 def test_tiles_and_beams_of_a_ceiling(pack):
     rng = np.random.default_rng(3)
     plain = np.clip(225 + rng.normal(0, 1.5, (800, 900, 1)), 0, 255).repeat(3, -1).astype(np.float32)
@@ -195,18 +186,18 @@ def test_the_tiles_of_a_ceiling_go_on_where_no_picture_shows_them(pack):
 
 
 def test_the_nodes_open_and_close_a_room(pack, find, found):
-    box, (sheet, width, height, room, question, prompt), whole = found
+    box, (sheet, width, height, room, flat), whole = found
     assert (width, height) == (sheet.shape[2], sheet.shape[1]) and json.loads(room) == {"box": box}
-    assert "only its front" in prompt and "same corners" in prompt and "bare walls" in question
+    assert flat is True
     long = sum(w[2] for w in pack.corners.walls(np.array(box["loop"]) / 100))
     assert whole.shape[2] / whole.shape[1] == pytest.approx(long / 15.6, abs=.02)
-    box, (sheet, _, _, _, *words), whole = find(SQUARE, [{**CAMS[0], "tx": 2.5, "tz": 2.8}, {**CAMS[1], "tx": 3, "tz": 1.6}])
-    assert box["loop"] == [] and words == [pack.graphs.MADE, pack.graphs.UNWRAPPED] and sheet.shape[2] == pack.sides.WIDE, "four walls are painted as a box"
+    box, (sheet, _, _, _, flat), whole = find(SQUARE, [{**CAMS[0], "tx": 2.5, "tz": 2.8}, {**CAMS[1], "tx": 3, "tz": 1.6}])
+    assert box["loop"] == [] and flat is False and sheet.shape[2] == pack.sides.WIDE, "four walls are painted as a box"
     ends = pack.sides.laid(box)[1]
     assert whole.shape[2] / whole.shape[1] == pytest.approx(ends[0] / ends[1], abs=.01)
 
 
-def test_the_workflow_of_a_room_with_any_number_of_walls(pack, call, new_film, tmp_path):
+def test_the_workflow_of_a_room_with_any_number_of_walls(pack, call, new_film, tmp_path, monkeypatch):
     Image.new("RGB", (160, 90)).save(tmp_path / "room.png")
     id = new_film(files={"backgrounds/room.png": (tmp_path / "room.png").read_bytes()})
     pictures = [{"image": "backgrounds/room.png", "cam": cam} for cam in CAMS[:2]]
@@ -214,6 +205,12 @@ def test_the_workflow_of_a_room_with_any_number_of_walls(pack, call, new_film, t
     status, g = call(f"/anystudio/room/{id}", {"pictures": pictures, "box": box, "seed": 7})
     assert status == 200 and json.loads(g["found"]["inputs"]["room"])["box"] == box
     assert g["found"]["inputs"]["picture2"] == ["picture2", 0] and g["found"]["inputs"]["space2"] == ["space2", 0]
-    assert g["words"]["inputs"]["string"] == ["found", 5] and g["text"]["inputs"]["prompt"] == ["words", 0] and g["text"]["inputs"]["images.image_1"] == ["found", 0]
+    assert g["text"]["inputs"]["prompt"] == ["say", 0] and g["say"]["inputs"] == {"switch": ["found", 4], "on_false": ["words", 0], "on_true": pack.graphs.FLAT}
+    assert g["cache"]["inputs"]["model"] == ["model", 0] and g["model"]["inputs"] == {"switch": ["found", 4], "on_false": ["fast", 0], "on_true": ["flat", 0]}
+    assert g["text"]["inputs"]["images.image_1"] == ["found", 0]
     assert g["size"]["inputs"]["width"] == ["found", 1] and g["whole"]["inputs"]["room"] == ["found", 3] and g["save"]["inputs"]["images"] == ["whole", 0]
     assert sum(n["class_type"].startswith("KSampler") for n in g.values()) == 1, "it is painted once"
+    monkeypatch.setattr(pack, "installed", set)
+    status, answer = call(f"/anystudio/room/{id}", {"pictures": pictures, "box": box, "seed": 7})
+    assert status == 400 and pack.graphs.MODELS["picture_flat"] in answer["error"], "it says which file is missing"
+    assert call(f"/anystudio/room/{id}", {"pictures": pictures, "box": {k: box[k] for k in "axzh"}, "seed": 7})[0] == 200, "a box is painted without it"

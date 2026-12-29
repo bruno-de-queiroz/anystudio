@@ -1,7 +1,6 @@
 """A room with any number of walls as flat pictures of its sides, like sides.py does it for a box. Each side is cut straight out of the pictures where the corners say that it is.
 A wall is one flat print: of what stands at it only the front is there, seen straight from ahead.
 The walls lie in one row as they follow each other, the ceiling above them and the floor below, both in the shape of the room."""
-import colorsys
 import math
 from concurrent.futures import ThreadPoolExecutor
 
@@ -506,7 +505,7 @@ def _around(flat, seen, reaches=(2, .5, .1)):
 
 
 def sheet(views, loop, height):
-    """The draft of the whole room, and whether tiles or beams are seen on its ceiling. views: from corners.seen, the photo first"""
+    """The draft of the whole room. views: from corners.seen, the photo first"""
     at, (width, tall) = places(loop, height)
     names = [*order(loop), "ceiling", "floor"]
     with ThreadPoolExecutor() as pool:
@@ -556,18 +555,7 @@ def sheet(views, loop, height):
     for side, (x, y, right, low) in at.items():
         w, h = right - x, low - y
         out.paste(sides.image(255 * (np.clip(whole[side], 0, 255) / 255) ** lift).resize((w, h), Image.LANCZOS), (x, y), Image.fromarray(inside(loop, side, w, h)))
-    return sides.pixels(out), kind
-
-
-def tint(picture, loop, height):
-    """The colour of the floor on the draft in a word, where it is not that of wood or stone as everybody knows it: a painter would give it that."""
-    x, y, right, low = places(loop, height)[0]["floor"]
-    there = inside(loop, "floor", right - x, low - y).astype(bool)
-    hue, light, much = colorsys.rgb_to_hls(*(np.median(picture[y:low, x:right][there], 0) / 255))
-    if much > .04 and not .2 < hue < .92:
-        return ""
-    name = "grey" if much <= .04 else ("green", "blue", "purple")[int(hue > .47) + int(hue > .72)]
-    return ("white" if light > .85 else "black" if light < .15 else "grey") if name == "grey" else f"{name}-grey" if much < .25 else name
+    return sides.pixels(out)
 
 
 def _reach(lines, paper, near):

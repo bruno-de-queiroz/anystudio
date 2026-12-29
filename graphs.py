@@ -272,28 +272,16 @@ def room(pictures, known, seed):
     return g
 
 
-MADE_ANY = MADE.replace("its four walls", "its walls").split("The walls are [")[0] + "The bare walls are [their material in a few words]. The floor is [its material and its pattern in a few words]. The ceiling is [its material in a few words]. Name no colour."
-UNWRAPPED_ANY = ("<image1> is a rough draft: the sides of an empty room as flat sheets of paper that lie apart on a plain dark grey table. Those in the middle row are the walls of the room. "
-                 "The upper sheet is the ceiling, the lower sheet is the floor, each seen exactly from the front and cut out in the shape of the room, with the same corners as in <image1>. Paint this same picture clean and finished. Keep the layout exactly: every sheet stays at exactly the same place and exactly as large as in <image1>, "
-                 "with straight sharp edges and without any margin, and the dark grey between and around them stays plain and empty, without light or shadow. It is not a view into a room: no perspective anywhere. {made} "
-                 "Every wall, the floor and the ceiling keep the colours that they have in <image1>: what is dark there stays exactly as dark, what is grey or blue there stays grey or blue. Thin lines that divide a wall stay. Where the draft is only blurred that wall goes on plain. "
-                 "Every wall is a flat print: a cabinet, a door or a picture on it is only its front, seen straight from ahead, a plain rectangle. No side of it, no top of it and no depth is seen. No corner of the room and no other wall is seen on a wall, and no floor: a wall ends at its skirting board, which runs dead straight along the lower edge of its sheet. "
-                 "Every window, door, cabinet, shelf, mirror and picture that the draft shows on a wall, and every thing on the shelves, is painted there too, and stays at exactly the same place and exactly as large as in <image1>, whole, with straight upright and level edges. A bare wall stays bare. What is seen through the glass of a window stays as it is. Nothing is added. "
-                 "The floor and the ceiling have the same flat pattern from edge to edge. {ceiling} {floor} a rug and everything else that lies there is gone. The light is bright, soft and the same everywhere: every shadow, stain, reflection and patch of sunlight of the draft is gone. "
-                 "The same colours and the same art style as in <image1>. Nobody, no text.")
-BEAMS = "Beams that the draft shows on the ceiling are painted there, dead straight and all the way from edge to edge."
-TILES = "The ceiling is divided into equal square tiles by a grid of thin straight lines, which goes on over the whole ceiling from edge to edge."
-
-
-def any_words(ceiling, floor):
-    """The prompt for the draft of a room with any number of walls. ceiling: what is seen on it. floor: its colour, where a painter would give it another one."""
-    bare = f"The floor is painted {floor} from edge to edge, exactly as {floor} as in <image1>, not brown. It is bare:" if floor else "The floor is bare:"
-    return UNWRAPPED_ANY.replace("{ceiling}", TILES if ceiling == "grid" else BEAMS).replace("{floor}", bare)
+FLAT = "Flat unlit planes: every sheet of <image1> as its own flat print, seen exactly from the front, without depth, without shadow, without light."
 
 
 def any_room(pictures, known, seed):
-    """The panorama of a room with any number of walls, of which only the size is known. Its corners are found in its pictures, which MoGe measures; then it is made like the one of a box."""
-    g = _qwen(["words", 0], 0, ["found", 1], ["found", 2], seed)
+    """The panorama of a room with any number of walls, of which only the size is known. Its corners are found in its pictures, which MoGe measures. Then a LoRA that was trained for it paints its sides as flat prints, once.
+    A room that turns out to have four walls is painted like a box."""
+    g = _qwen(["say", 0], 0, ["found", 1], ["found", 2], seed)
+    g["flat"] = node("LoraLoaderModelOnly", model=["fast", 0], lora_name=MODELS["picture_flat"], strength_model=1.0)
+    g["model"] = node("ComfySwitchNode", switch=["found", 4], on_false=["fast", 0], on_true=["flat", 0])
+    g["cache"]["inputs"]["model"] = ["model", 0]
     g["depth"] = node("LoadMoGeModel", model_name=MODELS["depth"])
     g["found"] = node("AnyStudioCorners", room=json.dumps(known))
     for k, (image, view) in enumerate(zip(pictures, known["views"]), 1):
@@ -301,9 +289,10 @@ def any_room(pictures, known, seed):
         g[f"space{k}"] = node("MoGeInference", moge_model=["depth", 0], image=[f"picture{k}", 0], resolution_level=9, fov_x_degrees=math.degrees(2 * math.atan(18 / view["cam"]["lens"])), batch_size=1,
                               force_projection=True, apply_mask=True, refine_steps=3)
         g["found"]["inputs"].update({f"picture{k}": [f"picture{k}", 0], f"space{k}": [f"space{k}", 0]})
-    g["made"] = think(["found", 4], 200)
+    g["made"] = think(MADE, 200)
     g["made"]["inputs"].update({"images.image1": ["found", 0], "images.image2": ["picture1", 0]})
-    g["words"] = node("StringReplace", string=["found", 5], find="{made}", replace=["made", 0])
+    g["words"] = node("StringReplace", string=UNWRAPPED, find="{made}", replace=["made", 0])
+    g["say"] = node("ComfySwitchNode", switch=["found", 4], on_false=["words", 0], on_true=FLAT)
     g["text"]["inputs"].update({"resolution": 0, "images.image_1": ["found", 0]})
     g["whole"] = node("AnyStudioWrap", sheet=g.pop("result"), room=["found", 3])
     return g
