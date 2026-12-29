@@ -221,9 +221,9 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
       const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);
       const room = state?.room as { i: string; geo?: { box?: object } } | undefined;
       const same = room?.i === job.img && (!job.box || job.box === JSON.stringify(room?.geo?.box)); // it may have another size by now
-      const box = JSON.parse(said(entry, 'found') ?? 'null') as { loop: unknown[] } | null; // its corners were found while it was painted
+      const box = JSON.parse(said(entry, 'found') ?? 'null') as { loop?: unknown[] } | null; // its corners were found while it was painted
       const found = box && { geo: { ...room?.geo, box } };
-      const flat = box?.loop.length ? 'loop' : job.flat || undefined;
+      const flat = box?.loop ? 'loop' : job.flat || undefined;
       if (same) film.result((p) => editState(p, job, { room: { ...room, ...found, [job.kind]: file, ...(job.kind === 'pano' && { laid: job.laid, without: job.without, flat, r: job.r }) } }));
     } else if (job.kind === 'cleared') {
       const { img, view, of } = job as Job & ClearedJob;

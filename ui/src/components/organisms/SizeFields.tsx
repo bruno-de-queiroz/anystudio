@@ -9,8 +9,7 @@ export interface SizeFieldsProps {
 }
 
 const SHAPES = [
-  { id: 'box', label: 'Box', title: 'A room with four walls and a ceiling' },
-  { id: 'loop', label: 'Any walls', title: 'A room with more than four walls, like an L or a T, or with a slanted one. Give the longest width and depth: its corners are found in its pictures' },
+  { id: 'box', label: 'Room', title: 'Walls and a ceiling. It starts with four walls, and the plan below makes any other shape of it' },
   { id: 'ball', label: 'Sphere', title: 'A place outdoors, or a round one: the ground, and what is all around' },
 ];
 const BOX = [

@@ -9,6 +9,7 @@ from made import tensor
 
 LOOP = [[0, 0], [600, 0], [600, 300], [340, 300], [340, 650], [0, 650]]
 SLANTED = [[0, 0], [400, 0], [600, 200], [600, 500], [0, 500]]
+SLANT = [[0, 0], [600, 0], [560, 450], [0, 450]]
 SQUARE = [[0, 0], [600, 0], [600, 450], [0, 450]]
 CAMS = [{"yaw": -20, "pitch": 4, "dist": 2.5, "lens": 17, "tx": 1.2, "ty": 1.35, "tz": 1.6}, {"yaw": 150, "pitch": 4, "dist": 2.5, "lens": 17, "tx": 2.4, "ty": 1.35, "tz": 2.6},
         {"yaw": 215, "pitch": 4, "dist": 2.5, "lens": 17, "tx": 2.3, "ty": 1.35, "tz": 2.3}]
@@ -197,9 +198,9 @@ def test_the_tiles_of_a_ceiling_go_on_where_no_picture_shows_them(pack):
 
 def test_corners_that_somebody_set_are_not_looked_for(pack, find):
     ell = [[-100, 50], [500, 50], [500, 350], [240, 350], [240, 700], [-100, 700]]
-    box, (_, _, _, room, flat), whole = find(LOOP, CAMS, {"loop": ell, "x": [-100, 500], "z": [50, 700], "drawn": True})
+    box, (_, _, _, room, flat), whole = find(LOOP, CAMS, {"loop": ell, "x": [-100, 500], "z": [50, 700]})
     assert box["loop"] == ell and box["x"] == [-100, 500] and box["a"] == 0 and flat is True and json.loads(room) == {"box": box}
-    assert find(SQUARE, CAMS[:2], {"loop": SQUARE, "drawn": True})[0]["loop"] == SQUARE, "also when there are four"
+    assert find(SQUARE, CAMS[:2], {"loop": SLANT})[0]["loop"] == SLANT, "also when there are four"
 
 
 def test_a_wall_ends_at_its_own_edge_also_where_something_hangs_over_it(pack, taken):
@@ -260,7 +261,7 @@ def test_the_nodes_open_and_close_a_room(pack, find, found):
     long = sum(w[2] for w in pack.corners.walls(np.array(box["loop"]) / 100))
     assert whole.shape[2] / whole.shape[1] == pytest.approx(long / 15.6, abs=.02)
     box, (sheet, _, _, _, flat), whole = find(SQUARE, [{**CAMS[0], "tx": 2.5, "tz": 2.8}, {**CAMS[1], "tx": 3, "tz": 1.6}])
-    assert box["loop"] == [] and flat is False and sheet.shape[2] == pack.sides.WIDE, "four walls are painted as a box"
+    assert "loop" not in box and flat is False and sheet.shape[2] == pack.sides.WIDE, "four walls are painted as a box"
     ends = pack.sides.laid(box)[1]
     assert whole.shape[2] / whole.shape[1] == pytest.approx(ends[0] / ends[1], abs=.01)
 

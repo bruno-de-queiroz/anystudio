@@ -189,7 +189,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, busy, fixed =
       )}
     </Framed>
     {panorama && <SizeFields size={sizeOf(box, room.cam as Camera)} busy={busy || !!panorama.job} onSize={panorama.shape} />}
-    {panorama && box.loop && <RoomPlan key={JSON.stringify(box)} corners={cornersOf(box)} cameras={taken.map((cam) => fromAbove(box, cam))} byHand={!!box.drawn} busy={busy || !!panorama.job} onCorners={panorama.shape} />}
+    {panorama?.closed && !box.ball && <RoomPlan key={JSON.stringify(box)} corners={cornersOf(box)} cameras={taken.map((cam) => fromAbove(box, cam))} busy={busy || !!panorama.job} onCorners={panorama.shape} />}
     </>
   );
 }

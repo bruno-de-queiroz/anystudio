@@ -234,7 +234,7 @@ describe('the jobs', () => {
     await behind;
     expect(place()).toMatchObject({ pano: 'camera/room.png', laid: ['behind.png'] });
     expect(out.api.roomGraph).toHaveBeenLastCalledWith('one', { pictures: [{ image: 'room.png', cam: ROOM.cam }, { image: 'behind.png', cam, walls: [null, null, null, null] }], box: expect.objectContaining({ ball: { x: 0, z: 495, r: 2000 } }), seed: expect.any(Number) });
-    const shaped2 = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, { ...size, shape: 'loop' });
+    const shaped2 = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, []);
     await vi.waitFor(() => expect(place().geo.box).toMatchObject({ loop: [], own: true }));
     await vi.waitFor(() => expect((out.api.roomGraph.mock.calls as unknown[][]).at(-1)![1]).toMatchObject({ box: { loop: [] } }));
     const asks = (out.api.roomGraph.mock.calls as unknown[][]).at(-1)![1] as { box: { x: [number, number]; z: [number, number] } };
@@ -243,7 +243,7 @@ describe('the jobs', () => {
     await shaped2;
     expect(place()).toMatchObject({ pano: 'camera/room.png', flat: 'loop', geo: { box: { loop } } });
     expect(await frameRoom(wide, 1)).toHaveProperty('pano');
-    const boxed = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, { ...size, shape: 'box' });
+    const boxed = shapeRoom({ ...wide, toast: () => {} }, at.asset.id, at.state.id, [[0, 0], [600, 0], [600, 900], [0, 900]]);
     await vi.waitFor(() => expect(place().geo.box).not.toHaveProperty('loop'));
     expect(sceneOfFrame(out.store.get().project, 1, (file) => file).place).not.toHaveProperty('pano');
     await out.answer({});

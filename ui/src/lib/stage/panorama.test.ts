@@ -194,24 +194,30 @@ describe('a room with any number of walls', () => {
   });
 
   it('is a box until its corners are found, and keeps its size', () => {
-    const size = { ...sizeOf(box, HOME), shape: 'loop' as const };
-    const next = resized(box, HOME, size);
+    const next = cornered(box, HOME, []);
     expect(next).toMatchObject({ loop: [], own: true, x: box.x });
-    expect(sizeOf(next, HOME)).toMatchObject({ shape: 'loop', wide: 6, high: 3 });
+    expect(sizeOf(next, HOME)).toMatchObject({ shape: 'box', wide: 6, high: 3 });
     expect(laidFlat(next)).toEqual(laidFlat(box));
-    expect(resized(ell, HOME, { ...size, shape: 'box' })).not.toHaveProperty('loop');
+    expect(resized(next, HOME, sizeOf(next, HOME))).not.toHaveProperty('loop');
   });
 
   it('keeps the corners that somebody set, also when it gets another size', () => {
     expect(cornersOf(box)).toEqual([[-300, -400], [300, -400], [300, 500], [-300, 500]]);
-    const set = cornered(box, [[-300, -400], [200, -400], [200, 100], [100, 100], [100, 500], [-300, 500]]);
-    expect(set).toMatchObject({ drawn: true, own: true, x: [-300, 200], z: [-400, 500] });
+    const set = cornered(box, HOME, [[-300, -400], [200, -400], [200, 100], [100, 100], [100, 500], [-300, 500]]);
+    expect(set).toMatchObject({ own: true, x: [-300, 200], z: [-400, 500] });
     const wider = resized(set, HOME, { ...sizeOf(set, HOME), wide: 10 });
     expect(wider.x[1] - wider.x[0]).toBe(1000);
     expect(wider.loop!.map(([x]) => x - wider.x[0])).toEqual([0, 1000, 1000, 800, 800, 0]);
-    expect(resized(set, HOME, { ...sizeOf(set, HOME), shape: 'box' })).not.toHaveProperty('drawn');
-    expect(cornered(set, [])).toMatchObject({ loop: [] });
-    expect(cornered(set, [])).not.toHaveProperty('drawn');
+    expect(resized(set, HOME, { ...sizeOf(set, HOME), shape: 'ball' })).not.toHaveProperty('loop');
+    expect(cornered(set, HOME, []).loop).toEqual([]);
+  });
+
+  it('is a plain box again when it has four straight walls, with its camera inside', () => {
+    const { x, z } = box;
+    const plain = cornered(ell, HOME, cornersOf({ ...box, z: [z[0], 200] }));
+    expect(plain).toMatchObject({ x, z: [z[0], 430], own: true });
+    expect(plain).not.toHaveProperty('loop');
+    expect(cornered(box, HOME, [[x[0], z[0]], [x[1], z[0]], [x[1] - 50, z[1]], [x[0], z[1]]]).loop).toHaveLength(4);
   });
 
   it('shows on its plan where a camera stands and looks', () => {

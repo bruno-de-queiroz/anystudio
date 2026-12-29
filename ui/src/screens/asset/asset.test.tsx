@@ -387,14 +387,14 @@ describe('library', () => {
     await type('[data-sz=wide]', '');
     await type('[data-sz=wide]', '7.6');
     await type('[data-sz=deep]', '');
-    await button('Any walls');
-    expect(sent).toEqual([{ ...size, shape: 'loop', wide: 7.6 }]);
+    await button('Sphere');
+    expect(sent).toEqual([{ ...size, shape: 'ball', wide: 7.6 }]);
   });
 
   it('shows the corners of a room on a plan, and gives the ones that were set there', async () => {
     const sent: unknown[] = [];
     const corners: [number, number][] = [[0, 0], [600, 0], [600, 400], [0, 400]];
-    await mount(<RoomPlan corners={corners} cameras={[{ x: 300, z: 300, way: 20 }]} byHand onCorners={(x) => sent.push(x)} />);
+    await mount(<RoomPlan corners={corners} cameras={[{ x: 300, z: 300, way: 20 }]} onCorners={(x) => sent.push(x)} />);
     expect($('[data-plan]').textContent).toContain('4.00');
     await click('[data-a=planFind]');
     const point = async (el: Element, type: string, x = 0, y = 0) => act(async () => void el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })));

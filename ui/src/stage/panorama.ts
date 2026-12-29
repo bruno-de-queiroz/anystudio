@@ -158,7 +158,7 @@ export async function emptyRoom(ctx: Asking & MeasureContext, asset: Id, state: 
 /** Gives the place of a scenario another size or shape, or the corners that somebody set, and paints it all around again. */
 export const shapeRoom = (ctx: Asking & MeasureContext, asset: Id, state: Id, to: RoomSize | Corner[]): Promise<void> =>
   repaint(ctx, asset, state, 'The place has its new shape', (at, was) => {
-    const room = { ...was, geo: { ...was.geo, box: Array.isArray(to) ? cornered(was.geo.box!, to) : resized(was.geo.box!, was.cam, to) } };
+    const room = { ...was, geo: { ...was.geo, box: Array.isArray(to) ? cornered(was.geo.box!, was.cam, to) : resized(was.geo.box!, was.cam, to) } };
     ctx.film.change('Change the size of the place', (p) => editState(p, asset, state, { room }));
     return wholeRoom(at, 'place', asset, state, { ...room, pano: undefined, laid: undefined, depths: undefined });
   });

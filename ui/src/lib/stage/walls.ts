@@ -1,6 +1,6 @@
 import { dot, lensOf, type Vec3 } from '../poses';
 import { turnTo } from './camera';
-import type { Corner } from './plan';
+import { isSquare, type Corner } from './plan';
 import type { Shape } from './shape';
 import type { Camera, PlacedView, RoomBoxGeo, RoomSize, ScenePlace } from './types';
 
@@ -333,11 +333,11 @@ function across(box: RoomBoxGeo, cam: Camera): { ahead: number; axis: 'x' | 'z';
 export function sizeOf(box: RoomBoxGeo, cam: Camera): RoomSize {
   const { axis, other } = across(box, cam);
   const [wide, deep] = [box[other], box[axis]].map(([from, to]) => (to - from) / 100) as [number, number];
-  return { shape: box.ball ? 'ball' : box.loop ? 'loop' : 'box', wide, deep, high: box.h / 100, radius: box.ball ? box.ball.r / 100 : box.open ? OUTDOORS : Math.round(Math.max(wide, deep) * 5) / 10 };
+  return { shape: box.ball ? 'ball' : 'box', wide, deep, high: box.h / 100, radius: box.ball ? box.ball.r / 100 : box.open ? OUTDOORS : Math.round(Math.max(wide, deep) * 5) / 10 };
 }
 
 /** The place in another size. The wall that its photo looks at stays where it is, and its camera stays inside. */
-export function resized({ open: _, ball: __, loop = [], drawn, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
+export function resized({ open: _, ball: __, loop, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
   const { eye } = lensOf(cam, 16, 9);
   if (size.shape === 'ball') return { ...box, own: true, ball: { x: Math.round(eye[0] * 100), z: Math.round(eye[2] * 100), r: Math.round(Math.max(size.radius, eye[1] + 1) * 100) } };
   const { ahead, axis, other } = across(box, cam);
@@ -350,19 +350,22 @@ export function resized({ open: _, ball: __, loop = [], drawn, ...box }: RoomBox
   const middle = Math.max(o + ROOM - half, Math.min(o - ROOM + half, (box[other][0] + box[other][1]) / 200));
   const cm = (from: number, to: number) => [Math.round(from * 100), Math.round(to * 100)] as [number, number];
   const next = { ...box, own: true, [axis]: ahead ? cm(back, wall) : cm(wall, back), [other]: cm(middle - half, middle + half), h: Math.round(Math.max(size.high, eye[1] + ROOM) * 100) };
-  if (size.shape !== 'loop') return next;
+  if (!loop?.length) return next;
   const to = (v: number, was: [number, number], now: [number, number]) => Math.round(now[0] + ((v - was[0]) / (was[1] - was[0])) * (now[1] - now[0]));
-  return drawn ? { ...next, drawn, loop: loop.map(([x, z]) => [to(x, box.x, next.x), to(z, box.z, next.z)]) } : { ...next, loop: [] };
+  return { ...next, loop: loop.map(([x, z]) => [to(x, box.x, next.x), to(z, box.z, next.z)]) };
 }
 
 /** The corners of a room, on its plan. */
 export const cornersOf = ({ x, z, loop }: RoomBoxGeo): Corner[] => (loop?.length ? loop : [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]);
 
-/** A room with the corners that somebody set. None: they are looked for in its pictures. */
-export function cornered({ drawn: _, ...box }: RoomBoxGeo, loop: Corner[]): RoomBoxGeo {
-  if (!loop.length) return { ...box, loop };
+/** A room with other corners. None: they are looked for in its pictures. Four straight walls are a box, and its camera stays inside. */
+export function cornered({ open: _, ball: __, loop: ___, ...box }: RoomBoxGeo, cam: Camera, loop: Corner[]): RoomBoxGeo {
+  if (!loop.length) return { ...box, own: true, loop };
   const [x, z] = [0, 1].map((axis) => [Math.min(...loop.map((q) => q[axis]!)), Math.max(...loop.map((q) => q[axis]!))]) as [[number, number], [number, number]];
-  return { ...box, own: true, x, z, loop, drawn: true };
+  if (!isSquare(loop)) return { ...box, own: true, x, z, loop };
+  const at = turnOf(box)[0](lensOf(cam, 16, 9).eye);
+  const around = ([from, to]: [number, number], eye: number): [number, number] => [Math.min(from, Math.round((eye - ROOM) * 100)), Math.max(to, Math.round((eye + ROOM) * 100))];
+  return { ...box, own: true, x: around(x, at[0]), z: around(z, at[2]) };
 }
 
 /** Where a camera stands on the plan of a room, and how many degrees it looks to the right of the far wall. */

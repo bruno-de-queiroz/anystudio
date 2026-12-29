@@ -387,7 +387,7 @@ async def room(request):
     paint = graphs.around if b["box"].get("ball") else graphs.any_room if "loop" in b["box"] else graphs.room
     graph = paint(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
     if paint is graphs.any_room and (file := graphs.MODELS["picture_flat"]) not in installed():
-        raise Refused(f"A room with any walls needs {file}. Put it in ComfyUI/models/loras.")
+        raise Refused(f"A room that is not a box needs {file}. Put it in ComfyUI/models/loras.")
     graph["save"] = graphs.node("SaveImage", images=["whole", 0], filename_prefix=f"storyboard/{project}/{stamp()}-room")
     return web.json_response(parts.timed(graph))
 
@@ -624,24 +624,27 @@ class AnyStudioCorners:
     @staticmethod
     def measured(box, loop, turn):
         x, z = ([round(low * 100) + round((v - low) * 100) for v in line] for low, line in zip(loop.min(0).tolist(), loop.T.tolist()))
-        return {**box, "a": round((box.get("a") or 0) + turn, 2), "x": [min(x), max(x)], "z": [min(z), max(z)], "loop": [list(corner) for corner in zip(x, z)] if len(loop) > 4 else []}  # four walls are a box
+        whole = {**box, "a": round((box.get("a") or 0) + turn, 2), "x": [min(x), max(x)], "z": [min(z), max(z)], "loop": [list(corner) for corner in zip(x, z)]}
+        if len(loop) == 4:  # it is a box
+            del whole["loop"]
+        return whole
 
     def find(self, room, **seen):
         known = json.loads(room)
         box = known["box"]
         wide, deep, high = (box["x"][1] - box["x"][0]) / 100, (box["z"][1] - box["z"][0]) / 100, box["h"] / 100
         views = [corners.seen(sides.pixels(paste.picture(seen[f"picture{k}"])), seen[f"space{k}"]["points"][0].cpu().numpy(), corners.within(v["cam"], box)) for k, v in enumerate(known["views"], 1)]
-        if box.get("drawn"):  # somebody set its corners
+        if box["loop"]:  # they were found before, or somebody set them
             loop = np.array(box["loop"]) / 100
             views = corners.sized(views, high)
         else:
             loop, turn, views = corners.found(views, wide, deep, high)
             box = self.measured(box, loop, turn)
-        if box["loop"]:
+        if "loop" in box:
             sheet = anyroom.sheet(views, loop, high)
         else:
             sheet = sides.sheet([(photo, v["cam"], look.walls(points, corners.opened(cam)[0], 0) if n else [None] * 4) for n, ((photo, cam, points), v) in enumerate(zip(views, known["views"]))], box)
-        return {"ui": {"storyboard": [json.dumps(box)]}, "result": (paste.tensor(sides.image(sheet)), sheet.shape[1], sheet.shape[0], json.dumps({"box": box}), bool(box["loop"]))}
+        return {"ui": {"storyboard": [json.dumps(box)]}, "result": (paste.tensor(sides.image(sheet)), sheet.shape[1], sheet.shape[0], json.dumps({"box": box}), "loop" in box)}
 
 
 class AnyStudioText:

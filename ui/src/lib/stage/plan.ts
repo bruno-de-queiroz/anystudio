@@ -73,6 +73,9 @@ export function tidy(loop: Corner[]): Corner[] {
   return k < 0 || loop.length <= FEWEST ? loop : tidy(takeCorner(loop, k));
 }
 
+/** Whether they are the corners of a box. */
+export const isSquare = (loop: Corner[]): boolean => loop.length === FEWEST && loop.every((_, k) => inward(loop, k).includes(0));
+
 /** Whether walls around these corners make a room: none crosses another one, and the room is inside. */
 export function isRoom(loop: Corner[]): boolean {
   const crossed = loop.some((a, i) =>

@@ -13,12 +13,11 @@ export interface RoomBoxGeo {
   open?: boolean; // no walls, only the floor
   ball?: { x: number; z: number; r: number }; // round instead: half a ball on the floor. The box is kept for when it is one again
   own?: boolean; // its size was given by hand
-  drawn?: true; // its corners were set by hand
-  loop?: [x: number, z: number][]; // any number of walls instead of four: its corners in the box, as somebody inside sees the walls from left to right. Empty until they are found, and when there are four
+  loop?: [x: number, z: number][]; // any number of walls instead of four: its corners in the box, as somebody inside sees the walls from left to right. Empty: they have to be found in its pictures
 }
 
 export interface RoomSize {
-  shape: 'box' | 'loop' | 'ball';
+  shape: 'box' | 'ball';
   wide: number; // metres, as its camera sees it
   deep: number;
   high: number;

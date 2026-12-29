@@ -6,7 +6,6 @@ import { NumberField } from '../molecules';
 export interface RoomPlanProps {
   corners: Corner[];
   cameras: { x: number; z: number; way: number }[]; // where the pictures were taken: centimetres, and degrees to the right of the far wall
-  byHand: boolean;
   busy?: boolean;
   onCorners: (corners: Corner[]) => void; // none: they are looked for in the pictures again
 }
@@ -20,7 +19,7 @@ const ARROWS: Record<string, Corner> = { ArrowLeft: [-5, 0], ArrowRight: [5, 0],
 const moved = (loop: Corner[], part: Part, by: Corner) => ('wall' in part ? moveWall(loop, part.wall, by) : moveCorner(loop, part.corner, by));
 
 /** The room from above. Its walls and corners are dragged to where they are, and nothing is painted before they are used. */
-export function RoomPlan({ corners, cameras, byHand, busy, onCorners }: RoomPlanProps) {
+export function RoomPlan({ corners, cameras, busy, onCorners }: RoomPlanProps) {
   const [draft, setDraft] = useState<Corner[] | null>(null);
   const [picked, pick] = useState<Part | null>(null);
   const [held, hold] = useState<{ part: Part; from: Corner; loop: Corner[] } | null>(null);
@@ -130,11 +129,11 @@ export function RoomPlan({ corners, cameras, byHand, busy, onCorners }: RoomPlan
             Take out corner
           </Button>
         )}
-        {!picked && <small className="tw:text-dim">{good ? 'Drag the walls and corners to where they are, or click a wall and type its length. The numbers are the cameras of your views.' : 'These walls cross each other.'}</small>}
+        {!picked && <small className="tw:text-dim">{good ? 'Drag a wall or a corner to where it is. Click a wall to type its length or to add a step. The numbers are the cameras of your views.' : 'These walls cross each other.'}</small>}
         <span className="tw:ml-auto tw:flex tw:gap-8">
-          {!draft && byHand && (
-            <Button disabled={busy} title="Look for the corners in the pictures again" onClick={() => use([])} data-a="planFind">
-              Find them again
+          {!draft && (
+            <Button disabled={busy} title="For a room that is no box: looks for its corners in the pictures. The width and the depth have to be right" onClick={() => use([])} data-a="planFind">
+              Find the corners
             </Button>
           )}
           {draft && (
