@@ -49,11 +49,11 @@ def taken(pack):
 @pytest.fixture(scope="module")
 def find(pack, taken):
     """What the node makes of a room of which it knows the size and the cameras."""
-    def run(loop, cams):
+    def run(loop, cams, more={}):
         shots = [taken(loop, cam) for cam in cams]
         inputs = {f"{k}{n}": v for n, (photo, points) in enumerate(shots, 1) for k, v in (("picture", tensor(photo[None] / 255)), ("space", {"points": tensor(points[None])}))}
         wide, deep = np.ptp(loop, 0).tolist()
-        known = {"box": {"a": 0, "x": [0, wide], "z": [0, deep], "h": 260, "own": True, "loop": []}, "views": [{"cam": cam, "walls": None} for cam in cams]}
+        known = {"box": {"a": 0, "x": [0, wide], "z": [0, deep], "h": 260, "own": True, "loop": [], **more}, "views": [{"cam": cam, "walls": None} for cam in cams]}
         with pytest.MonkeyPatch.context() as m:
             m.setattr(pack.paste, "tensor", lambda im: tensor(np.asarray(im, np.float32)[None] / 255))  # the tests run without torch
             out = pack.AnyStudioCorners().find(json.dumps(known), **inputs)
@@ -193,6 +193,13 @@ def test_the_tiles_of_a_ceiling_go_on_where_no_picture_shows_them(pack):
     whole = pack.anyroom._tiles(ceiling, seen)
     assert np.abs(whole[400:800, 750:950].mean(-1) - ceiling[400:800, 750:950].mean(-1)).mean() < 25
     assert pack.anyroom._tiles(ceiling[:90, :90], np.ones((90, 90), bool)) is None, "too small to tell"
+
+
+def test_corners_that_somebody_set_are_not_looked_for(pack, find):
+    ell = [[-100, 50], [500, 50], [500, 350], [240, 350], [240, 700], [-100, 700]]
+    box, (_, _, _, room, flat), whole = find(LOOP, CAMS, {"loop": ell, "x": [-100, 500], "z": [50, 700], "drawn": True})
+    assert box["loop"] == ell and box["x"] == [-100, 500] and box["a"] == 0 and flat is True and json.loads(room) == {"box": box}
+    assert find(SQUARE, CAMS[:2], {"loop": SQUARE, "drawn": True})[0]["loop"] == SQUARE, "also when there are four"
 
 
 def test_a_wall_ends_at_its_own_edge_also_where_something_hangs_over_it(pack, taken):

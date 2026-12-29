@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, SizeFields, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
+import { CameraStage, IconButton, JobProgress, PoseControls, ProgressBar, RoomPlan, SizeFields, StandingFields, type CameraPanelProps, type CameraStageProps } from '../../../components';
+import { closedRoom, cornersOf, fromAbove, sizeOf, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
 import { cameraOf } from '../../../lib/prompts/asset-form';
-import { closedRoom, sizeOf, studioHome, studioScene, ME, type Camera, type StageFigure, type Who } from '../../../lib/stage';
-import { ASSET_FORMAT, type Id, type Layout, type View } from '../../../model';
+import { ASSET_FORMAT, type Id, type Layout } from '../../../model';
 import { saysJob, useFileSrc, useFilm, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions, type Job } from '../../../state';
 import { AssetStage, measureAgain, poseFrom, serverApi, stageResources, StageView, useSolids, type AssetPose, type StageHandle } from '../../../stage';
 import { bodyOf, propsOf, roomOf, sceneOf, sizeOfRoom, movesFrom, withMoves, withProps, type Moves } from '../../../stage/scene';
@@ -30,7 +30,6 @@ interface Props {
   pose: Pose | undefined;
   onPose: (pose: Pose) => void;
   onLook?: (pose: Pose | undefined) => void; // from where somebody looks at a scenario without having put the camera there
-  shown?: View; // the view that is edited: its picture is laid into the panorama
   busy: boolean;
   fixed?: boolean; // the props of a scenario stay where they are
 }
@@ -100,7 +99,7 @@ function Person({ asset, state, layout, height, view, pose, onPose, busy }: Prop
 }
 
 /** The camera of a scenario. The props that belong to it stand where they are pinned; one that is moved stands elsewhere in this pose only. fixed: only the camera moves. */
-export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, fixed = false }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'shown' | 'busy' | 'fixed'>) {
+export function Place({ asset, state, pose, onPose, onLook: looks, busy, fixed = false }: Pick<Props, 'asset' | 'state' | 'pose' | 'onPose' | 'onLook' | 'busy' | 'fixed'>) {
   const assets = useFilm((s) => s.project.assets);
   const own = assets.find((a) => a.id === asset)?.states.find((x) => x.id === state);
   const moves = pose?.i === own?.views[0]?.i ? pose?.props : undefined;
@@ -122,7 +121,6 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   const asked = useRef(false);
   const [texture, setTexture] = useState(true);
   const [sizes, setSizes] = useState(false);
-  const [beside, setBeside] = useState(true);
   const [look, setLook] = useState<Camera | null>(null);
   const layers = useMemo(() => ({ texture, controlNet: false, sizes }), [texture, sizes]);
 
@@ -139,13 +137,13 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   useSolids(measuring, at, fail);
 
   const camera = kept ?? room?.cam;
-  const from = cameraOf(shown) as Pose | undefined;
-  const laid = useMemo(() => (shown && room && closedRoom(room.geo) && from?.i === room.i && from.cam ? { url: src(shown.i)!, cam: from.cam } : undefined), [shown, room, from, src]);
   const scene = useMemo(
-    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room: withProps(assets, at), who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), fixed, laid: beside ? laid : undefined },
-    [room, assets, at, camera, src, cast, who, laid, beside, fixed],
+    () => room && { ...sceneOf({ camera, format: ASSET_FORMAT, cast, room: withProps(assets, at), who, geo: undefined, walls: false, src }), inside: closedRoom(room.geo), fixed },
+    [room, assets, at, camera, src, cast, who, fixed],
   );
   if (!room || !scene) return job ? <ProgressBar says={saysJob(job)} progress={0} /> : null;
+  const box = room.geo.box!;
+  const taken = [room.cam as Camera, ...own!.views.slice(1).flatMap((v) => { const from = cameraOf(v) as Pose | undefined; return from?.cam && from.i === room.i ? [from.cam] : []; })];
   const put = (cam: Camera, props?: Moves) => onPose({ cam, i: room.i, ...(props && { props }) });
   const move = (cam: Camera) => put(cam, moves);
   const pin = (figures: Who) => {
@@ -168,7 +166,7 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
   };
   return (
     <>
-    <Framed around={scene.inside} home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} picture={laid && { on: beside, onChange: setBeside }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={steps.length > 0 && <IconButton icon="undo" look="over" label="Undo the last change to a prop (Ctrl+Z)" disabled={busy} onClick={undo} data-a="propBack" />} controls={
+    <Framed around={scene.inside} home={room.cam as Camera} camera={scene.camera} texture={{ on: texture, onChange: setTexture }} sizes={{ on: sizes, onChange: setSizes, says: sizeOfRoom(room) }} onLens={(lens) => move({ ...scene.camera, lens })} onMeasure={() => void measure().catch((e: unknown) => fail(message(e)))} busy={busy || !!job} job={job} corner={steps.length > 0 && <IconButton icon="undo" look="over" label="Undo the last change to a prop (Ctrl+Z)" disabled={busy} onClick={undo} data-a="propBack" />} controls={
       prop && !fixed && (
         <PoseControls figure={who[picked]!} label={prop.n} busy={busy} onTurn={(degrees) => turn({ t: ((who[picked]!.t ?? 0) + degrees + 360) % 360 })}>
           <StandingFields
@@ -190,12 +188,13 @@ export function Place({ asset, state, pose, onPose, onLook: looks, shown, busy, 
         </>
       )}
     </Framed>
-    {panorama && <SizeFields size={sizeOf(room.geo.box!, room.cam as Camera)} busy={busy || !!panorama.job} onSize={panorama.resize} />}
+    {panorama && <SizeFields size={sizeOf(box, room.cam as Camera)} busy={busy || !!panorama.job} onSize={panorama.shape} />}
+    {panorama && box.loop && <RoomPlan key={JSON.stringify(box)} corners={cornersOf(box)} cameras={taken.map((cam) => fromAbove(box, cam))} byHand={!!box.drawn} busy={busy || !!panorama.job} onCorners={panorama.shape} />}
     </>
   );
 }
 
-interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'picture' | 'controlNet' | 'sizes' | 'onMeasure'> {
+interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ratio'>, Pick<CameraPanelProps, 'texture' | 'controlNet' | 'sizes' | 'onMeasure'> {
   around?: boolean; // the camera stands in the place
   home: Camera;
   camera: Camera;
@@ -205,7 +204,7 @@ interface FramedProps extends Pick<CameraStageProps, 'corner' | 'controls' | 'ra
   children: (ref: Ref<StageHandle>, onLook: (look: Camera | null) => void) => ReactNode;
 }
 
-function Framed({ around, home, camera, onLens, busy, job, texture, picture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
+function Framed({ around, home, camera, onLens, busy, job, texture, controlNet, sizes, onMeasure, children, ...stage }: FramedProps) {
   const ref = useRef<StageHandle>(null);
   const [looking, setLooking] = useState(false);
   return (
@@ -218,7 +217,6 @@ function Framed({ around, home, camera, onLens, busy, job, texture, picture, con
         onLens,
         busy,
         texture,
-        picture,
         controlNet,
         sizes,
         onMeasure,

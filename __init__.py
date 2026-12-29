@@ -9,6 +9,7 @@ import os
 import re
 
 import folder_paths
+import numpy as np
 from aiohttp import web
 from comfy_execution.progress import get_progress_state
 from PIL import Image
@@ -620,14 +621,22 @@ class AnyStudioCorners:
         return {"required": {"room": ("STRING", {"tooltip": 'The size of the room and the camera of each picture: {"box": its size, "views": [{"cam": camera}]}'})},
                 "optional": {name: kind for k in range(1, AnyStudioUnwrap.VIEWS + 1) for name, kind in ((f"picture{k}", ("IMAGE",)), (f"space{k}", ("MOGE_GEOMETRY",)))}}
 
+    @staticmethod
+    def measured(box, loop, turn):
+        x, z = ([round(low * 100) + round((v - low) * 100) for v in line] for low, line in zip(loop.min(0).tolist(), loop.T.tolist()))
+        return {**box, "a": round((box.get("a") or 0) + turn, 2), "x": [min(x), max(x)], "z": [min(z), max(z)], "loop": [list(corner) for corner in zip(x, z)] if len(loop) > 4 else []}  # four walls are a box
+
     def find(self, room, **seen):
         known = json.loads(room)
         box = known["box"]
         wide, deep, high = (box["x"][1] - box["x"][0]) / 100, (box["z"][1] - box["z"][0]) / 100, box["h"] / 100
         views = [corners.seen(sides.pixels(paste.picture(seen[f"picture{k}"])), seen[f"space{k}"]["points"][0].cpu().numpy(), corners.within(v["cam"], box)) for k, v in enumerate(known["views"], 1)]
-        loop, turn, views = corners.found(views, wide, deep, high)
-        x, z = ([round(low * 100) + round((v - low) * 100) for v in line] for low, line in zip(loop.min(0).tolist(), loop.T.tolist()))
-        box = {**box, "a": round((box.get("a") or 0) + turn, 2), "x": [min(x), max(x)], "z": [min(z), max(z)], "loop": [list(corner) for corner in zip(x, z)] if len(loop) > 4 else []}  # four walls are a box
+        if box.get("drawn"):  # somebody set its corners
+            loop = np.array(box["loop"]) / 100
+            views = corners.sized(views, high)
+        else:
+            loop, turn, views = corners.found(views, wide, deep, high)
+            box = self.measured(box, loop, turn)
         if box["loop"]:
             sheet = anyroom.sheet(views, loop, high)
         else:

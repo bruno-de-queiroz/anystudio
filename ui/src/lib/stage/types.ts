@@ -13,6 +13,7 @@ export interface RoomBoxGeo {
   open?: boolean; // no walls, only the floor
   ball?: { x: number; z: number; r: number }; // round instead: half a ball on the floor. The box is kept for when it is one again
   own?: boolean; // its size was given by hand
+  drawn?: true; // its corners were set by hand
   loop?: [x: number, z: number][]; // any number of walls instead of four: its corners in the box, as somebody inside sees the walls from left to right. Empty until they are found, and when there are four
 }
 
@@ -113,11 +114,6 @@ export interface Stander {
 }
 
 /** A picture on the walls of a closed room, where its camera saw them. */
-export interface LaidPicture {
-  url: string;
-  cam: Camera;
-}
-
 export interface StageScene {
   place: ScenePlace | null; // null: a plain room
   camera: Camera;
@@ -126,7 +122,6 @@ export interface StageScene {
   who: Who;
   studio?: boolean;
   fixed?: boolean; // only its camera moves
-  laid?: LaidPicture;
   inside?: boolean; // dragging turns the camera on its spot in the room, not around the room
   geo?: PlainGeo;
   standardSet?: boolean;

@@ -1,4 +1,4 @@
-import { closedRoom, depthView, emptyView, flatSides, aroundView, hash, homeCam, holesOf, horizonAt, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillThere, windowsView, type Camera, type RoomSize, type ScenePlace, type StageScene } from '../lib/stage';
+import { closedRoom, cornered, depthView, emptyView, flatSides, aroundView, hash, homeCam, holesOf, horizonAt, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillThere, windowsView, type Camera, type Corner, type RoomSize, type ScenePlace, type StageScene } from '../lib/stage';
 import { cameraOf } from '../lib/prompts/asset-form';
 import { clearedRequest, type RoomSeen } from '../lib/prompts/picture';
 import { seedAfter, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
@@ -155,10 +155,10 @@ export async function emptyRoom(ctx: Asking & MeasureContext, asset: Id, state: 
   }, withThem);
 }
 
-/** Gives the place of a scenario another size or shape, and paints it all around again. */
-export const shapeRoom = (ctx: Asking & MeasureContext, asset: Id, state: Id, size: RoomSize): Promise<void> =>
-  repaint(ctx, asset, state, 'The place has its new size', (at, was) => {
-    const room = { ...was, geo: { ...was.geo, box: resized(was.geo.box!, was.cam, size) } };
+/** Gives the place of a scenario another size or shape, or the corners that somebody set, and paints it all around again. */
+export const shapeRoom = (ctx: Asking & MeasureContext, asset: Id, state: Id, to: RoomSize | Corner[]): Promise<void> =>
+  repaint(ctx, asset, state, 'The place has its new shape', (at, was) => {
+    const room = { ...was, geo: { ...was.geo, box: Array.isArray(to) ? cornered(was.geo.box!, to) : resized(was.geo.box!, was.cam, to) } };
     ctx.film.change('Change the size of the place', (p) => editState(p, asset, state, { room }));
     return wholeRoom(at, 'place', asset, state, { ...room, pano: undefined, laid: undefined, depths: undefined });
   });

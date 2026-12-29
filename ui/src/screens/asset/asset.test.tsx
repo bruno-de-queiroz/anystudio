@@ -6,7 +6,7 @@ import { calls, MadeUp, madeUp } from '../../../dev/made-up';
 import { addView, keepVersion, updateState, updateView, type Project } from '../../model';
 import { editState, useFilm, useFilmActions, useFilmStore, useSelection, type FilmActions } from '../../state';
 import { fakeBackend } from '../../state/fake';
-import { SizeFields } from '../../components';
+import { RoomPlan, SizeFields } from '../../components';
 import { LibraryScreen } from '../library';
 import { typeOfFile } from '../library/Side';
 import { AssetScreen } from '.';
@@ -389,6 +389,31 @@ describe('library', () => {
     await type('[data-sz=deep]', '');
     await button('Any walls');
     expect(sent).toEqual([{ ...size, shape: 'loop', wide: 7.6 }]);
+  });
+
+  it('shows the corners of a room on a plan, and gives the ones that were set there', async () => {
+    const sent: unknown[] = [];
+    const corners: [number, number][] = [[0, 0], [600, 0], [600, 400], [0, 400]];
+    await mount(<RoomPlan corners={corners} cameras={[{ x: 300, z: 300, way: 20 }]} byHand onCorners={(x) => sent.push(x)} />);
+    expect($('[data-plan]').textContent).toContain('4.00');
+    await click('[data-a=planFind]');
+    const point = async (el: Element, type: string, x = 0, y = 0) => act(async () => void el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })));
+    const svg = $('[data-plan] svg');
+    svg.setPointerCapture = () => {};
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 680, height: 480 }) as DOMRect;
+    await point($('[data-wall="1"]'), 'pointerdown', 640, 300);
+    await point(svg, 'pointermove', 590, 310);
+    await point(svg, 'pointerup');
+    await type('[data-long]', '3.5');
+    await click('[data-a=planStep]');
+    await click('[data-a=planUse]');
+    expect(sent).toEqual([[], [[0, 0], [550, 0], [550, 175], [500, 175], [500, 350], [0, 350]]]);
+    await point($('[data-corner="0"]'), 'pointerdown', 40, 40);
+    await point(svg, 'pointermove', 840, 540);
+    await point(svg, 'pointerup');
+    expect($<HTMLButtonElement>('[data-a=planUse]').disabled).toBe(true);
+    await click('[data-a=planBack]');
+    expect(document.querySelector('[data-a=planUse]')).toBeNull();
   });
 
   it('knows what a folder takes', () => {

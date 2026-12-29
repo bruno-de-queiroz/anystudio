@@ -18,7 +18,6 @@ export interface CameraPanelProps extends DataProps {
   busy?: boolean;
   lensLocked?: boolean;
   texture?: { on: boolean; onChange: (on: boolean) => void };
-  picture?: { on: boolean; onChange: (on: boolean) => void };
   controlNet?: { on: boolean; onChange: (on: boolean) => void };
   sizes?: { on: boolean; onChange: (on: boolean) => void; says?: string };
   onRegeneratePlace?: () => void;
@@ -32,7 +31,7 @@ export interface CameraPanelProps extends DataProps {
 }
 
 export function CameraPanel(p: CameraPanelProps) {
-  const { lens, onLens, busy, lensLocked, texture, picture, controlNet, sizes, onRegeneratePlace, onMeasure, onTurn, looking, onBack, onPut, onReset, children, ...rest } = p;
+  const { lens, onLens, busy, lensLocked, texture, controlNet, sizes, onRegeneratePlace, onMeasure, onTurn, looking, onBack, onPut, onReset, children, ...rest } = p;
   const lenses = [...new Set([...LENSES, lens])].sort((a, b) => a - b);
   const small = 'tw:justify-center tw:px-4! tw:py-5! tw:text-sm tw:whitespace-nowrap';
   return (
@@ -49,9 +48,6 @@ export function CameraPanel(p: CameraPanelProps) {
         />
         {texture && (
           <CheckField look="panel" label="Texture" title="Off: only the shapes of the place and its big objects" checked={texture.on} onChange={texture.onChange} data-bare="" />
-        )}
-        {picture && (
-          <CheckField look="panel" label="This view" title="The picture of this view, in its place in the panorama" checked={picture.on} onChange={picture.onChange} data-laid="" />
         )}
         {controlNet && (
           <CheckField look="panel" label="ControlNet" title="The poses as the picture model gets them" checked={controlNet.on} onChange={controlNet.onChange} data-net="" />

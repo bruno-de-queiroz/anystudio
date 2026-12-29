@@ -5,7 +5,7 @@ import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
 import { horizonAt } from './pictures';
 import { turnTo } from './camera';
-import { boxSeen, emptySide, faceTo, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, viewAhead, wallsNear, windowsIn } from './walls';
+import { boxSeen, cornered, cornersOf, emptySide, faceTo, fromAbove, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, wallsNear, windowsIn } from './walls';
 
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
 const box = { x: [-300, 300] as [number, number], z: [-400, 500] as [number, number], h: 300 };
@@ -33,10 +33,6 @@ describe('the whole room around the eye of its picture', () => {
     close(window, [0, eye[1], 6.2]);
     expect(windowsIn(seen, view, { w: 3, h: 1, P: [[0, eye[1], 20], [0, eye[1], 6.8], [0, 1, 3]] })).toEqual([window, null, null]);
     close(intoRoom(seen, { cam, walls: [-100, null, null, null] })([-1, 1, 3]), [-1, 1, 3]);
-    const ahead = (from: Partial<Camera>) => viewAhead(seen, HOME, [view], { ...HOME, dist: 1, ...from }, 16 / 9);
-    expect(ahead({ yaw: 180, tz: 1 })).toBe(view);
-    expect(ahead({})).toBeUndefined();
-    expect(ahead({ yaw: 90 })).toBeUndefined();
   });
 
   it('finds a window whose glass was measured a hand behind its wall, but not a wall that is off as a whole or a wrong measure at the edge', () => {
@@ -204,6 +200,24 @@ describe('a room with any number of walls', () => {
     expect(sizeOf(next, HOME)).toMatchObject({ shape: 'loop', wide: 6, high: 3 });
     expect(laidFlat(next)).toEqual(laidFlat(box));
     expect(resized(ell, HOME, { ...size, shape: 'box' })).not.toHaveProperty('loop');
+  });
+
+  it('keeps the corners that somebody set, also when it gets another size', () => {
+    expect(cornersOf(box)).toEqual([[-300, -400], [300, -400], [300, 500], [-300, 500]]);
+    const set = cornered(box, [[-300, -400], [200, -400], [200, 100], [100, 100], [100, 500], [-300, 500]]);
+    expect(set).toMatchObject({ drawn: true, own: true, x: [-300, 200], z: [-400, 500] });
+    const wider = resized(set, HOME, { ...sizeOf(set, HOME), wide: 10 });
+    expect(wider.x[1] - wider.x[0]).toBe(1000);
+    expect(wider.loop!.map(([x]) => x - wider.x[0])).toEqual([0, 1000, 1000, 800, 800, 0]);
+    expect(resized(set, HOME, { ...sizeOf(set, HOME), shape: 'box' })).not.toHaveProperty('drawn');
+    expect(cornered(set, [])).toMatchObject({ loop: [] });
+    expect(cornered(set, [])).not.toHaveProperty('drawn');
+  });
+
+  it('shows on its plan where a camera stands and looks', () => {
+    const { x, z, way } = fromAbove(box, HOME);
+    expect([x, z, way].map((v) => Math.round(v) || 0)).toEqual([0, 400, 0]);
+    expect(Math.round(fromAbove({ ...box, a: 0 }, { ...HOME, yaw: 90 }).way)).toBe(-90);
   });
 
   it('takes its piece of floor where there is most of it', () => {

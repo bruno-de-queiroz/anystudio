@@ -1,4 +1,4 @@
-import { closedRoom, type RoomSize } from '../../lib/stage';
+import { closedRoom, type Corner, type RoomSize } from '../../lib/stage';
 import type { Id } from '../../model';
 import { keepViews, paintRoom, roomOf, shapeRoom, serverApi, stageResources } from '../../stage';
 import { useAsset, useFilmActions, useFilmStore, useJobActions, useJobs, useOverlayActions } from '../../state';
@@ -17,5 +17,5 @@ export function usePanorama(asset: Id | undefined, state: Id | undefined) {
     const ctx = { id: store.get().id!, project: () => store.get().project, film, jobs, api: serverApi, resources: stageResources(), toast };
     work(ctx, asset, state).catch(fail);
   };
-  return { closed: closedRoom(room.geo), file: room.pano, job, paint: () => run(paintRoom), keep: () => run(keepViews), resize: (size: RoomSize) => run((ctx) => shapeRoom(ctx, asset, state, size)) };
+  return { closed: closedRoom(room.geo), file: room.pano, job, paint: () => run(paintRoom), keep: () => run(keepViews), shape: (to: RoomSize | Corner[]) => run((ctx) => shapeRoom(ctx, asset, state, to)) };
 }

@@ -6,9 +6,8 @@ import { drawBackdrop } from './backdrop';
 import { lightOf, WHITE } from './light';
 import type { Resources } from './resources';
 import { behind, drawOne, gripsIn, spotsOf } from './spots';
-import { inPanorama, propCards } from './roomProps';
+import { propCards } from './roomProps';
 import type { Camera, ScenePlace, StageScene } from './types';
-import { viewAhead } from './walls';
 
 export interface DrawOptions {
   texture?: boolean;
@@ -77,27 +76,24 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   /* always the picture of the background itself, never what a model made of it */
   const loaded = place && !bare ? res.picture(place.url) : null;
   const { cards, gone } = place && !bare && !o.empty ? propCards(asHeld(place, scene.who), res, camera, W, H) : { cards: [], gone: [] };
-  const home = loaded && !gone.length && atHome(scene, loaded) ? loaded : null;
+  const flat = !!place?.panoUrl && !bare && !!res.picture(place.panoUrl); // the panorama is all of the place
+  const home = !flat && loaded && !gone.length && atHome(scene, loaded) ? loaded : null;
   g.fillStyle = EMPTY;
   g.fillRect(0, 0, W, H);
   const whole = place?.pano && !bare ? res.picture(place.url) : null; // its walls are behind what is stretched too far
   const clean = whole ? { clean: whole.naturalWidth / whole.naturalHeight } : {};
   if (o.empty) return !!place && res.drawMesh(g, place, camera, W, H, clean);
-  const flat = !!place && !bare && inPanorama(place, res);
   let ok = true;
   if (home) cover(g, home, W, H);
   else {
     drawBackdrop(g, scene, bare, W, H);
     if (place && !bare) res.drawWalls(g, place, camera, W, H);
     if (place && !flat) ok = res.drawMesh(g, place, camera, W, H, { over: true, bare, gone, ...clean });
-    const view = place?.pano && !bare && !flat && viewAhead(place.geo.box!, place.cam, place.views ?? [], camera, W / H);
-    if (view) res.drawView(g, place, view, camera, W, H);
   }
   for (const { picture, z } of cards) {
     if (!flat) behind(context2d(picture), z, scene, res, W, H, gone);
     g.drawImage(picture, 0, 0);
   }
-  if (place && scene.laid && !bare) res.drawLaid(g, place, scene.laid, camera, W, H);
   const picture = home || (place && res.picture(place.url));
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {

@@ -11,7 +11,7 @@ import { partOf, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
 import { lensAt, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
 import { intoRoom, onWall, windowsIn } from './walls';
-import type { Camera, LaidPicture, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
+import type { Camera, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
 
 type Slot<T> = T | null | false;
 
@@ -194,14 +194,6 @@ export class Resources {
   drawWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
     const picture = place.panoUrl && this.picture(place.panoUrl);
     if (picture) this.onWalls(ctx, place, place.panoUrl!, picture, cam, W, H, { ...(place.geo.box?.ball && { around: lensOf(place.cam, 16, 9) }), ...how });
-  }
-
-  drawLaid(ctx: CanvasRenderingContext2D, place: ScenePlace, laid: LaidPicture, cam: Camera, W: number, H: number): void {
-    const picture = this.picture(laid.url);
-    if (!picture) return;
-    const { naturalWidth: w, naturalHeight: h } = picture;
-    const around = lensOf(laid.cam, w, h);
-    this.onWalls(ctx, place, laid.url, picture, cam, W, H, { around, thrown: [around.scale / w, around.scale / h] });
   }
 
   private onWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, name: string, picture: HTMLImageElement | HTMLCanvasElement, cam: Camera, W: number, H: number, how: MeshDraw): void {

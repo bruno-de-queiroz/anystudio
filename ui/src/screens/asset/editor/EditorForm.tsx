@@ -168,7 +168,6 @@ export function EditorForm({ type, target, fresh, busy, error, onError, onGenera
                       pose={pose}
                       onPose={setPose}
                       onLook={(look) => (looking.current = look)}
-                      shown={main ? undefined : view}
                       busy={busy}
                       fixed={main}
                     />

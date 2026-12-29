@@ -1,5 +1,6 @@
 import { dot, lensOf, type Vec3 } from '../poses';
 import { turnTo } from './camera';
+import type { Corner } from './plan';
 import type { Shape } from './shape';
 import type { Camera, PlacedView, RoomBoxGeo, RoomSize, ScenePlace } from './types';
 
@@ -336,7 +337,7 @@ export function sizeOf(box: RoomBoxGeo, cam: Camera): RoomSize {
 }
 
 /** The place in another size. The wall that its photo looks at stays where it is, and its camera stays inside. */
-export function resized({ open: _, ball: __, loop: ___, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
+export function resized({ open: _, ball: __, loop = [], drawn, ...box }: RoomBoxGeo, cam: Camera, size: RoomSize): RoomBoxGeo {
   const { eye } = lensOf(cam, 16, 9);
   if (size.shape === 'ball') return { ...box, own: true, ball: { x: Math.round(eye[0] * 100), z: Math.round(eye[2] * 100), r: Math.round(Math.max(size.radius, eye[1] + 1) * 100) } };
   const { ahead, axis, other } = across(box, cam);
@@ -348,7 +349,28 @@ export function resized({ open: _, ball: __, loop: ___, ...box }: RoomBoxGeo, ca
   const half = size.wide / 2;
   const middle = Math.max(o + ROOM - half, Math.min(o - ROOM + half, (box[other][0] + box[other][1]) / 200));
   const cm = (from: number, to: number) => [Math.round(from * 100), Math.round(to * 100)] as [number, number];
-  return { ...box, own: true, [axis]: ahead ? cm(back, wall) : cm(wall, back), [other]: cm(middle - half, middle + half), h: Math.round(Math.max(size.high, eye[1] + ROOM) * 100), ...(size.shape === 'loop' && { loop: [] }) };
+  const next = { ...box, own: true, [axis]: ahead ? cm(back, wall) : cm(wall, back), [other]: cm(middle - half, middle + half), h: Math.round(Math.max(size.high, eye[1] + ROOM) * 100) };
+  if (size.shape !== 'loop') return next;
+  const to = (v: number, was: [number, number], now: [number, number]) => Math.round(now[0] + ((v - was[0]) / (was[1] - was[0])) * (now[1] - now[0]));
+  return drawn ? { ...next, drawn, loop: loop.map(([x, z]) => [to(x, box.x, next.x), to(z, box.z, next.z)]) } : { ...next, loop: [] };
+}
+
+/** The corners of a room, on its plan. */
+export const cornersOf = ({ x, z, loop }: RoomBoxGeo): Corner[] => (loop?.length ? loop : [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]);
+
+/** A room with the corners that somebody set. None: they are looked for in its pictures. */
+export function cornered({ drawn: _, ...box }: RoomBoxGeo, loop: Corner[]): RoomBoxGeo {
+  if (!loop.length) return { ...box, loop };
+  const [x, z] = [0, 1].map((axis) => [Math.min(...loop.map((q) => q[axis]!)), Math.max(...loop.map((q) => q[axis]!))]) as [[number, number], [number, number]];
+  return { ...box, own: true, x, z, loop, drawn: true };
+}
+
+/** Where a camera stands on the plan of a room, and how many degrees it looks to the right of the far wall. */
+export function fromAbove(box: RoomBoxGeo, cam: Camera): { x: number; z: number; way: number } {
+  const { eye, forward } = lensOf(cam, 16, 9);
+  const [into] = turnOf(box);
+  const [at, way] = [into(eye), into(forward)];
+  return { x: at[0] * 100, z: at[2] * 100, way: (Math.atan2(way[0], -way[2]) * 180) / Math.PI };
 }
 
 /* what a camera sees of the walls, the floor and the ceiling, at points all over its picture, and how far ahead each is */
@@ -396,21 +418,4 @@ export function touched(box: RoomBoxGeo, home: Camera, views: PlacedView[], cam:
   const share = (view: PlacedView | null) => shownIn(box, home, view, walls, aspect).length / walls.length;
   const seen = [null, ...views].map((view) => ({ view, part: share(view) })).sort((a, b) => b.part - a.part);
   return seen.filter(({ part }) => part > Math.max(TOUCHES, seen[0]!.part / 2)).slice(0, MOST).map(({ view }) => view);
-}
-
-/** The view that shows what a camera of the room looks at, when the photo of the room does not. */
-export function viewAhead(box: RoomBoxGeo, home: Camera, views: PlacedView[], cam: Camera, aspect: number): PlacedView | undefined {
-  const { eye, forward } = lensOf(cam, 16, 9);
-  const t = toWall(box, eye)(forward);
-  if (t === null) return undefined;
-  const spot: Vec3 = [eye[0] + forward[0] * t, eye[1] + forward[1] * t, eye[2] + forward[2] * t];
-  /* how far from the middle of the picture it is, 1 at its border */
-  const off = (of: Camera, p: Vec3): number => {
-    const lens = lensOf(of, aspect * 100, 100);
-    const [x, y, z] = lens.toScreen(p);
-    return z > 0 && dot(lens.forward, forward) > 0 ? Math.max(Math.abs(x / (aspect * 50) - 1), Math.abs(y / 50 - 1)) : Infinity;
-  };
-  if (off(home, spot) < 1) return undefined;
-  const [best] = views.map((v) => ({ v, at: off(v.cam, fromRoom(box, v)(spot)) })).sort((a, b) => a.at - b.at);
-  return best && best.at < 0.9 ? best.v : undefined;
 }

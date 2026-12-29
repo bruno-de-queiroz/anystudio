@@ -6,6 +6,7 @@ export * from './FoundList';
 export * from './CameraStage';
 export * from './PoseControls';
 export * from './SizeFields';
+export * from './RoomPlan';
 export * from './GeneratePanel';
 export * from './PictureStage';
 export * from './ReferenceList';
