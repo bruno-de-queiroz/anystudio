@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -36,16 +37,17 @@ def seen(solid, view, x, y, boxes):
     return rays * (1, -1, -1) * np.where(own, near, FAR + 3)[..., None], own
 
 
-def sheet(solid, boxes):
-    """A prop sheet and what a depth model that makes no mistakes sees on its pages."""
+def sheet(solid, boxes, last=None):
+    """A prop sheet and what a depth model that makes no mistakes sees on its pages. last: what its last view shows, if that is something else."""
+    things = [boxes] * 5 + [last or boxes]
     y, x = np.mgrid[:CELL, :CELL] + .5
-    cells = [np.where(seen(solid, v, x, y, boxes)[1][..., None], (150, 90, 40), (238, 238, 238)).astype(np.uint8) for v in VIEWS]
+    cells = [np.where(seen(solid, v, x, y, thing)[1][..., None], (150, 90, 40), (238, 238, 238)).astype(np.uint8) for v, thing in zip(VIEWS, things)]
     picture = Image.fromarray(np.concatenate([np.concatenate(cells[:3], 1), np.concatenate(cells[3:], 1)]))
     points = []
     for i, (box, _) in enumerate(solid.views(picture)):
         left, top, size = solid.page_of(box)
         py, px = (np.mgrid[:solid.PAGE, :solid.PAGE] + .5) * size / solid.PAGE
-        points.append(seen(solid, VIEWS[i], px + left - i % 3 * CELL, py + top - i // 3 * CELL, boxes)[0])
+        points.append(seen(solid, VIEWS[i], px + left - i % 3 * CELL, py + top - i // 3 * CELL, things[i])[0])
     return picture, points
 
 
@@ -65,6 +67,27 @@ def test_the_shape_of_a_chair_comes_from_the_views_of_its_sheet(solid):
     for v, (low, high) in ((x, (-.4, .4)), (y, (0, 1)), (z, (-.3, .3))):
         assert np.percentile(v[inside], 1) == pytest.approx(low, abs=.06) and np.percentile(v[inside], 99) == pytest.approx(high, abs=.06)
     assert skin.mode == "RGBA"
+
+
+def test_a_corner_that_the_sheet_shows_mirrored_is_left_out(solid):
+    desk = [((-.7, .7), (.9, 1), (-.3, .3)), ((-.7, -.2), (0, .9), (-.3, .3)), ((.62, .7), (0, .9), (-.3, .3))]  # drawers on one side, a board on the other
+    other = [((-b, -a), y, z) for (a, b), y, z in desk]
+    right, wrong = (solid.made(*sheet(solid, desk, last))[0]["sides"] for last in (None, other))
+    corners = lambda sides: [s["eye"][0] > 0 for s in sides if "straight" not in s]
+    assert corners(right) == [True, False] and corners(wrong) == [True]
+    assert [s["row"] for s in wrong] == sorted(s["row"] for s in wrong) and wrong[0]["row"] == 0
+
+
+def test_the_back_is_the_front_mirrored(solid):
+    """A chair that is as wide as it is deep, and a sheet that has the back before the side."""
+    front, side, chest = (np.zeros((100, 60), bool) for _ in range(3))
+    front[45:], front[:45, 5:20], front[:45, 50:55] = True, True, True
+    side[45:], side[:45, 48:] = True, True
+    chest[:, 20:40] = True
+    views = lambda *owns: [SimpleNamespace(own=own) for own in owns]
+    assert solid.back_of(views(front, front[:, ::-1], side)) == solid.SIDE
+    assert solid.back_of(views(front, side, front[:, ::-1])) == solid.BACK
+    assert solid.back_of(views(front, chest, chest)) is None
 
 
 def test_a_sheet_is_cut_and_its_node_gives_the_shape(pack, solid):

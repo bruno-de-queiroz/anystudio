@@ -136,14 +136,25 @@ def search(cost, starts, steps, allowed):
     return best
 
 
+def back_of(sides):
+    """Which view is the back: the one that is the front mirrored. None when both show a side."""
+    front, wide = outline(sides[FRONT].own)
+    off = {}
+    for view in (SIDE, BACK):
+        own, w = outline(sides[view].own, True)
+        off[view] = ((own > 0) != (front > 0)).mean() + abs(np.log(w / wide))
+    view = min(off, key=off.get)
+    return view if off[view] < .2 else None
+
+
 def aligned(sides):
     """From where each view is seen: {view: (yaw, pitch, stretch of its depth)}, the outlines of the front and the side, and which view the side is. The model that paints
     the sheet mixes up the side and the back, and the ways a side can face, so that all are tried. Both corners are seen from the same height."""
     front = outline(sides[FRONT].own)
     corner = lambda f: 15 <= abs(f[0]) <= 75 and 0 <= f[1] <= 60 and .5 < f[2] < 2
     starts = [(y, p, s) for y in (-65, -50, -35, -22, 22, 35, 50, 65) for p in (8, 20, 32, 44) for s in (.75, 1, 1.35)]
-    tried = []
-    for view in (SIDE, BACK):
+    tried, back = [], back_of(sides)
+    for view in {SIDE, BACK} - {back}:
         for mirrored in (False, True):
             flank = outline(sides[view].own, mirrored)
             both = lambda f: misfit(sides[4], f, front, flank, 5) + misfit(sides[5], (-f[0], *f[1:]), front, flank, 5)
@@ -153,8 +164,8 @@ def aligned(sides):
     for i, way in zip(CORNERS, (yaw, -yaw)):
         out[i] = search(lambda f: misfit(sides[i], f, front, flank), [(way, pitch, stretch)], (3, 1, .33), lambda f: corner(f) and abs(f[0] - way) < 8)[1]
     straight = [(FRONT, 0), (view, -90 if mirrored else 90)]
-    if abs(outline(sides[BACK + SIDE - view].own)[1] / front[1] - 1) < .12:
-        straight.append((BACK + SIDE - view, 180))
+    if back:
+        straight.append((back, 180))
     for i, way in straight:
         out[i] = way, search(lambda f: misfit(sides[i], f, front, flank), [(way, p, 1.1) for p in (0, 4, 8)], (2, .6), lambda f: abs(f[0] - way) < 1 and -4 < f[1] < 14 and f[2] == 1.1)[1][1], 1.1
     return out, front, flank, view
@@ -173,6 +184,15 @@ def set_down(side, found, size, straight):
         middle[away] = (high if eye[away] > 0 else low)[away] - np.sign(eye[away]) * size[away] / 2 / by[away]
     middle[1] = low[1]
     return (points - middle) * by, eye
+
+
+def swapped(points, front):
+    """Whether a corner shows the thing mirrored: seen from the front, its points fill the mirrored outline and not the outline."""
+    x, y = ((points[:, 0] / front[1] + .5) * GRID).clip(0, GRID - 1).astype(int), ((1 - points[:, 1]) * GRID).clip(0, GRID - 1).astype(int)
+    own, there = np.zeros((GRID, GRID), bool), front[0] == 0
+    own[y, x] = True
+    same = lambda a: (a & there).sum() / (a | there).sum()
+    return same(own[:, ::-1]) > same(own) + .2
 
 
 def packed(points, seen):
@@ -219,8 +239,11 @@ def made(picture, points):
     room = max(max(b[2] - b[0], b[3] - b[1]) for b, _ in found) * 1.04
     look_wide = min(768, round(room))
     out, shapes, looks = [], [], []
-    for row, (i, way) in enumerate(ways.items()):
+    for i, way in ways.items():
         placed, eye = set_down(sides[i], way, size, i not in CORNERS)
+        if i in CORNERS and swapped(placed[sides[i].own], front):
+            continue
+        row = len(shapes)
         (x0, y0, x1, y1), own = found[i]
         left, top = (x0 + x1 - room) / 2, (y0 + y1 - room) / 2
         px, py, ps = page_of(found[i][0])
