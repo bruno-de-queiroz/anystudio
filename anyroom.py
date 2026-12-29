@@ -536,11 +536,13 @@ def sheet(views, loop, height):
                 door = np.median(np.abs(hue).max(-1), 0) > PLAIN  # what stands on the floor does not go on
                 rest = np.where(((far < NEAR * FINE) & ~door)[..., None], near, rest)
         else:
-            seen = nd.binary_erosion(seen & inside(loop, side, seen.shape[1], seen.shape[0]).astype(bool), iterations=round((SHY if side == "ceiling" else EDGE) * FINE))
+            seen = seen & inside(loop, side, seen.shape[1], seen.shape[0]).astype(bool)
+            sure = nd.binary_erosion(seen, iterations=round((SHY if side == "ceiling" else EDGE) * FINE))
+            seen = sure if sure.any() else seen
             even = _tiles(flat, seen) if side == "ceiling" and kind == "grid" else None
             if even is not None:
                 flat, seen = even, np.ones(seen.shape, bool)
-            rest = sides._beams(flat, seen) if side == "ceiling" and kind else _around(flat, seen, (2,) if side == "ceiling" else (2, .5, .1)) if seen.any() else sides.UNSEEN
+            rest = sides.UNSEEN if not seen.any() else sides._beams(flat, seen) if side == "ceiling" and kind else _around(flat, seen, (2,) if side == "ceiling" else (2, .5, .1))
             if side == "ceiling" and not kind:
                 seen = np.zeros(seen.shape, bool)  # a ceiling without lines is plain
         whole[side] = np.where(seen[..., None], flat, rest)

@@ -128,6 +128,13 @@ def test_two_that_stand_on_each_other_are_two_fronts(pack):
     assert pack.anyroom._stacked(piece) == [(0, 30), (30, 60)] and pack.anyroom._stacked(piece[:30]) == [(0, 30)]
 
 
+def test_a_ceiling_seen_only_near_the_walls_has_its_own_colour(pack, taken):
+    loop, cam = SQUARE, {**CAMS[0], "yaw": 0, "pitch": 5, "dist": .01, "tx": 3, "tz": 3.5}
+    sheet, _ = pack.anyroom.sheet([pack.corners.seen(*taken(loop, cam), cam)], np.array(loop) / 100, 2.6)
+    colour = np.median(middle(pack, sheet, "ceiling", loop), 0)
+    assert np.abs(colour / colour.max() - COLOURS[7] / COLOURS[7].max()).max() < .1
+
+
 def test_the_painted_sheet_is_closed_without_its_gaps(pack):
     loop = np.array(LOOP) / 100
     at, (width, tall) = pack.anyroom.places(loop, 2.6)
