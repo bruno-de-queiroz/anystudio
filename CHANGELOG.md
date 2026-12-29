@@ -1,5 +1,22 @@
 # Changelog
 
+# [0.8.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+### Bug Fixes
+
+* a ceiling seen only near the walls keeps its colour and its beams ([67cc925](https://github.com/bruno-de-queiroz/anystudio/commit/67cc925bab47ad8576f74e46299d0b4d1853a479))
+* every wall of a room with any walls is cut at its own edges ([00260c5](https://github.com/bruno-de-queiroz/anystudio/commit/00260c582281f5249e4d7fe400a13afa794de553))
+* every wall of a room with any walls is one flat print ([1d21215](https://github.com/bruno-de-queiroz/anystudio/commit/1d212157fed5b49c39b24954f77026f7c83c6f1c))
+* the floor of a room with a narrow hallway fits its walls ([9ca8f7f](https://github.com/bruno-de-queiroz/anystudio/commit/9ca8f7ff90e886291e8b0068052f161fbf601a9e))
+* the light, the notes and the reference frames of a frame reach its picture ([711e6a3](https://github.com/bruno-de-queiroz/anystudio/commit/711e6a35aaa7d9be347707a9b445d3cac545a822))
+
+### Features
+
+* a LoRA of our own paints a room with any walls as flat prints ([96a52ad](https://github.com/bruno-de-queiroz/anystudio/commit/96a52adaaf46f0f5e58d8322421f48cf629a3b5f))
+* a scenario can be a closed room with any walls ([6d89b10](https://github.com/bruno-de-queiroz/anystudio/commit/6d89b109b5094330c7919417173fbf3a0d9f02e6))
+* a scenario is a room or a sphere, and a room starts as a box ([2344ea3](https://github.com/bruno-de-queiroz/anystudio/commit/2344ea3a11b0562456659b20301d566b7302decd))
+* the walls of a room can be set on a small plan ([3eb5492](https://github.com/bruno-de-queiroz/anystudio/commit/3eb54923ae44b49efebc2cf697983807f9f7e2dc))
+
 # [0.7.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.6.0...v0.7.0) (2026-12-27)
 
 ### Bug Fixes
