@@ -158,6 +158,16 @@ def test_the_painted_sheet_is_closed_without_its_gaps(pack):
     assert np.allclose(spot(1, 1), COLOURS[7], atol=6) and np.allclose(spot(5, 1), pack.sides.PAPER)
 
 
+def test_a_floor_that_reaches_its_edge_only_with_a_narrow_hallway_is_found_whole(pack):
+    loop = np.array([[0, 0], [1, 0], [1, 2], [7.8, 2], [7.8, 5.3], [0, 5.3]])
+    at, (width, tall) = pack.anyroom.places(loop, 2.6)
+    painted = np.full((tall, width, 3), pack.sides.PAPER, np.float32)
+    for side, (x, y, right, low) in at.items():
+        painted[y:low, x:right][pack.anyroom.inside(loop, side, right - x, low - y)] = COLOURS[0]
+    there = pack.anyroom.found(painted, loop, 2.6)
+    assert {side: there[side] for side in ("floor", "ceiling")} == {side: at[side] for side in ("floor", "ceiling")}
+
+
 def test_a_camera_in_a_turned_room_is_the_same_camera_in_its_box(pack):
     turned = {**CAMS[0], "yaw": CAMS[0]["yaw"] + 90, "tx": CAMS[0]["tz"], "tz": -CAMS[0]["tx"]}
     back = pack.corners.within(turned, {"a": 90})

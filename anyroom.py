@@ -558,9 +558,10 @@ def sheet(views, loop, height):
     return sides.pixels(out)
 
 
-def _reach(lines, paper, near):
-    """Where a side begins and ends across these lines, which go so many pixels beyond it: up to where there is nothing but paper, or a dim border that was painted around it."""
-    far = np.percentile(np.abs(lines - paper).max(-1), 80, axis=1)
+def _reach(lines, paper, near, there):
+    """Where a side begins and ends across these lines, which go so many pixels beyond it: up to where there is nothing but paper, or a dim border that was painted around it.
+    there: what of the lines is in the room. A floor may reach its edge only with a narrow part."""
+    far = np.percentile(np.abs(lines - paper).max(-1), 100 - 20 * min(there[0].mean(), there[-1].mean()), axis=1)
     def end(way, moved=0):
         none = nd.binary_opening(way < INK * np.median(way[near + moved + 4:near + moved + 16]), np.ones(3))
         return int(np.flatnonzero(none[:near + moved + LATE]).max(initial=-1)) + 1
@@ -576,8 +577,9 @@ def found(painted, loop, height):
     out = {}
     for side, (x, y, right, low) in at.items():
         some = painted[y - near:low + near, x - near:right + near]
-        top, foot = _reach(some[:, near:-near], paper, near)
-        first, last = _reach(some[near:-near].swapaxes(0, 1), paper, near)
+        there = inside(loop, side, right - x, low - y)
+        top, foot = _reach(some[:, near:-near], paper, near, there)
+        first, last = _reach(some[near:-near].swapaxes(0, 1), paper, near, there.T)
         out[side] = x - near + first, y - near + top, x - near + last, y - near + foot
     return out
 
