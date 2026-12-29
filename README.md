@@ -86,7 +86,7 @@ At least one picture model. The app lists the ones that are installed:
 | Flux 3 Klein | flux3-image-klein-int8-convrot, qwen3vl_4b_bf16, flux2-vae, and Flux-3-Klein-turbo-pdd-4_8-steps-comfy with the [ComfyUI-Flux3-PDD](https://github.com/maxs-kan/ComfyUI-Flux3-PDD) nodes | [black-forest-labs](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy), [NoiseToNova](https://huggingface.co/NoiseToNova/Flux-3-Klein-turbo-pdd-4_8-steps) |
 | P-Image (on MiniMax H3) | p-image-oss_lora_bf16, p-image-oss_text_encoder_int8_convrot, p-image-oss_vae_int8_convrot | [PrunaAI/P-Image-OSS-Comfy](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy) |
 
-Closed rooms that are not a box are painted with Qwen Image 2.1 and need anystudio_flat_planes_qwen_image_2.1_bf16 (lora, 0.1 GB). It was trained for AnyStudio and is not published yet; boxes and open places work without it.
+Closed rooms that are not a box are painted with Qwen Image 2.1 and need anystudio_flat_planes_qwen_image_2.1_bf16 (lora, 0.1 GB). It was trained for AnyStudio on top of Qwen Image 2.1; download it from [its release](https://github.com/bruno-de-queiroz/anystudio/releases/tag/flat-planes-1) and put it in `loras`. It is for non-commercial use only, under Qwen's research licence. Boxes and open places work without it.
 
 Rooms that are seen from more than one camera need Qwen-Image-2.1-Fun-Controlnet-Union (7.6 GB, in `model_patches`, from [alibaba-pai](https://huggingface.co/alibaba-pai/Qwen-Image-2.1-Fun-Controlnet-Union)).
 
@@ -166,7 +166,7 @@ The panorama of a scenario is a guide, not a finished picture. It says where wal
 | **Sphere** invents furniture in a room | It has no walls and corners to hold on to | Use **Room** for everything with walls, and **Sphere** only for open places |
 | Outdoors, the other side looks made up | One picture shows only one direction | Add a view of that side and describe it in words, or give it a photo that was taken from there |
 
-Rooms that are not a box need one more model file, which is not published yet (see [Models](#models)). Until then, keep the room a box: set the plan to the largest width and depth.
+Rooms that are not a box need one more model file (see [Models](#models)). Without it, keep the room a box: set the plan to the largest width and depth.
 
 The same place can still look a little different from frame to frame, mostly in small things, materials and light. That is what we work on next. Until then, use **Another frame as a reference** (+ at **Frames**) to carry light, colours and materials over.
 
