@@ -195,6 +195,57 @@ def test_the_tiles_of_a_ceiling_go_on_where_no_picture_shows_them(pack):
     assert pack.anyroom._tiles(ceiling[:90, :90], np.ones((90, 90), bool)) is None, "too small to tell"
 
 
+def test_a_wall_ends_at_its_own_edge_also_where_something_hangs_over_it(pack, taken):
+    cam = {"yaw": 270, "pitch": 4, "dist": 1, "lens": 17, "tx": 1.4, "ty": 1.35, "tz": 4.2}
+    photo, points = taken(LOOP, cam, cabinet=((2.9, 3.4), (1.9, 2.6), (2.95, 4)))
+    sheet = pack.anyroom.sheet([pack.corners.seen(photo, points, {**cam, "tz": cam["tz"] - .25})], np.array(LOOP) / 100, 2.6)
+    wall = middle(pack, sheet, 3, LOOP)
+    assert (np.abs(wall - COLOURS[1]).max(-1) < 60).mean() < .01, "nothing of the wall behind it"
+    assert (np.abs(wall - COLOURS[3]).max(-1) < 60).mean() > .6
+
+
+def test_pictures_of_a_wall_that_were_measured_beside_each_other_show_its_things_once(pack, taken):
+    loop = np.array(SQUARE) / 100
+    cams = [{"yaw": 0, "pitch": 0, "dist": 1, "lens": 17, "tx": x, "ty": 1.3, "tz": 2} for x in (1.8, 4.2)]
+    cabinet = ((2.5, 3.5), (.8, 2), (0, .05))
+    shots = [taken(SQUARE, cam, cabinet=cabinet) for cam in cams]
+    cams[1] = {**cams[1], "tx": cams[1]["tx"] + .24}
+    views = [pack.corners.seen(*shot, cam) for shot, cam in zip(shots, cams)]
+    surfaces = [pack.anyroom._surface(cam, points, pack.anyroom._depth(cam, points, loop, 2.6)) for _, cam, points in views]
+    looks = [(np.array([0, 6, 0, 2.6]), np.zeros(3))] * 2
+    ends = [look[0][0] for look in pack.anyroom._together(views, surfaces, looks, loop, 2.6, 0)]
+    assert abs(ends[1] - ends[0]) == pytest.approx(.24, abs=.05)
+
+
+def test_the_earlier_of_two_pictures_that_show_a_wall_as_well_is_believed(pack):
+    def cut(colour, first, last, good):
+        seen = np.zeros((300, 600), bool)
+        seen[:, first:last] = True
+        return np.full((300, 600, 3), colour, np.float32), seen, seen * good
+    flat, seen = pack.anyroom._joined([cut(200, 0, 500, .9), cut(100, 0, 520, .95)])
+    assert (flat[seen] == 200).all()
+    flat, seen = pack.anyroom._joined([cut(200, 0, 450, .5), cut(100, 0, 600, .9)])
+    assert (flat[seen] == 100).all(), "but not when a later one shows it much better"
+
+
+def test_the_side_of_a_niche_is_not_on_its_wall_but_that_of_a_shelf_is(pack):
+    turned = np.zeros((300, 400), bool)
+    turned[80:300, 100:140] = turned[100:160, 300:320] = True
+    aside = pack.anyroom._aside(turned)
+    assert aside[90:290, 105:135].all() and not aside[:, 200:].any()
+
+
+def test_what_is_seen_of_a_wall_goes_on_in_its_plain_colours_only(pack):
+    flat = np.full((300, 700, 3), 200, np.float32)
+    flat[:, 400:] = (90, 30, 20)
+    seen = np.zeros((300, 700), bool)
+    seen[100:250, 50:150] = seen[100:250, 190:300] = seen[100:250, 420:500] = True
+    whole, there = pack.anyroom._filled(flat, seen, np.full_like(flat, 205))
+    assert there[:, 60:290].all() and np.allclose(whole[:, 60:290], 200, atol=1)
+    assert np.allclose(whole[:90, 440:480], 200, atol=1), "the wall goes on over a door, not the door over the wall"
+    assert not there[:, 310:400].any() and not there[:, 600:].any()
+
+
 def test_the_nodes_open_and_close_a_room(pack, find, found):
     box, (sheet, width, height, room, flat), whole = found
     assert (width, height) == (sheet.shape[2], sheet.shape[1]) and json.loads(room) == {"box": box}

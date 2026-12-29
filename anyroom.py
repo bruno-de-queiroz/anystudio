@@ -33,6 +33,12 @@ CLEAR = .3  # how sharp a picture shows a front at least
 STANDS = .2  # metres that a cabinet stands out of its wall at least
 PIECE = .12  # square metres of the smallest front
 AROUND = .06  # metres around such a thing that still show it
+NICHE = .5  # of the height of a wall: the side of a niche that is as high is not on the wall
+ALIKE = .35, .1  # how alike two pictures of a wall are that show the same of it, and how much more than where they lie
+ASKEW = .3  # what is worth what a picture shows beside the plane of a wall
+AS_GOOD = .85  # of the sharpest picture of a side
+GAP = 91  # pixels of the widest gap in a wall that is closed
+PARTLY = .3  # of a column of a wall is seen: it goes on like that up and down
 TILE = .4, 1.6  # metres
 SHY = .5  # metres from the walls that a ceiling still shows traces of their moulding
 SLIVER = .2  # metres at the end of a wall: what is not wider there belongs to the next wall
@@ -237,6 +243,12 @@ def _relief(photo, cam, surface, wall, look, u, y, height):
         return (there - p)[..., [0, 2]] @ into, n[..., [0, 2]] @ into, n[..., [0, 2]] @ (b - a) / long, n[..., 1], p
 
 
+def _free(loop, side):
+    """Whether a wall ends in the room on its left and on its right, and does not meet the next one in a corner."""
+    a, b, _, into = list(corners.walls(loop))[side]
+    return (loop[side - 1] - a) @ into < 0, (loop[(side + 2) % len(loop)] - b) @ into < 0
+
+
 def _look(photo, cam, surface, loop, height, side):
     """Where a picture shows a wall: its left and its right end, its foot and its top in metres, and the plane that it is measured in. The room is some centimetres off in each picture, and then a strip of the next wall or of the floor would be cut out with it."""
     wall = list(corners.walls(loop))[side]
@@ -271,9 +283,13 @@ def _look(photo, cam, surface, loop, height, side):
     with np.errstate(all="ignore"):
         near = np.arange(-min(REACH, .35 * long), min(REACH, .35 * long), CELL / 2)
         found = []
-        for at in (near, long - near):
-            out, faces, along, _, _ = _relief(photo, cam, surface, wall, (ends, plane), *np.meshgrid(at, np.arange(.78, .96, .02) * height), height)
-            found.append(_step(share((faces > FACES) & (np.abs(out) < LOW), (np.abs(along) > FACES) | (np.abs(out) > LOW), 0), at))
+        for at, free in zip((near, long - near), _free(loop, side)):  # over what stands in a corner, but under what hangs over the edge where a wall ends
+            out, faces, along, _, _ = _relief(photo, cam, surface, wall, (ends, plane), *np.meshgrid(at, np.arange(*((.1, .7) if free else (.78, .96)), .02) * height), height)
+            on, off = (faces > FACES) & (np.abs(out) < LOW), (np.abs(along) > FACES) | (np.abs(out) > LOW)
+            if free:
+                off = (out < -OUT) | (np.abs(along) > FACES) & (out < LOW / 2)
+                on = np.isfinite(out) & ~off
+            found.append(_step(share(on, off, 0), at))
         left, right = found
         if left is None and right is not None:
             left = right - long
@@ -285,6 +301,43 @@ def _look(photo, cam, surface, loop, height, side):
             found.append(_step(share((faces > FACES) & (np.abs(out) < LOW), up * way > FACES, 1), at))
         ends[2:] = [value if value is not None else ends[k + 2] for k, value in enumerate(found)]
     return ends, plane
+
+
+def _together(views, surfaces, looks, loop, height, side):
+    """The looks of a wall moved along it so that all pictures have the same things at the same places: those of the picture that shows most of it."""
+    wall = list(corners.walls(loop))[side]
+    u, y = np.meshgrid(np.arange(CELL / 2, wall[2], CELL), np.arange(CELL / 2, height, CELL))
+    prints = {}
+    for k, look in enumerate(looks):
+        if look:
+            photo, cam, _ = views[k]
+            out, faces, *_, p = _relief(photo, cam, surfaces[k], wall, look, u, y, height)
+            with np.errstate(all="ignore"):
+                sharp = _sharp(photo, cam, p, [wall[3][0], 0, wall[3][1]])
+                on = (np.abs(out) < STANDS) & (faces > FACES) & (sharp > BLUNT) & _open(p, corners.opened(cam)[0], loop, side)
+            if on.any():
+                x, at, _ = corners.project(p, cam, *photo.shape[1::-1])
+                grey = sides.sampled(nd.gaussian_filter(photo, (*[.4 * CELL * float(np.median(sharp[on]))] * 2, 0)), x, at) @ sides.GREY
+                lines = np.clip(grey - nd.gaussian_filter(grey, 6), -25, 25)
+                prints[k] = np.where(on, lines, 0), on, float((np.minimum(sharp / FINE, 1) * on).sum())
+    if len(prints) < 2:
+        return looks
+    best = max(prints, key=lambda k: prints[k][2])
+    out, (first, there, _) = list(looks), prints[best]
+    reach = min(round(REACH / CELL), u.shape[1] // 3)
+    for k, (lines, on, _) in prints.items():
+        if k != best:
+            alike = np.full(2 * reach + 1, -1.)
+            for by in range(-reach, reach + 1):
+                own, other = (slice(max(-by, 0), u.shape[1] - max(by, 0)), slice(max(by, 0), u.shape[1] - max(-by, 0)))
+                both = there[:, own] & on[:, other]
+                if both.sum() * CELL ** 2 > ENOUGH:
+                    a, b = first[:, own][both], lines[:, other][both]
+                    alike[by + reach] = a @ b / max(np.linalg.norm(a) * np.linalg.norm(b), 1e-6)
+            if alike.max() > max(ALIKE[0], alike[reach] + ALIKE[1]):
+                ends, plane = out[k]
+                out[k] = ends + np.array([1, 1, 0, 0]) * (int(alike.argmax()) - reach) * CELL, plane
+    return out
 
 
 def _stacked(piece):
@@ -368,7 +421,7 @@ def _front(view, surface, look, wall, height, front):
     flat, seen = flat[up:low, first:last], seen[up:low, first:last]
     if not seen.any():
         return None
-    near = nd.distance_transform_edt(~seen, return_distances=False, return_indices=True)
+    near = nd.distance_transform_edt(~seen, sampling=(.1, 1), return_distances=False, return_indices=True)  # it goes on up and down
     return np.where(seen[..., None], flat, flat[tuple(near)]) if seen.mean() < .98 else flat, u0 - more + first / FINE, y1 + more - up / FINE
 
 
@@ -382,6 +435,19 @@ def _apart(fronts):
     return out
 
 
+def _aside(turned):
+    """The sides of niches and of steps in a wall: what looks along the wall, as high as a door."""
+    parts, _ = nd.label(nd.binary_opening(turned, np.ones((9, 9))))
+    out = np.zeros(turned.shape, bool)
+    for k, at in enumerate(nd.find_objects(parts), 1):
+        if at[0].stop - at[0].start > NICHE * len(turned):
+            part = parts[at] == k
+            part = part[part.any(1)]
+            first, last = np.median(part.argmax(1)), part.shape[1] - np.median(part[:, ::-1].argmax(1))
+            out[at[0], at[1].start + int(first):at[1].start + int(last)] = True
+    return out
+
+
 def _wall(view, surface, look, loop, height, side, fronts):
     """A wall as a picture shows it, where it is seen, and how sharp. Nothing that stands in front of it is on it."""
     photo, cam, _ = view
@@ -390,14 +456,17 @@ def _wall(view, surface, look, loop, height, side, fronts):
     if look is None:
         return np.zeros((h, w, 3)), np.zeros((h, w), bool), np.zeros((h, w))
     u, y = np.meshgrid((np.arange(w) + .5) / FINE, height - (np.arange(h) + .5) / FINE)
-    out, faces, *_, p = _relief(photo, cam, surface, wall, look, u, y, height)
+    out, faces, along, _, p = _relief(photo, cam, surface, wall, look, u, y, height)
     tall, wide = photo.shape[:2]
     x, at, _ = corners.project(p, cam, wide, tall)
     sharp = _sharp(photo, cam, p, [wall[3][0], 0, wall[3][1]])
     with np.errstate(all="ignore"):
-        before = nd.binary_opening((out > LOW) | (out > LOW / 3) & (faces < .5), np.ones((9, 9)))
+        before = nd.binary_opening((out > STANDS) | (out > LOW / 3) & (faces < .5), np.ones((9, 9)))
+        before |= _aside(np.abs(along) > FACES)
+        askew = (np.abs(out) > LOW) | (faces < .5)
     before = nd.maximum_filter(before, 2 * round(AROUND * FINE) + 1)
-    seen = np.isfinite(out) & ~before & (sharp > BLUNT) & (np.minimum(u, wall[2] - u) > CORNER)
+    first, last = (CORNER * (1 + free) for free in _free(loop, side))
+    seen = np.isfinite(out) & ~before & (sharp > BLUNT) & (u > first) & (wall[2] - u > last)
     n = len(loop)
     for other, at_end in ((side - 1) % n, False), ((side + 1) % n, True):  # what stands in the corner at the next wall
         long = np.linalg.norm(loop[(other + 1) % n] - loop[other])
@@ -406,7 +475,7 @@ def _wall(view, surface, look, loop, height, side, fronts):
                 seen &= ((wall[2] - u if at_end else u) > far + 2 * AROUND) | (y > y1 + 2 * AROUND) | (y < y0 - 2 * AROUND)
     if seen.any():
         photo = _soft(photo, sharp[seen])
-    return sides.sampled(photo, x, at), seen, np.minimum(np.maximum(sharp, 0) / FINE, 1) * seen
+    return sides.sampled(photo, x, at), seen, np.minimum(np.maximum(sharp, 0) / FINE, 1) * seen * np.where(askew, ASKEW, 1)
 
 
 def _cut(photo, cam, depth, loop, height, side, taken):
@@ -428,9 +497,10 @@ def _cut(photo, cam, depth, loop, height, side, taken):
 
 
 def _joined(cuts):
-    """A side from all pictures that show it: the sharpest first, and each other one where it shows more, in the same light. Where both show it they meet at the column where they differ least."""
-    flat, seen, _ = first = max(cuts, key=lambda cut: cut[2].sum())
-    for more, there, _ in sorted((cut for cut in cuts if cut is not first), key=lambda cut: -(cut[1] & ~seen).sum()):
+    """A side from all pictures that show it: the sharpest first, or an earlier one that is almost as good, since later ones were painted after it. Each other one is used where it shows more, in the same light. Where both show it they meet at the column where they differ least and beside which each shows it best."""
+    worth = [cut[2].sum() for cut in cuts]
+    flat, seen, good = first = next(cut for cut, w in zip(cuts, worth) if w >= AS_GOOD * max(worth))
+    for more, there, better in sorted((cut for cut in cuts if cut is not first), key=lambda cut: -(cut[1] & ~seen).sum()):
         if (there & ~seen).sum() < ENOUGH * FINE ** 2:
             continue
         both = seen & there
@@ -439,11 +509,13 @@ def _joined(cuts):
             more = more * np.clip(np.median(flat[both], 0) / np.maximum(np.median(more[both], 0), 1), .6, 1.6)
             columns = np.flatnonzero(both.mean(0) > .5 * both.mean(0).max())
             apart = nd.gaussian_filter1d((np.abs(flat - more).mean(-1) * both).sum(0)[columns] / both.sum(0)[columns], 3)
-            seam = columns[apart.argmin()]
-            left = there[:, :seam].sum() - seen[:, :seam].sum() > there[:, seam:].sum() - seen[:, seam:].sum()
+            middle = columns[len(columns) // 2]
+            left = there[:, :middle].sum() - seen[:, :middle].sum() > there[:, middle:].sum() - seen[:, middle:].sum()
+            gain = np.cumsum(((AS_GOOD * better - good) * both).sum(0)[columns] / both.sum(0)[columns]) / FINE
+            seam = columns[(apart / 255 - (gain if left else gain[-1] - gain)).argmin()]
             keep[:, :seam] &= ~there[:, :seam] | (not left)
             keep[:, seam:] &= ~there[:, seam:] | bool(left)
-        flat, seen = np.where(keep[..., None], flat, more), seen | there
+        flat, seen, good = np.where(keep[..., None], flat, more), seen | there, np.where(keep, good, better)
     return flat, seen
 
 
@@ -493,6 +565,20 @@ def _own(flat, seen, rows):
     return seen & ~nd.binary_dilation(foreign, iterations=4)
 
 
+def _filled(flat, seen, rows):
+    """A wall of which little is seen: its plain colours go on over narrow gaps, and up and down in a column that is seen in part."""
+    flat, seen = flat.copy(), seen.copy()
+    columns = np.broadcast_to(seen.mean(0) > PARTLY, seen.shape)
+    gaps = nd.binary_closing(np.pad(seen, ((0, 0), (GAP, GAP))), np.ones((1, GAP)))[:, GAP:-GAP]
+    for there, ways in (gaps, (1, 1)), (columns, (1, 1e4)), (nd.binary_closing(np.pad(columns, ((0, 0), (GAP, GAP))), np.ones((1, GAP)))[:, GAP:-GAP], (1e4, 1)):
+        near = flat[tuple(nd.distance_transform_edt(~seen, sampling=ways, return_distances=False, return_indices=True))]
+        there = there & ~seen
+        there &= (np.abs(near - rows).max(-1) * there).sum(0) < PLAIN * np.maximum(there.sum(0), 1)
+        flat[there] = nd.gaussian_filter(near, (4, 4, 0))[there]
+        seen |= there
+    return flat, seen
+
+
 def _around(flat, seen, reaches=(2, .5, .1)):
     """The colour of a floor or a ceiling around what the pictures show of it, without an edge where that ends."""
     out = np.median(flat[seen], 0)
@@ -514,6 +600,7 @@ def sheet(views, loop, height):
         surfaces = list(pool.map(lambda view, depth: _surface(view[1], view[2], depth), views, depths))
         walls = list(corners.walls(loop))
         looks = {side: list(pool.map(lambda view, surface: _look(*view[:2], surface, loop, height, side), views, surfaces)) for side in names[:-2]}
+        looks = {side: _together(views, surfaces, looks[side], loop, height, side) for side in looks}
         fronts = {side: _apart([(*front, k) for k, look in enumerate(looks[side]) if look for front in _fronts(views[k], surfaces[k], look, walls[side], loop, height, side)]) for side in looks}
         bare = {side: [front[:7] for front in fronts[side]] for side in fronts}
         cuts = dict(zip(names, pool.map(lambda side: _joined([_wall(view, surface, look, loop, height, side, bare) for view, surface, look in zip(views, surfaces, looks[side])] if side in looks else [_cut(photo, cam, depth, loop, height, side, taken[side]) for (photo, cam, _), depth in zip(views, depths)]), names)))
@@ -534,6 +621,8 @@ def sheet(views, loop, height):
                 hue = (near - rest)[low] - (near - rest)[low].mean(-1, keepdims=True)
                 door = np.median(np.abs(hue).max(-1), 0) > PLAIN  # what stands on the floor does not go on
                 rest = np.where(((far < NEAR * FINE) & ~door)[..., None], near, rest)
+            elif seen.any():
+                flat, seen = _filled(flat, seen, rest)
         else:
             seen = seen & inside(loop, side, seen.shape[1], seen.shape[0]).astype(bool)
             sure = nd.binary_erosion(seen, iterations=round((SHY if side == "ceiling" else EDGE) * FINE))
