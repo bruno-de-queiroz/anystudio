@@ -175,17 +175,18 @@ export function propsInScenario(p: Project, asset: Id, state: Id, spots: Spots &
   return editState(project, asset, state, { props: { ...pins, ...fresh }, room: { ...room!, taken } });
 }
 
-/** The props that nobody moved stand where the photo of the scenario shows them, as it was measured, and have the height that they have there. */
-export function propsAsSeen(p: Project, asset: Id, state: Id, found: Record<Id, { x: number; z: number; t: number; h: number }>): Project {
+/** The props that nobody moved stand where the photo of the scenario shows them, as it was measured, and have the size that they have there. */
+export function propsAsSeen(p: Project, asset: Id, state: Id, found: Record<Id, { x: number; z: number; t: number; h: number; form: [wide: number, deep: number] }>): Project {
   const at = p.assets.find((a) => a.id === asset)?.states.find((s) => s.id === state);
   const room = withProps(p.assets, at);
   const props = { ...(at?.props as Who) };
   const tall = new Map<string, number>();
-  for (const { asset: id, solid, was } of room?.props ?? []) {
+  for (const { asset: id, id: i, solid, was } of room?.props ?? []) {
     const [spot, now] = [found[id], props[id]!];
     if (!spot || !solid || !was || now.x !== was[0] || now.z !== was[1] || (now.t ?? 0) !== was[2]) continue;
-    const [x, z] = pinOf(room!.cam, solid, spot);
-    props[id] = { ...now, x, z, t: spot.t, h: spot.h, was: [x, z, spot.t] };
+    const [wide, deep] = spot.form;
+    const [x, z] = pinOf(room!.cam, { wide, deep }, spot);
+    props[id] = { ...now, x, z, t: spot.t, h: spot.h, was: [x, z, spot.t], form: { i, wide, deep } };
     tall.set(id, spot.h);
   }
   return editState({ ...p, assets: p.assets.map((a) => (tall.has(a.id) ? { ...a, tall: tall.get(a.id) } : a)) }, asset, state, { props });

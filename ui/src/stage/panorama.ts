@@ -1,4 +1,4 @@
-import { closedRoom, cornered, depthView, emptyView, flatSides, aroundView, hash, homeCam, holesOf, horizonAt, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillThere, windowsView, type Camera, type Corner, type RoomSize, type ScenePlace, type StageScene } from '../lib/stage';
+import { closedRoom, cornered, depthView, emptyView, flatSides, aroundView, hash, homeCam, holesOf, horizonAt, propBoxes, propCards, resized, roomPictures, seesFloor, goesOn, shownOf, spotsOver, stillPainted, stillThere, windowsView, type Camera, type Corner, type RoomSize, type ScenePlace, type Solid, type StageScene } from '../lib/stage';
 import { cameraOf } from '../lib/prompts/asset-form';
 import { clearedRequest, type RoomSeen } from '../lib/prompts/picture';
 import { seedAfter, seedOfFilm, stateById, type Id, type Project, type State } from '../model';
@@ -51,37 +51,41 @@ const stale = (room: Room, apart: Id[]) => apart.some((id) => !room.without?.inc
 
 const MOST = 2_000_000; // pixels
 
-/** Takes the props out of a picture of a room, when it shows any that were not taken out yet. */
-async function clear({ id, project, jobs, api, resources }: Asking, owner: number | 'place', asset: Id, state: Id, img: string, cam: Camera): Promise<boolean> {
+/** Takes the props out of a picture of a room, when it shows any that were not taken out yet. outlines: a picture with 1 where it shows the first of these props, and so on. */
+async function clear({ id, project, jobs, api, resources }: Asking, owner: number | 'place', asset: Id, state: Id, img: string, cam: Camera, outlines?: { url: string; of: Id[] }): Promise<boolean> {
   const own = () => stateById(project(), asset, state).state;
   const room = withProps(project().assets, own())!;
   const was = room.cleared?.[img];
-  const left = apartIn(project(), asset, state).filter((prop) => !was?.of.includes(prop));
+  const apart = apartIn(project(), asset, state);
+  const left = outlines ? apart : apart.filter((prop) => !was?.of.includes(prop));
   if (!left.length) return false;
   const src = srcIn(api, id);
   const scene = roomScene(room, src);
-  await resources.ready(scene, [src(img), src(was?.i ?? img)]);
+  await resources.ready(scene, [src(img), src(was?.i ?? img), ...(outlines ? [outlines.url] : [])]);
   const picture = pictureOf(resources);
   const { naturalWidth: w, naturalHeight: h } = picture(src(img));
   const seen = propBoxes(scene.place!, cam, w / h);
   let things = room.props!.flatMap(({ asset: prop, name }) => {
     const b = left.includes(prop) && (room.taken![prop]![img] ?? seen[prop]);
-    return b ? [{ n: name.replace(/ \d+$/, ''), b }] : [];
+    return b ? [{ id: prop, n: name.replace(/ \d+$/, ''), b }] : [];
   });
-  if (was) {
-    const there = stillThere(picture(src(img)), picture(src(was.i)), things.map((x) => x.b)); // the model paints something new where nothing is left to take out
-    things = things.filter((_, i) => there[i]);
-  }
+  const leftIn = (file: string) => {
+    const [before, after] = [picture(src(img)), picture(src(file))];
+    const painted = outlines && stillPainted(before, after, picture(outlines.url), things.map((x) => outlines.of.indexOf(x.id) + 1));
+    const there = stillThere(before, after, things.map((x) => x.b));
+    return things.filter((_, i) => painted?.[i] ?? there[i]);
+  };
+  if (was) things = leftIn(was.i); // the model paints something new where nothing is left to take out
   if (!things.length) return false;
   const k = Math.min(1, Math.sqrt(MOST / (w * h)));
   const [width, height] = [w, h].map((v) => Math.round((v * k) / 16) * 16) as [number, number];
-  const spec = { kind: 'cleared' as const, f: owner, img: room.i, view: img, of: [...(was?.of ?? []), ...left], asset, state, says: 'Taking the props out of the place' };
+  const spec = { kind: 'cleared' as const, f: owner, img: room.i, view: img, of: [...new Set([...(was?.of ?? []), ...left])], asset, state, says: 'Taking the props out of the place' };
   let from = was?.i ?? img;
   let seed = seedOfFilm(project().film);
   for (let tries = 0; things.length && tries < TRIES; tries++) {
     const file = await jobs.start(spec, async () => {
       const [full, spots] = spotsOver(picture(src(from)), things.map((x) => x.b), width, height);
-      const key = hash(JSON.stringify([from, things]));
+      const key = hash(JSON.stringify([from, things.map(({ n, b }) => ({ n, b }))]));
       const send = async (kind: string, canvas: HTMLCanvasElement) => api.upload(id, 'camera', await png(canvas), `${kind}-${key}.png`, true);
       const files = { place: await send('full', full), spots: await send('props', spots) };
       return api.pictureGraph(id, clearedRequest(files, things.map((x) => x.n), [width, height], seed));
@@ -90,8 +94,7 @@ async function clear({ id, project, jobs, api, resources }: Asking, owner: numbe
     from = file;
     seed = seedAfter(project().film, seed);
     await resources.ready(scene, [src(file)]);
-    const left = stillThere(picture(src(img)), picture(src(file)), things.map((x) => x.b));
-    things = things.filter((_, i) => left[i]);
+    things = leftIn(file);
   }
   return true;
 }
@@ -120,17 +123,31 @@ async function repaint({ film, toast, ...ctx }: Asking & MeasureContext, asset: 
   toast({ text, undo: () => void film.change('Undo painting the room', (p) => editState(p, asset, state, { room: { ...before(was) } })) });
 }
 
+const asOnSheet = ({ by: [wide, deep] = [1, 1], ...solid }: Solid): Solid => ({ ...solid, wide: solid.wide / wide, deep: solid.deep / deep });
+
 /* the props get their shapes, and with them their exact places */
 async function seat(ctx: Asking & MeasureContext, asset: Id, state: Id): Promise<void> {
   const own = () => stateById(ctx.project(), asset, state).state;
   await measureSolids(ctx, own()).catch(() => {});
   const first = roomOf(own())!;
   if (!first.taken || !closedRoom(first.geo) || first.geo.box!.ball) return;
-  await clear(ctx, 'place', asset, state, first.i, first.cam);
-  const { i, shape, cam, geo, taken, cleared, props = [] } = withProps(ctx.project().assets, own())!;
-  const seen = props.flatMap(({ asset: id, solid, t, h, y }) => (solid && taken?.[id]?.[i] ? [[id, { solid, t, h, y, box: taken[id][i] }] as const] : []));
-  if (!seen.length || !cleared?.[i]) return;
-  const found = await ctx.api.seatProps(ctx.id, { room: { image: i, shape, empty: cleared[i].i, cam, box: geo.box }, props: Object.fromEntries(seen) });
+  const { i, shape, cam, geo, taken, props = [] } = withProps(ctx.project().assets, own())!;
+  const seen = props.flatMap(({ asset: id, name, solid, y }) => {
+    const box = taken?.[id]?.[i];
+    return solid && box ? [[id, { name: name.replace(/ \d+$/, ''), solid: asOnSheet(solid), y, box }] as const] : [];
+  });
+  if (!seen.length) return;
+  const things = Object.fromEntries(seen);
+  const spec = { kind: 'outlines' as const, f: 'place' as const, asset, state, says: 'Finding the outlines of the props' };
+  const outlines = await ctx.jobs.start(spec, () => ctx.api.outlinesGraph(ctx.id, { image: i, props: Object.values(things).map(({ name, box }) => ({ name, box })) })).catch((e: Error) => {
+    ctx.toast({ text: e.message, bad: true }); // their boxes have to do
+    return '';
+  });
+  if (outlines === undefined) throw new Error('The props were not measured.');
+  await clear(ctx, 'place', asset, state, i, cam, outlines ? { url: `data:image/png;base64,${outlines}`, of: Object.keys(things) } : undefined);
+  const empty = roomOf(own())?.cleared?.[i]?.i;
+  if (!empty) return;
+  const found = await ctx.jobs.during({ ...spec, says: 'Placing the props' }, () => ctx.api.seatProps(ctx.id, { room: { image: i, shape, empty, cam, box: geo.box }, props: things, outlines }));
   ctx.film.result((p) => propsAsSeen(p, asset, state, found));
 }
 
@@ -150,8 +167,10 @@ export async function emptyRoom(ctx: Asking & MeasureContext, asset: Id, state: 
   if (!room?.taken || !closedRoom(room.geo)) return;
   const withThem = ({ taken: _taken, ...was }: Room): Room => was;
   await repaint(ctx, asset, state, 'The props were taken out of the room', async (at, was) => {
+    await measureSolids(ctx, now).catch(() => {});
+    if (!stale(was, apartIn(ctx.project(), asset, state))) return;
     await seat(ctx, asset, state);
-    if (stale(was, apartIn(ctx.project(), asset, state))) await wholeRoom(at, 'place', asset, state, was);
+    await wholeRoom(at, 'place', asset, state, was);
   }, withThem);
 }
 

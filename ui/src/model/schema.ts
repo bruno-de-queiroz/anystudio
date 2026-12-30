@@ -48,7 +48,7 @@ export const versionSchema = obj({
   views: z.array(viewSchema),
 });
 
-const pinSchema = obj({ x: z.number(), y: z.number().optional(), z: z.number(), t: z.number().optional(), h: z.number() });
+const pinSchema = obj({ x: z.number(), y: z.number().optional(), z: z.number(), t: z.number().optional(), h: z.number(), form: obj({ i: z.string(), wide: z.number(), deep: z.number() }).optional() });
 
 const foundSchema = obj({
   img: z.string(),

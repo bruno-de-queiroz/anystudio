@@ -102,7 +102,7 @@ export class Resources {
       const key = `${solid.shape} ${side.row} ${!!side.mirrored}`;
       return this.sides.get(key) ?? this.sides.set(key, this.renderer!.solid(surfaceOf(pixels, rows, side), look));
     };
-    const lens = lensAt(lensOf(cam, W * 2, H * 2), at, turned, tall);
+    const lens = lensAt(lensOf(cam, W * 2, H * 2), at, turned, tall, solid.by);
     this.renderer.drawSides(ctx, sidesTo(solid.sides, lens.eye).map(mesh), lens, tall, W * 2, H * 2, look.naturalWidth / look.naturalHeight, depth);
   }
 

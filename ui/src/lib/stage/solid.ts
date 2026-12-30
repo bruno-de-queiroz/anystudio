@@ -9,6 +9,7 @@ export interface Solid {
   flat?: boolean; // it lies on the floor, and is 1 long and not 1 high
   full: number; // how much of its outline from the front it fills
   sides: SolidSide[];
+  by?: [wide: number, deep: number]; // how much wider and deeper it stands somewhere than its sheet shows it
 }
 
 export interface SolidSide {
@@ -79,10 +80,11 @@ export function sidesTo(sides: SolidSide[], [x, y, z]: Vec3): SolidSide[] {
   return [first!, ...others.filter((s) => !s.straight === !first!.straight && dot(s.eye, to) > 0)];
 }
 
-/** The same camera, as a thing that is turned and stands there has it around itself. */
-export function lensAt(lens: Lens, [x, y, z]: Vec3, turned: number, tall: number): Pick<Lens, 'eye' | 'right' | 'up' | 'forward' | 'scale'> {
+/** The same camera, as a thing that is turned and stands there has it around itself. The last one: how much wider and deeper it is than on its sheet. */
+export function lensAt(lens: Lens, [x, y, z]: Vec3, turned: number, tall: number, [wide, deep] = [1, 1]): Pick<Lens, 'eye' | 'right' | 'up' | 'forward' | 'scale'> {
   const [s, c] = [Math.sin((turned * Math.PI) / 180), Math.cos((turned * Math.PI) / 180)];
   const into = ([a, b, d]: Vec3): Vec3 => [a * c - d * s, b, a * s + d * c];
-  const eye = into([lens.eye[0] - x, lens.eye[1] - y, lens.eye[2] - z]).map((v) => v / tall) as Vec3;
-  return { eye, right: into(lens.right), up: into(lens.up), forward: into(lens.forward), scale: lens.scale };
+  const eye = into([lens.eye[0] - x, lens.eye[1] - y, lens.eye[2] - z]).map((v, i) => v / tall / [wide, 1, deep][i]!) as Vec3;
+  const [right, up, forward] = [lens.right, lens.up, lens.forward].map(into).map(([a, b, d]): Vec3 => [a * wide, b, d * deep]) as [Vec3, Vec3, Vec3];
+  return { eye, right, up, forward, scale: lens.scale };
 }

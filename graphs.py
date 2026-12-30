@@ -4,7 +4,7 @@ import json
 import math
 import re
 
-from . import sphere
+from . import seat, sphere
 from .parts import MODELS, node
 
 def _named(prompt, form):
@@ -352,6 +352,23 @@ def solid(image):
                       force_projection=True, apply_mask=False, refine_steps=0),
         "found": node("AnyStudioSolid", image=["sheet", 0], space=["space", 0]),
     }
+
+
+ALIKE = 8  # things with the same name
+
+
+def outlines(image, props):
+    """Which spots of the photo of a place show which of its props."""
+    g = {
+        "photo": node("LoadImage", image=image),
+        "sam": node("CheckpointLoaderSimple", ckpt_name=MODELS["outlines"]),
+        "found": node("AnyStudioOutlines", image=["photo", 0], props=json.dumps(props)),
+    }
+    for k, word in enumerate(seat.asked(props), 1):
+        g[f"word{k}"] = node("CLIPTextEncode", clip=["sam", 1], text=f"{word}:{ALIKE}")
+        g[f"seen{k}"] = node("SAM3_Detect", model=["sam", 0], image=["photo", 0], conditioning=[f"word{k}", 0], threshold=.3, refine_iterations=2, individual_masks=True)
+        g["found"]["inputs"][f"masks{k}"] = [f"seen{k}", 0]
+    return g
 
 
 def body(image):

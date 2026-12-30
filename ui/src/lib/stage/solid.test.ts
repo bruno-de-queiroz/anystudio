@@ -54,13 +54,13 @@ describe('the shape of a prop', () => {
     expect([...Array(6).keys()].map((y) => [...shut.slice(y * 19, y * 19 + 19)].map((v) => (v ? '#' : '.')).join('')).slice(2, 4)).toEqual(Array(2).fill('..#########....##..'));
   });
 
-  it('stands in the room as its camera sees it', () => {
+  it.each([[1, 1], [1.4, 0.7]])('stands in the room as its camera sees it, %s times as wide and %s times as deep', (wide, deep) => {
     const lens = lensOf({ yaw: 30, pitch: 12, dist: 5, lens: 30 }, 1600, 900);
     const [at, turned, tall]: [Vec3, number, number] = [[1, 0.2, -0.5], 70, 1.6];
-    const own = lensAt(lens, at, turned, tall);
+    const own = lensAt(lens, at, turned, tall, [wide, deep]);
     const [s, c] = [Math.sin((turned * Math.PI) / 180), Math.cos((turned * Math.PI) / 180)];
     const [u, up, v] = [0.3, 0.8, -0.2];
-    const [x, y, z] = lens.toScreen([at[0] + (u * c + v * s) * tall, at[1] + up * tall, at[2] + (v * c - u * s) * tall]);
+    const [x, y, z] = lens.toScreen([at[0] + (u * wide * c + v * deep * s) * tall, at[1] + up * tall, at[2] + (v * deep * c - u * wide * s) * tall]);
     const d = [u - own.eye[0], up - own.eye[1], v - own.eye[2]];
     const along = (way: Vec3) => way.reduce((sum, n, i) => sum + n * d[i]!, 0);
     expect(along(own.forward) * tall).toBeCloseTo(z);

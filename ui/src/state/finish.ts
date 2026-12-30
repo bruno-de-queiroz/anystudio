@@ -24,6 +24,7 @@ export type SheetJob = { kind: 'sheet'; dir: string; file?: string; put?: NewVie
 export type PlaceJob = { kind: 'place'; f?: number | 'place'; img: string; asset?: Id; state?: Id };
 export type BodyJob = { kind: 'body' | 'solid'; f: string; img: string; asset: Id; state: Id };
 export type DepthJob = { kind: 'depth'; f: 'place'; img: string; view: string; cam: object; asset: Id; state: Id };
+export type OutlinesJob = { kind: 'outlines'; f: 'place'; asset: Id; state: Id };
 export type RoomJob = { kind: 'room'; f: number; key: string; r?: number };
 export type PanoJob = { kind: 'pano' | 'sharp'; f: number | 'place'; img: string; asset: Id; state: Id; box?: string; laid?: string[]; without?: Id[]; r?: number; flat?: boolean };
 export type ClearedJob = { kind: 'cleared'; f: number | 'place'; img: string; view: string; of: Id[]; asset: Id; state: Id };
@@ -32,7 +33,7 @@ export type LastJob = { kind: 'last'; f: number; raw: string; pm?: string };
 export type LookJob = { kind: 'look'; f?: number; asset?: Id; state?: Id; img: string; auto?: boolean };
 export type AskJob = { kind: 'pose'; f: number | 'place'; says: string };
 
-export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | DepthJob | RoomJob | PanoJob | ClearedJob | ClipJob | LastJob | LookJob | AskJob;
+export type JobSpec = PictureJob | SheetJob | PlaceJob | BodyJob | DepthJob | OutlinesJob | RoomJob | PanoJob | ClearedJob | ClipJob | LastJob | LookJob | AskJob;
 
 export interface FoundItem {
   t: string;
@@ -271,6 +272,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
         return solid(job, entry, context);
       case 'depth':
         return depth(job, entry, context);
+      case 'outlines':
+        return (JSON.parse(said(entry, 'found') ?? '{}') as { outlines?: string }).outlines;
       case 'look':
         return scene(job, entry, context);
       default: {

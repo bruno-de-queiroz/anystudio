@@ -373,12 +373,12 @@ describe('the jobs', () => {
     const start = propsInScenario(data, 'room', 'rooms', { img: ROOM.i, at: { desk: b, lamp: b } });
     const props = (p: Project) => p.assets.find((a) => a.id === 'room')!.states[0]!.props as Record<string, { x: number; z: number; h: number; t?: number; was?: number[] }>;
     const moved = updateState(start, 'room', 'rooms', { props: { ...props(start), lamp: { ...props(start)['lamp']!, x: 2 } } as never });
-    const spot = { x: 0.3, z: -0.4, t: 80, h: 1.3 };
+    const spot = { x: 0.3, z: -0.4, t: 80, h: 1.3, form: [1.1, 0.4] as [number, number] };
     const turned = updateState(start, 'room', 'rooms', { props: { ...props(start), lamp: { ...props(start)['lamp']!, t: 10 } } as never });
     expect(props(propsAsSeen(turned, 'room', 'rooms', { lamp: spot }))['lamp']).toEqual(props(turned)['lamp']);
     const out = propsAsSeen(moved, 'room', 'rooms', { desk: spot, lamp: spot });
     const { desk, lamp } = props(out);
-    expect(desk).toMatchObject({ t: 80, h: 1.3, was: [desk!.x, desk!.z, 80] });
+    expect(desk).toMatchObject({ t: 80, h: 1.3, was: [desk!.x, desk!.z, 80], form: { i: 'x.png', wide: 1.1, deep: 0.4 } });
     expect(Math.hypot(desk!.x - spot.x, desk!.z - spot.z)).toBeLessThan(0.75);
     expect(lamp).toEqual(props(moved)['lamp']);
     expect(out.assets.find((a) => a.id === 'desk')).toMatchObject({ tall: 1.3 });
@@ -604,8 +604,11 @@ describe('the shape of a prop', () => {
     const toasts: { undo?: () => void }[] = [];
     const emptied = emptyRoom({ ...ctx, toast: (x) => void toasts.push(x) }, 'room', 'rooms');
     const measuredView = found({ shape: btoa('shape'), walls: [null, null, null, null] });
-    for (const said of [{}, measuredView, {}, measuredView, {}]) await answer(said);
+    for (const said of [found({ outlines: 'spots' }), {}, measuredView, {}, measuredView, {}]) await answer(said);
     await emptied;
+    const { shape: own, look, wide, deep } = shape;
+    expect(api.outlinesGraph.mock.calls).toEqual([['one', { image: ROOM.i, props: [{ name: 'Shelf', box: b }] }]]);
+    expect((api.seatProps.mock.calls as unknown[][])[0]![1]).toMatchObject({ outlines: 'spots', props: { shelf: { solid: { shape: own, look, wide, deep }, box: b } } });
     const asked = (api.pictureGraph.mock.calls as unknown[][]).map(([, body]) => body as { prompt: string; control: number; images: string[] });
     expect(asked).toHaveLength(2);
     for (const i of [0, 1]) expect(asked[i]).toMatchObject({ control: 0, width: 1344, height: 768, prompt: expect.stringMatching(/^Remove the Shelf from <image1>/) });
@@ -619,6 +622,49 @@ describe('the shape of a prop', () => {
     toasts[0]!.undo!();
     expect(room()).toMatchObject({ pano: 'camera/old.png' });
     expect(room().taken).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it('is taken out again when its outline shows that it was left in the photo', async () => {
+    fakeCanvas();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect() {}, drawImage() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(1) }) } as never);
+    const film = placed({});
+    const shape = { ...made, i: 'shelf.png', shape: 'shape.png', look: 'look.png' };
+    film.assets.push({ id: 'shelf', t: 'Prop', n: 'Shelf', states: [{ id: 'shelfs', n: 'Default', solid: shape, views: [{ id: 'shelfv', n: '', i: 'shelf.png', made: { sheet: 'grid' } }] }] } as never);
+    const room = { ...ROOM, geo: { ...ROOM.geo, box: { x: [-300, 300], z: [-400, 500], h: 300 } }, taken: { shelf: { [ROOM.i]: [0.4, 0.5, 0.1, 0.3] } }, cleared: { [ROOM.i]: { i: 'empty.png', of: ['shelf'] } } };
+    const { ctx: at, api, answer } = await open(updateState(film, 'room', 'rooms', { room, props: { shelf: { x: 0, z: 0, t: 0, h: 1 } } as never }));
+    const painted = paintRoom({ ...at, toast: () => {}, resources: { ready: async () => {}, shape: () => null, picture: () => ({ naturalWidth: 1344, naturalHeight: 768 }) } as never }, 'room', 'rooms');
+    for (const said of [found({ outlines: 'spots' }), {}, {}, {}, found({ shape: btoa('shape'), walls: [null, null, null, null] }), {}]) await answer(said);
+    await painted;
+    const seeds = (api.pictureGraph.mock.calls as unknown[][]).map(([, body]) => (body as { seed: number }).seed);
+    expect(new Set(seeds).size).toBe(3);
+    expect((api.seatProps.mock.calls as unknown[][])[0]![1]).toMatchObject({ room: { empty: 'camera/room.png' } });
+    vi.restoreAllMocks();
+  });
+
+  it('is laid into its box when its outline cannot be found, as wide and deep as on its sheet', async () => {
+    fakeCanvas();
+    const film = placed({});
+    const shape = { ...made, i: 'shelf.png', shape: 'shape.png', look: 'look.png' };
+    film.assets.push({ id: 'shelf', t: 'Prop', n: 'Shelf 2', states: [{ id: 'shelfs', n: 'Default', solid: shape, views: [{ id: 'shelfv', n: '', i: 'shelf.png', made: { sheet: 'grid' } }] }] } as never);
+    const b = [0.4, 0.5, 0.1, 0.3];
+    const box = { x: [-300, 300], z: [-400, 500], h: 300 };
+    const data = updateState(film, 'room', 'rooms', {
+      room: { ...ROOM, geo: { ...ROOM.geo, box }, taken: { shelf: { [ROOM.i]: b } }, cleared: { [ROOM.i]: { i: 'empty.png', of: ['shelf'] } } },
+      props: { shelf: { x: 0, z: 0, t: 0, h: 1, form: { i: 'shelf.png', wide: 1.2, deep: 0.1 } } } as never,
+    });
+    const { ctx: at, api, answer } = await open(data);
+    api.outlinesGraph.mockRejectedValueOnce(new Error('No model'));
+    const toasts: unknown[] = [];
+    const ctx = { ...at, toast: (x: unknown) => void toasts.push(x), resources: { ready: async () => {}, shape: () => null, picture: () => ({ naturalWidth: 1344, naturalHeight: 768 }) } as never };
+    const painted = paintRoom(ctx, 'room', 'rooms');
+    for (const said of [found({ shape: btoa('shape'), walls: [null, null, null, null] }), {}]) await answer(said);
+    await painted;
+    expect(toasts[0]).toEqual({ text: 'No model', bad: true });
+    const [, sent] = (api.seatProps.mock.calls as unknown[][])[0]! as [string, { outlines: string; props: Record<string, { name: string; solid: { wide: number; deep: number } }> }];
+    expect(sent.outlines).toBe('');
+    expect(sent.props['shelf']!.name).toBe('Shelf');
+    expect([sent.props['shelf']!.solid.wide, sent.props['shelf']!.solid.deep]).toEqual([expect.closeTo(0.6), expect.closeTo(0.2)]);
     vi.restoreAllMocks();
   });
 });

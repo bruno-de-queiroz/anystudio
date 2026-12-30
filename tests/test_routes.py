@@ -138,6 +138,17 @@ def test_what_is_measured_once(call, new_film):
     assert call(f"/anystudio/depth/{id}", {"image": "frames/none.png", "cam": {"yaw": 0, "lens": 20}})[0] == 400
 
 
+def test_the_outlines_of_props_need_their_model(call, new_film, comfy, pack):
+    id = new_film(files=FRAME)
+    ask = {"image": "frames/a.png", "props": [{"name": "desk with lamp", "box": [0, 0, 1, 1]}, {"name": "desk", "box": [0, 0, .5, 1]}]}
+    g = call(f"/anystudio/outlines/{id}", ask)[1]
+    assert [n["inputs"]["text"].split(":")[0] for n in g.values() if n["class_type"] == "CLIPTextEncode"] == ["desk", "lamp"]
+    assert g["found"]["inputs"]["masks2"] == ["seen2", 0] and json.loads(g["found"]["inputs"]["props"]) == ask["props"]
+    comfy.models = [m for m in pack.graphs.MODELS.values() if m != pack.graphs.MODELS["outlines"]]
+    status, answer = call(f"/anystudio/outlines/{id}", ask)
+    assert status == 400 and pack.graphs.MODELS["outlines"] in answer["error"]
+
+
 def test_only_the_words_of_a_picture(call, new_film):
     id = new_film()
     words = lambda **ask: call(f"/anystudio/picture/{id}", {"words": True, **ask})

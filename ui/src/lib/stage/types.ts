@@ -90,6 +90,7 @@ export interface StageFigure extends Figure {
   was?: [x: number, z: number, t: number]; // a prop: where the photo of its place shows it
   pin?: 1; // a prop that stands in the place, and only this frame has it here
   s?: string; // the state that it has in this frame
+  form?: { i: string; wide: number; deep: number }; // a prop: how wide and deep the photo of its place shows it, for its height. i: the sheet that was measured with it
   ph?: number;
   away?: number;
 }

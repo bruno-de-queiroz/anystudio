@@ -1,7 +1,7 @@
 import type { Id } from '../model';
 import type { NewView } from './views';
 
-export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'solid' | 'room' | 'sharp' | 'cleared' | 'pano' | 'depth' | 'pose' | 'sheet' | 'last' | 'clip';
+export type JobKind = 'pic' | 'look' | 'place' | 'body' | 'solid' | 'room' | 'sharp' | 'cleared' | 'pano' | 'depth' | 'outlines' | 'pose' | 'sheet' | 'last' | 'clip';
 
 export interface Job {
   uid: string;

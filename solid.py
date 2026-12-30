@@ -8,6 +8,7 @@ from scipy import ndimage as nd
 PAGE = 1024  # the picture of one view for the depth model
 AIR = 1.35  # the page is so much larger than the thing
 LEAK = 9  # pixels
+FAINT = .008  # of the sheet
 CELLS = 192  # points of a view, from side to side
 GRID = 48
 FRONT, SIDE, BACK = 0, 1, 2
@@ -33,10 +34,14 @@ def views(picture):
     a = np.asarray(picture.convert("RGB")).astype(np.float32)
     seen = nd.binary_opening(~ground(a))
     zones, n = nd.label(nd.binary_dilation(seen, iterations=4))
-    found = []
+    found, faint = [], []
     for k, (rows, columns) in enumerate(nd.find_objects(zones), 1):
         own = seen[rows, columns] & (zones[rows, columns] == k)
-        if own.sum() > .003 * seen.size:
+        if own.size > FAINT * seen.size and own.sum() < .003 * seen.size:
+            whole = np.zeros_like(seen)
+            whole[rows, columns] = True
+            faint.append(((columns.start, rows.start, columns.stop, rows.stop), whole))
+        elif own.sum() > .003 * seen.size:
             ys, xs = np.flatnonzero(own.any(1)), np.flatnonzero(own.any(0))
             box = columns.start + xs[0], rows.start + ys[0], columns.start + xs[-1] + 1, rows.start + ys[-1] + 1
             whole = np.zeros_like(seen)
@@ -44,6 +49,7 @@ def views(picture):
             found.append((box, whole))
     if len(found) == 1:
         return found  # a thing that lies flat, from above
+    found += sorted(faint, key=lambda v: -v[1].sum())[:6 - len(found)] if len(found) < 6 else []  # a white side on white paper is only its edges
     if len(found) != 6:
         raise ValueError(f"A prop sheet has six views, and {len(found)} were found on this one.")
     return sorted(found, key=lambda v: (v[0][1] + v[0][3] > len(a), v[0][0]))

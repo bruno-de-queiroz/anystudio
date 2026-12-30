@@ -27,7 +27,7 @@ export type MeasureContext = Pick<StageContext, 'id' | 'project' | 'film' | 'job
 /** Measures a place that is known already. The frames in it follow, see fitPlace. */
 export async function measureAgain({ id, project, film, jobs, api, toast }: MeasureContext, owner: number | 'place', asset: Id, state: Id): Promise<Room | undefined> {
   const was = roomOf(project().assets.find((a) => a.id === asset)?.states.find((s) => s.id === state));
-  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room', 'sharp', 'cleared', 'pano', 'depth'])) return undefined;
+  if (!was || busyWith(jobs, owner, ['pic', 'look', 'place', 'pose', 'room', 'sharp', 'cleared', 'pano', 'depth', 'outlines'])) return undefined;
   const spec = { kind: 'place' as const, f: owner, img: was.i, asset, state, says: 'Measuring the place' };
   const room = await jobs.start(spec, () => api.extractGraph(id, { image: was.i, known: [], empty: true, seed: roll() }));
   if (!room) throw new Error('This place could not be measured, so it stays as it was.');

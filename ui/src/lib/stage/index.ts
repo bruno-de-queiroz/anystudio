@@ -19,6 +19,7 @@ export {
   emptyView,
   holesOf,
   spotsOver,
+  stillPainted,
   stillThere,
   drawPoseView,
   skeletonIn,
@@ -32,4 +33,5 @@ export { asPhotographed, fromWall, goesOn, pinned, pinOf, propBoxes, propCards, 
 export { boxSeen, cornered, cornersOf, emptySide, fromAbove, onPanorama, resized, seesFloor, sizeOf } from './walls';
 export { addStep, FEWEST, inward, isRoom, moveCorner, moveWall, setLength, takeCorner, tidy, wallLength, type Corner } from './plan';
 export { closedRoom, flatSides } from './panorama';
+export type { Solid } from './solid';
 export { createStage, type Stage, type StageOptions, type StageProps } from './controller';

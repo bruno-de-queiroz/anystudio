@@ -148,6 +148,16 @@ export function createJobs({ backend, storage, finish, failed }: JobsOptions) {
         throw e;
       }
     },
+    /** Shows a job while the server does something that is not a prompt of ComfyUI. */
+    async during<T>(spec: Partial<Job> & Pick<Job, 'kind'>, work: () => Promise<T>): Promise<T> {
+      const uid = newUid();
+      store.set({ jobs: [...list(), { ...spec, uid, id: undefined, going: true }] });
+      try {
+        return await work();
+      } finally {
+        drop(uid);
+      }
+    },
     async stop(uid: string) {
       const job = find(uid);
       if (!job) return;

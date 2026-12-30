@@ -215,6 +215,30 @@ export function stillThere(before: HTMLImageElement, after: HTMLImageElement, bo
   });
 }
 
+const CHANGED = 34; // of 255
+const GONE = 0.3; // of its outline
+
+/** The same for things whose outlines are known, also when a thing was painted a little beside its place. labels: a picture with the number of the thing in each of its spots. Undefined for one without an outline. */
+export function stillPainted(before: HTMLImageElement, after: HTMLImageElement, labels: HTMLImageElement, numbers: number[]): (boolean | undefined)[] {
+  const [W, H] = [LOOKED_AT, Math.round((LOOKED_AT * before.naturalHeight) / before.naturalWidth)];
+  const [was, now, label] = [before, after, labels].map((picture) => {
+    const [v, g] = layer(W, H);
+    g.imageSmoothingEnabled = picture !== labels;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(picture, 0, 0, W, H);
+    return (pixelsOf(v) as ImageData).data;
+  }) as [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedArray];
+  return numbers.map((n) => {
+    let [all, changed] = [0, 0];
+    for (let i = 0; i < label.length; i += 4) {
+      if (label[i] !== n) continue;
+      all++;
+      if (Math.max(...[i, i + 1, i + 2].map((k) => Math.abs(was[k]! - now[k]!))) > CHANGED) changed++;
+    }
+    return all ? changed < all * GONE : undefined;
+  });
+}
+
 /* white where a view of the place has a hole */
 export function holesOf(view: HTMLCanvasElement): HTMLCanvasElement {
   const [v, g] = layer(view.width, view.height);

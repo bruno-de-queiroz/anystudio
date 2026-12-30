@@ -102,6 +102,15 @@ def test_a_sheet_needs_its_six_views(solid):
         solid.cut(Image.new("RGB", (900, 600), (238, 238, 238)))
 
 
+def test_a_white_side_of_which_only_the_edges_show_is_still_a_view(solid):
+    a = np.asarray(sheet(solid, CHAIR)[0]).copy()
+    a[:CELL, 2 * CELL:] = 238
+    a[100:380, 2 * CELL + 200:2 * CELL + 280] = 120
+    a[103:377, 2 * CELL + 203:2 * CELL + 277] = 238
+    boxes = [box for box, _ in solid.views(Image.fromarray(a))]
+    assert len(boxes) == 6 and np.allclose(boxes[2], (2 * CELL + 200, 100, 2 * CELL + 280, 380), atol=6)
+
+
 def test_a_pale_thing_stays_whole_though_its_outline_has_gaps(solid):
     a = np.full((400, 400, 3), 230, np.float32)
     a[100:300, 100:300] = 218

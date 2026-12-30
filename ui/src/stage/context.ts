@@ -1,9 +1,9 @@
-import { bodyGraph, depthGraph, extractGraph, fileSrc, pictureGraph, poseGraph, roomGraph, seatProps, sharpGraph, solidGraph, upload } from '../api';
+import { bodyGraph, depthGraph, extractGraph, fileSrc, outlinesGraph, pictureGraph, poseGraph, roomGraph, seatProps, sharpGraph, solidGraph, upload } from '../api';
 import { retainResources, type Resources } from '../lib/stage';
 import type { Id, Project } from '../model';
 import type { FilmActions, JobActions } from '../state';
 
-export const serverApi = { bodyGraph, depthGraph, extractGraph, poseGraph, pictureGraph, roomGraph, seatProps, sharpGraph, solidGraph, upload, fileSrc };
+export const serverApi = { bodyGraph, depthGraph, extractGraph, outlinesGraph, poseGraph, pictureGraph, roomGraph, seatProps, sharpGraph, solidGraph, upload, fileSrc };
 export type StageApi = typeof serverApi;
 
 export interface StageContext {

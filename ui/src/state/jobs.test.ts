@@ -38,6 +38,16 @@ describe('jobs', () => {
     expect(storage.map.get('storyboard.jobs.one')).toBe('[]');
   });
 
+  it('shows what the server does without ComfyUI, also when it fails', async () => {
+    const { jobs, storage, first } = setup();
+    const said = jobs.actions.during({ kind: 'outlines', f: 'place', says: 'Placing the props' }, async () => 7);
+    expect(saysJob(first())).toBe('Placing the props');
+    expect(await said).toBe(7);
+    await expect(jobs.actions.during({ kind: 'outlines', f: 'place' }, () => Promise.reject(new Error('No')))).rejects.toThrow('No');
+    expect(jobs.store.get().jobs).toEqual([]);
+    expect(storage.map.get('storyboard.jobs.one')).toBe('[]');
+  });
+
   it('looks at once when ComfyUI says that a job is over', async () => {
     const { backend, jobs } = setup();
     const result = jobs.actions.start({ kind: 'pic', f: 1 }, () => ({}));

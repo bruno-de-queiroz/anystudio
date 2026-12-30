@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { Asset } from '../../model/types';
-import { stillThere } from './pictures';
+import { stillPainted, stillThere } from './pictures';
 import type { Resources } from './resources';
 import { asPhotographed, fromWall, goesOn, inPanorama, lyingIn, nearestProp, partOf, pinned, pinOf, propBoxes, shownOf, propsAside, type Placed } from './roomProps';
 import type { RoomBoxGeo, RoomProp, ScenePlace } from './types';
@@ -24,6 +24,14 @@ describe('the props of a room', () => {
     const at = { x: 1, z: 2, t: 90, h: 0.8, was: [1, 2, 90] };
     const found = pinned([prop('chair', { sheet: 'grid' }), prop('rug')], { props: { chair: at, rug: at, gone: at } });
     expect(found).toEqual([{ id: 'chair.png', asset: 'chair', name: 'chair', y: 0, ...at }]);
+  });
+
+  it('are as wide and deep as the photo shows them, while they have the sheet that was measured with it', () => {
+    const own = { i: 'chair.png', wide: 1, deep: 0.5, full: 1, sides: [], shape: 's', look: 'l' };
+    const prop = { id: 'chair', t: 'Prop', n: 'chair', states: [{ id: 's', n: '', solid: own, views: [{ id: 'v', n: '', i: 'chair.png', made: { sheet: 'grid' } }] }] } as unknown as Asset;
+    const at = (i: string) => pinned([prop], { props: { chair: { x: 1, z: 2, h: 0.8, form: { i, wide: 1.5, deep: 0.4 } } } })[0]!.solid;
+    expect(at('chair.png')).toEqual({ ...own, wide: 1.5, deep: 0.4, by: [1.5, 0.8] });
+    expect(at('old.png')).toEqual(own);
   });
 
   it('take their own part of the photo with them, but not the wall behind it', () => {
@@ -165,6 +173,23 @@ describe('a picture that props were taken out of', () => {
     } as never);
     const boxes = [40, 200].map((x) => [x / W, 60 / H, 50 / W, 60 / H]);
     expect(stillThere(drawn([40, 200]), drawn([200]), boxes)).toEqual([false, true]);
+    vi.restoreAllMocks();
+  });
+
+  it('is checked by the outlines of its props, also when one was painted beside its place', () => {
+    const [W, H] = [336, 192];
+    const drawn = (things: [from: number, value: number][]) => ({ naturalWidth: W, naturalHeight: H, things }) as unknown as HTMLImageElement;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement & { things?: [number, number][] }) {
+      return {
+        drawImage: (picture: { things: [number, number][] }) => void (this.things = picture.things),
+        getImageData: () => {
+          const data = new Uint8ClampedArray(W * H * 4);
+          for (const [from, value] of this.things!) for (let y = 60; y < 120; y++) data.fill(value, (y * W + from) * 4, (y * W + from + 50) * 4);
+          return { data, width: W, height: H };
+        },
+      } as never;
+    } as never);
+    expect(stillPainted(drawn([[40, 200], [200, 200]]), drawn([[205, 200]]), drawn([[40, 1], [200, 2]]), [1, 2, 3])).toEqual([false, true, undefined]);
     vi.restoreAllMocks();
   });
 });

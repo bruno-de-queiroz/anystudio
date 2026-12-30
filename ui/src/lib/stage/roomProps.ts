@@ -34,11 +34,12 @@ export const stateAt = (prop: Asset, { s }: { s?: string }): State => prop.state
 
 /** The props of a scenario that have a sheet, where they are pinned. */
 export function pinned(assets: Asset[], state: { props?: unknown } | undefined): Omit<RoomProp, 'url'>[] {
-  return Object.entries((state?.props ?? {}) as Who).flatMap(([id, { x, y = 0, z, t = 0, h, was, s }]) => {
+  return Object.entries((state?.props ?? {}) as Who).flatMap(([id, { x, y = 0, z, t = 0, h, was, s, form }]) => {
     const prop = assets.find((a) => a.id === id);
     const state = prop && stateAt(prop, { s });
     const sheet = state?.views[0];
-    const solid = solidOf(state);
+    const own = solidOf(state);
+    const solid = own && form && form.i === sheet?.i ? { ...own, wide: form.wide, deep: form.deep, by: [form.wide / own.wide, form.deep / own.deep] as [number, number] } : own;
     return sheet?.made?.sheet ? [{ id: sheet.i, asset: id, name: prop!.n, ...(prop!.look && { look: prop!.look }), x, y, z, t, h: state!.tall ?? prop!.tall ?? h, ...(was && { was }), ...(solid && { solid }) }] : [];
   });
 }
@@ -170,7 +171,7 @@ export function propBoxes(room: ScenePlace, camera: Camera, aspect: number): Rec
 }
 
 /** The pin of a prop whose middle stands there. */
-export function pinOf(cam: Camera, solid: Solid, middle: { x: number; z: number; t: number; h: number }): [x: number, z: number] {
+export function pinOf(cam: Camera, solid: Pick<Solid, 'wide' | 'deep'>, middle: { x: number; z: number; t: number; h: number }): [x: number, z: number] {
   const { eye } = lensOf(cam, 16, 9);
   const far = Math.hypot(middle.x - eye[0], middle.z - eye[2]) || 1;
   const half = halfOf(eye, middle, { wide: middle.h * solid.wide, deep: middle.h * solid.deep });

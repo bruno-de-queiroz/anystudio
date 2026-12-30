@@ -179,7 +179,7 @@ async def upload(request):
 
 def installed():
     """The names of all model and LoRA files that are there."""
-    return {f for folder in ("diffusion_models", "loras", "text_encoders", "vae", "model_patches", "detection") for f in folder_paths.get_filename_list(folder)}
+    return {f for folder in ("diffusion_models", "checkpoints", "loras", "text_encoders", "vae", "model_patches", "detection") for f in folder_paths.get_filename_list(folder)}
 
 
 @routes.get("/anystudio/models")
@@ -355,10 +355,21 @@ async def solid_of(request):
     return web.json_response(parts.timed(graphs.solid(loadable(request.match_info["id"], [(await request.json())["image"]])[0])))
 
 
-def _seated(project, room, props):
+@routes.post("/anystudio/outlines/{id}")
+@api
+async def outlines(request):
+    """Which spots of the photo of a room show which of its props."""
+    b = await request.json()
+    if (file := graphs.MODELS["outlines"]) not in installed():
+        raise Refused(f"The outlines of props need {file}. Put it in ComfyUI/models/checkpoints.")
+    return web.json_response(parts.timed(graphs.outlines(loadable(request.match_info["id"], [b["image"]])[0], [{"name": str(p["name"]), "box": p["box"]} for p in b["props"]])))
+
+
+def _seated(project, room, props, outlines):
     read = lambda name: Image.open(io.BytesIO(_read(store.path(project, name))))
-    things = {k: (p["solid"], inside.surface(read(p["solid"]["shape"])), read(p["solid"]["look"]).convert("RGBA"), p["box"], float(p["t"]), float(p["h"]), float(p.get("y") or 0)) for k, p in props.items()}
-    return seat.places(inside.surface(read(room["shape"])), read(room["image"]), read(room["empty"]), room["cam"], room["box"], things)
+    things = {k: (p["solid"], inside.surface(read(p["solid"]["shape"])), read(p["solid"]["look"]).convert("RGBA"), p["box"], float(p.get("y") or 0)) for k, p in props.items()}
+    labels = np.asarray(Image.open(io.BytesIO(base64.b64decode(outlines))).convert("L")) if outlines else None
+    return seat.places(inside.surface(read(room["shape"])), read(room["image"]), read(room["empty"]), room["cam"], room["box"], things, labels)
 
 
 @routes.post("/anystudio/seat/{id}")
@@ -367,7 +378,7 @@ async def seated(request):
     """Where the props of a room stand in its photo, from their shapes and the same picture without them."""
     project, b = request.match_info["id"], await request.json()
     loadable(project, [b["room"][k] for k in ("shape", "image", "empty")] + [p["solid"][k] for p in b["props"].values() for k in ("shape", "look")])
-    return web.json_response(await asyncio.to_thread(_seated, project, b["room"], b["props"]))
+    return web.json_response(await asyncio.to_thread(_seated, project, b["room"], b["props"], b.get("outlines")))
 
 
 @routes.post("/anystudio/depth/{id}")
@@ -866,6 +877,26 @@ class AnyStudioSolid:
         return {"ui": {"storyboard": [json.dumps({**out, "shape": base64.b64encode(shape).decode(), "look": base64.b64encode(look).decode()})]}}
 
 
+class AnyStudioOutlines:
+    """Which prop each spot of a photo shows, from the outlines that were found for their names: a picture with 1 for the first of them, 2 for the second, and 0 for none."""
+    CATEGORY = "video/AnyStudio/parts"
+    FUNCTION = "label"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "props": ("STRING", {"default": "[]", "tooltip": '[{"name": "wooden desk", "box": [x, y, width, height]}], from 0 to 1'})},
+                "optional": {f"masks{k}": ("MASK", {"tooltip": "What was found for one word"}) for k in range(1, seat.MOST + 1)}}
+
+    def label(self, image, props, **masks):
+        props = json.loads(props)
+        found = {word: masks[f"masks{k}"].cpu().numpy() > .5 for k, word in enumerate(seat.asked(props), 1)}
+        out = io.BytesIO()
+        Image.fromarray(seat.labelled(props, found, image.shape[2], image.shape[1])).save(out, "PNG")
+        return {"ui": {"storyboard": [json.dumps({"outlines": base64.b64encode(out.getvalue()).decode()})]}}
+
+
 class AnyStudioViews:
     """The people on a sheet, each in the middle of a picture of its own."""
     CATEGORY = "video/AnyStudio/parts"
@@ -1029,13 +1060,13 @@ class AnyStudioFaces:
 
 NODE_CLASS_MAPPINGS = {"AnyStudio": AnyStudio, "AnyStudioPicture": AnyStudioPicture, "AnyStudioClip": AnyStudioClip, "AnyStudioBoxes": AnyStudioBoxes, "AnyStudioFound": AnyStudioFound, "AnyStudioDepth": AnyStudioDepth,
                        "AnyStudioUnwrap": AnyStudioUnwrap, "AnyStudioWrap": AnyStudioWrap, "AnyStudioCorners": AnyStudioCorners, "AnyStudioEnds": AnyStudioEnds, "AnyStudioText": AnyStudioText,
-                       "AnyStudioSides": AnyStudioSides, "AnyStudioSolid": AnyStudioSolid,
+                       "AnyStudioSides": AnyStudioSides, "AnyStudioSolid": AnyStudioSolid, "AnyStudioOutlines": AnyStudioOutlines,
                        "AnyStudioViews": AnyStudioViews, "AnyStudioBody": AnyStudioBody, "AnyStudioHead": AnyStudioHead, "AnyStudioFace": AnyStudioFace,
                        "AnyStudioMoments": AnyStudioMoments, "AnyStudioWay": AnyStudioWay, "AnyStudioFollow": AnyStudioFollow, "AnyStudioFaces": AnyStudioFaces}
 for name, part in NODE_CLASS_MAPPINGS.items():
     part.DEV_ONLY = name not in ("AnyStudio", "AnyStudioPicture", "AnyStudioClip", "AnyStudioUnwrap", "AnyStudioWrap")  # people see the nodes that are for them
 NODE_DISPLAY_NAME_MAPPINGS = {"AnyStudio": "AnyStudio", "AnyStudioPicture": "AnyStudio Picture", "AnyStudioClip": "AnyStudio Clip", "AnyStudioBoxes": "AnyStudio people boxes",
-                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioCorners": "AnyStudio corners of a room", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioText": "AnyStudio text and pictures for Qwen", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop",
+                              "AnyStudioFound": "AnyStudio found items", "AnyStudioDepth": "AnyStudio depth of a view", "AnyStudioUnwrap": "AnyStudio Unwrap a room", "AnyStudioWrap": "AnyStudio Close the gaps", "AnyStudioCorners": "AnyStudio corners of a room", "AnyStudioEnds": "AnyStudio join the ends of a panorama", "AnyStudioText": "AnyStudio text and pictures for Qwen", "AnyStudioSides": "AnyStudio views of a prop sheet", "AnyStudioSolid": "AnyStudio shape of a prop", "AnyStudioOutlines": "AnyStudio outlines of props",
                               "AnyStudioViews": "AnyStudio views of a sheet", "AnyStudioBody": "AnyStudio mannequin of a character",
                               "AnyStudioHead": "AnyStudio head of a person", "AnyStudioFace": "AnyStudio put a face back",
                               "AnyStudioMoments": "AnyStudio moments of a clip", "AnyStudioWay": "AnyStudio people in a clip",

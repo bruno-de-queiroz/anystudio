@@ -10,6 +10,7 @@ MODELS = {
     "picture_fast": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
     "picture_fine": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
     "picture_flat": "anystudio_flat_planes_qwen_image_2.1_bf16.safetensors",
+    "outlines": "sam3.1_multiplex_fp16.safetensors",
     "picture_control": "Qwen-Image-2.1-Fun-Controlnet-Union.safetensors",
     "picture_clip": "qwen3vl_8b_int8_convrot.safetensors",
     "picture_vae": "qwen_image_2.1_vae_bf16.safetensors",
