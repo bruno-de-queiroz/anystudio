@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editState } from '../state/edits';
+import { takeView } from '../state/views';
 import { createFilm } from '../state/film';
 import { fakeBackend } from '../state/fake';
 import { createJobs } from '../state/jobs';
@@ -34,8 +35,9 @@ async function setup() {
   const go = vi.fn();
   const readScene = vi.fn();
   const sheet = vi.fn();
+  const weakSheet = vi.fn(async () => false);
   const emptyRoom = vi.fn(async () => {});
-  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene, emptyRoom, cameraIn }, sheet, toast, open, go });
+  const more = createMore({ film: film.actions, store: film.store, jobs: jobs.actions, api, media, stage: { ...todoStage, readScene, emptyRoom, weakSheet, cameraIn }, sheet, toast, open, go });
   const finish = async (work: Promise<void>) => {
     let done = false;
     void work.then(() => (done = true));
@@ -47,7 +49,7 @@ async function setup() {
   };
   const project = () => film.store.get().project as any;
   const frame = (k = 0) => project().frames[k];
-  return { readScene, emptyRoom, sheet, jobs, film, api, media, toast, open, go, more, finish, project, frame };
+  return { readScene, emptyRoom, weakSheet, sheet, jobs, film, api, media, toast, open, go, more, finish, project, frame };
 }
 
 describe('what the frame screen asks for', () => {
@@ -101,6 +103,30 @@ describe('what the frame screen asks for', () => {
     await finish(more.useProps!('hut', 'huts'));
     expect(media.above.mock.calls).toEqual([['hut.png', [0.2, 0.7, 0.4, 0.2], cam]]);
     expect(media.crop).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a weak sheet of a prop again with the next seed, and says so when none is good', async () => {
+    const { more, film, project, sheet, weakSheet, toast, emptyRoom } = await setup();
+    film.actions.result((p) => ({ ...p, film: { ...p.film, seed: 40 }, assets: [...p.assets, { id: 'hut', t: 'Background', n: 'Hut', states: [{ id: 'huts', n: 'Default', views: [{ id: 'hutv', n: '', i: 'hut.png' }] }] }] }) as any);
+    const use = (n: string) => {
+      film.actions.result((p) => editState(p, 'hut', 'huts', { found: { img: 'hut.png', items: [{ t: 'Prop', n, keep: true, b: [0, 0, 0.5, 0.5] }] } }));
+      return more.useProps!('hut', 'huts');
+    };
+    let k = 0;
+    sheet.mockImplementation(async (asset: string, state: string) => film.actions.result((p) => takeView(p, { asset, state, view: { id: p.assets.find((x) => x.id === asset)!.states[0]!.views[0]!.id, n: '' }, keep: true }, `sheet-${++k}.png`)));
+    weakSheet.mockResolvedValueOnce(true);
+    await use('Shelf');
+    expect(sheet.mock.calls.map((c) => c[2])).toEqual([undefined, 41]);
+    expect(toast).not.toHaveBeenCalled();
+    expect(emptyRoom).toHaveBeenCalledTimes(1);
+    weakSheet.mockResolvedValue(true);
+    await use('Radio');
+    expect(sheet.mock.calls.slice(2).map((c) => c[2])).toEqual([undefined, 41, 42]);
+    expect(toast.mock.calls).toEqual([[{ text: expect.stringContaining('The sheet of Radio'), bad: true }]]);
+    sheet.mockClear().mockImplementation(async () => {}); // stopped
+    await use('Clock');
+    expect(sheet).toHaveBeenCalledTimes(1);
+    expect(project().assets.some((a: any) => a.n === 'Clock')).toBe(true);
   });
 
   it('empties the room of a scenario once, after the last sheet of its props', async () => {

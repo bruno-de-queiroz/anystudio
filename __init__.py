@@ -874,7 +874,8 @@ class AnyStudioSolid:
 
     def make(self, image, space):
         out, shape, look = solid.made(paste.picture(image), space["points"].cpu().numpy())
-        return {"ui": {"storyboard": [json.dumps({**out, "shape": base64.b64encode(shape).decode(), "look": base64.b64encode(look).decode()})]}}
+        pictures = {"shape": base64.b64encode(shape).decode(), "look": base64.b64encode(look).decode()} if shape else {}
+        return {"ui": {"storyboard": [json.dumps({**out, **pictures})]}}
 
 
 class AnyStudioOutlines:

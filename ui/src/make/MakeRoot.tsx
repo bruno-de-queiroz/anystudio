@@ -48,10 +48,10 @@ export function MakeRoot({ prompts, stage, go, children }: Props) {
       api: { pictureGraph, extractGraph, upload, fileUrl },
       media: browserMedia,
       stage,
-      sheet: async (asset, state) => {
+      sheet: async (asset, state, seed) => {
         const { project } = store.get();
         const [draft] = prompts.views(project, asset, state);
-        if (draft) await made.make.view(asset, state, { ...draft, remake: false, knobs: { ...draft.knobs, mp: 2, lifelike: false } });
+        if (draft) await made.make.view(asset, state, { ...draft, remake: false, knobs: { ...draft.knobs, mp: 2, lifelike: false, ...(seed !== undefined && { seed }) } });
       },
       toast,
       open,

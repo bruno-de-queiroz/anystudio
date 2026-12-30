@@ -62,11 +62,13 @@ export interface StageTools {
   propsInPicture(project: Project, frame: number): Project;
   /** The props that were made of things in a scenario are taken out of its pictures, and it is painted all around without them. */
   emptyRoom(context: FinishContext, asset: Id, state: Id): Promise<void>;
+  /** Whether the new sheet of a prop does not show the same thing in every view. */
+  weakSheet(context: FinishContext, asset: Id, state: Id): Promise<boolean>;
   /** The same for the picture of a scenario: they stay in it, for every frame. */
   cameraIn(state: State | undefined, img: string): Cam | undefined;
   propsInScenario(project: Project, asset: Id, state: Id, spots: { img: string; eye?: number | null; at: Record<string, { b: number[]; z?: number }> }): Project;
 }
-export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project, cameraIn: () => undefined, emptyRoom: async () => {} };
+export const todoStageTools: StageTools = { applyScene: (project) => project, readScene: () => {}, swapScene: (project) => project, fitPlace: (_before, after) => after, propsInPicture: (project) => project, propsInScenario: (project) => project, cameraIn: () => undefined, emptyRoom: async () => {}, weakSheet: async () => false };
 
 export interface FinishDeps {
   collect: typeof collect;
@@ -147,8 +149,8 @@ export function createFinish({ collect, upload, stage, look }: FinishDeps): Fini
   }
 
   async function solid(job: Job, entry: HistoryEntry, { id, film, project }: FinishContext) {
-    const made = JSON.parse(said(entry, 'found') ?? '{}') as { shape?: string; look?: string };
-    if (!made.shape || !made.look) return undefined;
+    const made = JSON.parse(said(entry, 'found') ?? '{}') as { shape?: string; look?: string; weak?: boolean };
+    if (!made.shape || !made.look) return made;
     const [shape, look] = await Promise.all((['shape', 'look'] as const).map((kind) => upload(id, 'camera', base64(made[kind]!), `solid-${kind}-${nameOf(made[kind]!)}.png`, true)));
     const own = { ...made, i: job.img as string, shape, look };
     const state = project().assets.find((a) => a.id === job.asset)?.states.find((s) => s.id === job.state);

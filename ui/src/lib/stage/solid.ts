@@ -9,6 +9,7 @@ export interface Solid {
   flat?: boolean; // it lies on the floor, and is 1 long and not 1 high
   full: number; // how much of its outline from the front it fills
   sides: SolidSide[];
+  weak?: boolean; // its sheet does not show the same thing in every view
   by?: [wide: number, deep: number]; // how much wider and deeper it stands somewhere than its sheet shows it
 }
 

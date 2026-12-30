@@ -42,6 +42,9 @@ export function kindOf(a: { look?: string; wear?: string }, height: number): str
 }
 
 /** A rug has one side, and no height. */
+/** On light paper the outline of a white thing is lost. */
+export const isWhite = (name: string): boolean => /\b(white|cream|ivory)\b/i.test(name);
+
 export const liesFlat = (name: string): boolean => /\b(rug|carpet|mat|doormat)\b/i.test(name);
 
 export function sizeSay(a: SizeFacts): string {

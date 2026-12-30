@@ -1,4 +1,4 @@
-import { addAsset, diskCategory, link, resolve, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
+import { addAsset, diskCategory, link, resolve, seedAfter, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
 import { liesFlat } from '../lib/prompts/shared';
 import { editState, knownFor } from '../state';
 import type { Cam } from '../stage/scene';
@@ -7,6 +7,8 @@ import type { MoreDeps } from './more';
 const NOBODY = 'Remove every person from <image1>, and their shadows. Keep the same place, camera, light, objects and art style. Nobody is in the picture.';
 
 export const newFolder = (type: AssetType, name: string) => `${diskCategory(type)}/${slug(name)}`;
+
+const TRIES = 3; // of a sheet
 
 interface Item {
   t: AssetType;
@@ -108,11 +110,27 @@ export function createFound(deps: MoreDeps) {
     at: Object.fromEntries(kept.filter((x) => x.t === 'Prop').map(({ n, b, z }) => [p.assets.find((a) => a.n === n)!.id, { b, z }])),
   });
 
+  /** A sheet that does not show the same thing in every view is made again. */
+  async function goodSheet(asset: Id, state: Id) {
+    const { id } = open();
+    const main = () => stateAt(open().project, asset, state)?.views[0]?.i;
+    let seed: number | undefined;
+    for (let tries = 0; tries < TRIES; tries++) {
+      const was = main();
+      await (seed === undefined ? sheet(asset, state) : sheet(asset, state, seed));
+      if (store.get().id !== id || main() === was) return;
+      if (!(await stage.weakSheet({ id, project: () => open().project, film, jobs, toast }, asset, state).catch(() => false))) return;
+      seed = seedAfter(open().project.film, seed);
+    }
+    const name = open().project.assets.find((a) => a.id === asset)?.n;
+    toast({ text: `The sheet of ${name} still shows it differently from its two corners, after ${TRIES} tries. Look at it before you use it.`, bad: true });
+  }
+
   const sheetsFor = (made: Made[]) =>
     Promise.all(
       made.map(async ({ x }) => {
         const asset = x.t === 'Prop' && store.get().project.assets.find((a) => a.n === x.n);
-        if (asset) await sheet(asset.id, asset.states[0]!.id);
+        if (asset) await goodSheet(asset.id, asset.states[0]!.id);
       }),
     );
 
@@ -120,7 +138,7 @@ export function createFound(deps: MoreDeps) {
   async function emptyRoom(id: Id, asset: Id, state: Id) {
     if (store.get().id !== id) return;
     const pins = stateAt(open().project, asset, state)?.props ?? {};
-    const making = jobs.list().some((j) => j.kind === 'sheet' && pins[(j.put as { asset?: Id } | undefined)?.asset ?? '']);
+    const making = jobs.list().some((j) => (j.kind === 'sheet' && pins[(j.put as { asset?: Id } | undefined)?.asset ?? '']) || (j.kind === 'solid' && pins[String(j.asset)]));
     if (!making) await stage.emptyRoom({ id, project: () => open().project, film, jobs, toast }, asset, state);
   }
 

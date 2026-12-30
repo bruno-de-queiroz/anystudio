@@ -2,6 +2,7 @@ import type { Stage } from '../make/tools';
 import type { Resolved } from '../model';
 import type { FinishContext } from '../state';
 import { cameraIn, propsInPicture, propsInScenario } from './edits';
+import { weakSheet } from './bodies';
 import { emptyRoom } from './panorama';
 import { applyScene, cameraKnown, swapScene } from './apply';
 import { busyWith, serverApi, stageResources, type StageApi } from './context';
@@ -43,6 +44,7 @@ export function createStageTools({ placeText, api = serverApi, resources = stage
     propsInScenario,
     cameraIn,
     emptyRoom: (context, asset, state) => emptyRoom({ ...context, api, resources: resources() }, asset, state),
+    weakSheet: (context, asset, state) => weakSheet({ ...context, api }, asset, state),
     readScene(frame, context, again) {
       readScene(frame, context, api, again ? { seed: 0 } : undefined)?.catch((e: unknown) => {
         const why = e instanceof Error ? e.message : String(e);

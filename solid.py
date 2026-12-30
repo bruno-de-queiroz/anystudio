@@ -8,9 +8,12 @@ from scipy import ndimage as nd
 PAGE = 1024  # the picture of one view for the depth model
 AIR = 1.35  # the page is so much larger than the thing
 LEAK = 9  # pixels
+DARK = 128
 FAINT = .008  # of the sheet
 CELLS = 192  # points of a view, from side to side
 GRID = 48
+LEVELS = 16  # heights at which the edges of a view are compared
+APART = .25  # how much worse than the other a corner can fit on a sheet that shows one and the same thing
 FRONT, SIDE, BACK = 0, 1, 2
 CORNERS = (4, 5)
 MOVES = [(y, p, s) for y in (-1, 0, 1) for p in (-1, 0, 1) for s in (-1, 0, 1) if y or p or s]
@@ -23,6 +26,8 @@ def ground(a):
     tint = np.abs((a - a.mean(2, keepdims=True)) - (plain - plain.mean())).max(2)
     steps = np.max([np.abs(np.diff(a, axis=i, append=a[-1:] if i == 0 else a[:, -1:])).max(2) for i in (0, 1)], 0)
     plainly = (off < 12) | (off < 70) & (tint < 10) & (steps < 7)
+    if plain.mean() < DARK:
+        plainly |= (off < 45) & (tint < 15)  # a white thing is far from dark paper, so that neither shadows nor grain have to be told from it
     zones, _ = nd.label(nd.binary_erosion(plainly, iterations=LEAK, border_value=1))  # a white thing has gaps in its outline
     edge = np.unique(np.concatenate([zones[0], zones[-1], zones[:, 0], zones[:, -1]]))
     holes, n = nd.label(nd.binary_opening((off < 9) & (tint < 4), iterations=2))  # what is seen through a thing
@@ -50,8 +55,6 @@ def views(picture):
     if len(found) == 1:
         return found  # a thing that lies flat, from above
     found += sorted(faint, key=lambda v: -v[1].sum())[:6 - len(found)] if len(found) < 6 else []  # a white side on white paper is only its edges
-    if len(found) != 6:
-        raise ValueError(f"A prop sheet has six views, and {len(found)} were found on this one.")
     return sorted(found, key=lambda v: (v[0][1] + v[0][3] > len(a), v[0][0]))
 
 
@@ -63,7 +66,7 @@ def page_of(box):
 
 
 def cut(picture):
-    """Every view alone in the middle of a page."""
+    """Every view alone in the middle of a page. The whole sheet when it shows nothing."""
     a = np.asarray(picture.convert("RGB"))
     out = []
     for box, own in views(picture):
@@ -71,7 +74,7 @@ def cut(picture):
         alone = np.where(near[..., None], a, np.median(a[1], 0)).astype(np.uint8)
         x, y, size = page_of(box)
         out.append(Image.fromarray(alone).transform((PAGE, PAGE), Image.AFFINE, (size / PAGE, 0, x, 0, size / PAGE, y), Image.BICUBIC, fillcolor=tuple(int(v) for v in np.median(a[1], 0))))
-    return out
+    return out or [picture]
 
 
 def turned(yaw, pitch):
@@ -112,16 +115,40 @@ def outline(own, mirrored=False):
     return nd.distance_transform_edt(~m[(at * h).astype(int)][:, (at * w).astype(int)]) / GRID, w / h
 
 
+def edges(off):
+    """Where an outline begins from the left and from the right at every height, from the floor up."""
+    own = (off == 0)[::-1].reshape(LEVELS, -1, GRID).any(1)
+    first = lambda a: np.where(a.any(1), a.argmax(1) / GRID, np.nan)
+    return first(own), 1 - first(own[:, ::-1])
+
+
+def short(points, yaw, front, flank):
+    """How far the two edges that a corner shows are from where the front and the side have them, at every height. The points fill 0 to 1."""
+    level = (points[:, 1] * LEVELS).astype(int)
+    left, right = edges(front[0])
+    near = 1 - edges(flank[0])[0]
+    off = []
+    for along, edge in ((points[:, 2], near), (points[:, 0], right) if yaw > 0 else (1 - points[:, 0], 1 - left)):
+        most = np.full(LEVELS, -1.)
+        np.maximum.at(most, level, along)
+        off.append(np.abs(most - edge)[most >= 0])
+    off = np.concatenate(off)
+    return np.minimum(off[np.isfinite(off)], .15).mean()
+
+
 def misfit(side, found, front, flank, every=1):
     """How badly a view fits that is seen from there: its size, its outline from the front and from the side, and its faces, which mostly are at right angles."""
     yaw, pitch, stretch = found
     turn, points = turned(yaw, pitch).T, side.some[::every] * (1, 1, stretch)
     points = points @ turn
     low, high = ends(points)
-    i = (((points - low) / (high - low)).clip(0, .9999) * GRID).astype(int)
+    points = ((points - low) / (high - low)).clip(0, .9999)
+    i = (points * GRID).astype(int)
     size = np.log(high - low) - np.log((front[1], 1, flank[1]))
     out = 2 * ((size - size.mean()) ** 2).sum()
     out += 4 * (front[0][GRID - 1 - i[:, 1], i[:, 0]].mean() + flank[0][GRID - 1 - i[:, 1], GRID - 1 - i[:, 2]].mean())
+    if 0 < abs(yaw) < 90:
+        out += 3 * short(points, yaw, front, flank)
     faces = side.faces[::every] / (1, 1, stretch)
     if len(faces):
         out += 2 * (np.abs(faces / np.linalg.norm(faces, axis=1, keepdims=True) @ turn).sum(1).mean() - 1)
@@ -233,11 +260,14 @@ def lying(a, box, own):
 
 def made(picture, points):
     """The shape of a prop: how wide and deep it is, how much of its outline from the front it fills, from where each of its sides is seen, and two pictures
-    with the sides one below the other: where each point is, and how it looks."""
+    with the sides one below the other: where each point is, and how it looks. A weak sheet does not show the same thing in every view, or not all of it.
+    One that has not six views has no shape at all."""
     a = np.asarray(picture.convert("RGB"))
     found = views(picture)
     if len(found) == 1:
         return lying(a, *found[0])
+    if len(found) != 6:
+        return {"weak": True}, None, None
     of_page = lambda box, own: nd.map_coordinates(own.astype(np.float32), np.mgrid[:PAGE, :PAGE] * page_of(box)[2] / PAGE + np.array(page_of(box)[1::-1])[:, None, None], order=1) > .5
     sides = {i: Side(points[i] * (1, -1, -1), of_page(*found[i])) for i in (0, 1, 2, 4, 5)}
     ways, front, flank, view = aligned(sides)
@@ -245,9 +275,12 @@ def made(picture, points):
     room = max(max(b[2] - b[0], b[3] - b[1]) for b, _ in found) * 1.04
     look_wide = min(768, round(room))
     out, shapes, looks = [], [], []
+    off = [misfit(sides[i], ways[i], front, flank) for i in CORNERS]
+    weak = abs(off[0] - off[1]) > APART or any(min(x0, y0, a.shape[1] - x1, a.shape[0] - y1) < 2 for (x0, y0, x1, y1), _ in found)
     for i, way in ways.items():
         placed, eye = set_down(sides[i], way, size, i not in CORNERS)
         if i in CORNERS and swapped(placed[sides[i].own], front):
+            weak = True
             continue
         row = len(shapes)
         (x0, y0, x1, y1), own = found[i]
@@ -262,4 +295,5 @@ def made(picture, points):
         if i == view:
             out.append({**out[-1], "eye": [-out[-1]["eye"][0], *out[-1]["eye"][1:]], "mirrored": True})
     (x0, y0, x1, y1), own = found[FRONT]
-    return ({"wide": round(size[0], 3), "deep": round(size[2], 3), "full": round(float(own[y0:y1, x0:x1].mean()), 3), "sides": out}, png(np.concatenate(shapes)), png(np.concatenate(looks)))
+    about = {"wide": round(size[0], 3), "deep": round(size[2], 3), "full": round(float(own[y0:y1, x0:x1].mean()), 3), "sides": out, **({"weak": True} if weak else {})}
+    return about, png(np.concatenate(shapes)), png(np.concatenate(looks))

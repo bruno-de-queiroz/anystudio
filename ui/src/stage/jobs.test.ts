@@ -8,7 +8,7 @@ import { createFilm } from '../state/film';
 import { createJobs } from '../state/jobs';
 import { addView, updateState, type Project } from '../model';
 import { applyScene, swapScene } from './apply';
-import { measureBody, measureSolids } from './bodies';
+import { measureBody, measureSolids, weakSheet } from './bodies';
 import type { StageContext } from './context';
 import { movesFrom, withMoves } from './scene';
 import { arrange, cameraIn, movedIn, propIn, propOut, pinProp, propsAsSeen, propsInPicture, propsInScenario, settle, syncHeights } from './edits';
@@ -585,6 +585,21 @@ describe('the shape of a prop', () => {
     expect(shelf).toMatchObject({ solid: { ...made, ...files } });
     await measureSolids(ctx, room());
     expect(api.solidGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it('is weak when its sheet contradicts itself, and missing when the sheet has not six views', async () => {
+    const film = placed({});
+    const prop = (id: string) => ({ id, t: 'Prop', n: id, states: [{ id: `${id}s`, n: 'Default', views: [{ id: `${id}v`, n: '', i: `weak-${id}.png`, made: { sheet: 'grid' } }] }] });
+    film.assets.push(prop('good') as never, prop('odd') as never, prop('five') as never);
+    const { ctx, answer } = await open(film);
+    const pictures = { shape: btoa('shape'), look: btoa('look') };
+    for (const [id, says, weak] of [['good', { ...made, ...pictures }, false], ['odd', { ...made, ...pictures, weak: true }, true], ['five', { weak: true }, true]] as const) {
+      const asked = weakSheet(ctx, id, `${id}s`);
+      await answer(found(says));
+      expect(await asked).toBe(weak);
+      expect(await weakSheet(ctx, id, `${id}s`)).toBe(weak);
+    }
+    expect(await weakSheet(ctx, 'room', 'rooms')).toBe(false);
   });
 
   it('takes the props out of the photo and the views of a room, which keeps its size and is painted once', async () => {

@@ -21,7 +21,7 @@ export interface MoreDeps {
   api: { pictureGraph: typeof pictureGraph; extractGraph: typeof extractGraph; upload: typeof upload; fileUrl: typeof fileUrl };
   media: Media;
   stage: Stage;
-  sheet: (asset: Id, state: Id) => Promise<void>;
+  sheet: (asset: Id, state: Id, seed?: number) => Promise<void>;
   toast: (toast: Omit<Toast, 'id'>) => void;
   open: (kind: string, props: Choose) => void;
   go: (to: number, from: number) => void;

@@ -163,6 +163,16 @@ describe('wardrobe in words', () => {
   });
 });
 
+describe('the paper of a prop sheet', () => {
+  it('is dark for a white thing, whose outline would be lost on light paper', () => {
+    const c = recorded.assets.find((x) => x.kind === 'make' && x.c.t === 'Prop')!.c;
+    const paper = (n: string) => /Plain (.*?), even light/.exec(makeAsk({ ...c, n }))![1];
+    expect(paper('white bookshelf')).toBe('dark grey background without any shadow on it');
+    expect(paper('wooden desk')).toBe('light grey background');
+    expect(makeAsk({ ...c, n: 'cream rug' })).toContain('with a plain dark grey background');
+  });
+});
+
 describe('signature', () => {
   it('changes when the camera changes, and stays when nothing does', () => {
     const c = recorded.frames[0]!;
