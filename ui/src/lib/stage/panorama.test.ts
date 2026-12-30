@@ -5,7 +5,8 @@ import { roomSides } from './shape';
 import type { Camera, PlacedView, ScenePlace } from './types';
 import { horizonAt } from './pictures';
 import { turnTo } from './camera';
-import { boxSeen, cornered, cornersOf, emptySide, faceTo, fromAbove, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, wallsNear, windowsIn } from './walls';
+import { ahead } from './backdrop';
+import { boxSeen, cornered, cornersOf, emptySide, faceTo, fromAbove, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, wallsBefore, wallsNear, windowsIn } from './walls';
 
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
 const box = { x: [-300, 300] as [number, number], z: [-400, 500] as [number, number], h: 300 };
@@ -144,6 +145,21 @@ describe('a room with any number of walls', () => {
     expect(toWall(ell, [-1.5, 1, 3])([1, 0, 0])).toBeCloseTo(1.5);
     expect(toWall({ ...ell, a: 90 }, [-2.5, 1, 1.5])([-1, 0, 0])).toBeCloseTo(1.5);
     expect(toWall(ell, [2, 9, -2])([0, 1, 0])).toBeNull();
+  });
+
+  it('hides what stands behind one of its walls, and nothing in a box', () => {
+    const eye: Vec3 = [-1.5, 1, 3];
+    const round = (walls: Vec3[][]) => walls.map((wall) => wall.map((p) => p.map((v) => +v.toFixed(3) + 0)));
+    expect(round(wallsBefore(ell, eye, [[2, 1, -3]]))).toEqual([[[0, 0, -1], [0, 0, 5], [0, 3, 5], [0, 3, -1]]]);
+    expect(wallsBefore(ell, eye, [[-2, 1, -3]])).toEqual([]);
+    expect(wallsBefore({ ...ell, a: 90 }, [-3, 1, -1.5], [[3, 1, 2]])).toHaveLength(1);
+    expect(wallsBefore(box, eye, [[2, 1, -3]])).toEqual([]);
+  });
+
+  it('shows of a wall only what is before the camera', () => {
+    const wall: Vec3[] = [[0, 0, -1], [0, 0, 1], [0, 2, 1], [0, 2, -1]];
+    expect(ahead(wall, ([, , z]) => z).map((p) => p.map((v) => +v.toFixed(3)))).toEqual([[0, 0, 0.1], [0, 0, 1], [0, 2, 1], [0, 2, 0.1]]);
+    expect(ahead(wall, () => -1)).toEqual([]);
   });
 
   it('keeps a camera in the room, away from every wall and out of the part that is not there', () => {

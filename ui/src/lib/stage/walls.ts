@@ -72,6 +72,25 @@ function toLoop(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
   };
 }
 
+/** The walls that stand between somebody and any of these points, by their corners. Only a room that is not a box has such walls. */
+export function wallsBefore(box: RoomBoxGeo | undefined, eye: Vec3, points: Vec3[]): Vec3[][] {
+  if (!box?.loop?.length) return [];
+  const [into, out] = turnOf(box);
+  const e = into(eye);
+  const spots = points.map(into);
+  return wallsOf(box)
+    .filter((wall) => {
+      const [, near] = onto(wall, e[0], e[2]);
+      return near > 0 && spots.some((p) => {
+        const [, far] = onto(wall, p[0], p[2]);
+        const t = near / (near - far);
+        const [along] = onto(wall, e[0] + (p[0] - e[0]) * t, e[2] + (p[2] - e[2]) * t);
+        return far < 0 && along > 0 && along < 1;
+      });
+    })
+    .map(({ a: [x, z], way }) => [[x, 0, z], [x + way[0], 0, z + way[1]], [x + way[0], box.h / 100, z + way[1]], [x, box.h / 100, z]].map((p) => out(p as Vec3)));
+}
+
 export interface FlatSide {
   at: [x: number, y: number];
   size: [wide: number, high: number];

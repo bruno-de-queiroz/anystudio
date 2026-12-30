@@ -1,12 +1,13 @@
 import type { Asset, State } from '../../model/types';
 import { lensOf, type Vec3 } from '../poses';
+import { ahead } from './backdrop';
 import { layer } from './canvas';
 import { closedRoom } from './panorama';
 import type { Resources } from './resources';
 import { seenFrom } from './seen';
 import type { Solid } from './solid';
 import type { Camera, RoomBoxGeo, RoomProp, ScenePlace, StageScene, Who } from './types';
-import { insideOf, onWall, wallsNear } from './walls';
+import { insideOf, onWall, wallsBefore, wallsNear } from './walls';
 
 const AROUND = 15; // degrees. Up to here the photo of the place shows a thing well enough
 const THIN = 0.65; // what fills less of its outline is torn sooner
@@ -18,6 +19,7 @@ const FLOOR = 0.05;
 const NEAR = 0.5;
 const THICK = 0.06; // metres that a rug lies higher in a picture of the depth, or it is not there
 const AHEAD = 0.1;
+const CORE = 0.5; // of a thing. Its outer half can stand a little in the wall behind it
 const COARSE = 256; // pixels, to see how much of a thing is seen
 const EDGE = 0.05; // of the height of a picture
 
@@ -188,6 +190,13 @@ export function propCards(room: ScenePlace, res: Resources, camera: Camera, W: n
       g.imageSmoothingQuality = 'high';
       const { prop } = at;
       res.drawSolid(g, prop.solid!, [at.x, (prop.y ?? 0) + (flat && depth ? THICK : 0), at.z], prop.t, prop.h, camera, W, H, depth);
+      g.globalCompositeOperation = 'destination-out';
+      for (const wall of wallsBefore(room.geo.box, lens.eye, corners({ ...at, size: { wide: at.size.wide * CORE, deep: at.size.deep * CORE } }))) {
+        g.beginPath();
+        ahead(wall, (p) => lens.toScreen(p)[2]).forEach((p) => g.lineTo(...(lens.toScreen(p).slice(0, 2) as [number, number])));
+        g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
       return [{ prop, z: lens.toScreen([at.x, 0, at.z])[2], x, y, w: right - x, h: end - y, picture }];
     })
     .sort((a, b) => +!!b.prop.solid!.flat - +!!a.prop.solid!.flat || b.z - a.z);

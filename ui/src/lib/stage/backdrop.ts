@@ -15,6 +15,17 @@ export interface Blocked {
   k?: number;
 }
 
+/** What of a side is before the camera. far: how far ahead of it a point is. */
+export const ahead = (side: Vec3[], far: (p: Vec3) => number): Vec3[] =>
+  side.flatMap((a, i) => {
+    const b = side[(i + 1) % side.length]!;
+    const [from, to] = [far(a), far(b)];
+    const seen = from > 0.1 ? [a] : [];
+    if (from > 0.1 === to > 0.1) return seen;
+    const t = (0.1 - from) / (to - from);
+    return [...seen, a.map((x, j) => x + (b[j]! - x) * t) as Vec3];
+  });
+
 export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, geo: PlainGeo | null, figures: Blocked[] = []): void {
   if (geo) set = false;
   const g = canvas.getContext('2d')!;
@@ -29,16 +40,7 @@ export function drawRoom(canvas: HTMLCanvasElement, cam: Camera, set: boolean, g
   };
   const pr = (v: Vec3): [number, number] => [W / 2 + (v[0] * k) / v[2], H / 2 - (v[1] * k) / v[2]];
   const poly = (q: Vec3[], colour: string, line?: string) => {
-    const v = q.map(view);
-    const o: Vec3[] = [];
-    v.forEach((a, i) => {
-      const b = v[(i + 1) % v.length]!;
-      if (a[2] > 0.1) o.push(a);
-      if (a[2] > 0.1 !== b[2] > 0.1) {
-        const t = (0.1 - a[2]) / (b[2] - a[2]);
-        o.push(a.map((x, j) => x + (b[j]! - x) * t) as Vec3);
-      }
-    });
+    const o = ahead(q.map(view), (v) => v[2]);
     if (o.length < 3) return;
     g.fillStyle = colour;
     g.strokeStyle = line || colour;
