@@ -65,7 +65,7 @@ const withIds = (p: Project, body: Body): Body =>
 function factsOf(p: Project, s: SceneFacts): SceneFacts {
   return {
     ...s,
-    people: s.people.map(({ id, turnDeg, looks, liftsClothes }) => ({ id: idOf(p, id), turnDeg, looks, liftsClothes, child: false, at: [0, 0, 64, 64], cut: '' })),
+    people: s.people.map(({ id, turnDeg, looks, liftsClothes }) => ({ id: idOf(p, id), turnDeg, looks, liftsClothes, child: false, at: [0, 0, 64, 64], cut: '', pose: 'The person stands.' })),
     things: s.things.map((q) => ({ ...q, id: idOf(p, q.id) })),
   };
 }
@@ -77,7 +77,7 @@ describe('frames in a real place', () => {
   const cases = old.place.cases.map((c, k) => [k, c] as const);
 
   it('has every way of painting', () => {
-    expect([...new Set(cases.map(([, c]) => frameWay({ facts: c.facts, models: c.models })))].sort()).toEqual(['cast', 'empty']);
+    expect([...new Set(cases.map(([, c]) => frameWay({ model: 'qwen' }, { facts: c.facts, models: c.models })))].sort()).toEqual(['cast', 'empty']);
     expect(new Set(cases.map(([, c]) => c.facts.people.length)).size).toBe(7);
   });
 
@@ -87,11 +87,11 @@ describe('frames in a real place', () => {
     const facts = factsOf(p, c.facts);
     const stage = { facts, models: c.models };
     const send = () => frameRequest(f, filmOf(old.place.films[c.film]!), stage);
-    if (frameWay(stage) === 'cast' && !c.models.some((m) => m.id === 'qwen')) return expect(send).toThrow('Qwen Image 2.1');
+    if (frameWay(f, stage) === 'cast' && !c.models.some((m) => m.id === 'qwen')) return expect(send).toThrow('Qwen Image 2.1');
     const { prompt, images, people, ...rest } = send();
     expect(rest).toMatchObject({ width: c.body.width, height: c.body.height, seed: c.body.seed });
     for (const n of prompt.matchAll(/<image(\d+)>/g)) expect(Number(n[1])).toBeLessThanOrEqual(images.length + (rest.place ? 1 : 0));
-    if (frameWay(stage) === 'empty') {
+    if (frameWay(f, stage) === 'empty') {
       if (!prompt) expect({ images, place: rest.place }).toEqual({ images: [], place: '@stage' });
       expect(rest.place).toBe(prompt && f.model !== 'qwen' ? undefined : '@stage');
       return expect(frameAsk(f, stage)).toContain(prompt || 'The place from this camera');
@@ -251,10 +251,16 @@ describe('frames in a real place', () => {
   it('offers only Qwen for people in a place', () => {
     for (const [, c] of cases) {
       const { posed, inPlace, figures } = c.offered;
-      const offered = frameModels(c.models, { inPlace, figures }).filter((m) => !m.off).map((m) => m.id);
+      const offered = frameModels(c.models, { inPlace, figures, around: false }).filter((m) => !m.off).map((m) => m.id);
       const only = inPlace && figures && c.models.some((x) => x.id === 'qwen');
       expect(offered).toEqual(only ? ['qwen'] : (posed ?? c.models.map((m) => m.id)));
     }
+  });
+
+  it('offers MiniMax H3 Image too where a panorama shows the place', () => {
+    const on = (around: boolean) => frameModels([{ id: 'qwen' }, { id: 'klein' }, { id: 'h3image' }], { inPlace: true, figures: true, around }).filter((m) => !m.off).map((m) => m.id);
+    expect(on(true)).toEqual(['qwen', 'h3image']);
+    expect(on(false)).toEqual(['qwen']);
   });
 
   it('finishes the empty place from a moved camera', () => {

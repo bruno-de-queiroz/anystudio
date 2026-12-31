@@ -97,7 +97,7 @@ export function drawStage(canvas: HTMLCanvasElement, scene: StageScene, res: Res
   const picture = home || (place && res.picture(place.url));
   const tone = picture && !bare ? lightOf(picture) : WHITE;
   for (const q of spotsOf(scene, res, W, H)) {
-    if (bare || !place?.props?.some((prop) => prop.asset === q.a.name)) g.drawImage(drawOne(q, flat ? { ...scene, place: null } : scene, res, W, H, tone), 0, 0);
+    if (bare || !place?.props?.some((prop) => prop.asset === q.a.name)) g.drawImage(drawOne(q, scene, res, W, H, tone, flat ? cards : undefined), 0, 0);
     if (o.marks && !scene.studio && !scene.fixed) tag(g, W, `${q.a.label ?? q.a.name}${o.sizes ? ` ${metres(scene.who[q.a.name]!.h)}` : ''}`, q.x + q.w / 2, q.y, o.marks.selected === q.a.name);
   }
   if (o.sizes) drawSizes(g, scene, W, H);

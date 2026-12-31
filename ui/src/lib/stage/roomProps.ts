@@ -125,6 +125,7 @@ export interface Card {
   y: number;
   w: number;
   h: number;
+  foot: Vec3; // the middle of it, on the ground
   picture: HTMLCanvasElement;
 }
 
@@ -198,7 +199,7 @@ export function propCards(room: ScenePlace, res: Resources, camera: Camera, W: n
         g.fill();
       }
       g.globalCompositeOperation = 'source-over';
-      return [{ prop, z: lens.toScreen([at.x, 0, at.z])[2], x, y, w: right - x, h: end - y, picture }];
+      return [{ prop, z: lens.toScreen([at.x, 0, at.z])[2], x, y, w: right - x, h: end - y, foot: [at.x, prop.y ?? 0, at.z] as Vec3, picture }];
     })
     .sort((a, b) => +!!b.prop.solid!.flat - +!!a.prop.solid!.flat || b.z - a.z);
   return { cards, gone: aside.flatMap((q) => q.gone ?? []) };

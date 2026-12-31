@@ -1,4 +1,4 @@
-import { addAsset, diskCategory, link, resolve, seedAfter, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project } from '../model';
+import { addAsset, diskCategory, link, resolve, seedAfter, seedOfFilm, slug, unlink, type AssetType, type Frame, type Id, type Project, usualModel } from '../model';
 import { liesFlat } from '../lib/prompts/shared';
 import { editState, knownFor } from '../state';
 import type { Cam } from '../stage/scene';
@@ -179,7 +179,7 @@ export function createFound(deps: MoreDeps) {
       images: [frameImg],
       width: step(Math.sqrt(1024 * 1024 * (w / h))),
       height: step(Math.sqrt(1024 * 1024 / (w / h))),
-      model: (project.film.pm as string | undefined) ?? 'qwen',
+      model: usualModel(project.film.pm as string | undefined),
       seed: seedOfFilm(project.film),
     };
     const file = await jobs.start({ kind: 'sheet', dir, file: x.n }, () => api.pictureGraph(id, body));

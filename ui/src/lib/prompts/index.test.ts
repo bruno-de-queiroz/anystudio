@@ -78,6 +78,7 @@ describe('picture', () => {
       cut: '' as const,
       child: false,
       liftsClothes: false,
+      pose: 'The person stands.',
     };
     const scene = { place: 'flat/main.png', people: [person], things: [] };
     const { made, asked } = drawing({ scene, models: [{ id: 'qwen', posed: true }] });

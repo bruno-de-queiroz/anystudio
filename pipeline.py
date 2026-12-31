@@ -114,6 +114,8 @@ def usual(model, have, poses=False):
         return [fine if fine.file in have or fast.file not in have else fast]
     if model == "klein":
         return list(_speeds(MODELS["klein_fast"]))
+    if model == "h3image":
+        return []
     if poses:
         return list(_speeds(MODELS["h3_refs_fast"]))
     return [Lora(MODELS["pimage"], "model", (MODELS["pimage"],))]
@@ -204,10 +206,13 @@ def qwen(job, have):
     return g
 
 
-def loaders():
-    """What every picture of Qwen loads, for the workflow around the node. Nothing uses these parts, but without them ComfyUI forgets the models of one picture before it paints the next."""
-    g = graphs._qwen("", 0, 0, 0, 0)
-    return {f"kept_{k}": n for k, n in {**{k: g[k] for k in ("unet", "clip", "vae")}, "patch": node("ModelPatchLoader", name=MODELS["picture_control"])}.items()}
+def loaders(model):
+    """What every picture of this model loads, for the workflow around the node. Nothing uses these parts, but without them ComfyUI forgets the models of one picture before it paints the next."""
+    g = graphs.PICTURE[model][1]("", 0, 0, 0, 0)
+    kept = {k: g[k] for k in ("unet", "clip", "vae")}
+    if model == "qwen":
+        kept["patch"] = node("ModelPatchLoader", name=MODELS["picture_control"])
+    return {f"kept_{k}": n for k, n in kept.items()}
 
 
 def klein(job, have):
@@ -239,6 +244,13 @@ def pimage(job, have):
     _refs(g, "text", "images.image_{}", job.images[:9])
     del g["fast"]
     g["shift"]["inputs"]["model"] = chain(g, applied(job.loras, have, usual("pimage", have), foreign=(MODELS["h3_refs_fast"],)))
+    return g
+
+
+def h3image(job, have):
+    g = graphs._h3image(job.prompt, len(job.images), job.width, job.height, job.seed)
+    _refs(g, "text", "images.image_{}", job.images)
+    g["sample"]["inputs"]["model"] = chain(g, applied(job.loras, have, []))
     return g
 
 
@@ -280,6 +292,7 @@ PAINTERS = {
     "qwen": Model(qwen, True, True, True, lambda n: f"<image{n}>", (8, FULL["qwen"])),
     "klein": Model(klein, False, False, False, lambda n: f"<ref_image_{n - 1}>", (8, FULL["klein"])),
     "pimage": Model(pimage, True, True, False, lambda n: f"<Picture {n}>", (8, 8)),
+    "h3image": Model(h3image, False, False, False, lambda n: f"<Picture {n}>", (6, 6)),
 }
 
 

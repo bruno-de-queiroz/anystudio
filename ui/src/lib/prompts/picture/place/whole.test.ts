@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { figure, stageFilm } from '../../../../stage/sample';
+import { frameAsk, frameInput, framePictures, frameRequest, frameWay, type PersonFacts, type SceneFacts } from '..';
+
+const person = (more: Partial<PersonFacts> = {}): PersonFacts => ({ id: 'mara', turnDeg: 0, looks: 'left', at: [100, 100, 200, 400], cut: '', child: false, liftsClothes: false, pose: 'The person stands.', ...more });
+const facts = (more: Partial<SceneFacts> = {}): SceneFacts => ({ place: 'room.png', people: [person()], things: [], around: 'room', ...more });
+
+function made(scene: Partial<SceneFacts> = {}, { film = {}, frame = {}, model = 'h3image' }: { film?: object; frame?: object; model?: string } = {}) {
+  const p = stageFilm({ stage: { n: 'room', who: { mara: figure() }, sel: '' }, ...frame }, { pm: model, ...film });
+  const f = { ...frameInput(p, 1), model: model as 'h3image' };
+  const stage = { facts: facts(scene), models: [{ id: 'qwen' as const }, { id: 'h3image' as const }] };
+  return { f, stage, request: frameRequest(f, { format: '16:9', seed: 11, megapixels: 2 }, stage) };
+}
+
+describe('a frame redrawn from the view of the panorama', () => {
+  it('is one request with the view and the sheet of the person', () => {
+    const { f, stage, request } = made();
+    expect(frameWay(f, stage)).toBe('whole');
+    expect(request).toMatchObject({ model: 'h3image', seed: 11, width: 1856, height: 1056, images: ['@whole', 'mara.png'], faces: [] });
+    expect(['place', 'people', 'spots', 'front'].filter((k) => k in request)).toEqual([]);
+    expect(request.prompt).toContain('Redraw <image1>');
+    expect(request.prompt).toContain('The grey figure in <image1> is the person of <image2>');
+    expect(request.prompt).toContain('The person stands. ');
+    expect(request.prompt).toMatch(/Nobody else is there\.$/);
+    expect(framePictures(f, stage).map((x) => x.i).sort()).toEqual(['mara.png', 'room.png']);
+    expect(frameAsk(f, stage)).toContain('<image2>  Mara');
+  });
+
+  it('sharpens the view for a drawn film only', () => {
+    expect(made({}, { film: { art: { style: 'Watercolour, visible brush strokes' } } }).request.images[0]).toBe('@sharp');
+    expect(made({}, { film: { art: { style: 'Realistic photograph, 35 mm film still' } } }).request.images[0]).toBe('@whole');
+  });
+
+  it('names people from left to right, whatever is nearer', () => {
+    const two = [person({ at: [900, 0, 100, 400] }), person({ at: [100, 0, 100, 400], pose: 'The person sits.' })];
+    const { prompt } = made({ people: two }).request;
+    expect(prompt).toMatch(/figure on the left in <image1> is the person of <image2>.*The person sits\..*figure on the right in <image1> is the person of <image3>/);
+    const four = [0, 1, 2, 3].map((n) => person({ at: [n * 100, 0, 90, 400] }));
+    expect(made({ people: four }).request.prompt).toContain('The third grey figure from the left');
+  });
+
+  it('says that an empty place is empty, and speaks of no walls outside', () => {
+    expect(made({ people: [] }).request.prompt).toContain('The room is empty of people.');
+    const open = made({ people: [], around: 'open' }).request.prompt;
+    expect(open).toContain('Nobody is there.');
+    expect(open).not.toMatch(/wall|ceiling|room/);
+  });
+
+  it('says who is seen from behind, and shows no face or mood of them', () => {
+    const { prompt } = made({ people: [person({ turnDeg: 170, looks: 'right' })] }).request;
+    expect(prompt).toContain('seen from behind, with the back to the camera and the face away from it.');
+    expect(prompt).toContain('and with the hair, the clothes and the shoes of <image2>');
+    expect(made({ people: [person({ turnDeg: 80, looks: 'right' })] }).request.prompt).toContain('faces the right of the picture');
+  });
+
+  it('names nothing of a person that the edge of the picture cuts off', () => {
+    const { prompt } = made({ people: [person({ cut: 'legs' })] }).request;
+    expect(prompt).toContain('cuts the person off at the legs');
+    expect(prompt).not.toMatch(/shoes|The person stands/);
+    expect(prompt).not.toMatch(/floor|ceiling/);
+  });
+
+  describe('the light and the colours', () => {
+    const light = (d: object, own = false) => made({}, own ? { frame: { d } } : { film: d }).request.prompt;
+
+    it('gives a light as a tint, without the window it names', () => {
+      const said = light({ photo: { light: 'Warm evening light from the window' } });
+      expect(said).toContain('like a colour filter on the camera: Warm evening light.');
+      expect(said).not.toContain('Relight');
+      expect(made().request.prompt).not.toContain('colour filter');
+      expect(light({ photo: { light: 'Daylight from the window' } })).not.toContain('colour filter');
+    });
+
+    it('leaves a lamp of the scene to the panorama, but always sends what is said of the frame', () => {
+      const d = { photo: { light: 'One warm lamp, cold window' }, art: { palette: 'Gold against blue' } };
+      expect(light(d)).not.toMatch(/lamp|colour filter|Gold/);
+      expect(light(d, true)).toContain('Relight <image1>: One warm lamp, cold window.');
+      expect(light(d, true)).not.toMatch(/colour filter|even brightness/);
+      expect(light(d, true)).toContain('The colours: Gold against blue.');
+    });
+  });
+
+  it('leaves a place without a panorama, and every other model, as they were', () => {
+    const { f, stage } = made({}, {});
+    expect(frameWay(f, { ...stage, facts: { ...stage.facts, around: undefined } })).toBe('cast');
+    expect(frameWay({ model: 'qwen' }, stage)).toBe('cast');
+  });
+});

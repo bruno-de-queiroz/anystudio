@@ -87,11 +87,30 @@ def _pimage(prompt, count, width, height, seed):
     return g
 
 
+def _h3image(prompt, count, width, height, seed):
+    """MiniMax H3 Image redraws its first picture, and keeps everything where it is. Much more than two megapixels, and it loses things."""
+    g = {
+        "unet": node("UNETLoader", unet_name=MODELS["h3_image"], weight_dtype="default"),
+        "clip": node("CLIPLoader", clip_name=MODELS["h3_clip"], type="minimax", device="default"),
+        "vae": node("VAELoader", vae_name=MODELS["h3_image_vae"]),
+        "text": node("MiniMaxH3ImageConditioning", clip=["clip", 0], vae=["vae", 0], prompt=_named(prompt, lambda n: f"<Picture {n}>"), width=round(width / 32) * 32, height=round(height / 32) * 32),
+        "none": node("ConditioningZeroOut", conditioning=["text", 0]),
+        "sample": node("KSampler", model=["unet", 0], positive=["text", 0], negative=["none", 0], latent_image=["text", 1],
+                       seed=seed, steps=6, cfg=1, sampler_name="euler", scheduler="simple", denoise=1),
+        "decode": node("VAEDecode", samples=["sample", 0], vae=["vae", 0]),
+        "result": ["decode", 0],
+    }
+    for i in range(1, count + 1):
+        g["text"]["inputs"][f"images.image_{i}"] = [f"image{i}", 0]
+    return g
+
+
 # name shown in the app, workflow, model files it needs
 PICTURE = {
     "qwen": ("Qwen Image 2.1", _qwen, ("picture", "picture_fast", "picture_clip", "picture_vae")),
     "klein": ("Flux 3 Klein", _klein, ("klein", "klein_fast", "klein_clip", "klein_vae")),
     "pimage": ("P-Image (MiniMax H3)", _pimage, ("h3_frames", "pimage", "pimage_clip", "pimage_vae")),
+    "h3image": ("MiniMax H3 Image", _h3image, ("h3_image", "h3_clip", "h3_image_vae")),
 }
 
 
@@ -161,7 +180,7 @@ def pose(text, seed):
 def picture_models(files, nodes):
     """The picture models this computer can run. files(folder) lists file names. posed: its pose ControlNet is there too."""
     have = {f for folder in ("diffusion_models", "loras", "text_encoders", "vae", "model_patches") for f in files(folder)}
-    needs = {"klein": "Flux3PDDLoader", "pimage": "PH3ImageConditioning", "qwen": "TextEncodeQwenImage21"}
+    needs = {"klein": "Flux3PDDLoader", "pimage": "PH3ImageConditioning", "qwen": "TextEncodeQwenImage21", "h3image": "MiniMaxH3ImageConditioning"}
     posed = {"pimage": "MiniMaxH3FunControlNetApply" in nodes and all(MODELS[p] in have for p in POSED),
              "qwen": "ZImageFunControlnet" in nodes and all(MODELS[p] in have for p in ("picture_control", "picture_fine"))}
     return [{"id": k, "name": name, "posed": posed.get(k, False)} for k, (name, _, parts) in PICTURE.items() if needs[k] in nodes and all(MODELS[p] in have for p in parts)]

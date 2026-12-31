@@ -5,7 +5,7 @@ import { bodyOf, drawBody, type Capsule } from './figures';
 import { lit, smaller, WHITE, type Rgb } from './light';
 import { propCut, type PropCut } from './props';
 import type { Resources } from './resources';
-import { lyingIn, type Placed } from './roomProps';
+import { lyingIn, type Card, type Placed } from './roomProps';
 import type { Stander, StageFigure, StageScene } from './types';
 
 export interface Spot {
@@ -71,10 +71,10 @@ export function behind(k: CanvasRenderingContext2D, z: number, scene: StageScene
   k.drawImage(m, 0, 0, W, H, 0, 0, W, H);
 }
 
-export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H: number, tone: Rgb = WHITE): HTMLCanvasElement {
+export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H: number, tone: Rgb = WHITE, cards?: Card[]): HTMLCanvasElement {
   const [y, k] = layer(W, H);
   if (q.body) {
-    if (!res.drawPerson(k, q.a.body, q.p, q.order, scene.camera, W, H)) drawBody(k, lensOf(scene.camera, W, H), q.body, W, H);
+    if (!res.drawPerson(k, q.a.body, q.p, q.order, scene.camera, W, H, cards && { place: scene.place!, cards })) drawBody(k, lensOf(scene.camera, W, H), q.body, W, H);
   }
   else if (q.cut) {
     k.translate(q.x + (q.cut.flip ? q.w : 0), q.y);
@@ -86,7 +86,7 @@ export function drawOne(q: Spot, scene: StageScene, res: Resources, W: number, H
     k.fillStyle = PLAIN_PROP;
     k.fillRect(q.x, q.y, q.w, q.h);
   }
-  behind(k, q.z, scene, res, W, H);
+  if (!cards) behind(k, q.z, scene, res, W, H);
   return y;
 }
 

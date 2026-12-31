@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFiller } from './fill';
 import { fakeApi, fakeCanvas, figure, stageFilm } from './sample';
 
-const { castPicture, posePicture } = vi.hoisted(() => ({ castPicture: vi.fn(), posePicture: vi.fn() }));
-vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castPicture, posePicture }));
+const { castPicture, posePicture, wholeView } = vi.hoisted(() => ({ castPicture: vi.fn(), posePicture: vi.fn(), wholeView: vi.fn() }));
+vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castPicture, posePicture, wholeView }));
 
 const canvas = (width: number) => Object.assign(document.createElement('canvas'), { width, height: 1 });
 
@@ -22,6 +22,7 @@ beforeEach(() => {
   fakeCanvas();
   castPicture.mockReset().mockImplementation(async () => ({ picture: canvas(3), spots: canvas(4), front: canvas(7), frontSpots: canvas(8) }));
   posePicture.mockReset().mockImplementation(async () => ({ lines: canvas(5), body: canvas(6) }));
+  wholeView.mockReset().mockImplementation(async () => canvas(9));
   HTMLImageElement.prototype.decode = async () => {};
 });
 afterEach(() => vi.restoreAllMocks());
@@ -45,6 +46,19 @@ describe('the pictures of a request', () => {
     const { ctx } = setup();
     const out = await createFiller().fill(ctx, 1, { front: '@front', front_spots: '@frontSpots', width: 640, height: 360 }, async () => 'room.png');
     expect(out).toMatchObject({ front: expect.stringMatching(/^camera\/front-\d+\.png$/), front_spots: expect.stringMatching(/^camera\/frontSpots-\d+\.png$/) });
+  });
+
+  it('draws the whole view once the panorama is there, sharper for a drawn film', async () => {
+    const { ctx } = setup();
+    const place = vi.fn(async () => {
+      expect(wholeView).not.toHaveBeenCalled();
+      return 'room.png';
+    });
+    const plain = await createFiller().fill(ctx, 1, { images: ['@whole', 'mara.png'], width: 640, height: 360 }, place);
+    expect(plain.images).toEqual([expect.stringMatching(/^camera\/whole-\d+\.png$/), 'mara.png']);
+    const sharp = await createFiller().fill(ctx, 1, { images: ['@sharp'], width: 640, height: 360 }, async () => 'room.png');
+    expect(sharp.images).toEqual([expect.stringMatching(/^camera\/sharp-\d+\.png$/)]);
+    expect(wholeView.mock.calls.map((x) => x.slice(2))).toEqual([[640, 360, false], [640, 360, true]]);
   });
 
   it('draws them again when a figure has moved', async () => {

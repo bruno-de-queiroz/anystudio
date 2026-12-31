@@ -1,0 +1,81 @@
+import { dot } from '../../shared';
+import { COVERED } from '../clothes';
+import { moodOf, noteOf, thing, type FrameText } from '../frame';
+import { isDrawn } from '../lifelike';
+import type { FrameInput } from '../types';
+import { noted, type Cast } from './common';
+import type { SceneFacts } from './facts';
+import { lookOf, type Pic } from './guided';
+
+const KEEPS = {
+  room: 'Every wall, every corner and every thing stays at its place and in its size, drawn clean, whole and with real depth.',
+  open: 'The ground, every building and every thing stay at their place and in their size, drawn clean, whole and with real depth.',
+};
+const EVEN = { // no floor, ceiling, window or door is named: where the camera sees none, the model would step back until it does, or paint one
+  room: 'The light is the soft even light of <image1>: every wall and everything else has one even brightness from end to end, with only a soft shadow right under each thing.',
+  open: 'The light is the light of <image1>, with only a soft shadow right under each thing.',
+};
+const NOBODY = { room: 'The room is empty of people.', open: 'Nobody is there.' };
+/* a window that the words name is painted, also where the camera sees none. The view has them all */
+const SOURCE = '(window|door|lamp|lantern|candle|stove|fire|fireplace)s?\\b';
+const FROM = new RegExp(`\\s*\\b((coming|falling|streaming|shining) )?(from|through|by|of) (the |a |an |its |two |some )?([\\w-]+ ){0,2}?${SOURCE}`, 'gi');
+const PLAIN = /^((natural|normal|bright|soft|clear|white) )*(day|sun)?light[,;.]?$/i; // as a tint it turns blue
+const NAMES = new RegExp(`\\b${SOURCE}`, 'i');
+const BEHIND = 115; // degrees away from the camera
+const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+
+/* people from left to right, as the picture shows their figures */
+function figureOf(k: number, all: number): string {
+  if (all === 1) return 'The grey figure';
+  if (all < 4) return `The grey figure ${k === 0 ? 'on the left' : k === all - 1 ? 'on the right' : 'in the middle'}`;
+  return `The ${NTH[k] ?? 'last'} grey figure from the left`;
+}
+
+/* what a scene or the film says of a lamp or a window is in the panorama already */
+const lightOf = ({ light, temp, own }: FrameInput['photo']): string =>
+  [light, temp].map((x) => dot((x ?? '').replace(FROM, '').split(/(?<=[,;.])\s*/).filter((part) => own || !(NAMES.test(part) || PLAIN.test(part))).join(' ').replace(/[,;]\s*$/, ''))).filter(Boolean).join(' ');
+
+function facing(p: Cast['people'][number]): string {
+  if (p.turnDeg >= BEHIND) return `The person is seen from behind, with the back to the camera${p.turnDeg < 150 ? `, turned a little to the ${p.looks} of the picture` : ' and the face away from it'}.`;
+  return p.turnDeg > 55 ? `The person is seen from the side, and faces the ${p.looks} of the picture.` : '';
+}
+
+/** The view of the panorama with every prop and figure in it is redrawn as the picture, in one go. The words are the same for every frame, so that a place stays the same from frame to frame. */
+export function wholeText(f: FrameInput, cast: Cast, around: NonNullable<SceneFacts['around']>): FrameText {
+  const images: FrameText['images'] = [];
+  const pic: Pic = (i, n) => {
+    images.push({ i, n });
+    return `<image${images.length}>`;
+  };
+  const drawn = isDrawn(f.art.style, f.assets.some((a) => a.t === 'Style'));
+  const view = pic(drawn ? '@sharp' : '@whole', 'The place with everything in it, from this camera');
+  const light = lightOf(f.photo);
+  const people = [...cast.people].sort((a, b) => a.at[0] + a.at[2] / 2 - b.at[0] - b.at[2] / 2);
+  const held = cast.things.filter((x) => x.held);
+  const text = [
+    `Redraw ${view} as a finished still of a film: exactly the same composition, camera, layout and colours. ${KEEPS[around]}`,
+    light && f.photo.own
+      ? `Relight ${view}: ${light} The place and the things keep their own colours under this light, and nothing is added to the place.`
+      : EVEN[around],
+    light && !f.photo.own && `${around === 'room' ? 'Every wall and every' : 'Every'} thing keeps exactly its colours of ${view}. Only a slight tint lies over the whole picture, like a colour filter on the camera: ${light}`,
+    f.art.style?.trim() ? `The art style: ${dot(f.art.style)}` : 'A real live-action film shot, sharp from edge to edge.',
+    ...people.map((p, k) => {
+      const sheet = pic(p.a.i, p.a.n);
+      return [
+        `${figureOf(k, people.length)} in ${view} is the person of ${sheet}: in its place, with exactly its size, its pose and the direction it faces, and with ${p.turnDeg < BEHIND ? 'the face, ' : ''}the hair${p.cut ? ' and the clothes' : ', the clothes and the shoes'} of ${sheet}.`,
+        p.cut && `The lower edge of the picture cuts the person off at the ${p.cut}, as in ${view}.`,
+        facing(p),
+        p.cut ? p.pose.replace(/^The person stands\. ?/, '') : p.pose,
+        p.turnDeg < BEHIND && moodOf(p.a),
+        dot(f.art.wardrobe),
+        dot(noteOf(p.a)),
+        p.child && p.liftsClothes && COVERED,
+      ].filter(Boolean).join(' ');
+    }),
+    people.length ? 'Nobody else is there.' : NOBODY[around],
+    ...held.map((x) => `The ${x.a.n} is held, with the fingers closed around its handle or edge.`),
+    ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
+    ...lookOf(f, view, pic, true),
+  ];
+  return { images, text: text.filter(Boolean).join(' ') };
+}

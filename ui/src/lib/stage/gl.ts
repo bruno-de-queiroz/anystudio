@@ -15,6 +15,7 @@ const FRAGMENT =
   );
 const NEAR = 0.35;
 const SLIT = 0.065; // of the height of a thing. A wider gap is an opening, as in a shelf
+const GIVE = 0.03; // of its distance: a thing is taken for that much farther away than it is, or somebody who sits on it sinks in
 const COARSE = 4; // pixels, to look for slits
 const MAX_TEXTURE = 4096;
 const CLAY: Ramp = ['#2e2f33', '#8f9095', '#e4e4e6'];
@@ -111,6 +112,17 @@ export class Renderer {
   draw(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, how: MeshDraw = {}): void {
     this.begin(W, H, !!how.before || !!how.over);
     this.put(m, lensOf(cam, W, H), W, H, how);
+    ctx.drawImage(this.canvas, 0, 0, W, H);
+  }
+
+  /** The same, without what is behind these. tall: the measure of each. */
+  drawBehind(ctx: CanvasRenderingContext2D, m: Mesh, cam: Camera, W: number, H: number, things: { sides: Mesh[]; lens: Eye; tall: number; inside?: boolean }[]): void {
+    const { gl: g } = this;
+    this.begin(W, H, true);
+    g.colorMask(false, false, false, false);
+    for (const { sides, lens, tall, inside } of things) for (const side of sides) this.put({ ...side, n: side.whole ?? side.n }, lens, W, H, { over: true, inside, near: (NEAR / tall) * (1 - GIVE) });
+    g.colorMask(true, true, true, true);
+    this.put(m, lensOf(cam, W, H), W, H, { over: true });
     ctx.drawImage(this.canvas, 0, 0, W, H);
   }
 

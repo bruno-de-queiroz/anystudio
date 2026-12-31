@@ -58,8 +58,8 @@ def test_folders_and_moving(call, new_film):
 
 def test_installed_models(call, comfy):
     offered = call("/anystudio/models")[1]
-    assert [m["id"] for m in offered] == ["qwen", "klein", "pimage"]
-    assert [[m[k] for k in ("poses", "place", "view")] for m in offered] == [[True] * 3, [False] * 3, [True, True, False]]
+    assert [m["id"] for m in offered] == ["qwen", "klein", "pimage", "h3image"]
+    assert [[m[k] for k in ("poses", "place", "view")] for m in offered] == [[True] * 3, [False] * 3, [True, True, False], [False] * 3]
     comfy.models = []
     assert call("/anystudio/models")[1] == []
 
@@ -67,7 +67,7 @@ def test_installed_models(call, comfy):
 def test_the_loras_of_this_computer_and_of_each_model(call, comfy, pack):
     comfy.models = [*pack.graphs.MODELS.values(), "a.safetensors"]
     status, got = call("/anystudio/loras")
-    assert status == 200 and "a.safetensors" in got["files"] and list(got["models"]) == ["qwen", "klein", "pimage"]
+    assert status == 200 and "a.safetensors" in got["files"] and list(got["models"]) == ["qwen", "klein", "pimage", "h3image"]
     assert got["models"]["klein"] == [{"name": pack.graphs.MODELS["klein_fast"], "role": "speed", "strength": 1.0, "there": True}]
 
 
@@ -93,6 +93,8 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     inside = [n for k, n in comfy.inside(g).items() if k.startswith("picture.")]
     assert all(g[f"kept_{k}"] in inside for k in ("unet", "clip", "vae")), "the same loaders outside, or ComfyUI reads the models again for the next picture"
     assert not any(k.startswith("kept_") for k in call(f"/anystudio/picture/{id}", {**ask, "model": "klein"})[1])
+    h3 = call(f"/anystudio/picture/{id}", {**ask, "model": "h3image"})[1]
+    assert {k for k in h3 if k.startswith("kept_")} == {"kept_unet", "kept_clip", "kept_vae"} and h3["kept_clip"]["inputs"]["type"] == "minimax"
     knobs = g["picture"]["inputs"]
     assert knobs["image1"] == ["image1", 0] and (knobs["model"], knobs["seed"], knobs["width"]) == ("qwen", 7, 1344)
     assert g["save"]["inputs"]["images"] == ["picture", 0] and g["save"]["inputs"]["filename_prefix"].endswith("-picture")

@@ -6,6 +6,7 @@ export interface PersonFacts {
   cut: '' | 'legs' | 'chest'; // where the lower edge of the picture cuts them off
   child: boolean;
   liftsClothes: boolean;
+  pose: string; // in words, empty when only the head and shoulders are seen
 }
 
 export interface ThingFacts {
@@ -19,4 +20,5 @@ export interface SceneFacts {
   place: string;
   people: PersonFacts[]; // far to near
   things: ThingFacts[];
+  around?: 'room' | 'open'; // its panorama is all of the place
 }

@@ -10,7 +10,7 @@ import {
   tooLong,
 } from '../lib/prompts/clip';
 import { hash } from '../lib/stage/hash';
-import { formatOf, resolve, seedOfFilm, type Frame, type Project } from '../model';
+import { formatOf, resolve, seedOfFilm, usualModel, type Frame, type Project } from '../model';
 import { addPicture } from '../state/edits';
 import type { StageData, StageFrame } from '../stage/scene';
 import { asClips, frameAndClip } from './clips';
@@ -85,7 +85,7 @@ export function createNext(deps: MoreDeps) {
       (a, i) => `${a.name} is the person in the ${a.one ? 'picture' : 'character sheet'} <image${i + 2}>: use it only to repair the face, hair and clothes, not for the pose.`,
     );
     const [width, height] = formatOf(x.fmt).size;
-    const model = (project.film.pm as string | undefined) ?? 'qwen';
+    const model = usualModel(project.film.pm as string | undefined);
     const body = {
       prompt: [RESTORE, ...lines, 'One single full-frame picture.'].join(' '),
       images: [x.raw, ...who.map((a) => a.file)],

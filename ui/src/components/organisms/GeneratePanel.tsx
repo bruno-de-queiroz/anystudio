@@ -2,7 +2,7 @@ import { useForm } from '@tanstack/react-form';
 import type { ReactNode } from 'react';
 import { Button, cx, IconButton, Popover, ProgressBar, Select, type DataProps } from '../atoms';
 import { CheckField, LoraList, MegapixelSelect, ModelSelect, SeedField, StrengthField, type LoraLine } from '../molecules';
-import { knobsFor, LAYOUTS, NO_FIGURES, type KnobType, type Layout } from '../../model/knobs';
+import { FRAMES_ONLY, knobsFor, LAYOUTS, NO_FIGURES, type KnobType, type Layout } from '../../model/knobs';
 import type { LoraSetting } from '../../model/schema';
 import { newSeed } from '../../model/seed';
 
@@ -40,7 +40,7 @@ export interface GeneratePanelProps extends DataProps {
   seedTip?: string;
   extra?: ReactNode;
   quality?: { value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
-  paintsOver?: boolean; // Qwen paints over the figures: all its steps, no ControlNet, and the faces in the same pass
+  paintsOver?: boolean; // the figures are in the picture that Qwen or MiniMax H3 Image paints over: no ControlNet, and the faces in the same pass
   inline?: boolean;
   action?: string;
   again?: boolean;
@@ -87,7 +87,7 @@ export function GeneratePanel(p: GeneratePanelProps) {
       <form.Subscribe selector={(s) => s.values}>
         {(form) => {
           const v = { ...form, model: painter(form) };
-          const over = !!paintsOver && v.model === 'qwen';
+          const over = !!paintsOver && ['qwen', FRAMES_ONLY].includes(v.model);
           const shown = knobsFor(type, v.layout);
           const knobs = over ? { ...shown, control: false, faces: false } : shown;
           const model = models.find((m) => m.id === v.model);

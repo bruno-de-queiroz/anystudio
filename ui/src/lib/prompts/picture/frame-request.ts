@@ -4,6 +4,7 @@ import { castOf, type Cast } from './place/common';
 import type { SceneFacts } from './place/facts';
 import { frontText, placeText } from './place/guided';
 import { peopleOf } from './place/people';
+import { wholeText } from './place/whole';
 import { pictureRequest, type FilmFacts } from './request';
 import { frameMegapixels, sizeAt } from './size';
 import { formatSize } from '../../../model/formats';
@@ -15,22 +16,26 @@ export interface Stage {
   models: ModelInfo[];
 }
 
-export type FrameWay = 'plain' | 'empty' | 'cast';
+export type FrameWay = 'plain' | 'whole' | 'empty' | 'cast';
 
-export function frameWay(stage?: Stage): FrameWay {
+export function frameWay(f: Pick<FrameInput, 'model'>, stage?: Stage): FrameWay {
   if (!stage) return 'plain';
+  if (f.model === 'h3image' && stage.facts.around) return 'whole';
   return stage.facts.people.length || stage.facts.things.length ? 'cast' : 'empty';
 }
 
 const castIn = (f: FrameInput, stage?: Stage): Cast => castOf(f, stage!.facts);
 
-const textOf = (f: FrameInput, stage?: Stage): FrameText => (stage ? placeText(f, castIn(f, stage)) : framePicture(f));
+function textOf(f: FrameInput, stage?: Stage): FrameText {
+  if (!stage) return framePicture(f);
+  return frameWay(f, stage) === 'whole' ? wholeText(f, castIn(f, stage), stage.facts.around!) : placeText(f, castIn(f, stage));
+}
 
 const withPictures = (text: string, pictures: string[]) => text + (pictures.length ? '\n\n' + pictures.map((n, i) => `<image${i + 1}>  ${n}`).join('\n') : '');
 
 export function frameAsk(f: FrameInput, stage?: Stage): string {
   const q = textOf(f, stage);
-  const cast = frameWay(stage) === 'cast' ? castIn(f, stage) : undefined;
+  const cast = frameWay(f, stage) === 'cast' ? castIn(f, stage) : undefined;
   const people = cast ? peopleOf(cast, f.art.wardrobe) : [];
   if (!cast && !q.text) return 'The place from this camera, as it is. Nothing is added to it.';
   return [
@@ -45,10 +50,10 @@ export function frameAsk(f: FrameInput, stage?: Stage): string {
 
 /** The pictures of the film that a frame is made from. The 3D view of a place counts as its background. */
 export function framePictures(f: FrameInput, stage?: Stage): UsedPicture[] {
-  const way = frameWay(stage);
+  const way = frameWay(f, stage);
   const sent = textOf(f, stage).images.flatMap(({ i, n }) => (typeof i === 'string' ? [{ i, n }] : i.grid.map((x) => ({ i: x, n }))));
   const main = (id: string) => f.assets.find((a) => a.id === id)!.i;
-  const { people, things } = way === 'cast' ? castIn(f, stage) : { people: [], things: [] };
+  const { people, things } = way === 'cast' || way === 'whole' ? castIn(f, stage) : { people: [], things: [] };
   const all = [
     ...[...people, ...things].map(({ a }) => ({ i: a.i, n: a.n })),
     ...sent.map(({ i, n }) => ({ i: /^@one\w*:/.test(i) ? main(i.split(':')[1]!) : i.replace('@paint:', ''), n })),
@@ -58,13 +63,18 @@ export function framePictures(f: FrameInput, stage?: Stage): UsedPicture[] {
 }
 
 export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): PictureRequest {
-  const way = frameWay(stage);
+  const way = frameWay(f, stage);
+  const size = sizeAt(formatSize(film.format), frameMegapixels(f.model, film.megapixels));
+  if (way === 'whole') {
+    const { text, images } = textOf(f, stage);
+    return pictureRequest({ model: f.model, prompt: text, images: images.map((x) => x.i), size, seed: seedOfFilm(film) });
+  }
   const text = stage ? placeText(f, castIn(f, stage)) : { ...framePicture(f), whole: false };
   const images = text.images.map((x) => (x.i === '@stage' ? stage!.facts.place : x.i));
   const base = {
     model: f.model,
     prompt: text.text,
-    size: sizeAt(formatSize(film.format), frameMegapixels(f.model, film.megapixels)),
+    size,
     seed: seedOfFilm(film),
   };
   if (way === 'plain') return pictureRequest({ ...base, images, faces: faceRefs(f) });

@@ -4,6 +4,7 @@ import { isDrawn, lively } from './lifelike';
 import { MODELS, type ModelInfo } from './models';
 import { emptyPlaceRequest, pictureRequest, type FilmFacts } from './request';
 import { sizeAt } from './size';
+import { FRAMES_ONLY } from '../../../model/knobs';
 import { megapixels } from '../../../model/sizes';
 import { ASSET_FORMAT, formatSize } from '../../../model/formats';
 import { studioAsk, turnOf, type StudioFacts } from './studio';
@@ -37,7 +38,7 @@ export interface AssetRequests {
 }
 
 export function assetModel(c: MakeInput, film: Pick<AssetFilm, 'model' | 'models'>): Model {
-  const have = film.models?.length ? film.models.map((m) => m.id) : MODELS;
+  const have = film.models?.length ? film.models.map((m) => m.id).filter((m) => m !== FRAMES_ONLY) : MODELS;
   const kind: Partial<Record<MakeInput['t'], string>> = { Character: 'qwen', Prop: 'pimage' };
   const picked = [c.pm, kind[c.t], film.model].find((m) => m && have.includes(m as Model));
   return (picked as Model | undefined) ?? have[0]!;

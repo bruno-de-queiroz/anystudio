@@ -7,7 +7,7 @@ import { relit } from './light';
 import { clayOf, poseMannequin, readMannequin, type Mannequin } from './mannequin';
 import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
-import { partOf, type Placed } from './roomProps';
+import { partOf, type Card, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
 import { lensAt, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
 import { intoRoom, onWall, windowsIn } from './walls';
@@ -95,15 +95,20 @@ export class Resources {
   /** A prop from any side, in perspective, in twice the size of the picture for clean borders. at: the middle of its foot. depth: how far it is and not how it looks. */
   drawSolid(ctx: CanvasRenderingContext2D, solid: Solid, at: Vec3, turned: number, tall: number, cam: Camera, W: number, H: number, depth?: MeshDraw['depth']): void {
     if (!this.hasSolid(solid)) return;
+    const look = this.picture(solid.look)!;
+    const lens = lensAt(lensOf(cam, W * 2, H * 2), at, turned, tall, solid.by);
+    const sides = this.sidesOf(solid, lens.eye);
+    this.renderer!.drawSides(ctx, sides, lens, tall, W * 2, H * 2, look.naturalWidth / look.naturalHeight, depth);
+  }
+
+  private sidesOf(solid: Solid, eye: Vec3): Mesh[] {
     const [pixels, look] = [this.solids.get(solid.shape)!.value as ImageData, this.picture(solid.look)!];
     const rows = Math.max(...solid.sides.map((s) => s.row)) + 1;
     this.renderer ??= new Renderer();
-    const mesh = (side: SolidSide) => {
+    return sidesTo(solid.sides, eye).map((side: SolidSide) => {
       const key = `${solid.shape} ${side.row} ${!!side.mirrored}`;
       return this.sides.get(key) ?? this.sides.set(key, this.renderer!.solid(surfaceOf(pixels, rows, side), look));
-    };
-    const lens = lensAt(lensOf(cam, W * 2, H * 2), at, turned, tall, solid.by);
-    this.renderer.drawSides(ctx, sidesTo(solid.sides, lens.eye).map(mesh), lens, tall, W * 2, H * 2, look.naturalWidth / look.naturalHeight, depth);
+    });
   }
 
   cutOuts(url: string, row = false): HTMLCanvasElement[] | null {
@@ -198,14 +203,18 @@ export class Resources {
 
   private onWalls(ctx: CanvasRenderingContext2D, place: ScenePlace, name: string, picture: HTMLImageElement | HTMLCanvasElement, cam: Camera, W: number, H: number, how: MeshDraw): void {
     if (!closedRoom(place.geo)) return;
-    const key = JSON.stringify([name, place.geo.box]);
-    this.renderer ??= new Renderer();
-    const m = this.meshes.get(key) ?? this.meshes.set(key, this.renderer.walls(place.geo.box!, picture));
-    this.renderer.draw(ctx, m, cam, W, H, { over: true, inside: true, ...how });
+    const m = this.wallsOf(place, name, picture);
+    this.renderer!.draw(ctx, m, cam, W, H, { over: true, inside: true, ...how });
   }
 
-  /* false when the character has no body of its own, or it is still loading */
-  drawPerson(ctx: CanvasRenderingContext2D, url: string | undefined, p: StageFigure, order: number, cam: Camera, W: number, H: number): boolean {
+  private wallsOf(place: ScenePlace, name: string, picture: HTMLImageElement | HTMLCanvasElement): Mesh {
+    const key = JSON.stringify([name, place.geo.box]);
+    this.renderer ??= new Renderer();
+    return this.meshes.get(key) ?? this.meshes.set(key, this.renderer.walls(place.geo.box!, picture));
+  }
+
+  /* false when the character has no body of its own, or it is still loading. room: what of it can be in front of the person */
+  drawPerson(ctx: CanvasRenderingContext2D, url: string | undefined, p: StageFigure, order: number, cam: Camera, W: number, H: number, room?: { place: ScenePlace; cards: Card[] }): boolean {
     const body = url && p.b && this.later(this.bodies, url, () => loadMannequin(url));
     if (!body) return false;
     const lens = lensOf(cam, W, H);
@@ -217,7 +226,16 @@ export class Resources {
       const light = clayOf(points, body.index, lens.right, lens.up, lens.forward);
       mesh = this.posed.set(key, this.renderer.body(points, light, body.index, FIGURE_COLOURS[order % FIGURE_COLOURS.length]![1]));
     }
-    this.renderer!.draw(ctx, mesh, cam, W, H, { over: true });
+    if (!room) this.renderer!.draw(ctx, mesh, cam, W, H, { over: true });
+    else {
+      const things = room.cards.filter(({ prop }) => !prop.solid!.flat).map(({ prop, foot }) => {
+        const own = lensAt(lens, foot, prop.t, prop.h, prop.solid!.by);
+        return { sides: this.sidesOf(prop.solid!, own.eye), lens: own, tall: prop.h };
+      });
+      const { place } = room;
+      const walls = place.geo.box?.loop ? [{ sides: [this.wallsOf(place, place.panoUrl!, this.picture(place.panoUrl!)!)], lens, tall: 1, inside: true }] : []; // in a box, no wall is in front of anybody
+      this.renderer!.drawBehind(ctx, mesh, cam, W, H, [...things, ...walls]);
+    }
     return true;
   }
 

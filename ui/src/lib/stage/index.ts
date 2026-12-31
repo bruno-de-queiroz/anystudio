@@ -17,6 +17,7 @@ export {
   roomPictures,
   aroundView,
   emptyView,
+  wholeView,
   holesOf,
   spotsOver,
   stillPainted,

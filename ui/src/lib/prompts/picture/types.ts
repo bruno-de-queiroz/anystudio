@@ -1,4 +1,4 @@
-export type Model = 'qwen' | 'klein' | 'pimage';
+export type Model = 'qwen' | 'klein' | 'pimage' | 'h3image';
 export type Layout = 'single' | 'grid' | 'turntable';
 export type Lifelike = 'off' | 'people' | 'object' | 'place';
 export type Wardrobe = 'picture' | 'words';
@@ -67,12 +67,14 @@ export interface LookWords {
   wardrobe?: string;
   style?: string;
   palette?: string;
+  ownPalette?: string; // said of this frame
   world?: string;
 }
 
 export interface LightWords {
   light?: string;
   temp?: string;
+  own?: boolean; // said of this frame, not of its scene or the film
 }
 
 export interface SourceView {

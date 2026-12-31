@@ -36,18 +36,22 @@ function inherited(p: Project, frame: Frame, group: 'art' | 'photo', key: string
   return '';
 }
 
+const frameOwn = (frame: Frame, group: 'art' | 'photo', key: string): string => (frame.d as Record<string, Record<string, string>> | undefined)?.[group]?.[key] ?? '';
+
 const lookWords = (p: Project, frame: Frame): LookWords => ({
   feature: inherited(p, frame, 'art', 'feature'),
   dressing: inherited(p, frame, 'art', 'dressing'),
   wardrobe: inherited(p, frame, 'art', 'wardrobe'),
   style: inherited(p, frame, 'art', 'style'),
   palette: inherited(p, frame, 'art', 'palette'),
+  ownPalette: frameOwn(frame, 'art', 'palette'),
   world: inherited(p, frame, 'art', 'world'),
 });
 
 const lightWords = (p: Project, frame: Frame): LightWords => ({
   light: inherited(p, frame, 'photo', 'light'),
   temp: inherited(p, frame, 'photo', 'temp'),
+  own: !!(frameOwn(frame, 'photo', 'light') || frameOwn(frame, 'photo', 'temp')),
 });
 
 function standingIn(p: Project, frame: Frame, place?: Resolved): FrameInput['standing'] {

@@ -21,6 +21,8 @@ MODELS = {
     "pimage": "p-image-oss_lora_bf16.safetensors",
     "pimage_clip": "p-image-oss_text_encoder_int8_convrot.safetensors",
     "pimage_vae": "p-image-oss_vae_int8_convrot.safetensors",
+    "h3_image": "minimax_h3_image_pruned_int8_convrot.safetensors",
+    "h3_image_vae": "minimax_h3_image_vae_fp16.safetensors",
     "h3_frames": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "h3_refs": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
     "h3_clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",

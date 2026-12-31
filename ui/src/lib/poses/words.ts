@@ -1,8 +1,9 @@
 import { clamp } from '../shared';
-import type { JointName, Joints, Vec3 } from './types';
+import type { Lens } from './camera';
+import { jointsOf, placeFigure } from './figure';
+import type { Figure, Joints, Vec3 } from './types';
 import { JOINT } from './types';
-import { dot, len, midpoint, sub, unit } from './vectors';
-import { headAxes } from './human';
+import { cross, dot, len, midpoint, scale, sub, unit } from './vectors';
 
 const STRAIGHT_ARM_DEG = 35;
 const ARM_POINTS_DOWN = 0.88;
@@ -44,45 +45,60 @@ function describeBody(J: Joints, hipY: number, kneeY: number, footY: number, lea
 function heightWords(v: number, H: number): string {
   if (v > ABOVE_HEAD * H) return 'above the head';
   if (v > FACE_LEVEL * H) return 'at the height of the face';
-  if (v > CHIN_LEVEL * H) return 'just below the chin';
+  if (v > CHIN_LEVEL * H) return 'at the chin';
   if (v > CHEST_LEVEL * H) return 'in front of the chest';
   if (v > BELLY_LEVEL * H) return 'in front of the belly';
   return 'at the height of the hips';
 }
 
-export function armWords(J: Joints, on: (hand: JointName) => string): string {
-  const { up, forward, left } = headAxes(J);
-  const hipCentre = midpoint(J[JOINT.rightHip], J[JOINT.leftHip]);
-  const H = dot(sub(J[JOINT.neck], hipCentre), up) || 0.5;
-  const both = len(sub(J[JOINT.rightHand], J[JOINT.leftHand])) < 0.45 * H;
-  const high = (v: number): string => heightWords(v, H);
-  const at = (c: number): number => dot(sub(J[c], hipCentre), up);
+const RUNS = 0.5; // metres between the feet
+const WALKS = 0.4;
+const REACHES = 0.85; // of the length of the arm
+const OUT = 0.75; // of the length of the back
+const HAND = 0.35; // from the wrist to the fingers, of the length of the lower arm
+const TOUCHES = 0.16;
 
-  const arm = (a: number, b: number, c: number, s: number): string => {
-    const u = unit(sub(J[b], J[a]));
-    const w = unit(sub(J[c], J[b]));
-    const bent = (Math.acos(clamp(dot(u, w), -1, 1)) * 180) / Math.PI;
-    const d = unit(sub(J[c], J[a]));
-    const out = dot(sub(J[c], hipCentre), left) * s;
-    const hand = c === JOINT.rightHand ? 'rightHand' : 'leftHand';
-    if (bent < STRAIGHT_ARM_DEG) {
-      if (dot(d, up) < -ARM_POINTS_DOWN) return '';
-      const way = dot(d, up) > 0.6 ? 'stretched up' : dot(d, forward) > 0.6 ? 'stretched to the front' : dot(d, forward) < -0.6 ? 'stretched back' : 'held a little away from the body';
-      return `${on(hand)} is ${way}`;
-    }
-    const where = out > 0.75 * H
-      ? high(at(c)).replace(/in front of the (chest|belly)/, 'beside the body, at the height of the $1')
-      : dot(sub(J[c], hipCentre), forward) < -0.1 * H ? 'behind the back' : high(at(c));
-    return `${on(hand)} is bent at the elbow, with the hand ${where}`;
+const from = (p: Vec3, a: Vec3, b: Vec3): number => {
+  const [along, there] = [sub(b, a), sub(p, a)];
+  return len(sub(there, scale(along, clamp(dot(there, along) / dot(along, along), 0, 1))));
+};
+
+/* where somebody who looks at the picture sees it go */
+function wayWords(d: Vec3, { right, forward }: Pick<Lens, 'right' | 'forward'>): string {
+  const [side, away] = [dot(d, right), dot(d, forward)];
+  if (Math.abs(away) > 0.75) return away > 0 ? 'away from the camera' : 'towards the camera';
+  const ways = [d[1] > 0.4 ? 'up' : d[1] < -0.4 ? 'down' : '', side > 0.4 ? 'to the right of the picture' : side < -0.4 ? 'to the left of the picture' : ''];
+  return ways.filter(Boolean).join(' and ') || 'away from the body';
+}
+
+/** What a figure does, with one sentence for each arm: without them, a picture model gives a stretched arm another one that hangs down. */
+export function figureWords(p: Figure, lens: Pick<Lens, 'right' | 'forward'>): string {
+  const J = jointsOf(p);
+  const there = J.map(placeFigure(p));
+  const hips = midpoint(J[JOINT.rightHip], J[JOINT.leftHip]);
+  const back = sub(J[JOINT.neck], hips);
+  const [up, H] = [unit(back), len(back) || 0.5];
+  const forward = unit(cross(sub(J[JOINT.leftShoulder], J[JOINT.rightShoulder]), up));
+  const step = Math.hypot(J[JOINT.rightAnkle][0] - J[JOINT.leftAnkle][0], J[JOINT.rightAnkle][2] - J[JOINT.leftAnkle][2]);
+  const stands = poseWords(jointsOf({ ...p, b: undefined })).replace(/, with .*/, '');
+  const does = stands === 'stands on one leg' && step > RUNS ? 'runs' : stands === 'stands' && step > WALKS ? 'walks' : stands;
+  const arm = (side: 'right' | 'left'): string => {
+    const [a, b, c] = [JOINT[`${side}Shoulder`], JOINT[`${side}Elbow`], JOINT[`${side}Hand`]];
+    const bent = (Math.acos(clamp(dot(unit(sub(J[b], J[a])), unit(sub(J[c], J[b]))), -1, 1)) * 180) / Math.PI;
+    const d = unit(sub(there[c], there[a]));
+    const reach = len(sub(J[c], J[a])) / (len(sub(J[b], J[a])) + len(sub(J[c], J[b])));
+    if (bent < STRAIGHT_ARM_DEG) return d[1] < -ARM_POINTS_DOWN ? 'hangs straight down' : `is stretched out straight ${wayWords(d, lens)}`;
+    const thigh = (['right', 'left'] as const).find((s) => from(J[c], J[JOINT[`${s}Hip`]], J[JOINT[`${s}Knee`]]) < TOUCHES);
+    if (thigh) return `is bent, with the hand on the ${thigh} thigh`;
+    if (reach > REACHES && d[1] > -ARM_POINTS_DOWN) return `is stretched out ${wayWords(d, lens)}`;
+    const fingers = sub(J[c], scale(sub(J[b], J[c]), HAND));
+    const [high, ahead] = [dot(sub(fingers, hips), up), dot(sub(J[c], hips), forward)];
+    const aside = dot(sub(there[c], there[a]), lens.right);
+    if (Math.abs(dot(sub(J[c], hips), unit(sub(J[JOINT.leftShoulder], J[JOINT.rightShoulder])))) > OUT * H) return `is bent at the elbow and held out ${aside > 0 ? 'to the right' : 'to the left'} of the picture, with the hand ${high > CHEST_LEVEL * H ? 'up beside the head' : high > BELLY_LEVEL * H ? 'beside the chest' : 'beside the hip'}, away from the body`;
+    const where = ahead < -0.1 * H ? (high > BELLY_LEVEL * H ? 'behind the back' : 'behind the hip') : heightWords(high, H);
+    return `is bent, with the hand ${where}${Math.abs(aside) > 0.25 ? `, to the ${aside > 0 ? 'right' : 'left'} of the picture` : ''}`;
   };
-
-  if (both && dot(sub(J[JOINT.rightHand], hipCentre), forward) > 0.1 * H) {
-    return `both arms are bent and the two hands are close together, ${high((at(JOINT.rightHand) + at(JOINT.leftHand)) / 2)}`;
-  }
-  return [
-    arm(JOINT.rightShoulder, JOINT.rightElbow, JOINT.rightHand, -1),
-    arm(JOINT.leftShoulder, JOINT.leftElbow, JOINT.leftHand, 1),
-  ].filter(Boolean).join(', and ');
+  return `The person ${does}. The right arm ${arm('right')}. The left arm ${arm('left')}.`;
 }
 
 const OWN_HEIGHT = 1.36;

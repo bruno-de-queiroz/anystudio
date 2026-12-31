@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as P from './index';
-import type { Camera, Figure, JointName, Joints, Vec3 } from './index';
+import type { Camera, Figure, Joints, Vec3 } from './index';
 import { JOINT } from './index';
 
 interface Case<I, O> {
@@ -19,7 +19,6 @@ const old = JSON.parse(readFileSync(new URL('./old-results.json', import.meta.ur
   headOf: Case<Joints, { az: number; el: number }>[];
   turnHead: Case<{ J: Joints; az: number; el: number }, Joints>[];
   ownJoints: Case<Joints, Joints>[];
-  armWords: Case<Joints, string>[];
   bendTo: Case<{ a: Vec3; b: Vec3; c: Vec3; T: Vec3 }, [Vec3, Vec3]>[];
   swing: Case<{ a: Vec3; b: Vec3; c: Vec3; p: Vec3; max: number }, Vec3>[];
   lens: Case<{ cam: Camera; W: number; H: number; points: Vec3[]; floors: [number, number, number][] }, {
@@ -71,7 +70,6 @@ function oldLimb(limb: P.Limb): unknown[] {
   return [limb.from, limb.to, limb.radius, colour];
 }
 
-const jointNameOf = (name: JointName): string => `J${JOINT[name]}`;
 const poseJoints = (key: string): Joints => P.POSE_LIBRARY[key as P.PoseKey].joints;
 
 describe('pose library', () => {
@@ -145,8 +143,22 @@ describe('moving joints', () => {
 });
 
 describe('words and own joints', () => {
-  it('reads the arms of a pose in words like armWords()', () => {
-    for (const c of old.armWords) expect(P.armWords(c.input, jointNameOf)).toBe(c.output);
+  it('says what a figure does and where each arm goes, as the camera sees it', () => {
+    const front = { right: [1, 0, 0] as Vec3, forward: [0, 0, -1] as Vec3 };
+    const behind = { right: [-1, 0, 0] as Vec3, forward: [0, 0, 1] as Vec3 };
+    const say = (ps: string, lens = front, j?: Joints) => P.figureWords({ x: 0, z: 0, h: 1.7, ps, ...(j && { j }) }, lens);
+    expect(say('stand')).toBe('The person stands. The right arm hangs straight down. The left arm hangs straight down.');
+    expect(say('walk')).toMatch(/^The person walks\./);
+    expect(say('run')).toMatch(/^The person runs\./);
+    expect(say('sit')).toContain('sits with bent knees, not standing. The right arm is bent, with the hand on the right thigh.');
+    expect(say('point')).toContain('The right arm is stretched out straight towards the camera.');
+    expect(say('point', behind)).toContain('The right arm is stretched out straight away from the camera.');
+    expect(say('cheer')).toContain('The left arm is stretched out straight up and to the right of the picture.');
+    expect(say('cheer', behind)).toContain('The left arm is stretched out straight up and to the left of the picture.');
+    const short = P.POSE_LIBRARY.stand.joints.map(([x, y, z]): Vec3 => [x, y > 0.9 ? y - 0.35 : y * 0.6, z]);
+    expect(P.figureWords({ x: 0, z: 0, h: 1.7, ps: 'crouch', b: short }, front)).toMatch(/^The person crouches low/);
+    const waves = P.POSE_LIBRARY.stand.joints.map((q, i): Vec3 => (i === JOINT.rightElbow ? [-0.37, 1.27, 0.08] : i === JOINT.rightHand ? [-0.46, 1.5, 0.15] : q));
+    expect(say('stand', front, waves)).toContain('The right arm is bent at the elbow and held out to the left of the picture, with the hand up beside the head, away from the body.');
   });
 
   it('turns read joints into the own measures like ownJoints()', () => {

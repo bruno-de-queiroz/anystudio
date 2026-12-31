@@ -10,7 +10,7 @@ export interface FrameText {
   images: { i: ImageRef; n: string }[];
 }
 
-export const MODE_OF_MODEL: Record<Model, FrameMode> = { qwen: 'one', klein: 'apart', pimage: 'grid' };
+export const MODE_OF_MODEL: Record<Model, FrameMode> = { qwen: 'one', klein: 'apart', pimage: 'grid', h3image: 'grid' };
 
 const VIEW_KINDS = ['Character', 'Background', 'Prop'];
 const PICTURE_KINDS = ['Character', 'Background', 'Prop', 'Light', 'Style'];

@@ -109,7 +109,7 @@ def stand_ins():
     module("server", PromptServer=server)
     module("comfy_execution")
     module("comfy_execution.progress", get_progress_state=lambda: types.SimpleNamespace(prompt_id="job", client_id="me"))
-    module("nodes", NODE_CLASS_MAPPINGS=dict.fromkeys(["TextEncodeQwenImage21", "Flux3PDDLoader", "PH3ImageConditioning"]))
+    module("nodes", NODE_CLASS_MAPPINGS=dict.fromkeys(["TextEncodeQwenImage21", "Flux3PDDLoader", "PH3ImageConditioning", "MiniMaxH3ImageConditioning"]))
     module("comfy_api")
     module("comfy_api.latest", InputImpl=types.SimpleNamespace(VideoFromFile=lambda path: ("video", path)))
 

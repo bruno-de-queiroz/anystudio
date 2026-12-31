@@ -20,12 +20,12 @@ def whole(graph):
 
 
 def test_only_installed_picture_models_are_offered(graphs):
-    nodes = {"TextEncodeQwenImage21", "Flux3PDDLoader", "PH3ImageConditioning"}
+    nodes = {"TextEncodeQwenImage21", "Flux3PDDLoader", "PH3ImageConditioning", "MiniMaxH3ImageConditioning"}
     everything = list(graphs.MODELS.values())
     offered = lambda files, nodes: [m["id"] for m in graphs.picture_models(lambda folder: files, nodes)]
-    assert offered(everything, nodes) == ["qwen", "klein", "pimage"]
-    assert offered(everything, nodes - {"Flux3PDDLoader"}) == ["qwen", "pimage"]
-    assert offered([f for f in everything if f != graphs.MODELS["klein_vae"]], nodes) == ["qwen", "pimage"]
+    assert offered(everything, nodes) == ["qwen", "klein", "pimage", "h3image"]
+    assert offered(everything, nodes - {"Flux3PDDLoader", "MiniMaxH3ImageConditioning"}) == ["qwen", "pimage"]
+    assert offered([f for f in everything if f not in (graphs.MODELS["klein_vae"], graphs.MODELS["h3_image_vae"])], nodes) == ["qwen", "pimage"]
     assert offered([], nodes) == []
     drawn = nodes | {"ZImageFunControlnet"}
     posed = lambda files, nodes: [m["id"] for m in graphs.picture_models(lambda folder: files, nodes) if m["posed"]]

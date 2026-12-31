@@ -102,6 +102,49 @@ export async function posePicture(scene: StageScene, res: Resources, name: strin
   return { lines, body };
 }
 
+const SHARPER = [[5, 2.2], [2, 1.2]] as const; // how far around a pixel, in a picture that is 1856 wide, and how much
+const SMOOTH = 0.07; // for each mm of the lens
+const NOISE = 2; // of 255
+
+/* lens: what a longer one enlarges is smoothed first, or the edges of its pixels become a grid of crosses */
+function sharpen(picture: HTMLCanvasElement, lens: number): ImageData {
+  const { width, height } = picture;
+  const [v, g] = layer(width, height);
+  g.filter = `blur(${(SMOOTH * lens * width) / 1856}px)`;
+  g.drawImage(picture, 0, 0);
+  g.filter = 'none';
+  let sharp!: ImageData;
+  for (const [far, much] of SHARPER) {
+    const [, b] = layer(width, height);
+    b.filter = `blur(${(far * width) / 1856}px)`;
+    b.drawImage(v, 0, 0);
+    const soft = b.getImageData(0, 0, width, height).data;
+    sharp = g.getImageData(0, 0, width, height);
+    const { data } = sharp;
+    for (let i = 0; i < data.length; i++) {
+      const more = data[i]! - soft[i]!;
+      if (i % 4 < 3 && Math.abs(more) > NOISE) data[i]! += more * much;
+    }
+    g.putImageData(sharp, 0, 0);
+  }
+  return sharp;
+}
+
+/** A closed room with everything in it, for the model that redraws it. sharp: a panorama is soft, and a drawing made from it would be soft too. The people stay as they are, or they get an arm too many. */
+export async function wholeView(scene: StageScene, res: Resources, W: number, H: number, sharp: boolean): Promise<HTMLCanvasElement> {
+  await res.ready(scene);
+  const [all, empty] = [newCanvas(W, H), newCanvas(W, H)];
+  if (!drawStage(all, scene, res)) throw new Error('The place could not be drawn from this camera.');
+  if (!sharp) return all;
+  const people = new Set(scene.cast.filter((a) => a.kind === 'Character').map((a) => a.name));
+  drawStage(empty, { ...scene, who: Object.fromEntries(Object.entries(scene.who).filter(([name]) => !people.has(name))) }, res);
+  const [now, was] = [pixelsOf(all).data, pixelsOf(empty).data];
+  const out = sharpen(empty, scene.camera.lens);
+  for (let i = 0; i < now.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(now[i + c]! - was[i + c]!) > NOISE)) out.data.set([now[i]!, now[i + 1]!, now[i + 2]!], i);
+  context2d(all).putImageData(out, 0, 0);
+  return all;
+}
+
 export function emptyView(scene: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {
   const v = newCanvas(W, H);
   if (!drawStage(v, scene, res, { empty: true })) throw new Error('The place could not be drawn from this camera.');

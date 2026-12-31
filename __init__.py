@@ -253,8 +253,8 @@ async def picture(request):
         except ValueError as e:
             raise Refused(str(e)) from None
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
-    if model == "qwen":
-        graph |= pipeline.loaders()
+    if model in ("qwen", "h3image"):
+        graph |= pipeline.loaders(model)
     graph["save"] = graphs.node("SaveImage", images=["picture", 0], filename_prefix=f"storyboard/{project}/{stamp()}-{'room' if b.get('view') else 'picture'}")
     return web.json_response(graph)
 
@@ -515,7 +515,7 @@ class AnyStudioPicture:
         text = lambda tip: ("STRING", {"default": "", "multiline": True, "tooltip": tip})
         size = lambda n: ("INT", {"default": n, "min": 64, "max": 4096, "step": 16})
         return {
-            "required": {"model": (list(pipeline.PAINTERS), {"tooltip": "Qwen Image 2.1, Flux 3 Klein or P-Image"}), "prompt": text("What to paint. <image1> is the first picture."),
+            "required": {"model": (list(pipeline.PAINTERS), {"tooltip": "Qwen Image 2.1, Flux 3 Klein, P-Image or MiniMax H3 Image"}), "prompt": text("What to paint. <image1> is the first picture."),
                          "width": size(1344), "height": size(768), "seed": ("INT", {"default": 0, "min": 0, "max": 2 ** 64 - 1})},
             "optional": {**{f"image{i}": link("A reference, in the order in which the text names them") for i in range(1, pipeline.REFERENCES + 1)},
                          "poses": link("Drawn skeletons for the model's pose ControlNet"),

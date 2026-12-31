@@ -34,6 +34,11 @@ export const LOOK_START = 3;
 
 export const NO_FIGURES = 'It cannot follow the figures';
 
+export const FRAMES_ONLY = 'h3image'; // it was only tried for frames
+
+/** The model of a film for a picture that is not a frame. */
+export const usualModel = (pm: string | undefined): string => (pm && pm !== FRAMES_ONLY ? pm : 'qwen');
+
 export type Knob = keyof typeof KNOBS;
 export type Knobs = Record<Knob, boolean>;
 

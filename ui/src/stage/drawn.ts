@@ -2,7 +2,7 @@ import { listModels } from '../api';
 import type { Draw, Drawn } from '../lib/prompts';
 import type { ModelInfo } from '../lib/prompts/picture';
 import { asPhotographed, atHome, plateKey, type Resources } from '../lib/stage';
-import { formatSize, sizeAt } from '../model';
+import { FRAMES_ONLY, formatSize, sizeAt } from '../model';
 import { arrangeFrame } from './arrange';
 import { createAssetShot } from './asset-shot';
 import { serverApi, srcIn, stageResources, type StageApi, type StageContext } from './context';
@@ -69,7 +69,8 @@ export function createDraw({ api = serverApi, resources = stageResources, models
         scene = await factsOf(sceneOfFrame(p, frame, srcIn(api, at.id)), at.resources, width, height, read ? '' : '@stage');
         if (!read) {
           if (!ctx) throw new Error('This frame cannot be painted from here.');
-          place = await placePicture(ctx, frame, room, scene.people.length || scene.things.length ? undefined : knobs.seed);
+          if (knobs.model === FRAMES_ONLY && scene.around) place = async () => ((await frameRoom(ctx, frame)) ?? room).i;
+          else place = await placePicture(ctx, frame, room, scene.people.length || scene.things.length ? undefined : knobs.seed);
         }
       }
       return {

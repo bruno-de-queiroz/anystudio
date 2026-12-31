@@ -18,15 +18,16 @@ export function frontText(cast: Cast): string {
 const sameThere = (g: LikeSource, shown: string): string =>
   withNote(`${shown} is the same place from the camera of another frame. The place, its things, the light, the colours and the style match it.${g.light ? ` The light there: ${dot(g.light)}` : ''} Its camera and its framing are not copied.`, g.how ?? '');
 
-type Pic = (i: ImageRef, n: string) => string;
+export type Pic = (i: ImageRef, n: string) => string;
 
-/** What a frame says of its place, beside the things and people that are painted into it */
-function lookOf(f: FrameInput, shown: string, pic: Pic): string[] {
-  const { feature, dressing, palette } = f.art;
+/** What a frame says of its place, beside the things and people that are painted into it. around: a panorama shows it, in the colours of the film. */
+export function lookOf(f: FrameInput, shown: string, pic: Pic, around = false): string[] {
+  const { feature, dressing } = f.art;
+  const palette = around ? f.art.ownPalette : f.art.palette;
   const light = [f.photo.light, f.photo.temp].map(dot).filter(Boolean).join(' ');
   const of = (t: string) => f.assets.filter((a) => a.i && a.t === t);
   return [
-    light && `Relight ${shown}: ${light} The shadows, and the colours that come from the light, change with it.`,
+    !around && light && `Relight ${shown}: ${light} The shadows, and the colours that come from the light, change with it.`,
     ...of('Light').map((a) => withNote(`Light the scene like ${pic(a.i, a.n)}.`, noteOf(a))),
     ...of('Style').map((a) => withNote(`Use only the painting style of ${pic(a.i, a.n)}, not its people, place or camera.`, noteOf(a))),
     ...f.likes.map((g) => (g.place ? sameThere(g, pic(g.place, `The place of frame ${g.number}`)) : likeSay(f.model, g, pic(likeImage(f.model, g), `Frame ${g.number}`)))),

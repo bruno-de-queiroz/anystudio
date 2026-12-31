@@ -393,7 +393,7 @@ def test_the_node_has_the_inputs_of_the_design(pack, comfy):
     types_ = pack.AnyStudioPicture.INPUT_TYPES()
     optional = types_["optional"]
     assert all(optional[n][1]["rawLink"] for n in [*(f"image{i}" for i in range(1, 17)), *(f"face{i}" for i in range(1, 7)), "poses", "place", "spots", "view"])
-    assert types_["required"]["model"][0] == list(MODELS) and types_["hidden"] == {"unique_id": "UNIQUE_ID"}
+    assert types_["required"]["model"][0] == [*MODELS, "h3image"] and types_["hidden"] == {"unique_id": "UNIQUE_ID"}
     before = pack.AnyStudioPicture.IS_CHANGED()
     comfy.models = [*pack.graphs.MODELS.values(), "new.safetensors"]
     assert pack.AnyStudioPicture.IS_CHANGED() != before, "a LoRA that is added is used"
@@ -480,6 +480,17 @@ def test_naming_every_usual_lora_changes_nothing(pl, have, model, inputs):
     assert one == other
 
 
+def test_h3_image_redraws_its_first_picture(pl, have):
+    g, end = pl.build("h3image", "Redraw <image1> with <image2>.", 1856, 1056, 5, [L("view.png"), L("mara.png")], have=have)
+    text = g["text"]["inputs"]
+    assert text["prompt"] == "Redraw <Picture 1> with <Picture 2>." and (text["width"], text["height"]) == (1856, 1056)
+    assert [text[f"images.image_{n}"] for n in (1, 2)] == [L("view.png"), L("mara.png")]
+    assert [g["sample"]["inputs"][k] for k in ("steps", "cfg", "sampler_name", "scheduler", "seed", "denoise")] == [6, 1, "euler", "simple", 5, 1]
+    assert g["sample"]["inputs"]["latent_image"] == ["text", 1] and pl.loras("h3image", have) == []
+    mine = json.dumps([{"name": "own.safetensors", "on": True, "strength": 0.5}])
+    assert "LoraLoaderModelOnly" in {n["class_type"] for n in pl.build("h3image", "x", 640, 480, 1, loras=mine, have=have | {"own.safetensors"})[0].values()}
+
+
 def test_the_pictures_are_read_once(pack, comfy, monkeypatch):
     class Stock:
         """As the node of ComfyUI does it."""
@@ -495,7 +506,7 @@ def test_the_pictures_are_read_once(pack, comfy, monkeypatch):
 
 
 def test_every_way_to_paint_says_its_steps(pack, comfy):
-    for knobs in ({}, {"model": "klein"}, {"model": "pimage"}, EVERYTHING):
+    for knobs in ({}, {"model": "klein"}, {"model": "pimage"}, {"model": "h3image"}, EVERYTHING):
         steps = (node(pack, **knobs), comfy.told[-1][1]["steps"])[1]
         assert "7.sample" in steps and all(seconds > 0 for seconds in steps.values())
     assert {"7.finish_sample", "7.face1_sample"} <= set(steps)

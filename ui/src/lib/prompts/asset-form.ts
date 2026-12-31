@@ -1,6 +1,7 @@
 import type { ViewDraft } from '../../make';
 import type { GenerateValues } from '../../components/organisms';
 import { assetById, diskCategory, slug, stateById, type AssetType, type Id, type Project, type View } from '../../model';
+import { FRAMES_ONLY } from '../../model/knobs';
 import { seedOfFilm } from '../../model/seed';
 import { assetMegapixels, assetModel, factsOf, remakeForms, viewOf, type AssetFilm, type MakeInput, type ModelInfo } from './picture';
 
@@ -37,7 +38,7 @@ export function assetFilm(p: Project, assetId: Id, models?: ModelInfo[]): AssetF
   const film = p.film as { format?: string; pm?: string; mp?: number; art?: { world?: string; style?: string } };
   return {
     format: film.format ?? '16:9',
-    model: film.pm,
+    model: film.pm === FRAMES_ONLY ? undefined : film.pm,
     placeMegapixels: film.mp,
     world: film.art?.world,
     style: assetById(p, assetId)!.ownStyle ? undefined : film.art?.style,

@@ -36,13 +36,22 @@ Always the same steps in the same order. A knob that is off leaves its step out,
 4. **Lifelike**: real skin, cloth and surfaces, nothing moves.
 5. **Faces**: each small face is painted again from its reference.
 
+A frame with **MiniMax H3 Image** in a place that has a panorama takes none of steps 3 to 5. It is one pass of step 2 (`place/whole.ts`, `wholeView`):
+
+- `image1` is what the camera sees of the panorama, with the props in their shapes and every person as a grey figure. What stands in front of a figure hides it. The sheets of the people follow, from left to right.
+- For a drawn style the view is sharpened first, or the drawing gets as soft as the panorama. Only the place: a sharpened figure gets a third arm. What a long lens enlarges is smoothed before, or the wall gets a grid of small crosses.
+- The words are the same for every frame. They say in one sentence each what the picture alone does not settle: how a person stands, where each arm goes, and who is seen from behind (`figureWords`, `facing`). They come from the figure, no text model reads it.
+- Nothing is named that the camera does not see. With shoes, a floor or a ceiling in the words, a close-up became a full view of another room; with a window in the light note, a window was painted into a bare wall.
+- The light of the scene or the film is sent as a slight tint. A lamp, a window or plain daylight, and the colours of the film, are in the panorama already and stay out. What is said of the frame itself is always sent, and relights the place.
+- Without a panorama, people are still painted by Qwen.
+
 Steps 3 and 5 put back the part they have painted. Nothing else is laid in or stitched.
 
 ## Inputs
 
 | Input | Type | Meaning |
 |---|---|---|
-| `model` | choice | Qwen Image 2.1, Flux 3 Klein, P-Image |
+| `model` | choice | Qwen Image 2.1, Flux 3 Klein, P-Image, MiniMax H3 Image |
 | `prompt` | text | what to paint |
 | `width`, `height`, `seed` | number | |
 | `image1` ... `image16` | IMAGE, optional | references |

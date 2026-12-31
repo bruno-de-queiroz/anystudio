@@ -1,6 +1,6 @@
 import type { PersonFacts, SceneFacts } from '../lib/prompts/picture';
-import { JOINT, jointsOf, len, lensOf, placeFigure, sub, type Joints } from '../lib/poses';
-import { castOf, seenAs, skeletonIn, type Resources, type Spot, type StageScene } from '../lib/stage';
+import { figureWords, JOINT, jointsOf, len, lensOf, placeFigure, sub, type Joints } from '../lib/poses';
+import { castOf, closedRoom, seenAs, skeletonIn, type Resources, type Spot, type StageScene } from '../lib/stage';
 
 const LEG_SEGMENTS = [[JOINT.rightHip, JOINT.rightKnee], [JOINT.leftHip, JOINT.leftKnee]] as const;
 
@@ -46,6 +46,7 @@ function personFacts(scene: StageScene, res: Resources, q: Spot, W: number, H: n
     cut,
     child: q.p.h < CHILD_M,
     liftsClothes: liftsClothes(jointsOf(q.p)),
+    pose: cut === 'chest' ? '' : figureWords(q.p, lensOf(scene.camera, W, H)),
   };
 }
 
@@ -64,8 +65,10 @@ function holds(person: Spot, { p }: Spot): boolean {
 export async function factsOf(scene: StageScene, res: Resources, W: number, H: number, place: string): Promise<SceneFacts> {
   await res.ready(scene);
   const cast = castOf(scene, res, W, H);
+  const geo = scene.place?.geo;
   return {
     place,
+    ...(geo && closedRoom(geo) && { around: geo.box!.ball ? ('open' as const) : ('room' as const) }),
     people: cast.P.map((q) => personFacts(scene, res, q, W, H)),
     things: [...cast.big, ...cast.small].map((q) => ({
       id: q.a.name,
