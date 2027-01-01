@@ -22,6 +22,7 @@ MODELS = {
     "pimage_clip": "p-image-oss_text_encoder_int8_convrot.safetensors",
     "pimage_vae": "p-image-oss_vae_int8_convrot.safetensors",
     "h3_image": "minimax_h3_image_pruned_int8_convrot.safetensors",
+    "h3_around": "minimax_h3_image_360_erp_outpaint_lora_v1.safetensors",
     "h3_image_vae": "minimax_h3_image_vae_fp16.safetensors",
     "h3_frames": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "h3_refs": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",

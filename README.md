@@ -85,11 +85,13 @@ At least one picture model. The app lists the ones that are installed:
 | Qwen Image 2.1 | qwen_image_2.1_int8_convrot, p_q_image_2.1_5_steps_v0.1_comfyui_bf16 (lora), p_q_image_2.1_8_steps_v0.1_comfyui_bf16 (lora, for Lifelike), qwen_image_2.1_vae_bf16 | [Comfy-Org/Qwen-Image-2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | Flux 3 Klein | flux3-image-klein-int8-convrot, qwen3vl_4b_bf16, flux2-vae, and Flux-3-Klein-turbo-pdd-4_8-steps-comfy with the [ComfyUI-Flux3-PDD](https://github.com/maxs-kan/ComfyUI-Flux3-PDD) nodes | [black-forest-labs](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy), [NoiseToNova](https://huggingface.co/NoiseToNova/Flux-3-Klein-turbo-pdd-4_8-steps) |
 | P-Image (on MiniMax H3) | p-image-oss_lora_bf16, p-image-oss_text_encoder_int8_convrot, p-image-oss_vae_int8_convrot | [PrunaAI/P-Image-OSS-Comfy](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy) |
-| MiniMax H3 Image (frames only) | minimax_h3_image_pruned_int8_convrot, minimax_h3_image_vae_fp16, and the text encoder of MiniMax H3 from the table above | [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) |
+| MiniMax H3 Image (frames and open places) | minimax_h3_image_pruned_int8_convrot, minimax_h3_image_vae_fp16, and the text encoder of MiniMax H3 from the table above | [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) |
 
 MiniMax H3 Image redraws the view of the panorama with all props and people in one go, so a place stays the same from frame to frame. When its files are there, new films paint every frame with it whose place has a panorama, and all other frames with Qwen Image 2.1. A model you choose yourself counts for the whole film. It takes 20 to 40 seconds a frame on an RTX 5090. Its licence does not cover the European Union, the United Kingdom, South Korea and the United States; there you need permission from MiniMax.
 
 Closed rooms that are not a box are painted with Qwen Image 2.1 and need anystudio_flat_planes_qwen_image_2.1_bf16 (lora, 0.1 GB). It was trained for AnyStudio on top of Qwen Image 2.1; download it from [its release](https://github.com/bruno-de-queiroz/anystudio/releases/tag/flat-planes-1) and put it in `loras`. It is for non-commercial use only, under Qwen's research licence. Boxes and open places work without it.
+
+Open places (**Sphere**) are painted with MiniMax H3 Image, so they need its files from the table above, and minimax_h3_image_360_erp_outpaint_lora_v1 (lora, 0.2 GB, from [mickmumpitz](https://huggingface.co/mickmumpitz/MiniMax-H3-Image-360-ERP-LoRA)). The licence of MiniMax H3 Image counts for it too.
 
 To put the props of a room exactly where its photo shows them, the app looks for their outlines with sam3.1_multiplex_fp16 (1.7 GB, in `checkpoints`, from [Comfy-Org/sam3.1](https://huggingface.co/Comfy-Org/sam3.1)). Without it large furniture still stands right, but small things and rugs can be off.
 

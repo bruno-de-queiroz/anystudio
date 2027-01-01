@@ -408,8 +408,9 @@ async def room(request):
     files = loadable(project, [p["image"] for p in pictures])
     paint = graphs.around if b["box"].get("ball") else graphs.any_room if "loop" in b["box"] else graphs.room
     graph = paint(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
-    if paint is graphs.any_room and (file := graphs.MODELS["picture_flat"]) not in installed():
-        raise Refused(f"A room that is not a box needs {file}. Put it in ComfyUI/models/loras.")
+    for place, needs in ("A room that is not a box", graphs.any_room), ("An open place", graphs.around):
+        if paint is needs and (file := graphs.MODELS["picture_flat" if needs is graphs.any_room else "h3_around"]) not in installed():
+            raise Refused(f"{place} needs {file}. Put it in ComfyUI/models/loras.")
     graph["save"] = graphs.node("SaveImage", images=["whole", 0], filename_prefix=f"storyboard/{project}/{stamp()}-room")
     return web.json_response(parts.timed(graph))
 
@@ -598,12 +599,12 @@ def announce(graph):
 
 class AnyStudioUnwrap:
     """Cuts the sides of a room out of its pictures along their edges, straightens them and lays them on one sheet, apart from each other. Where no picture shows a wall, it goes on in its own colours.
-    An open place is a sphere: what is all around it, its ground and its sky, magenta where no picture shows them."""
+    An open place is a sphere: what is all around it, up and down, green where no picture shows it."""
     CATEGORY = "video/AnyStudio/parts"
     FUNCTION = "unwrap"
-    RETURN_TYPES = ("IMAGE", "INT", "INT", "STRING", "MASK")
-    RETURN_NAMES = ("sheet", "width", "height", "room", "free")
-    OUTPUT_TOOLTIPS = ("The draft that is painted over", "Its width", "Its height", "What Wrap needs to know", "How free the model is in each part of it")
+    RETURN_TYPES = ("IMAGE", "INT", "INT", "STRING")
+    RETURN_NAMES = ("sheet", "width", "height", "room")
+    OUTPUT_TOOLTIPS = ("The draft that is painted over", "Its width", "Its height", "What Wrap needs to know")
     VIEWS = 6
 
     @classmethod
@@ -612,7 +613,7 @@ class AnyStudioUnwrap:
                 "optional": {"space": ("MOGE_GEOMETRY", {"tooltip": "The same picture, measured by MoGe"}),
                              "windows": ("STRING", {"forceInput": True, "tooltip": 'With space: where the windows are, so that the view out of them is not measured as a part of the room: [{"type":"window","box":[x1,y1,x2,y2]}], from 0 to 1000'}),
                              "room": ("STRING", {"default": "", "tooltip": 'In place of space, when the room is known: {"box": its size, "views": [{"cam": camera, "walls": where this picture has the four walls}]}, one for each picture'}),
-                             "width": ("INT", {"default": sides.WIDE, "min": 512, "max": 4096, "step": 32}),
+                             "width": ("INT", {"default": sides.WIDE, "min": 512, "max": 4096, "step": 32, "tooltip": "Of the sheet of a room. An open place has its own"}),
                              "shape": (["box", "sphere"], {"tooltip": "With space: a room with corners, or an open place"}),
                              **{f"view{k}": ("IMAGE", {"tooltip": "The same room from another camera. Its camera is in room"}) for k in range(2, cls.VIEWS + 1)}}}
 
@@ -629,9 +630,8 @@ class AnyStudioUnwrap:
             known = {"box": box, "views": [{"cam": cam}]}
         pictures = [picture, *(views[k] for k in sorted(views))]
         seen = [(sides.pixels(paste.picture(p)), v["cam"], v.get("walls") or [None] * 4) for p, v in zip(pictures, known["views"])]
-        sheet, free = sphere.sheet(seen, known["box"], width) if known["box"].get("ball") else (sides.sheet(seen, known["box"], width), None)
-        free = sheet * 0 + 255 if free is None else free
-        return paste.tensor(sides.image(sheet)), sheet.shape[1], sheet.shape[0], json.dumps(known), paste.tensor(sides.image(free))[..., 0]
+        sheet = sphere.sheet(seen, known["box"]) if known["box"].get("ball") else sides.sheet(seen, known["box"], width)
+        return paste.tensor(sides.image(sheet)), sheet.shape[1], sheet.shape[0], json.dumps(known)
 
 
 class AnyStudioWrap:
@@ -643,13 +643,14 @@ class AnyStudioWrap:
 
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"sheet": ("IMAGE",), "room": ("STRING", {"forceInput": True, "tooltip": "From AnyStudio Unwrap a room"})}}
+        return {"required": {"sheet": ("IMAGE",), "room": ("STRING", {"forceInput": True, "tooltip": "From AnyStudio Unwrap a room"})},
+                "optional": {"draft": ("IMAGE", {"tooltip": "The sheet before it was painted. An open place needs it"})}}
 
-    def wrap(self, sheet, room):
+    def wrap(self, sheet, room, draft=None):
         painted, box = sides.pixels(paste.picture(sheet)), json.loads(room)["box"]
         if box.get("loop"):
             return (paste.tensor(sides.image(anyroom.closed(painted, box))),)
-        return (paste.tensor(sides.image(sphere.closed(painted) if box.get("ball") else sides.closed(painted, box))),)
+        return (paste.tensor(sides.image(sphere.closed(painted, sides.pixels(paste.picture(draft))) if box.get("ball") else sides.closed(painted, box))),)
 
 
 class AnyStudioCorners:

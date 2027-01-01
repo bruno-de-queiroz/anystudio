@@ -297,6 +297,7 @@ def room(pictures, known, seed):
     pictures: the photo first. known: the size of the room, and the camera of each picture."""
     g = _qwen(["words", 0], 1, ["image1", 1], ["image1", 2], seed)
     _unwrapped(g, pictures, known, think(MADE, 200), UNWRAPPED, "{made}")
+    g["text"]["inputs"]["resolution"] = 0  # the sheet as it is
     g["made"]["inputs"].update({"images.image1": ["image1", 0], "images.image2": ["picture1", 0]})
     return g
 
@@ -327,17 +328,17 @@ def any_room(pictures, known, seed):
     return g
 
 
-AROUND = ("This picture shows one part of a place. The place goes on all around the camera. What is most likely seen in the rest of it? Answer in one line in this form: "
-          "on the ground ..., to the left and to the right ..., behind the camera ..., above ... Say the materials and colours. Name only the ground, the surroundings and the sky or ceiling, no people, no single things that are in the picture already. Nothing else.")
+AROUND = ("These pictures show parts of one open place, the first one what is ahead of the camera. The place goes on all around the camera. Answer with one sentence of at most forty words in this form, and nothing else: "
+          "A [kind of place] with [the ground, its colour and material], on both sides [what most likely closes it off there, or open water or land], behind the camera [what is most likely there], under [the sky and its light], in [the art style, or photo] style. "
+          "Only the surroundings: no single thing that stands in the pictures, like a tower, a boat, a tree, a rock, a sign or a fountain, and no people.")  # a thing that is named is painted again, or the whole photo larger
 UNDER = ("What is the ground right in front of the camera made of, in the middle of the lower edge of this picture? Answer with its material, its colour and its pattern in at most ten words, "
          "like: reddish brown bricks in a herringbone pattern. Nothing else.")
-ALL_AROUND = ("<image1> is an unfinished draft of one outdoor place, laid out as three flat pictures on a plain grey table. The long strip on top is a 360° panorama of the place at eye level. It fills the whole width, from the left edge of the picture to the right edge, "
-              "and goes once all the way around the camera: its left end goes on at its right end. Below it, on the left, is the bare ground under the camera, photographed exactly from above like a floor texture: {under}. Below it, on the right, is a square photo of the open sky exactly overhead. "
-              "A part is painted already, the rest is magenta: a part of the strip, the ground piece and the whole sky piece. Paint all three without any magenta left. In the strip the same place goes on there, without any border: "
-              "where two painted parts have another light, the sky and the water change slowly from one to the other, all the way between them. All around the camera it has {around} The horizon in the strip is level and at the same height everywhere. "
-              "Open sky is seen above everything, along the whole upper edge of the strip. Whatever the painted part cuts off at its upper edge is finished above it. The ground piece shows only the bare ground, equally large from edge to edge: no building, no wall, no thing that stands on it. "
-              "The sky piece is painted from edge to edge with the clouds and the colours that the sky has along the upper edge of the strip: no horizon, no sea, no land. It is never one plain colour. The three pictures stay exactly where they are, with straight edges, and the grey table stays plain. "
-              "What is painted already stays as it is and is not repeated. The same light, the same colours and the same art style as in the painted part. Nobody, no text.")
+ALONE = ("Which large things stand in these pictures on their own, like a tree, a tower, a boat, a rock, a sign or a fountain? Answer with their names only, one or two words each, each name once, without colours, separated by commas, at most five, the largest first, or none. "
+         "Not the ground, not the sky, not small things, and not what closes the place off in the distance, like houses, water or a wood. Nothing else.")
+ALL_AROUND = ("Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. "  # the words the LoRA was trained with
+              "{around} These things stay exactly where they are and as small as they are: {alone}. "
+              "It is a wide open place: the ground reaches far out on every side, and what closes it off is everywhere as far away as in the image, small and low at the horizon. "  # or houses stand right behind the camera, much nearer than the place is large
+              "The sky overhead fills the whole upper part and the ground fills the whole lower part, up to the edges. No green is left at the top and at the bottom.")  # without this some seeds leave it there
 
 
 def _unwrapped(g, pictures, known, asked, words, find):
@@ -347,27 +348,26 @@ def _unwrapped(g, pictures, known, asked, words, find):
     g["image1"] = node("AnyStudioUnwrap", picture=["picture1", 0], room=json.dumps(known), **{f"view{k}": [f"picture{k}", 0] for k in range(2, len(pictures) + 1)})
     g["made"] = asked
     g["words"] = node("StringReplace", string=words, find=find, replace=["made", 0])
-    g["text"]["inputs"]["resolution"] = 0  # the sheet as it is
     g["whole"] = node("AnyStudioWrap", sheet=g.pop("result"), room=["image1", 3])
 
 
 def around(pictures, known, seed):
-    """The panorama of an open place. What is all around it, its ground and its sky lie apart from each other and are painted together, once. Its photo stays: the nearer to its middle, the longer.
-    Nothing but the draft is a reference, or the photo is painted into the place a second time."""
-    g = _qwen(["words", 0], 1, ["image1", 1], ["image1", 2], seed)
+    """The panorama of an open place, painted by MiniMax H3 Image in one go. A LoRA that was trained for it paints the first half of the steps, where everything finds its place. What is there twice at both ends is made the same at every step."""
+    g = _h3image("", 1, sphere.WIDE + 2 * sphere.MORE, sphere.WIDE // 2, seed)
     _unwrapped(g, pictures, known, think(AROUND, 120), ALL_AROUND, "{around}")
-    g["under"] = think(UNDER, 40)
-    for asked in ("made", "under"):
-        g[asked]["inputs"]["images.image1"] = ["picture1", 0]
-    g["both"] = node("StringReplace", string=["words", 0], find="{under}", replace=["under", 0])
+    g["whole"]["inputs"]["draft"] = ["image1", 0]
+    g["reader"] = node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default")
+    g["made"]["inputs"].update({"clip": ["reader", 0], **{f"images.image{k}": [f"picture{k}", 0] for k in range(1, len(pictures) + 1)}})
+    g["alone"] = {**g["made"], "inputs": {**g["made"]["inputs"], **think(ALONE, 40)["inputs"], "clip": ["reader", 0]}}
+    g["both"] = node("StringReplace", string=["words", 0], find="{alone}", replace=["alone", 0])
     g["text"]["inputs"]["prompt"] = ["both", 0]
-    g["soft"] = node("DifferentialDiffusion", model=["unet", 0], strength=1.0)
-    g["ends"] = node("AnyStudioEnds", model=["soft", 0], share=sphere.SHARE)
-    g["cache"]["inputs"]["model"] = ["ends", 0]
-    g["draft"] = node("VAEEncode", pixels=["image1", 0], vae=["vae", 0])
-    g["size"] = node("SetLatentNoiseMask", samples=["draft", 0], mask=["image1", 4])
-    g["sample"]["inputs"].update(steps=25, sampler_name="dpmpp_2m_sde")
-    del g["fast"]
+    g["around"] = node("LoraLoaderModelOnly", model=["unet", 0], lora_name=MODELS["h3_around"], strength_model=1.0)
+    g["first"], g["rest"] = (node("AnyStudioEnds", model=[model, 0], share=sphere.SHARE) for model in ("around", "unet"))
+    half = {**g.pop("sample")["inputs"], "sampler_name": "euler_ancestral"}
+    half["noise_seed"] = half.pop("seed")
+    del half["denoise"]
+    g["begin"] = node("KSamplerAdvanced", **{**half, "model": ["first", 0]}, add_noise="enable", start_at_step=0, end_at_step=3, return_with_leftover_noise="enable")
+    g["sample"] = node("KSamplerAdvanced", **{**half, "model": ["rest", 0], "latent_image": ["begin", 0], "noise_seed": seed + 1}, add_noise="disable", start_at_step=3, end_at_step=6, return_with_leftover_noise="disable")
     return g
 
 
