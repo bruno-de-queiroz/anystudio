@@ -22,6 +22,11 @@ const seats = z.record(z.string(), z.object({ x: z.number(), z: z.number(), t: z
 /** Where the props of a room stand, from its photo and their shapes. */
 export const seatProps = (film: string, body: object) => get(seats, at('seat', film), { body });
 
+/** The panorama of a room with plain surfaces. sides: where each of them lies on it, from 0 to 1. */
+export async function planOf(film: string, body: { panorama: string; sides: Record<string, number[]> }): Promise<string> {
+  return (await get(z.looseObject({ file: z.string() }), at('plan', film), { body })).file;
+}
+
 export async function collect(film: string, body: { prompt: string; folder: string; name: string }): Promise<string> {
   return (await get(z.looseObject({ file: z.string() }), at('collect', film), { body })).file;
 }

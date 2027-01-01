@@ -1,5 +1,5 @@
 import {
-  castPicture, drawRoom, hash, onePicture, personCut, posePicture, propsPage, propsSeen, studioPose, wholeView,
+  castPicture, drawRoom, hash, laidOut, onePicture, personCut, posePicture, propsPage, propsSeen, studioPose, wholeView,
   type Blocked, type CastPicture, type PosePicture, type StageScene, type TurnMode,
 } from '../lib/stage';
 import { Cache } from '../lib/stage/cache';
@@ -133,6 +133,12 @@ export function createFiller() {
         await place(); // its panorama
         const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
         return sendDrawn(ctx, name.slice(1), await wholeView(scene, ctx.resources, body.width, body.height, name === '@sharp'));
+      }
+      if (name === '@plan') {
+        await place();
+        const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
+        const plan = await ctx.api.planOf(ctx.id, { panorama: scene.place!.pano!, sides: laidOut(scene.place!.geo.box!) });
+        return sendDrawn(ctx, 'plan', await wholeView({ ...scene, place: { ...scene.place!, panoUrl: ctx.api.fileSrc(ctx.id, plan) } }, ctx.resources, body.width, body.height, true));
       }
       if (name === '@panorama') {
         await place();

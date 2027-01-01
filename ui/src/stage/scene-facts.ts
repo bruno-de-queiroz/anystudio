@@ -69,7 +69,7 @@ export async function factsOf(scene: StageScene, res: Resources, W: number, H: n
   return {
     place,
     ...(geo && closedRoom(geo) && { around: geo.box!.ball ? ('open' as const) : ('room' as const) }),
-    ...(geo && closedRoom(geo) && !geo.box!.ball && { surfaces: surfacesSeen(geo.box!, scene.camera, W / H), window: seesWindow(scene, res, W / H) }),
+    ...(geo && closedRoom(geo) && !geo.box!.ball && { surfaces: surfacesSeen(geo.box!, scene.camera, W / H), window: seesWindow(scene, res, W / H), furnished: !scene.place!.apart?.length }),
     props: [...new Set(propsSeen(scene, res, W, H).map(({ prop }) => prop.name.replace(/ \d+$/, '')))],
     people: cast.P.map((q) => personFacts(scene, res, q, W, H)),
     things: [...cast.big, ...cast.small].map((q) => ({

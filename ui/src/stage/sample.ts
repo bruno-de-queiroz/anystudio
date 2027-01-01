@@ -46,6 +46,7 @@ export function fakeApi() {
     bodyGraph: graph(),
     solidGraph: graph(),
     seatProps: vi.fn(async () => ({})),
+    planOf: vi.fn(async () => 'camera/plan.png'),
     depthGraph: graph(),
     outlinesGraph: graph(),
     roomGraph: graph(),

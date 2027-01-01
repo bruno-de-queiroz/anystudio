@@ -138,6 +138,12 @@ export function laidFlat(box: RoomBoxGeo): { sides: Record<string, FlatSide> & R
   };
 }
 
+/** Where each side lies on the panorama: its left, top, right and lower edge, from 0 to 1. */
+export function laidOut(box: RoomBoxGeo): Record<string, number[]> {
+  const { sides, whole: [w, h] } = laidFlat(box);
+  return Object.fromEntries(Object.entries(sides).map(([name, { at: [x, y], size: [wide, high] }]) => [name, [x / w, y / h, (x + wide) / w, (y + high) / h]]));
+}
+
 /* how far a ray goes until it meets the walls, the floor or the ceiling. Nothing when it starts outside and leaves */
 export function toWall(box: RoomBoxGeo, eye: Vec3): (d: Vec3) => number | null {
   if (box.ball) return toBall(box.ball, eye);

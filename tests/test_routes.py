@@ -99,6 +99,10 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     h3 = call(f"/anystudio/picture/{id}", {**ask, "model": "h3image", "images": [b, a], "surfaces": b})[1]
     assert h3["picture"]["inputs"]["made"] == ["made", 0] and h3["flat"]["inputs"]["image"].endswith(b)
     assert [h3["made"]["inputs"][k] for k in ("clip", "images.image1", "images.image2")] == [["reader", 0], ["flat", 0], ["image2", 0]]
+    assert "things" not in h3
+    h3 = call(f"/anystudio/picture/{id}", {**ask, "model": "h3image", "images": [b, a], "surfaces": b, "prompt": "{things: There stand:}"})[1]
+    assert h3["picture"]["inputs"]["things"] == ["things", 0] and h3["things"]["inputs"]["images.image1"] == ["image1", 0]
+    assert "There stand: a green sofa." in json.dumps(comfy.inside(h3))
     knobs = g["picture"]["inputs"]
     assert knobs["image1"] == ["image1", 0] and (knobs["model"], knobs["seed"], knobs["width"]) == ("qwen", 7, 1344)
     assert g["save"]["inputs"]["images"] == ["picture", 0] and g["save"]["inputs"]["filename_prefix"].endswith("-picture")
@@ -153,6 +157,16 @@ def test_the_outlines_of_props_need_their_model(call, new_film, comfy, pack):
     comfy.models = [m for m in pack.graphs.MODELS.values() if m != pack.graphs.MODELS["outlines"]]
     status, answer = call(f"/anystudio/outlines/{id}", ask)
     assert status == 400 and pack.graphs.MODELS["outlines"] in answer["error"]
+
+
+def test_the_plan_of_a_room_is_made_once(call, new_film):
+    id = new_film(files={**FRAME, "camera/panorama-2.png": made.png((90, 140, 130), (64, 64))})
+    ask = {"panorama": "camera/panorama-2.png", "sides": {"far": [0, 0, 1, .5], "floor": [0, .5, 1, 1]}}
+    assert call(f"/anystudio/plan/{id}", ask) == (200, {"file": "camera/plan-panorama-2.png"})
+    path = os.path.join(INPUT, "storyboard", id, "camera", "plan-panorama-2.png")
+    first = os.path.getmtime(path)
+    assert call(f"/anystudio/plan/{id}", ask)[0] == 200 and os.path.getmtime(path) == first
+    assert call(f"/anystudio/plan/{id}", {**ask, "panorama": "camera/none.png"})[0] == 400
 
 
 def test_only_the_words_of_a_picture(call, new_film):

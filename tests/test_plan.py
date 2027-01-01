@@ -1,0 +1,35 @@
+"""The plan of a room: its panorama without grain and light, for the model that paints a frame in it."""
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+
+SIDES = {"wall": [0, 0, 1, .4], "floor": [0, .4, 1, .7], "ceiling": [0, .7, 1, 1]}
+
+
+def room():
+    a = np.zeros((500, 400, 3), np.float32)
+    a[:200], a[200:350], a[350:] = (90, 140, 130), (170, 120, 70), (190, 170, 140)
+    a[:200, 20::40] -= 30  # the joints of its boards
+    a[405:425] = 70, 45, 30  # a beam
+    light = np.zeros((500, 400))
+    light[120:170, 250:330] = 130
+    a += nd.gaussian_filter(light, 18)[..., None] * .5
+    a += nd.gaussian_filter(np.random.default_rng(3).normal(0, 16, (500, 400)), .8)[..., None]
+    a[60:100, 130:155] = 150, 90, 40  # a picture on the wall
+    a[66:94, 136:149] = 240, 230, 210
+    a[30:120, 300:360] += 9  # a door, nearly as light as its wall
+    a[30:120, [300, 301, 358, 359]] = a[[30, 31, 118, 119], 300:360] = 40, 90, 80
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
+def test_a_plan_has_plain_surfaces_and_everything_else(pack):
+    before = np.asarray(room()).astype(float)
+    after = np.asarray(pack.plan.plain(room(), SIDES)).astype(float)
+    bare = np.s_[110:195, 222:258]
+    assert before[bare].std(0).max() > 6 and after[bare].std(0).max() < 2, "no grain and no patch of light"
+    assert after[220:340, 10:390].std((0, 1)).max() < 2
+    assert np.abs(after[70:90, 138:147] - (240, 230, 210)).mean() < 6, "the picture on the wall stays"
+    assert np.abs(after[40:60, 335:338].mean((0, 1)) - before[40:60, 335:338].mean((0, 1))).max() < 4 < np.abs(after[40:60, 335:338].mean((0, 1)) - (90, 140, 130)).max(), "what has an outline stays"
+    assert np.abs(after[409:421] - (70, 45, 30)).mean() < 12, "the beam stays"
+    assert np.abs(after[380:395].mean((0, 1)) - after[440:480].mean((0, 1))).max() < 3
+    assert (after[20:190, 30].mean(0) - after[20:190, 20].mean(0)).min() > 15, "the boards stay"

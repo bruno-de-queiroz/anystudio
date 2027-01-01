@@ -35,6 +35,7 @@ SKY = ("What does the sky in this picture look like? Answer in one line of at mo
        "Nothing about the ground, the water or the style. Nothing else.")
 SEEN = {"inside": (INSIDE, 160), "there": (THERE, 120), "outside": (OUTSIDE, 60), "ground": (graphs.UNDER, 40), "sky": (SKY, 60)}  # what these words in braces stand for, read from the picture of the room
 MADE = re.compile(r"\{made: ([^{}]*)\}")
+STANDS = re.compile(r"\{things: ([^{}]*)\}")
 FAR = re.compile(r"\{far: ([^{}]*)\}")
 AFAR = ('A painter needs to know how this looks from some distance: "%s". Describe it in two lines, from the left to the right: each main thing, how many there are, its shape, its material and its colour, and what it stands on. '
         "Only what the words mean, nothing that contradicts them. No people, no sky, no weather, and nothing about the style. Nothing else.")
@@ -303,8 +304,10 @@ def _laid_out(prompt, layout):
     return " ".join(p for p in (prompt, SENTENCE[layout]) if p)
 
 
-def told(prompt, made):
-    """{made: walls, floor} becomes what the vision model said of these surfaces of a room."""
+def told(prompt, made, things=""):
+    """{made: walls, floor} becomes what the vision model said of these surfaces of a room, and {things: words} the words with the things it found there."""
+    things = re.sub(r"(?i)^(none|nothing|no)\b.*", "", things.strip(), flags=re.S).rstrip(".")
+    prompt = STANDS.sub(lambda m: f"{m[1]} {things}." if things else "", prompt)
     said = re.split(r"(?<=\.)\s+", made.strip())
     return MADE.sub(lambda m: " ".join(s for name in m[1].split(", ") for s in said if s.startswith(f"The {name} ")), prompt)
 

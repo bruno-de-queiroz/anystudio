@@ -494,6 +494,9 @@ def test_h3_image_redraws_its_first_picture(pl, have):
 def test_the_words_name_the_surfaces_that_are_seen(pl):
     said = "The walls are teal, wood. The mouldings are cream, wood. The floor is oak, smooth. The ceiling is white."
     assert pl.told("a {made: walls, floor} b", said) == "a The walls are teal, wood. The floor is oak, smooth. b"
+    named = lambda things: pl.told("a {things: In <image1> stand:} b", said, things)
+    assert named("a green sofa, a plant.") == "a In <image1> stand: a green sofa, a plant. b"
+    assert named("None") == named("Nothing stands here.") == named("") == "a  b" and named("nordic chair") == "a In <image1> stand: nordic chair. b"
     assert pl.told("a {made: walls} b", "") == "a  b" and pl.told("{pose}", said) == "{pose}"
 
 

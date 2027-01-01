@@ -72,6 +72,16 @@ describe('the pictures of a request', () => {
     expect((await createFiller().fill(ctx, 1, { surfaces: '@panorama', width: 640, height: 360 }, place)).surfaces).toBe('camera/panorama.png');
   });
 
+  it('draws a room from its plan', async () => {
+    const { ctx } = setup();
+    wholeView.mockClear();
+    ctx.project = () => updateState(stageFilm({ stage: { n: 'room', who: {}, sel: '' } }), 'room', 'rooms', { room: { ...ROOM, geo: { ...ROOM.geo, box: { a: 0, x: [-200, 200], z: [0, 400], h: 250 } }, pano: 'camera/panorama.png', flat: true } });
+    const out = await createFiller().fill(ctx, 1, { images: ['@plan'], width: 640, height: 360 }, async () => 'room.png');
+    expect(out.images).toEqual([expect.stringMatching(/^camera\/plan-\d+\.png$/)]);
+    expect(ctx.api.planOf).toHaveBeenCalledWith(ctx.id, { panorama: 'camera/panorama.png', sides: expect.objectContaining({ floor: expect.any(Array), far: expect.any(Array) }) });
+    expect(wholeView.mock.calls[0]).toMatchObject([{ place: { panoUrl: 'camera/plan.png' } }, {}, 640, 360, true]);
+  });
+
   it('draws them again when a figure has moved', async () => {
     const { ctx, change } = setup();
     const { fill } = createFiller();

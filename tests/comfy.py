@@ -50,7 +50,7 @@ class Comfy:
         for name, part in graph.items():
             if part["class_type"] in ("AnyStudioPicture", "AnyStudioClip"):
                 del out[name]
-                built = getattr(sys.modules["anystudio"], part["class_type"])().make(name, **{**part["inputs"], "made": "The walls are teal, wood. The floor is oak." if "made" in part["inputs"] else ""})
+                built = getattr(sys.modules["anystudio"], part["class_type"])().make(name, **{**part["inputs"], "made": "The walls are teal, wood. The floor is oak." if "made" in part["inputs"] else "", **({"things": "a green sofa"} if "things" in part["inputs"] else {})})
                 out |= built["expand"]
                 ends[name] = built["result"]
         link = lambda v: ends[v[0]][v[1]] if isinstance(v, list) and len(v) == 2 and v[0] in ends else v

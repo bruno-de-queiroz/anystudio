@@ -15,7 +15,7 @@ from comfy_execution.progress import get_progress_state
 from PIL import Image
 from server import PromptServer
 
-from . import anyroom, body, clips, corners, faces, film, graphs, inside, look, parts, paste, pipeline, seat, sheet, sides, solid, sphere, track
+from . import anyroom, body, clips, corners, faces, film, graphs, inside, look, parts, paste, pipeline, plan, seat, sheet, sides, solid, sphere, track
 from .store import IMAGES, SOUNDS, VIDEOS, Refused, Store, slug, stamp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -258,6 +258,10 @@ async def picture(request):
         graph["made"] = graphs.think(graphs.MATERIALS, 120)
         graph["made"]["inputs"].update({"clip": ["reader", 0], "images.image1": ["flat", 0], "images.image2": [f"image{len(images)}", 0]})
         knobs["made"] = ["made", 0]
+        if "{things" in knobs["prompt"]:
+            graph["things"] = graphs.think(graphs.STANDING, 120)
+            graph["things"]["inputs"].update({"clip": ["reader", 0], "images.image1": ["image1", 0]})
+            knobs["things"] = ["things", 0]
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
     if model in ("qwen", "h3image"):
         graph |= pipeline.loaders(model)
@@ -409,6 +413,25 @@ async def room(request):
     return web.json_response(parts.timed(graph))
 
 
+def _planned(project, panorama, sides):
+    name = f"camera/plan-{os.path.splitext(os.path.basename(panorama))[0]}.png"
+    source, path = store.path(project, panorama), store.path(project, name)
+    if not os.path.isfile(path) or os.path.getmtime(path) < os.path.getmtime(source):
+        out = io.BytesIO()
+        plan.plain(Image.open(io.BytesIO(_read(source))), sides).save(out, "PNG")
+        _write(path, out.getvalue())
+    return name
+
+
+@routes.post("/anystudio/plan/{id}")
+@api
+async def plan_of(request):
+    """The panorama of a room with plain surfaces, for the model that paints a frame in it."""
+    project, b = request.match_info["id"], await request.json()
+    loadable(project, [b["panorama"]])
+    return web.json_response({"file": await asyncio.to_thread(_planned, project, b["panorama"], b["sides"])})
+
+
 @routes.post("/anystudio/collect/{id}")
 @api
 async def collect(request):
@@ -529,6 +552,7 @@ class AnyStudioPicture:
                          "room": link("With depth: the picture that {inside}, {there}, {sky} and {outside} are read from. Empty: the last image"),
                          "late_words": text("With depth: what is said of the images at every step. Beside it prompt is said without any image in the first quarter of the steps, so that depth settles where everything is. With soft both are said at every step, prompt of the place and late_words of the images"),
                          "made": ("STRING", {"forceInput": True, "tooltip": "What the surfaces of a room are made of, one sentence for each. {made: walls, floor} in the prompt stands for the sentences about these"}),
+                         "things": ("STRING", {"forceInput": True, "tooltip": "What stands in a room, separated by commas. {things: In the room stand} in the prompt becomes these words with the things after them, or nothing when there are none"}),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
                          "place": link("The finished place"), "spots": link("White where something new belongs"), "view": link("The place from the wanted camera, with holes"),
@@ -553,7 +577,7 @@ class AnyStudioPicture:
 
     def make(self, unique_id, **knobs):
         link = lambda name: pipeline.Outside(knobs[name]) if knobs.get(name) else None
-        knobs["prompt"] = pipeline.told(knobs["prompt"], knobs.pop("made", ""))
+        knobs["prompt"] = pipeline.told(knobs["prompt"], knobs.pop("made", ""), knobs.pop("things", ""))
         for name in ("poses", "depth", "room", "place", "spots", "view", "front", "front_spots"):
             knobs[name] = link(name)
         images = [v for v in (link(f"image{i}") for i in range(1, pipeline.REFERENCES + 1)) if v]
