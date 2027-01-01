@@ -1,5 +1,5 @@
 import { MADE } from '../../../model/assetTypes';
-import { dot, hangs, isMain, isWhite, liesFlat, sizeSay, takes, tallOf, wearing } from '../shared';
+import { dot, hangs, hasFlue, isMain, isWhite, liesFlat, list, sizeSay, takes, tallOf, wearing } from '../shared';
 import type { MakeInput, PropSeen, RoomMore, RoomWords } from './types';
 
 export const VIEWS = { Character: MADE.Character.views, Prop: MADE.Prop.views, Background: MADE.Background.views };
@@ -48,7 +48,7 @@ function propSheet(c: MakeInput): string {
       ? 'unchanged, upright as it hangs on a wall, two times at the height of the eyes: turned a little to the left and turned a little to the right, its left and right edges straight up and down.'
       : 'unchanged, seen at an angle: from its front left corner and from its front right corner, both a little from above.';
   const material = c.pics.some((p) => p.use.trim()) ? '' : ', material and colours';
-  const one = `one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)}`;
+  const one = `one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${hasFlue(c.n) ? 'Only the object itself, without the long pipe that leads from it to the wall or the ceiling: that pipe is a part of the building. Nothing is at the place of the pipe. ' : ''}${c.without?.length ? `Leave out the ${list(c.without)} that stands on it: its top is empty. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)}`;
   const paper = isWhite(c.n) ? 'dark grey background without any shadow on it' : 'light grey background';
   if (liesFlat(c.n)) return `One picture of ${one} It lies flat and is seen one time, exactly from straight above, in its true shape without any perspective: a round one is a perfect circle. The whole object is in the picture, in its middle, with a plain ${paper} all around it, even light. No people, no hands, no other objects, no labels, no text.`;
   return `Prop sheet of ${one} ${size ? `In reality it ${size}.` : ''} First row, four views of the very same object side by side, at the same size and well apart from each other: seen from the front, from its side, from the back, and straight from above. Second row, the same object ${second} Every view shows the whole object. Plain ${paper}, even light. No people, no hands, no other objects, no labels, no text.`;

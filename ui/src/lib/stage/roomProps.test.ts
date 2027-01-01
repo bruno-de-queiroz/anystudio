@@ -189,7 +189,12 @@ describe('a picture that props were taken out of', () => {
         },
       } as never;
     } as never);
-    expect(stillPainted(drawn([[40, 200], [200, 200]]), drawn([[205, 200]]), drawn([[40, 1], [200, 2]]), [1, 2, 3])).toEqual([false, true, undefined]);
+    const boxes = [40, 200, 280].map((x) => [x / W, 60 / H, 50 / W, 60 / H]);
+    const labels = drawn([[40, 1], [200, 2]]);
+    expect(stillPainted(drawn([[40, 200], [200, 200]]), drawn([[205, 200]]), labels, [1, 2, 3], boxes)).toEqual([false, true, undefined]);
+    const dark = drawn([[40, 60], [52, 30]]); // a dark thing with a brighter edge
+    expect(stillPainted(dark, drawn([]), drawn([[40, 1]]), [1], boxes)).toEqual([false]);
+    expect(stillPainted(dark, dark, drawn([[40, 1]]), [1], boxes)).toEqual([true]);
     vi.restoreAllMocks();
   });
 });

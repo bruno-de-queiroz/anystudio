@@ -12,6 +12,26 @@ export function isMainDraft(p: Project, assetId: Id, stateId: Id, draft: ViewDra
   return !main || draft.id === main.id;
 }
 
+type Box = [number, number, number, number];
+
+/** The names of the props that stand on this one in a photo of a scenario. */
+function standingOn(p: Project, asset: Id): string[] {
+  const names = p.assets.flatMap((place) =>
+    place.states.flatMap((s) => {
+      const taken = ((s.room as { taken?: Record<Id, Record<string, Box>> } | undefined)?.taken ?? {});
+      return Object.entries(taken[asset] ?? {}).flatMap(([img, [x, y, w, h]]) =>
+        Object.keys(taken).filter((id) => {
+          const b = id !== asset && taken[id]![img];
+          if (!b) return false;
+          const [middle, foot] = [b[0] + b[2] / 2, b[1] + b[3]];
+          return x < middle && middle < x + w && b[1] < y + h / 10 && y - 0.02 < foot && foot < y + h / 2;
+        }),
+      );
+    }),
+  );
+  return [...new Set(names)].flatMap((id) => assetById(p, id)?.n ?? []);
+}
+
 export function formOf(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): MakeInput {
   const { asset, state } = stateById(p, assetId, stateId);
   const t = asset.t as MakeInput['t'];
@@ -29,6 +49,7 @@ export function formOf(p: Project, assetId: Id, stateId: Id, draft: ViewDraft): 
     forms: (state.views[0]?.made?.forms as string | undefined) ?? '',
     real: knobs.lifelike,
     remake: !!draft.remake,
+    ...(main && t === 'Prop' && { without: standingOn(p, assetId) }),
     ...(t === 'Character' || !main ? { multi } : {}),
     ...(!main && { view: viewOf(p, assetId, stateId) }),
   };

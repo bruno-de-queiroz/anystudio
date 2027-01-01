@@ -10,10 +10,10 @@ from PIL import Image
 
 # nose, neck, right shoulder/elbow/wrist, left shoulder/elbow/wrist, right hip/knee/ankle, left hip/knee/ankle (MHR70 numbers)
 JOINTS = [0, 69, 6, 8, 41, 5, 7, 62, 10, 12, 14, 9, 11, 13]
-FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ceiling|beams?|light|sunlight|shadows?)$", re.I)  # part of the place, not props
-WHERE = re.compile(r"(,? *\b(sitting|standing|hanging|resting|leaning|lying|placed|mounted|positioned|located|set)|,) +(up +)?(on|onto|against|near|next to|by|beside|in|at|from|under|above|below|behind|in front of)\b.*$", re.I)
+FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ceiling|beams?|pipes?|stovepipe|chimney|light|sunlight|shadows?)$", re.I)  # part of the place, not props
+WHERE = re.compile(r"(,? *\b(sitting|standing|hanging|resting|leaning|lying|stands?|sits?|hangs?|rests?|leans?|lies|placed|mounted|positioned|located|set)|,) +(up +)?(on|onto|against|near|next to|by|beside|in|at|from|under|above|below|behind|in front of)\b.*$", re.I)
 ON_TOP = re.compile(r",? *\bwith [\w -]{1,30} on (top|it)\b", re.I)
-HAS = r",? *\b(and|with|holds?|holding|carries|carrying|supports|supporting)\b[^,;.]*\b{}\b[^,;.]*"  # it is a prop of its own, and would be there twice
+HAS = r",? *\b(and|with|has|having|holds?|holding|carries|carrying|supports|supporting)\b[^,;.]*\b{}\b[^,;.]*"  # it is a prop of its own, and would be there twice
 KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
 
 
@@ -25,7 +25,7 @@ PROPS = ('Image 1 is an empty place of a film. List the things in it as a JSON a
          '"look":"what it looks like by itself, at most 30 words: shape, parts, material and colours, and each thing that stands on it or lies in it; not where it is or what is next to it","box":[x1,y1,x2,y2]}. '
          "Box values go from 0 to 1000 across the width and height of image 1, and the box goes around the whole thing. "
          "List at most 12, the large ones first: each piece of furniture and each thing that could be carried out of the place and used as a prop, also what hangs on a wall or stands on another thing. "
-         "List each thing once and give each its own name. Do not list what is built in: walls, windows, doors, floor, ceiling, beams, stairs. Do not list light, shadows or people.")
+         "List each thing once and give each its own name. Do not list or describe what is built in: walls, windows, doors, floor, ceiling, beams, stairs, pipes that lead into a wall or the ceiling. Do not list light, shadows or people.")
 
 
 WORN = ('Image 1 is a sheet of one person of a film, seen from several sides. List the things this person wears or carries that are no body part as a JSON array and nothing else. Each item: {"type":"object","name":"short name, at most 4 words",'

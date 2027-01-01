@@ -30,6 +30,7 @@ EVEN, AXIS = .03, 4  # what it is worth to stand straight in the room, and what 
 TURNS, TRIED, BEST = 16, 8, 3
 THIN = .6  # what fills less of its outline can have a part that is easily missed, as an antenna
 LOW = .1  # metres. What is higher does not lie on the floor
+NEAR_TOP = .35  # metres between the foot of a thing and the top of what it stands on, as they were measured
 SOLID = 3  # what a metre through a wall counts
 SOFA = 1.6  # times as wide as deep, or more
 AT_WALL, FLAT, LARGE = (-.6, .5), (15, 25), .6  # metres to the wall, degrees and metres of a thing that stands flat against it. The second one: a long thing, as a sofa, that the photo shows in the wall
@@ -279,6 +280,13 @@ def fitted(shape, sides, seen, first, up, walls):
     return off, place
 
 
+def carrier(id, props):
+    """The prop on which another one stands in the photo."""
+    (x, y, w, h), foot = props[id][3], lambda b: b[1] + b[3]
+    under = {k: p[3] for k, p in props.items() if k != id and p[4] < LOW and p[3][0] < x + w / 2 < p[3][0] + p[3][2] and y < p[3][1] + .1 * p[3][3] and p[3][1] - .02 < foot(props[id][3]) < p[3][1] + p[3][3] / 2}
+    return min(under, key=lambda k: under[k][2] * under[k][3], default=None)
+
+
 def places(surface, photo, emptied, cam, box, props, labels=None):
     """props: {id: (shape, its surface, its look, its box in the photo, how far above the floor)}. labels: which of them each spot of the photo shows, see labelled.
     What has no outline is looked for in its box, where the photo differs from the one without its props."""
@@ -296,17 +304,26 @@ def places(surface, photo, emptied, cam, box, props, labels=None):
         if not own[id].any():
             own[id] = (labels == 0) & differs & (near < 1 + AROUND) & (near <= away.min(0))
 
-    def find(id):
-        shape, points, look, _, up = props[id]
+    def find(id, up):
+        shape, points, look, _, _ = props[id]
         others = np.logical_or.reduce([np.zeros_like(own[id]), *(m for k, m in own.items() if k != id)])
         first = starts(shape, own[id], surface, up, v, walls.axis) if own[id].any() else []
         return first and fitted(shape, sides_of(shape, points, look), Seen(photo, own[id], others, maybe, surface, v), first, up, walls)
 
     with ThreadPoolExecutor() as pool:
-        found = dict(zip(props, pool.map(find, props)))
+        on = {id: carrier(id, props) for id in props}
+        up = {id: props[id][4] for id in props}
+        low = [id for id in props if not on[id]]
+        found = dict(zip(low, pool.map(lambda id: find(id, up[id]), low)))
+        raised = [id for id in props if on[id]]
+        for id in raised:
+            top = found.get(on[id]) and found[on[id]][1][3]
+            if top and abs(top - up[id]) < NEAR_TOP:
+                up[id] = float(top)
+        found.update(zip(raised, pool.map(lambda id: find(id, up[id]), raised)))
     out = {}
     for id, seen in found.items():
         if seen:
             off, (x, z, turn, tall, wide, deep) = seen
-            out[id] = {"x": round(float(x), 3), "z": round(float(z), 3), "t": round(turn) % 360, "h": round(float(tall), 3), "form": [round(float(wide / tall), 3), round(float(deep / tall), 3)], "off": round(float(off), 3)}
+            out[id] = {"x": round(float(x), 3), "y": round(up[id], 3), "z": round(float(z), 3), "t": round(turn) % 360, "h": round(float(tall), 3), "form": [round(float(wide / tall), 3), round(float(deep / tall), 3)], "off": round(float(off), 3)}
     return out

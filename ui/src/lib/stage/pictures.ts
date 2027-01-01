@@ -349,8 +349,8 @@ const LOOKED_AT = 336; // pixels wide
 const EDGE = 24;
 const LEFT = 0.45; // of the edges in its box. What is behind a thing keeps some
 
-/** Which of the things in these boxes, 0..1, a picture still shows after they were taken out of it. */
-export function stillThere(before: HTMLImageElement, after: HTMLImageElement, boxes: number[][]): boolean[] {
+/* how much of the edges in each box stayed */
+function edgesIn(before: HTMLImageElement, after: HTMLImageElement, boxes: number[][]): number[] {
   const [W, H] = [LOOKED_AT, Math.round((LOOKED_AT * before.naturalHeight) / before.naturalWidth)];
   const [was, now] = [before, after].map((picture) => {
     const [v, g] = layer(W, H);
@@ -373,15 +373,19 @@ export function stillThere(before: HTMLImageElement, after: HTMLImageElement, bo
         edges++;
         if (Math.hypot(ax - bx, ay - by) < strong / 2) same++;
       }
-    return same > edges * LEFT;
+    return edges && same / edges;
   });
 }
 
+/** Which of the things in these boxes, 0..1, a picture still shows after they were taken out of it. */
+export const stillThere = (before: HTMLImageElement, after: HTMLImageElement, boxes: number[][]): boolean[] => edgesIn(before, after, boxes).map((same) => same > LEFT);
+
 const CHANGED = 34; // of 255
 const GONE = 0.3; // of its outline
+const [LITTLE, FEW] = [0.15, 0.2]; // a thing in the dark changes little when it goes, but few of its edges stay
 
 /** The same for things whose outlines are known, also when a thing was painted a little beside its place. labels: a picture with the number of the thing in each of its spots. Undefined for one without an outline. */
-export function stillPainted(before: HTMLImageElement, after: HTMLImageElement, labels: HTMLImageElement, numbers: number[]): (boolean | undefined)[] {
+export function stillPainted(before: HTMLImageElement, after: HTMLImageElement, labels: HTMLImageElement, numbers: number[], boxes: number[][]): (boolean | undefined)[] {
   const [W, H] = [LOOKED_AT, Math.round((LOOKED_AT * before.naturalHeight) / before.naturalWidth)];
   const [was, now, label] = [before, after, labels].map((picture) => {
     const [v, g] = layer(W, H);
@@ -390,14 +394,15 @@ export function stillPainted(before: HTMLImageElement, after: HTMLImageElement, 
     g.drawImage(picture, 0, 0, W, H);
     return (pixelsOf(v) as ImageData).data;
   }) as [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedArray];
-  return numbers.map((n) => {
+  const edges = edgesIn(before, after, boxes);
+  return numbers.map((n, k) => {
     let [all, changed] = [0, 0];
     for (let i = 0; i < label.length; i += 4) {
       if (label[i] !== n) continue;
       all++;
       if (Math.max(...[i, i + 1, i + 2].map((k) => Math.abs(was[k]! - now[k]!))) > CHANGED) changed++;
     }
-    return all ? changed < all * GONE : undefined;
+    return all ? changed < all * (edges[k]! < FEW ? LITTLE : GONE) : undefined;
   });
 }
 

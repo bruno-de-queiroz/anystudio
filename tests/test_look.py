@@ -214,6 +214,8 @@ def test_a_description_does_not_tell_where_a_thing_is(look):
 def test_a_thing_that_is_listed_itself_is_no_part_of_another_one(look):
     one = lambda name, text, x: {"type": "object", "name": name, "look": text, "box": [x, 100, x + 200, 500]}
     table, vase = look.read(json.dumps([one("wooden table", "small table with four legs, dark brown, holds a green vase", 100), one("green vase", "round vase with a wide rim", 400)]))
+    stove, _ = look.read(json.dumps([one("black stove", "old metal stove with legs, has pot on top, stands on wooden floor", 100), one("Pot", "iron pot", 400)]))
+    assert stove["look"] == "old metal stove with legs"
     assert table["look"] == "small table with four legs, dark brown" and vase["look"] == "round vase with a wide rim"
 
 

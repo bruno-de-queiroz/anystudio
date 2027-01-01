@@ -47,6 +47,8 @@ export const isWhite = (name: string): boolean => /\b(white|cream|ivory)\b/i.tes
 
 export const liesFlat = (name: string): boolean => /\b(rug|carpet|mat|doormat)\b/i.test(name);
 
+export const hasFlue = (name: string): boolean => /\b(stove|oven|boiler|furnace|heater)\b/i.test(name);
+
 export const hangs = (name: string): boolean => /\b(picture|painting|portrait|photo|photograph|poster|mirror|calendar|wall clock)\b/i.test(name);
 
 export function sizeSay(a: SizeFacts): string {

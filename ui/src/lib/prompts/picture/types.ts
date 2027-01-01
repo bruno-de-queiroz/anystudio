@@ -158,6 +158,7 @@ export interface MakeInput {
   w: number;
   kg: number;
   forms?: string;
+  without?: string[]; // stands on it, and is a prop of its own
   say?: string;
   pm?: string;
   mp?: number;

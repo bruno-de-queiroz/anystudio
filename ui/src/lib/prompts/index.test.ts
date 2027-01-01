@@ -4,6 +4,7 @@ import type { GenerateValues } from '../../components/organisms';
 import { migrate } from '../../model/migrate';
 import { oldFilm } from '../../model/sample';
 import type { Project } from '../../model';
+import { formOf } from './asset-form';
 import { createPrompts, pictureSettings, type Drawn, type Wanted } from '.';
 import { pictureSignature } from './picture';
 import { sinceThen } from './picture/since';
@@ -46,8 +47,17 @@ const prompts = drawing().made;
 
 const knobs: GenerateValues = { model: 'klein', mp: 1, seed: 7, random: false, layout: 'single', lifelike: false, faces: true, control: 0.5, loras: { klein: [{ name: 'a.safetensors', on: true, strength: 1 }] } };
 const open = (project: Project) => ({ id: 'film', project });
+const assetOf = (id: string, t: string) => ({ id, t, n: id, look: '', states: [{ id: 's', n: 'Default', views: [] }] }) as unknown as Project['assets'][number];
 const assetNamed = (p: Project, n: string) => p.assets.find((a) => a.n === n)!;
 describe('picture', () => {
+  it('leaves what stands on a prop out of its sheet', () => {
+    const p = film();
+    const [stove, pot, chair, place] = [assetOf('stove', 'Prop'), assetOf('pot', 'Prop'), assetOf('chair', 'Prop'), assetOf('hut', 'Background')];
+    place.states[0]!.room = { taken: { stove: { 'hut.png': [0.2, 0.5, 0.2, 0.2] }, pot: { 'hut.png': [0.25, 0.45, 0.05, 0.08] }, chair: { 'hut.png': [0.3, 0.5, 0.1, 0.2] } } } as never;
+    const sheet = (id: string) => formOf({ ...p, assets: [stove, pot, chair, place] }, id, 's', { id: '', n: '', pics: [], knobs } as never).without;
+    expect([sheet('stove'), sheet('pot'), sheet('chair')]).toEqual([['pot'], [], []]);
+  });
+
   it('takes LoRAs, strength, seed, faces and size from the knobs', async () => {
     const p = film();
     const { made } = drawing();

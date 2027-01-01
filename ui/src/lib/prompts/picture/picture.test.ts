@@ -171,6 +171,8 @@ describe('the paper of a prop sheet', () => {
     expect(paper('wooden desk')).toBe('light grey background');
     expect(makeAsk({ ...c, n: 'cream rug' })).toContain('with a plain dark grey background');
     expect(makeAsk({ ...c, n: 'Picture frame' })).toContain('upright as it hangs on a wall');
+    expect(makeAsk({ ...c, n: 'iron stove', without: ['Pot'] })).toMatch(/without the long pipe.*Leave out the Pot that stands on it/);
+    expect(makeAsk({ ...c, n: 'Picture frame' })).not.toContain('pipe');
   });
 });
 

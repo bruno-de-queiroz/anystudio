@@ -147,6 +147,21 @@ def test_only_a_long_block_that_stands_askew_in_the_wall_is_set_straight(pack, b
     assert (straight, askew) == (pytest.approx(0, abs=1), pytest.approx(20, abs=5))
 
 
+def test_a_thing_stands_on_top_of_what_carries_it(pack, block, shown, places):
+    x, z, turn, tall = FIRST
+    box = spot(pack, FIRST)
+    small = [box[0] + box[2] * .4, box[1] - .05, box[2] * .2, .07]
+    props = {"table": (*block, box, 0), "vase": (*block, small, tall + .2), "lamp": (*block, small, tall + 1)}
+    assert pack.seat.carrier("vase", props) == "table" and pack.seat.carrier("table", props) is None
+    seen = shown([FIRST])
+    labels = (np.asarray(opened(seen[1]))[..., 0] < 100).astype(np.uint8)
+    high, wide = labels.shape
+    left, top = int(small[0] * wide), int(small[1] * high)
+    labels[top:top + int(.07 * high), left:left + int(small[2] * wide)] = 2
+    found = places(seen, {k: props[k] for k in ("table", "vase")}, labels)
+    assert found["table"]["y"] == 0 and found["vase"]["y"] == pytest.approx(found["table"]["h"], abs=.002)
+
+
 def test_a_thing_can_be_hidden_by_another_but_not_stand_before_it(pack, block, shown):
     seen = shown([FIRST])
     surface, photo, empty = pack.inside.surface(opened(seen[0])), opened(seen[1]), opened(seen[2])

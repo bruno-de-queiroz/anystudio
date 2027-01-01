@@ -71,7 +71,7 @@ async function clear({ id, project, jobs, api, resources }: Asking, owner: numbe
   });
   const leftIn = (file: string) => {
     const [before, after] = [picture(src(img)), picture(src(file))];
-    const painted = outlines && stillPainted(before, after, picture(outlines.url), things.map((x) => outlines.of.indexOf(x.id) + 1));
+    const painted = outlines && stillPainted(before, after, picture(outlines.url), things.map((x) => outlines.of.indexOf(x.id) + 1), things.map((x) => x.b));
     const there = stillThere(before, after, things.map((x) => x.b));
     return things.filter((_, i) => painted?.[i] ?? there[i]);
   };
