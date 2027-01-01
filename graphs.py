@@ -335,9 +335,12 @@ UNDER = ("What is the ground right in front of the camera made of, in the middle
          "like: reddish brown bricks in a herringbone pattern. Nothing else.")
 ALONE = ("Which large things stand in these pictures on their own, like a tree, a tower, a boat, a rock, a sign or a fountain? Answer with their names only, one or two words each, each name once, without colours, separated by commas, at most five, the largest first, or none. "
          "Not the ground, not the sky, not small things, and not what closes the place off in the distance, like houses, water or a wood. Nothing else.")
+SIZE = ("Do high walls, houses or cliffs stand close to the camera on both sides of this picture, like in an alley, a narrow street or a gorge? Answer with one of these two sentences, word for word, and nothing else.\n"
+        "If yes: It is a narrow place: the same high walls stand close on both sides of the camera, go on past it without a gap, and the way between them goes on behind the camera just as narrow.\n"
+        "If no: It is a wide open place: the ground reaches far out on every side, and what closes it off is everywhere as far away as in the image, small and low at the horizon.")  # or houses stand right behind the camera, much nearer than the place is large
 ALL_AROUND = ("Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. "  # the words the LoRA was trained with
               "{around} These things stay exactly where they are and as small as they are: {alone}. "
-              "It is a wide open place: the ground reaches far out on every side, and what closes it off is everywhere as far away as in the image, small and low at the horizon. "  # or houses stand right behind the camera, much nearer than the place is large
+              "{size} "
               "The sky overhead fills the whole upper part and the ground fills the whole lower part, up to the edges. No green is left at the top and at the bottom.")  # without this some seeds leave it there
 
 
@@ -358,9 +361,12 @@ def around(pictures, known, seed):
     g["whole"]["inputs"]["draft"] = ["image1", 0]
     g["reader"] = node("CLIPLoader", clip_name=MODELS["picture_clip"], type="qwen_image", device="default")
     g["made"]["inputs"].update({"clip": ["reader", 0], **{f"images.image{k}": [f"picture{k}", 0] for k in range(1, len(pictures) + 1)}})
-    g["alone"] = {**g["made"], "inputs": {**g["made"]["inputs"], **think(ALONE, 40)["inputs"], "clip": ["reader", 0]}}
-    g["both"] = node("StringReplace", string=["words", 0], find="{alone}", replace=["alone", 0])
-    g["text"]["inputs"]["prompt"] = ["both", 0]
+    words = ["words", 0]
+    for name, question, length in ("alone", ALONE, 40), ("size", SIZE, 60):
+        g[name] = {**g["made"], "inputs": {**g["made"]["inputs"], "prompt": question, "max_length": length}}
+        g[f"with_{name}"] = node("StringReplace", string=words, find=f"{{{name}}}", replace=[name, 0])
+        words = [f"with_{name}", 0]
+    g["text"]["inputs"]["prompt"] = words
     g["around"] = node("LoraLoaderModelOnly", model=["unet", 0], lora_name=MODELS["h3_around"], strength_model=1.0)
     g["first"], g["rest"] = (node("AnyStudioEnds", model=[model, 0], share=sphere.SHARE) for model in ("around", "unet"))
     half = {**g.pop("sample")["inputs"], "sampler_name": "euler_ancestral"}

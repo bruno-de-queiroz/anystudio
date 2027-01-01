@@ -77,9 +77,10 @@ def test_the_workflow_paints_a_place_once(pack):
     assert (begin["start_at_step"], begin["end_at_step"], rest["start_at_step"], rest["end_at_step"]) == (0, 3, 3, 6) and rest["latent_image"] == ["begin", 0], "one painting in two halves"
     assert g["first"]["inputs"]["model"] == ["around", 0] and g["rest"]["inputs"]["model"] == ["unet", 0], "the LoRA paints only the first half"
     assert g["image1"]["inputs"]["view2"] == ["picture2", 0] and g["made"]["inputs"]["images.image2"] == ["picture2", 0] and g["whole"]["inputs"]["draft"] == ["image1", 0]
-    assert (g["text"]["inputs"]["width"], g["text"]["inputs"]["height"]) == (2368, 1024) and g["text"]["inputs"]["prompt"] == ["both", 0]
-    assert g["words"]["inputs"]["find"] == "{around}" and g["both"]["inputs"]["string"] == ["words", 0] and g["both"]["inputs"]["find"] == "{alone}"
-    assert g["made"]["inputs"]["prompt"] == pack.graphs.AROUND and g["alone"]["inputs"]["prompt"] == pack.graphs.ALONE and g["alone"]["inputs"]["images.image2"] == ["picture2", 0]
+    assert (g["text"]["inputs"]["width"], g["text"]["inputs"]["height"]) == (2368, 1024) and g["text"]["inputs"]["prompt"] == ["with_size", 0]
+    asked = {"made": ("words", "{around}"), "alone": ("with_alone", "{alone}"), "size": ("with_size", "{size}")}
+    assert all(g[put]["inputs"]["find"] == find and g[put]["inputs"]["replace"] == [name, 0] and find in pack.graphs.ALL_AROUND for name, (put, find) in asked.items())
+    assert [g[name]["inputs"]["prompt"] for name in asked] == [pack.graphs.AROUND, pack.graphs.ALONE, pack.graphs.SIZE] and g["alone"]["inputs"]["images.image2"] == ["picture2", 0]
     assert [k for k in g["text"]["inputs"] if k.startswith("images.")] == ["images.image_1"]
     assert all(link[0] in g for n in g.values() for link in n["inputs"].values() if isinstance(link, list))
 
