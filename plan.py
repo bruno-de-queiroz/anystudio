@@ -9,6 +9,8 @@ GRAIN = 6  # how much the grain of a surface differs from its surroundings
 STROKES = 22  # the same for the ground, the sea and the sky of an open place
 DIFFERS = 34, 60, 90  # how far a thing is from the colour of its surface
 EDGE = 11  # how hard the border of a thing is, a patch of light has a softer one
+HARD = .7, .45  # how much of its border is hard: of any thing, and of one in another hue, which light and shadow never have
+HUE = .035  # from where on it is another one: of red, green and blue, as parts of their sum
 FRAMED = .15, .8, .7  # what has an outline all around is a door or a window, not a tile or a board from the floor to the ceiling: its size in heights of the wall, and how much of a rectangle it is
 JOINT = 4  # how far a joint between boards is from their colour
 MARK = 14, 26  # what differs less is no part of a pattern, what differs more is
@@ -16,6 +18,10 @@ MARK = 14, 26  # what differs less is no part of a pattern, what differs more is
 
 def _far(a):
     return np.abs(a).max(-1)
+
+
+def _hue(colour):
+    return colour / (colour.sum() + 1)
 
 
 def _smooth(a, grain=GRAIN):
@@ -51,7 +57,8 @@ def _things(flat, colour, wall):
             box = tuple(slice(max(0, s.start - 1), s.stop + 1) for s in box)
             spot = found[box] == n
             rim = spot & ~nd.binary_erosion(spot, border_value=1)  # without the edge of the side
-            if rim.any() and (hard[box][rim] > EDGE).mean() > .7:
+            other = wall and _far(_hue(np.median(flat[box][spot], 0)) - _hue(colour)) > HUE
+            if rim.any() and (hard[box][rim] > EDGE).mean() > HARD[int(other)]:
                 out[box] |= spot
     return nd.binary_dilation(out)
 

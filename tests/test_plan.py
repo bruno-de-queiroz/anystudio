@@ -35,6 +35,19 @@ def test_a_plan_has_plain_surfaces_and_everything_else(pack):
     assert (after[20:190, 30].mean(0) - after[20:190, 20].mean(0)).min() > 15, "the boards stay"
 
 
+def test_a_thing_in_another_hue_stays_though_half_its_border_is_soft(pack):
+    def planned(colour):
+        a = np.full((200, 600, 3), (137, 121, 96), np.float32)
+        part = np.zeros((200, 600))
+        part[60:190, 200:280] = 1
+        soft, hard = nd.gaussian_filter(part, 2.6), nd.gaussian_filter(part, .8)
+        a += np.where(np.arange(600) < 236, soft, hard)[..., None] * (np.float32(colour) - a)
+        after = np.asarray(pack.plan.plain(Image.fromarray(a.astype(np.uint8)), {"wall": [0, 0, 1, 1]})).astype(float)
+        return np.abs(after[100:150, 220:260].mean((0, 1)) - after[100:150, 50:150].mean((0, 1))).max()
+    assert planned((110, 75, 35)) > 40, "a wooden door in a stone wall"
+    assert planned((92, 81, 64)) < 6, "a shadow"
+
+
 def test_the_plan_of_an_open_place_has_no_grain_but_all_edges(pack):
     a = np.zeros((200, 400, 3), np.float32)
     a[:100], a[100:] = (90, 140, 200), (120, 90, 60)

@@ -152,7 +152,7 @@ def test_a_thing_stands_on_top_of_what_carries_it(pack, block, shown, places):
     box = spot(pack, FIRST)
     small = [box[0] + box[2] * .4, box[1] - .05, box[2] * .2, .07]
     props = {"table": (*block, box, 0), "vase": (*block, small, tall + .2), "lamp": (*block, small, tall + 1)}
-    assert pack.seat.carrier("vase", props) == "table" and pack.seat.carrier("table", props) is None
+    assert pack.seat.carriers("vase", props) == ["table"] and pack.seat.carriers("table", props) == []
     seen = shown([FIRST])
     labels = (np.asarray(opened(seen[1]))[..., 0] < 100).astype(np.uint8)
     high, wide = labels.shape

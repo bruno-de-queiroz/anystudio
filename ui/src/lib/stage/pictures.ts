@@ -166,7 +166,7 @@ export async function wholeView(scene: StageScene, res: Resources, W: number, H:
 
 const PAGE = { width: 1536, height: 1024 };
 const ON_PAGE = 6;
-const ENOUGH = 0.003; // of the picture
+const ENOUGH = 0.001; // of the picture
 const WINDOWS = 90; // pixels high
 const LARGE = 0.06; // of the picture: it is shown from the front too
 const GAP = 16;

@@ -419,7 +419,7 @@ async def room(request):
 def _planned(project, panorama, sides):
     name = f"camera/plan-{os.path.splitext(os.path.basename(panorama))[0]}.png"
     source, path = store.path(project, panorama), store.path(project, name)
-    if not os.path.isfile(path) or os.path.getmtime(path) < os.path.getmtime(source):
+    if not os.path.isfile(path) or os.path.getmtime(path) < max(os.path.getmtime(source), os.path.getmtime(plan.__file__)):
         out = io.BytesIO()
         plan.plain(Image.open(io.BytesIO(_read(source))), sides).save(out, "PNG")
         _write(path, out.getvalue())

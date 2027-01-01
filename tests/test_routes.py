@@ -162,13 +162,15 @@ def test_the_outlines_of_props_need_their_model(call, new_film, comfy, pack):
     assert status == 400 and pack.graphs.MODELS["outlines"] in answer["error"]
 
 
-def test_the_plan_of_a_room_is_made_once(call, new_film):
+def test_the_plan_of_a_room_is_made_once(pack, call, new_film):
     id = new_film(files={**FRAME, "camera/panorama-2.png": made.png((90, 140, 130), (64, 64))})
     ask = {"panorama": "camera/panorama-2.png", "sides": {"far": [0, 0, 1, .5], "floor": [0, .5, 1, 1]}}
     assert call(f"/anystudio/plan/{id}", ask) == (200, {"file": "camera/plan-panorama-2.png"})
     path = os.path.join(INPUT, "storyboard", id, "camera", "plan-panorama-2.png")
     first = os.path.getmtime(path)
     assert call(f"/anystudio/plan/{id}", ask)[0] == 200 and os.path.getmtime(path) == first
+    os.utime(path, (first, os.path.getmtime(pack.plan.__file__) - 1))
+    assert call(f"/anystudio/plan/{id}", ask)[0] == 200 and os.path.getmtime(path) >= first, "the rule for plans has changed since"
     assert call(f"/anystudio/plan/{id}", {**ask, "panorama": "camera/none.png"})[0] == 400
 
 

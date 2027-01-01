@@ -17,7 +17,7 @@ export const depthGraph = build('depth');
 export const outlinesGraph = build('outlines');
 export const roomGraph = build('room');
 
-const seats = z.record(z.string(), z.object({ x: z.number(), z: z.number(), t: z.number(), h: z.number(), form: z.tuple([z.number(), z.number()]) }));
+const seats = z.record(z.string(), z.object({ x: z.number(), y: z.number(), z: z.number(), t: z.number(), h: z.number(), form: z.tuple([z.number(), z.number()]) }));
 
 /** Where the props of a room stand, from its photo and their shapes. */
 export const seatProps = (film: string, body: object) => get(seats, at('seat', film), { body });

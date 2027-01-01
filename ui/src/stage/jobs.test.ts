@@ -373,12 +373,12 @@ describe('the jobs', () => {
     const start = propsInScenario(data, 'room', 'rooms', { img: ROOM.i, at: { desk: b, lamp: b } });
     const props = (p: Project) => p.assets.find((a) => a.id === 'room')!.states[0]!.props as Record<string, { x: number; z: number; h: number; t?: number; was?: number[] }>;
     const moved = updateState(start, 'room', 'rooms', { props: { ...props(start), lamp: { ...props(start)['lamp']!, x: 2 } } as never });
-    const spot = { x: 0.3, z: -0.4, t: 80, h: 1.3, form: [1.1, 0.4] as [number, number] };
+    const spot = { x: 0.3, y: 0.6, z: -0.4, t: 80, h: 1.3, form: [1.1, 0.4] as [number, number] };
     const turned = updateState(start, 'room', 'rooms', { props: { ...props(start), lamp: { ...props(start)['lamp']!, t: 10 } } as never });
     expect(props(propsAsSeen(turned, 'room', 'rooms', { lamp: spot }))['lamp']).toEqual(props(turned)['lamp']);
     const out = propsAsSeen(moved, 'room', 'rooms', { desk: spot, lamp: spot });
     const { desk, lamp } = props(out);
-    expect(desk).toMatchObject({ t: 80, h: 1.3, was: [desk!.x, desk!.z, 80], form: { i: 'x.png', wide: 1.1, deep: 0.4 } });
+    expect(desk).toMatchObject({ y: 0.6, t: 80, h: 1.3, was: [desk!.x, desk!.z, 80], form: { i: 'x.png', wide: 1.1, deep: 0.4 } });
     expect(Math.hypot(desk!.x - spot.x, desk!.z - spot.z)).toBeLessThan(0.75);
     expect(lamp).toEqual(props(moved)['lamp']);
     expect(out.assets.find((a) => a.id === 'desk')).toMatchObject({ tall: 1.3 });

@@ -280,11 +280,10 @@ def fitted(shape, sides, seen, first, up, walls):
     return off, place
 
 
-def carrier(id, props):
-    """The prop on which another one stands in the photo."""
+def carriers(id, props):
+    """The props on which another one can stand, as the photo shows it."""
     (x, y, w, h), foot = props[id][3], lambda b: b[1] + b[3]
-    under = {k: p[3] for k, p in props.items() if k != id and p[4] < LOW and p[3][0] < x + w / 2 < p[3][0] + p[3][2] and y < p[3][1] + .1 * p[3][3] and p[3][1] - .02 < foot(props[id][3]) < p[3][1] + p[3][3] / 2}
-    return min(under, key=lambda k: under[k][2] * under[k][3], default=None)
+    return [k for k, p in props.items() if k != id and p[4] < LOW and p[3][0] < x + w / 2 < p[3][0] + p[3][2] and y < p[3][1] + .1 * p[3][3] and p[3][1] - .02 < foot(props[id][3]) < p[3][1] + p[3][3] / 2]
 
 
 def places(surface, photo, emptied, cam, box, props, labels=None):
@@ -311,15 +310,14 @@ def places(surface, photo, emptied, cam, box, props, labels=None):
         return first and fitted(shape, sides_of(shape, points, look), Seen(photo, own[id], others, maybe, surface, v), first, up, walls)
 
     with ThreadPoolExecutor() as pool:
-        on = {id: carrier(id, props) for id in props}
+        on = {id: carriers(id, props) for id in props}
         up = {id: props[id][4] for id in props}
         low = [id for id in props if not on[id]]
         found = dict(zip(low, pool.map(lambda id: find(id, up[id]), low)))
         raised = [id for id in props if on[id]]
         for id in raised:
-            top = found.get(on[id]) and found[on[id]][1][3]
-            if top and abs(top - up[id]) < NEAR_TOP:
-                up[id] = float(top)
+            tops = [float(found[k][1][3]) for k in on[id] if found.get(k)]
+            up[id] = min((top for top in tops if abs(top - up[id]) < NEAR_TOP), key=lambda top: abs(top - up[id]), default=up[id])
         found.update(zip(raised, pool.map(lambda id: find(id, up[id]), raised)))
     out = {}
     for id, seen in found.items():
