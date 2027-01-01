@@ -1,5 +1,22 @@
 # Changelog
 
+# [0.9.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.8.0...v0.9.0) (2027-01-01)
+
+### Bug Fixes
+
+* a prop behind a wall of a room that is not a box is not seen through it ([3bd05f2](https://github.com/bruno-de-queiroz/anystudio/commit/3bd05f2e085ef26924689489dea8b60c81e37592))
+* the shape of a prop knows its back from its side, and leaves out a corner that the sheet shows mirrored ([2fd386e](https://github.com/bruno-de-queiroz/anystudio/commit/2fd386e2a5efa00fdcc276cbd83702572c3829f3))
+
+### Features
+
+* a frame gets a plan of its room, and takes the materials from the photo ([85d7fd8](https://github.com/bruno-de-queiroz/anystudio/commit/85d7fd8d1627141326ee3a65339940a581bae266))
+* a frame gets its props up close, and a view with clean edges ([62037b4](https://github.com/bruno-de-queiroz/anystudio/commit/62037b4606ec3ca0dd61744ec674d97547896ebd))
+* a frame paints walls, floor and ceiling finely, from their materials and the photo ([973f576](https://github.com/bruno-de-queiroz/anystudio/commit/973f576da8e398911ea3f391e30c0aa29f3e656e))
+* a weak prop sheet is noticed and made again ([08afc1a](https://github.com/bruno-de-queiroz/anystudio/commit/08afc1ae70d599f0cc7cd21d20d8089cebc36d4c))
+* MiniMax H3 Image is the usual model of a frame with a panorama, and props are drawn whole ([39965b9](https://github.com/bruno-de-queiroz/anystudio/commit/39965b9e961cd706c708ceb2e3b3232651b8185d))
+* MiniMax H3 Image paints a frame from the view of the panorama in one go ([c6c0a2e](https://github.com/bruno-de-queiroz/anystudio/commit/c6c0a2e7b6ad00124afa2a36ccef3b719d60e9fc))
+* the props of a scenario stand where the outlines in its photo show them ([c698741](https://github.com/bruno-de-queiroz/anystudio/commit/c698741d815e380d4b7d4beea49c051021d3ac81))
+
 # [0.8.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.7.0...v0.8.0) (2026-12-29)
 
 ### Bug Fixes
