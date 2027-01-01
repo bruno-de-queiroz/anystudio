@@ -58,8 +58,18 @@ def test_a_changed_film_note_asks_to_make_the_pictures_again(studio, pack, comfy
     assert "Watercolour" in comfy.made("picture")[-1]["picture"]["inputs"]["prompt"]
 
 
-def test_people_stand_in_a_real_place(studio, pack, comfy):
+def test_a_place_with_a_panorama_is_painted_by_h3_image(studio, pack, comfy):
     page, id = studio.open(*placed(), "#/frame/1")
+    page.click("[data-a=gen]")
+    until(page, lambda: frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
+    sent = comfy.made("picture")[-1]
+    assert sent["picture"]["inputs"]["model"] == "h3image" and "lines1" not in sent
+
+
+def test_people_stand_in_a_real_place(studio, pack, comfy):
+    data, files = placed()
+    data["film"]["pm"] = "qwen"
+    page, id = studio.open(data, files, "#/frame/1")
     page.click("[data-a=gen]")
     until(page, lambda: (frame_of(pack, id).get("stage") or {}).get("who") and frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
     who = frame_of(pack, id)["stage"]["who"]

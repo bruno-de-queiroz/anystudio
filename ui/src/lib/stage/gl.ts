@@ -2,7 +2,7 @@ import { newCanvas, context2d, layer } from './canvas';
 import { EMPTY, shade } from './colours';
 import { lensOf, type Lens } from '../poses';
 import { clayLight, distances, roomSides, triangles, vertices, type Shape } from './shape';
-import { closedGaps, type Surface } from './solid';
+import { closedGaps, filled, type Surface } from './solid';
 import type { Camera, RoomBoxGeo } from './types';
 
 const VERTEX =
@@ -15,6 +15,7 @@ const FRAGMENT =
   );
 const NEAR = 0.35;
 const SLIT = 0.065; // of the height of a thing. A wider gap is an opening, as in a shelf
+const BAY = 0.2; // the same, where another side is seen in it
 const GIVE = 0.03; // of its distance: a thing is taken for that much farther away than it is, or somebody who sits on it sinks in
 const COARSE = 4; // pixels, to look for slits
 const MAX_TEXTURE = 4096;
@@ -27,7 +28,8 @@ export interface Mesh {
   ib: WebGLBuffer;
   tx: WebGLTexture;
   n: number;
-  whole?: number; // see Surface
+  firm?: number; // see Surface
+  whole?: number;
 }
 
 type Eye = Pick<Lens, 'eye' | 'right' | 'up' | 'forward' | 'scale'>;
@@ -85,8 +87,8 @@ export class Renderer {
     return this.load(V, index, ramp([shade(colour, 0.2), shade(colour, 0.85), shade(colour, 1.35)]));
   }
 
-  solid({ points, index, whole }: Surface, look: HTMLImageElement): Mesh {
-    return { ...this.load(points, index, texture(look)), whole };
+  solid({ points, index, firm, whole }: Surface, look: HTMLImageElement): Mesh {
+    return { ...this.load(points, index, texture(look)), firm, whole };
   }
 
   private load(V: Float32Array, index: Uint16Array, skin: HTMLCanvasElement): Mesh {
@@ -126,10 +128,11 @@ export class Renderer {
     ctx.drawImage(this.canvas, 0, 0, W, H);
   }
 
-  /** The sides of one thing, all with its own measure: tall. What the first one does not show is seen in the others: they never fit to the pixel, so a seam of theirs would be a scratch in it. Slits that none of them shows are closed. */
-  drawSides(ctx: CanvasRenderingContext2D, sides: Mesh[], lens: Eye, tall: number, W: number, H: number, clean: number, depth: MeshDraw['depth'] = [0, 0]): void {
+  /** The sides of one thing, all with its own measure: tall. What the first one does not show is seen in the others. They never fit to the pixel, so a seam of theirs would be a scratch in it. outlined: the first one has the whole outline, and the others only fill what is missing inside of it, or their edges would stand beside its own. Slits that none of them shows are closed. */
+  drawSides(ctx: CanvasRenderingContext2D, sides: Mesh[], lens: Eye, tall: number, W: number, H: number, clean: number, outlined: boolean, depth: MeshDraw['depth'] = [0, 0]): void {
     const { width, height } = ctx.canvas;
-    const whole = sides.map((m) => ({ ...m, n: m.whole! }));
+    const [first, ...others] = sides.map((m) => ({ ...m, n: m.whole! }));
+    const both = (m: Mesh) => [{ m, clean }, { m, clean: 0 }];
     const draw = (passes: { m: Mesh; clean: number }[]) => {
       const { gl: g } = this;
       this.begin(W, H, true);
@@ -141,24 +144,30 @@ export class Renderer {
       });
       g.disable(g.STENCIL_TEST);
     };
-    draw(whole.flatMap((m) => [{ m, clean }, { m, clean: 0 }]));
+    draw(outlined ? both(first!) : [first!, ...others.map((m) => ({ ...m, n: m.firm! }))].flatMap(both));
     ctx.drawImage(this.canvas, 0, 0, width, height);
     const [w, h] = [Math.round(width / COARSE), Math.round(height / COARSE)];
-    const [mask, k] = layer(w, h);
-    k.drawImage(this.canvas, 0, 0, w, h);
-    const pixels = k.getImageData(0, 0, w, h);
+    const k = layer(w, h)[1];
     const high = (lens.scale * h) / H / Math.hypot(lens.eye[0], lens.eye[1] - 0.5, lens.eye[2]);
-    const shut = closedGaps(Uint8Array.from({ length: w * h }, (_, i) => (pixels.data[i * 4 + 3]! > 127 ? 1 : 0)), w, h, Math.round((high * SLIT) / 2));
-    shut.forEach((v, i) => (pixels.data[i * 4 + 3] = v * 255));
-    k.putImageData(pixels, 0, 0);
-    draw(sides.map((m) => ({ m, clean: 0 })));
-    const [slits, s] = layer(width, height);
-    s.drawImage(this.canvas, 0, 0, width, height);
-    s.globalCompositeOperation = 'destination-in';
-    s.drawImage(mask, 0, 0, width, height);
-    ctx.globalCompositeOperation = 'destination-over';
-    ctx.drawImage(slits, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
+    const fill = (gap: number, passes: { m: Mesh; clean: number }[], holes = (shut: Uint8Array) => shut) => {
+      k.clearRect(0, 0, w, h);
+      k.drawImage(ctx.canvas, 0, 0, w, h);
+      const pixels = k.getImageData(0, 0, w, h);
+      const there = Uint8Array.from({ length: w * h }, (_, i) => (pixels.data[i * 4 + 3]! > 127 ? 1 : 0));
+      const within = holes(closedGaps(there, w, h, Math.round((high * gap) / 2)));
+      within.forEach((v, i) => (pixels.data[i * 4 + 3] = v * 255));
+      k.putImageData(pixels, 0, 0);
+      draw(passes);
+      const [more, s] = layer(width, height);
+      s.drawImage(this.canvas, 0, 0, width, height);
+      s.globalCompositeOperation = 'destination-in';
+      s.drawImage(k.canvas, 0, 0, width, height);
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.drawImage(more, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+    };
+    if (outlined && others.length) fill(BAY, others.flatMap(both), (shut) => filled(shut, w, h));
+    fill(SLIT, sides.map((m) => ({ m, clean: 0 })));
   }
 
   private begin(W: number, H: number, clear: boolean): void {

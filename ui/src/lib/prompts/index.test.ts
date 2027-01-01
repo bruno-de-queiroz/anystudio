@@ -65,6 +65,12 @@ describe('picture', () => {
     expect(bare.body).toMatchObject({ faces: [], width: 1856 });
   });
 
+  it('paints with the model that the drawing settled on', async () => {
+    const p = film();
+    const got = await drawing({ model: 'qwen' }).made.picture(open(p), p.frames[0]!.id, { ...knobs, model: 'pimage' });
+    expect(got.body).toMatchObject({ model: 'qwen', loras: [] });
+  });
+
   it('asks the stage for the scene of a real place and for what has to be drawn', async () => {
     const base = film();
     const flat = assetNamed(base, 'Flat');
@@ -162,7 +168,7 @@ describe('clips, the film and Run', () => {
     expect(first).toBe(prompts.plan(p));
     expect(first).toMatchObject({ label: 'Run 2 clips', clips: p.frames.map((f) => f.id), join: false });
     expect(first.says).toBe(`2 of 2 clips to render, ${first.pictures.length} picture${first.pictures.length > 1 ? 's' : ''} to make first`);
-    expect(first.pictures[0]!.knobs).toEqual(pictureSettings(p));
+    expect(first.pictures[0]!.knobs).toEqual(pictureSettings(p, first.pictures[0]!.frame));
 
     const ready = pictured(p);
     const keys = await Promise.all(ready.frames.map(async (f) => (await prompts.clip(open(ready), f.id)).key));

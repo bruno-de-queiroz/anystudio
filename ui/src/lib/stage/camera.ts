@@ -31,8 +31,10 @@ export function atHome(scene: StageScene, picture: HTMLImageElement | null): boo
   );
 }
 
+const DRAWING = 2; // one more when props are drawn in another way: every kept view of a place with props is then made again
+
 export function plateKey(place: Pick<ScenePlace, 'id' | 'pano' | 'sharp'> & { props?: Omit<RoomProp, 'url'>[] }, c: Camera, format: string): string {
-  return String(hash(JSON.stringify([place.id, c.yaw, c.pitch, c.dist, c.lens, c.ty, c.tx || 0, c.tz || 0, format, ...(place.pano ? [place.pano] : []), ...(place.sharp ? [place.sharp] : []), ...(place.props ?? []).map((q) => [q.id, q.x, q.z, q.t, q.h, ...(q.solid ? [q.solid.by ?? 1] : [])])])));
+  return String(hash(JSON.stringify([place.id, c.yaw, c.pitch, c.dist, c.lens, c.ty, c.tx || 0, c.tz || 0, format, ...(place.pano ? [place.pano] : []), ...(place.sharp ? [place.sharp] : []), ...(place.props ?? []).map((q) => [q.id, q.x, q.z, q.t, q.h, ...(q.solid ? [q.solid.by ?? 1, DRAWING] : [])])])));
 }
 
 export function orbit(c: Camera, dx: number, dy: number): Camera {

@@ -88,7 +88,7 @@ function planNow(project: Project): Plan {
   return {
     label: clips.length ? `Run ${pluralize(clips.length, 'clip')}` : join ? 'Join film' : 'Run',
     says,
-    pictures: bad ? [] : stale.map((f) => ({ frame: f.id, knobs: pictureSettings(project) })),
+    pictures: bad ? [] : stale.map((f) => ({ frame: f.id, knobs: pictureSettings(project, f.id) })),
     previews: bad ? [] : previews.map((f) => f.id),
     clips: bad ? [] : clips.map((c) => c[0]!.id),
     join,

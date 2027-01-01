@@ -23,15 +23,19 @@ export interface SolidSide {
 export interface Surface {
   points: Float32Array; // x, y, z and where it is in the look
   index: Uint16Array;
-  whole: number; // so many of the index hold together. The others go from one part to what is behind it, over what the side does not show
+  firm: number; // so many of the index are close together
+  whole: number; // so many of the index hold together: these, and what its eye sees at a slant. The others go from one part to what is behind it, over what the side does not show
 }
 
 const TORN = 6; // times as far apart as two points usually are: something else is behind
 const APART = 0.4; // of its height
-const STRAIGHT = 45; // degrees. Two corners together show more of a thing
+const SLANT = 0.87; // 60 degrees: its eye hardly sees it
+const STRAIGHT = 45; // degrees. Two corners together show more of a thing,
+const LOW = 20; // and also from beside it they alone show its top
+const ASIDE = 0.17; // 80 degrees from its front: from there its corners show too little of a thing
 
 /** The points of one side, in squares that hold together. */
-export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'width' | 'height'>, rows: number, { row, mirrored }: SolidSide): Surface {
+export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'width' | 'height'>, rows: number, { row, eye, mirrored }: SolidSide): Surface {
   const [w, h] = [width / 3, height / rows];
   const points = new Float32Array(w * h * 5);
   const there = new Uint8Array(w * h);
@@ -43,19 +47,20 @@ export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'wid
     points.set([mirrored ? -p[0]! : p[0]!, p[1]!, p[2]!, (x + 0.5) / w, (row + (y + 0.5) / h) / rows], i * 5);
   }
   const apart = (i: number, j: number) => Math.hypot(...[0, 1, 2].map((k) => points[i * 5 + k]! - points[j * 5 + k]!));
+  const ahead = normalise(eye);
+  const slant = (i: number, j: number) => Math.abs(ahead.reduce((sum, v, k) => sum + v * (points[i * 5 + k]! - points[j * 5 + k]!), 0)) > SLANT * apart(i, j);
   const near = (TORN * 1.4) / h;
   const level = (i: number) => [i, i + 1].every((k) => Math.abs(points[k * 5 + 1]! - points[(k + w) * 5 + 1]!) < near / 2) && [i, i + w].every((k) => apart(k, k + 1) < near); // a seat that is seen from low down
-  const [index, torn]: [number[], number[]] = [[], []];
+  const [firm, slanted, torn]: [number[], number[], number[]] = [[], [], []];
   for (let y = 0; y < h - 1; y++)
     for (let x = 0; x < w - 1; x++) {
       const i = y * w + x;
       const all = [i, i + 1, i + w, i + w + 1] as const;
       if (!all.every((k) => there[k])) continue;
       const far = Math.max(apart(i, i + w + 1), apart(i + 1, i + w));
-      const holds = far < near || (far < APART && level(i));
-      if (holds || far < APART) (holds ? index : torn).push(i, i + 1, i + w, i + w + 1, i + w, i + 1);
+      if (far < Math.max(near, APART)) (far < near && !slant(i, i + w + 1) && !slant(i + 1, i + w) ? firm : far < near || level(i) ? slanted : torn).push(i, i + 1, i + w, i + w + 1, i + w, i + 1);
     }
-  return { points, index: new Uint16Array([...index, ...torn]), whole: index.length };
+  return { points, index: new Uint16Array([...firm, ...slanted, ...torn]), firm: firm.length, whole: firm.length + slanted.length };
 }
 
 /** What a mask covers when the gaps in it that are no wider than twice r are closed. */
@@ -73,10 +78,31 @@ export function closedGaps(mask: Uint8Array, w: number, h: number, r: number): U
   return spread(spread(mask, 1), 0);
 }
 
+/** What lies inside the outline of a mask: itself and the holes in it. */
+export function filled(mask: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h).fill(1);
+  const open = Array.from({ length: w * h }, (_, i) => i).filter((i) => !mask[i] && (i % w === 0 || i % w === w - 1 || i < w || i >= w * (h - 1)));
+  for (const i of open) out[i] = 0;
+  for (let i = open.pop(); i !== undefined; i = open.pop())
+    for (const j of [i % w ? i - 1 : i, i % w < w - 1 ? i + 1 : i, i - w, i + w])
+      if (out[j] && !mask[j]) {
+        out[j] = 0;
+        open.push(j);
+      }
+  return out;
+}
+
+const aside = ([x, , z]: Vec3) => z < ASIDE * Math.hypot(x, z);
+
+/** This side has the whole outline that is seen from there. */
+export const outlines = (side: SolidSide, eye: Vec3): boolean => !side.straight && !aside(eye);
+
 /** The sides that show what is seen from there, the best one first. */
 export function sidesTo(sides: SolidSide[], [x, y, z]: Vec3): SolidSide[] {
   const to = normalise([x, y - 0.5, z]);
-  const off = (s: SolidSide) => (Math.acos(Math.min(1, dot(normalise(s.eye), to))) * 180) / Math.PI + (s.straight ? STRAIGHT : 0);
+  const away = (s: SolidSide) => (Math.acos(Math.min(1, dot(normalise(s.eye), to))) * 180) / Math.PI;
+  const flat = aside([x, y, z]) && sides.some((s) => s.straight && s.eye[2] < -0.5); // without a view of its back, a corner still shows the most
+  const off = (s: SolidSide) => away(s) + (s.straight ? (flat ? LOW : STRAIGHT) : 0);
   const [first, ...others] = [...sides].sort((a, b) => off(a) - off(b));
   return [first!, ...others.filter((s) => !s.straight === !first!.straight && dot(s.eye, to) > 0)];
 }

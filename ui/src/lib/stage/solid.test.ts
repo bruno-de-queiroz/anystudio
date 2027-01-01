@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lensOf, type Vec3 } from '../poses';
-import { closedGaps, lensAt, sidesTo, surfaceOf, type SolidSide } from './solid';
+import { closedGaps, filled, lensAt, outlines, sidesTo, surfaceOf, type SolidSide } from './solid';
 
 const corner = (row: number, x: number): SolidSide => ({ row, eye: [x, 0.4, 0.7] });
 const [right, left, front, back]: SolidSide[] = [corner(0, 0.6), corner(1, -0.6), { row: 2, eye: [0, 0, 1], straight: true }, { row: 3, eye: [0, 0, -1], straight: true }] as const;
@@ -13,6 +13,14 @@ describe('the shape of a prop', () => {
     expect(rows(sidesTo(all, [-2, 1, 2]))).toEqual([1, 0]);
     expect(rows(sidesTo(all, [0.2, 1, 3]))).toEqual([0, 1]);
     expect(rows(sidesTo(all, [0, 0.5, -3]))).toEqual([3]);
+  });
+
+  it('is seen from its side and its back, and not from a corner, by who stands beside or behind it, if its sheet has a back', () => {
+    const side: SolidSide = { row: 4, eye: [1, 0, 0], straight: true };
+    expect(rows(sidesTo([right!, left!, front!, back!, side], [3, 3, -2]))).toEqual([4, 3]);
+    expect(rows(sidesTo([right!, left!, front!, back!, side], [3, 1, 0.2]))).toEqual([4, 2]);
+    expect(rows(sidesTo([right!, left!, front!, back!, side], [3, 3, 0.2]))).toEqual([0]);
+    expect(rows(sidesTo([right!, left!, front!, side], [3, 3, -2]))).toEqual([0]);
   });
 
   it('is torn where something else is behind', () => {
@@ -40,11 +48,11 @@ describe('the shape of a prop', () => {
             const n = Math.round(v * 1000) + 32768;
             data.set([n >> 8, n & 255, 255, 255], (row * w * 3 + x + k * w) * 4);
           });
-      const { whole, index } = surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1] });
-      return index.length - whole;
+      const { firm, whole, index } = surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1] });
+      return [whole > firm, index.length > whole];
     };
-    expect(torn((row) => (64 - row) / 64)).toBe(0);
-    expect(torn((row) => (row < 32 ? 0.6 : 0.4) - row / 200)).toBeGreaterThan(0);
+    expect(torn((row) => (64 - row) / 64)).toEqual([true, false]);
+    expect(torn((row) => (row < 32 ? 0.6 : 0.4) - row / 200)).toEqual([false, true]);
   });
 
   it('has its slits closed, and not its openings', () => {
@@ -66,5 +74,16 @@ describe('the shape of a prop', () => {
     expect(along(own.forward) * tall).toBeCloseTo(z);
     expect(800 + (along(own.right) * own.scale) / along(own.forward)).toBeCloseTo(x);
     expect(450 - (along(own.up) * own.scale) / along(own.forward)).toBeCloseTo(y);
+  });
+
+  it('has the outline of a corner that faces the camera, and only what is inside of it comes from another side', () => {
+    const corner = { row: 0, eye: [0.6, 0.4, 0.7] as [number, number, number] };
+    expect(outlines(corner, [0, 1, 4])).toBe(true);
+    expect(outlines(corner, [0, 1, -4])).toBe(false);
+    expect(outlines({ ...corner, straight: true }, [0, 1, 4])).toBe(false);
+    const rows = ['.......', '.#####.', '.#...#.', '.#.#.#.', '.#####.', '.#...#.', '.#...#.'];
+    const mask = Uint8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0));
+    const got = filled(mask, 7, 7);
+    expect(rows.map((_, y) => Array.from(got.subarray(y * 7, y * 7 + 7), (v) => (v ? '#' : '.')).join(''))).toEqual(['.......', '.#####.', '.#####.', '.#####.', '.#####.', '.#...#.', '.#...#.']);
   });
 });

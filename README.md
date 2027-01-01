@@ -87,7 +87,7 @@ At least one picture model. The app lists the ones that are installed:
 | P-Image (on MiniMax H3) | p-image-oss_lora_bf16, p-image-oss_text_encoder_int8_convrot, p-image-oss_vae_int8_convrot | [PrunaAI/P-Image-OSS-Comfy](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy) |
 | MiniMax H3 Image (frames only) | minimax_h3_image_pruned_int8_convrot, minimax_h3_image_vae_fp16, and the text encoder of MiniMax H3 from the table above | [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) |
 
-MiniMax H3 Image redraws the view of the panorama with all props and people in one go, so a place stays the same from frame to frame. It takes about 20 seconds a frame on an RTX 5090. Its licence does not cover the European Union, the United Kingdom, South Korea and the United States; there you need permission from MiniMax.
+MiniMax H3 Image redraws the view of the panorama with all props and people in one go, so a place stays the same from frame to frame. When its files are there, new films paint every frame with it whose place has a panorama, and all other frames with Qwen Image 2.1. A model you choose yourself counts for the whole film. It takes about 20 seconds a frame on an RTX 5090. Its licence does not cover the European Union, the United Kingdom, South Korea and the United States; there you need permission from MiniMax.
 
 Closed rooms that are not a box are painted with Qwen Image 2.1 and need anystudio_flat_planes_qwen_image_2.1_bf16 (lora, 0.1 GB). It was trained for AnyStudio on top of Qwen Image 2.1; download it from [its release](https://github.com/bruno-de-queiroz/anystudio/releases/tag/flat-planes-1) and put it in `loras`. It is for non-commercial use only, under Qwen's research licence. Boxes and open places work without it.
 

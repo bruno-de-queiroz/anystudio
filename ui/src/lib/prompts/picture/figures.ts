@@ -1,5 +1,7 @@
+import { resolve } from '../../../model/links';
 import { assetById, type Frame, type Project } from '../../../model/project';
 import type { Asset } from '../../../model/types';
+import { closedRoom } from '../../stage/panorama';
 import { tallOf } from '../shared';
 import type { BlockedFacts, PictureSource } from './types';
 
@@ -35,6 +37,14 @@ export function realPlace(p: Project, frame: Frame): Asset | undefined {
   const named = (frame.stage as { n?: string } | undefined)?.n;
   const asset = named ? assetById(p, named) : undefined;
   return isReal(asset) ? asset : undefined;
+}
+
+/** The place of this frame has a panorama, or gets one. */
+export function hasPanorama(p: Project, frame: Frame): boolean {
+  if (frame.stage && !(frame.stage as { n?: string }).n) return false;
+  const state = resolve(p, { level: 'frame', id: frame.id }).find((r) => r.asset.t === 'Background')?.state;
+  const room = state?.room as { i?: string; geo?: Parameters<typeof closedRoom>[0] } | undefined;
+  return !!room?.geo && room.i === state!.views[0]?.i && closedRoom(room.geo);
 }
 
 export function isBlocked(p: Project, frame: Frame, assets: PictureSource[]): boolean {

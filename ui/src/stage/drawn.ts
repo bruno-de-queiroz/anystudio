@@ -1,6 +1,6 @@
 import { listModels } from '../api';
 import type { Draw, Drawn } from '../lib/prompts';
-import type { ModelInfo } from '../lib/prompts/picture';
+import { frameModel, type Model, type ModelInfo } from '../lib/prompts/picture';
 import { asPhotographed, atHome, plateKey, type Resources } from '../lib/stage';
 import { FRAMES_ONLY, formatSize, sizeAt } from '../model';
 import { arrangeFrame } from './arrange';
@@ -54,12 +54,16 @@ export function createDraw({ api = serverApi, resources = stageResources, models
     const at: FillContext = { id: film.id, project, api, resources: resources() };
     if ('frame' in wanted) {
       const { frame, knobs, read } = wanted;
+      const have = await known();
+      const usual = () => frameModel(project(), frame, have);
+      const before = usual();
       const ctx = film.work && { ...at, jobs: film.work.jobs, film: film.work.film };
       if (ctx) {
         await arrangeFrame(ctx, frame);
         for (const r of stageResolved(project(), frame)) await measureBody(ctx, r).catch(() => {}); // without one, a plain figure stands in
         ctx.film.result((p) => settle(p, frame));
       }
+      const model = knobs.model === before ? usual() : (knobs.model as Model); // its place may just have got its panorama
       const p = project();
       const room = placeRoom(p, stageResolved(p, frame), stageFrame(p, frame)?.stage);
       let place = async () => '';
@@ -69,13 +73,14 @@ export function createDraw({ api = serverApi, resources = stageResources, models
         scene = await factsOf(sceneOfFrame(p, frame, srcIn(api, at.id)), at.resources, width, height, read ? '' : '@stage');
         if (!read) {
           if (!ctx) throw new Error('This frame cannot be painted from here.');
-          if (knobs.model === FRAMES_ONLY && scene.around) place = async () => ((await frameRoom(ctx, frame)) ?? room).i;
+          if (model === FRAMES_ONLY && scene.around) place = async () => ((await frameRoom(ctx, frame)) ?? room).i;
           else place = await placePicture(ctx, frame, room, scene.people.length || scene.things.length ? undefined : knobs.seed);
         }
       }
       return {
         scene,
-        models: await known(),
+        model,
+        models: have,
         project: project(),
         fill: (request) => filler.fill(at, frame, request, place),
       };

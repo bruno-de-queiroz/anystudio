@@ -42,8 +42,9 @@ async function emptyPlace(film: Film, body: PictureRequest): Promise<string> {
 }
 
 export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
-  async function picture(film: Film, frame: number, knobs: GenerateValues) {
-    const got = await drawn(film, { frame, knobs });
+  async function picture(film: Film, frame: number, asked: GenerateValues) {
+    const got = await drawn(film, { frame, knobs: asked });
+    const knobs = { ...asked, model: got.model ?? asked.model };
     const p = got.project ?? film.project;
     const at = frameOf(p, frame);
     const format = (p.film as { format?: string }).format ?? '16:9';
@@ -62,7 +63,7 @@ export function createPrompts({ drawn }: { drawn: Draw }): Prompts {
 
   async function received(film: Film, frame: number) {
     const p = film.project;
-    const knobs = pictureSettings(p);
+    const knobs = pictureSettings(p, frame);
     return frameAsk(inputOf(p, frame, knobs), stageOf(p, frameOf(p, frame), await drawn(film, { frame, knobs, read: true })));
   }
 

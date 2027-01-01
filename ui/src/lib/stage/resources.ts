@@ -9,7 +9,7 @@ import { closedRoom } from './panorama';
 import { Renderer, type Mesh, type MeshDraw } from './gl';
 import { partOf, type Card, type Placed } from './roomProps';
 import { decodeShape, type Shape } from './shape';
-import { lensAt, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
+import { lensAt, outlines, sidesTo, surfaceOf, type Solid, type SolidSide } from './solid';
 import { intoRoom, onWall, windowsIn } from './walls';
 import type { Camera, PlacedView, ScenePlace, StageFigure, StageScene } from './types';
 
@@ -98,7 +98,7 @@ export class Resources {
     const look = this.picture(solid.look)!;
     const lens = lensAt(lensOf(cam, W * 2, H * 2), at, turned, tall, solid.by);
     const sides = this.sidesOf(solid, lens.eye);
-    this.renderer!.drawSides(ctx, sides, lens, tall, W * 2, H * 2, look.naturalWidth / look.naturalHeight, depth);
+    this.renderer!.drawSides(ctx, sides, lens, tall, W * 2, H * 2, look.naturalWidth / look.naturalHeight, outlines(sidesTo(solid.sides, lens.eye)[0]!, lens.eye), depth);
   }
 
   private sidesOf(solid: Solid, eye: Vec3): Mesh[] {

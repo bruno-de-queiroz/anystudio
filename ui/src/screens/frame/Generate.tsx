@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { memo, useMemo } from 'react';
 import { lorasQuery, modelsQuery } from '../../api/queries';
 import { GeneratePanel, type GenerateValues } from '../../components';
+import { frameModel, type ModelInfo } from '../../lib/prompts/picture';
 import { pictureSettings } from '../../lib/prompts/settings';
 import { useMake } from '../../make';
 import { formatSize, loraPanel } from '../../model';
@@ -21,16 +22,17 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
   const format = useFilm((s) => (s.project.film as { format?: string }).format ?? '16:9');
   const { only, over } = usePainters(id, models);
 
+  const usual = useFilm((s) => frameModel(s.project, id, models as ModelInfo[] | undefined));
   const list = useMemo(() => (models ?? []).map((m) => ({ id: m.id, name: m.name, poses: m.posed })), [models]);
   const lora = useMemo(() => loraPanel(loras), [loras]);
-  const values = useMemo(() => pictureSettings(store.get().project, lora.usual), [store, lora]);
+  const values = useMemo(() => ({ ...pictureSettings(store.get().project, id, undefined, lora.usual), model: usual }), [store, id, usual, lora]);
   const size = useMemo(() => formatSize(format), [format]);
 
   const keep = (v: GenerateValues) =>
     // no step of its own to undo, so that the panel and the film never differ
     film.result((p) => ({
       ...p,
-      film: { ...p.film, pm: v.model, fmp: v.mp, seed: v.seed, random: v.random || undefined, noFaces: v.faces ? undefined : true, control: v.control, loras: v.loras },
+      film: { ...p.film, pm: p.film.pm || v.model !== usual ? v.model : undefined, fmp: v.mp, seed: v.seed, random: v.random || undefined, noFaces: v.faces ? undefined : true, control: v.control, loras: v.loras },
     }));
 
   const unseen = useResolved({ level: 'frame', id }).filter((r) => r.asset.t === 'Character' && !r.views[0]?.i);
@@ -42,7 +44,7 @@ export const Generate = memo(function Generate({ id }: { id: number }) {
 
   return (
     <GeneratePanel
-      key={`${!!loras}`}
+      key={`${!!loras} ${usual}`}
       type="Frame"
       models={list}
       size={size}

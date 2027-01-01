@@ -1,8 +1,9 @@
 import { assetById, chain, type Frame, type Project } from '../../../model/project';
 import { resolve } from '../../../model/links';
 import type { Resolved } from '../../../model/types';
-import { figureFacts, realPlace } from './figures';
-import { MODELS } from './models';
+import { FRAMES_ONLY } from '../../../model/knobs';
+import { figureFacts, hasPanorama, realPlace } from './figures';
+import { hasModel, MODELS, type ModelInfo } from './models';
 import { aspectOf } from './size';
 import type { FrameInput, LightWords, LikeSource, LookWords, Model, PictureSource, ViewOf } from './types';
 
@@ -90,7 +91,6 @@ export function frameInput(p: Project, frameId: number): FrameInput {
   const strong = frame.strong as Record<string, number> | undefined;
   const assets = resolved.map((r) => ({ ...pictureSource(r), mood: moods?.[r.asset.id]?.trim(), strong: strong?.[r.asset.id] }));
   const film = p.film as Record<string, unknown>;
-  const pm = film.pm as string | undefined;
   return {
     id: frame.id,
     number: p.frames.indexOf(frame) + 1,
@@ -105,12 +105,17 @@ export function frameInput(p: Project, frameId: number): FrameInput {
     standing: standingIn(p, frame, resolved.find((r) => r.asset.t === 'Background')),
     faces: resolved.filter((r) => r.asset.t === 'Character').map(pictureSource).sort((x, y) => assetOrder(p, x.id) - assetOrder(p, y.id)),
     noFaces: !!film.noFaces,
-    model: MODELS.includes(pm as Model) ? (pm as Model) : DEFAULT_MODEL,
+    model: frameModel(p, frameId),
     ...figureFacts(p, frame, assets),
   };
 }
 
-const DEFAULT_MODEL: Model = 'qwen';
+/** What a frame is painted with: the model chosen for the film, or else the one that redraws a panorama where there is one. models: what this computer has. */
+export function frameModel(p: Project, frameId: number, models?: ModelInfo[]): Model {
+  const chosen = MODELS.find((m) => m === p.film.pm);
+  const model = chosen ?? (hasPanorama(p, p.frames.find((f) => f.id === frameId)!) ? FRAMES_ONLY : 'qwen');
+  return models && !hasModel(models, model) && hasModel(models, 'qwen') ? 'qwen' : model;
+}
 
 const assetOrder = (p: Project, id: string): number => p.assets.findIndex((a) => a.id === id);
 
