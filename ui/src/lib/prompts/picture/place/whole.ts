@@ -80,7 +80,6 @@ export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = 
   const light = around === 'open' && !f.photo.own ? '' : lightOf(f.photo); // under the sky a tint becomes a sun, another one for every camera
   const people = [...cast.people].sort((a, b) => a.at[0] + a.at[2] / 2 - b.at[0] - b.at[2] / 2);
   const photo = f.assets.find((a) => a.t === 'Background' && a.i);
-  const held = cast.things.filter((x) => x.held);
   const text = [
     TASK[around](view, !!photo),
     light && f.photo.own
@@ -97,6 +96,7 @@ export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = 
         p.cut && `The lower edge of the picture cuts the person off at the ${p.cut}, as in ${view}.`,
         facing(p),
         p.cut ? p.pose.replace(/^The person stands\. ?/, '') : p.pose,
+        ...cast.things.filter((x) => x.held?.by === p.id).map(({ a, held }) => `The ${held!.hand} of the person ${held!.hand === 'hands' ? 'hold' : 'holds'} the ${a.n}, ${thing(a, pic(a.i, a.n))}, with the fingers closed around its handle or edge. It is there one time, at its place in ${view} and in its size.`),
         p.turnDeg < BEHIND && moodOf(p.a),
         dot(f.art.wardrobe),
         dot(noteOf(p.a)),
@@ -104,7 +104,6 @@ export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = 
       ].filter(Boolean).join(' ');
     }),
     people.length ? 'Nobody else is there.' : NOBODY[around],
-    ...held.map((x) => `The ${x.a.n} is held, with the fingers closed around its handle or edge.`),
     ...cast.things.filter((x) => !x.held).map(({ a }) => `The ${a.n} in ${view} is ${thing(a, pic(a.i, a.n))}: there one time, at its place and in its size.`), // what no words name is left out
     ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
     ...lookOf(f, view, pic, true),

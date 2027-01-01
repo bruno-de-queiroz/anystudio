@@ -1,5 +1,5 @@
-import type { PersonFacts, SceneFacts } from '../lib/prompts/picture';
-import { figureWords, JOINT, jointsOf, len, lensOf, placeFigure, sub, type Joints } from '../lib/poses';
+import type { PersonFacts, SceneFacts, ThingFacts } from '../lib/prompts/picture';
+import { dot, figureWords, JOINT, jointsOf, len, lensOf, placeFigure, sub, type Joints, type Vec3 } from '../lib/poses';
 import { castOf, closedRoom, propsSeen, seenAs, seesWindow, skeletonIn, surfacesSeen, type Resources, type Spot, type StageScene } from '../lib/stage';
 
 const LEG_SEGMENTS = [[JOINT.rightHip, JOINT.rightKnee], [JOINT.leftHip, JOINT.leftKnee]] as const;
@@ -51,21 +51,31 @@ function personFacts(scene: StageScene, res: Resources, q: Spot, W: number, H: n
 }
 
 const REACH_M = 0.25;
+const DEEP_M = 0.5; // toward the camera and away from it, where nobody sees that the hand is beside it
 
-/* a hand is at the thing, somewhere between its foot and its top */
-function holds(person: Spot, { p }: Spot): boolean {
-  const J = jointsOf(person.p).map(placeFigure(person.p));
-  return [JOINT.rightHand, JOINT.leftHand].some((hand) => {
-    const [x, y, z] = J[hand]!;
-    const foot = p.y || 0;
-    return len([x - p.x, y - Math.min(foot + p.h, Math.max(foot, y)), z - p.z]) < REACH_M;
-  });
+/* whose hands are at the thing, somewhere between its foot and its top */
+function heldBy(people: Spot[], thing: Spot, forward: Vec3): ThingFacts['held'] {
+  for (const person of people) {
+    const [right, left] = [JOINT.rightHand, JOINT.leftHand].map((hand) => isAt(person, hand, thing, forward));
+    if (right || left) return { by: person.a.name, hand: right && left ? 'hands' : right ? 'right hand' : 'left hand' };
+  }
+  return undefined;
+}
+
+function isAt(person: Spot, hand: number, { p }: Spot, forward: Vec3): boolean {
+  const [x, y, z] = placeFigure(person.p)(jointsOf(person.p)[hand]!);
+  const foot = p.y || 0;
+  const off: Vec3 = [x - p.x, y - Math.min(foot + p.h, Math.max(foot, y)), z - p.z];
+  const deep = dot(off, forward);
+  const beside = Math.sqrt(Math.max(0, len(off) ** 2 - deep ** 2));
+  return len(off) < REACH_M || (foot > 0 && beside < REACH_M && Math.abs(deep) < DEEP_M);
 }
 
 export async function factsOf(scene: StageScene, res: Resources, W: number, H: number, place: string): Promise<SceneFacts> {
   await res.ready(scene);
   const cast = castOf(scene, res, W, H);
   const geo = scene.place?.geo;
+  const { forward } = lensOf(scene.camera, W, H);
   return {
     place,
     ...(geo && closedRoom(geo) && { around: geo.box!.ball ? ('open' as const) : ('room' as const), surfaces: surfacesSeen(geo.box!, scene.camera, W / H) }),
@@ -75,7 +85,7 @@ export async function factsOf(scene: StageScene, res: Resources, W: number, H: n
     things: [...cast.big, ...cast.small].map((q) => ({
       id: q.a.name,
       tiny: cast.small.includes(q),
-      ...(cast.front.includes(q) && { front: true, held: cast.P.some((p) => holds(p, q)) }),
+      ...(cast.front.includes(q) && { front: true, held: heldBy(cast.P, q, forward) }),
     })),
   };
 }

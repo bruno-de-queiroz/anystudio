@@ -71,7 +71,10 @@ describe('a frame redrawn from the view of the panorama', () => {
     const inFrame = (more: object) => made({ things: [{ id: 'lamp', tiny: false, ...more }] }, { more: [lamp], frame: { links: [{ a: 'mara', s: 'maras' }, { a: 'room', s: 'rooms' }, { a: 'lamp', s: 'lamps' }] } }).request;
     expect(inFrame({}).prompt).toContain('The Lamp in <image1> is the thing in <image3>: there one time, at its place and in its size.');
     expect(inFrame({}).images).toEqual(['@plan', 'mara.png', 'lamp.png', 'room.png']);
-    expect(inFrame({ front: true, held: true }).prompt).toContain('The Lamp is held');
+    const held = inFrame({ front: true, held: { by: 'mara', hand: 'left hand' } });
+    expect(held.prompt).toContain('The left hand of the person holds the Lamp, the thing in <image3>, with the fingers closed around its handle or edge.');
+    expect(held.prompt).not.toContain('The Lamp in <image1>');
+    expect(held.images).toEqual(['@plan', 'mara.png', 'lamp.png', 'room.png']);
   });
 
   it('has the things named that are still a part of the panorama', () => {

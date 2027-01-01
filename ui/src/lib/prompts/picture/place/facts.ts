@@ -13,7 +13,7 @@ export interface ThingFacts {
   id: string;
   tiny: boolean;
   front?: boolean; // it covers a part of a person
-  held?: boolean;
+  held?: { by: string; hand: 'right hand' | 'left hand' | 'hands' };
 }
 
 export interface SceneFacts {

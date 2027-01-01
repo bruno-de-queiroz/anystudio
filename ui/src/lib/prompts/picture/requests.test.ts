@@ -118,7 +118,7 @@ describe('frames in a real place', () => {
       return { ...frameRequest(input, filmOf(old.place.films[c.film]!), stage), ask: frameAsk(input, stage) };
     };
     expect(sent({})).not.toHaveProperty('front');
-    const held = sent({ front: true, held: true });
+    const held = sent({ front: true, held: { by: facts.people[0]!.id, hand: 'hands' } });
     expect(held.prompt).not.toContain('really be there');
     expect(held).toMatchObject({ place: '@stage', front: '@front', front_spots: '@frontSpots' });
     expect(held).not.toHaveProperty('spots');
