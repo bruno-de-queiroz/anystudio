@@ -28,7 +28,7 @@ const castIn = (f: FrameInput, stage?: Stage): Cast => castOf(f, stage!.facts);
 
 function textOf(f: FrameInput, stage?: Stage): FrameText {
   if (!stage) return framePicture(f);
-  return frameWay(f, stage) === 'whole' ? wholeText(f, castIn(f, stage), stage.facts.around!) : placeText(f, castIn(f, stage));
+  return frameWay(f, stage) === 'whole' ? wholeText(f, castIn(f, stage), stage.facts) : placeText(f, castIn(f, stage));
 }
 
 const withPictures = (text: string, pictures: string[]) => text + (pictures.length ? '\n\n' + pictures.map((n, i) => `<image${i + 1}>  ${n}`).join('\n') : '');

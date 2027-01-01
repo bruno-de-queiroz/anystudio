@@ -38,6 +38,20 @@ describe('the shape of a prop', () => {
     expect(surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1], mirrored: true }).points[5]).toBe(-0.25);
   });
 
+  it('goes on a little beyond what was measured, so that its look has the last word about its edge', () => {
+    const [w, h] = [8, 8];
+    const data = new Uint8ClampedArray(w * 3 * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < 4; x++)
+        [x / 8, y / 8, x / 16].forEach((v, k) => {
+          const n = Math.round(v * 1000) + 32768;
+          data.set([n >> 8, n & 255, 255, 255], (y * w * 3 + x + k * w) * 4);
+        });
+    const { points, index } = surfaceOf({ data, width: w * 3, height: h }, 1, { row: 0, eye: [0, 0, 1] });
+    expect(Math.max(...index.map((i) => i % w))).toBe(5);
+    expect([...points.slice(5 * 5, 5 * 5 + 3)].map((v) => v.toFixed(2))).toEqual(['0.63', '0.00', '0.31']);
+  });
+
   it('holds together where a seat goes to the back, but not from its edge to what is below', () => {
     const [w, h] = [3, 64];
     const torn = (y: (row: number) => number) => {

@@ -8,10 +8,11 @@ import { cover, drawStage } from './draw';
 import { castOf, hiddenBy } from './facts';
 import { isHole } from './panorama';
 import type { Resources } from './resources';
-import { inPanorama, nearestProp, propCards } from './roomProps';
+import { inPanorama, nearestProp, propCards, shownOf } from './roomProps';
 import type { Seen } from './seen';
+import { lensAt, sidesTo } from './solid';
 import { drawOne, type Spot } from './spots';
-import type { Camera, StageScene } from './types';
+import type { Camera, RoomProp, StageScene } from './types';
 import { reachOf, sharedPart, touched } from './walls';
 
 const HORIZON = 20000; // cm: the ground of an open place goes on, or the edge of its half ball becomes the horizon
@@ -105,6 +106,8 @@ export async function posePicture(scene: StageScene, res: Resources, name: strin
 const SHARPER = [[5, 2.2], [2, 1.2]] as const; // how far around a pixel, in a picture that is 1856 wide, and how much
 const SMOOTH = 0.07; // for each mm of the lens
 const NOISE = 2; // of 255
+const BESIDE_IT = 4; // pixels. What gets darker or brighter than all that is so near is a second line beside an edge, and would be painted too
+const BEYOND = 0.3; // as much of it is left, or boards look flat
 
 /* lens: what a longer one enlarges is smoothed first, or the edges of its pixels become a grid of crosses */
 function sharpen(picture: HTMLCanvasElement, lens: number): ImageData {
@@ -113,6 +116,7 @@ function sharpen(picture: HTMLCanvasElement, lens: number): ImageData {
   g.filter = `blur(${(SMOOTH * lens * width) / 1856}px)`;
   g.drawImage(picture, 0, 0);
   g.filter = 'none';
+  const was = g.getImageData(0, 0, width, height);
   let sharp!: ImageData;
   for (const [far, much] of SHARPER) {
     const [, b] = layer(width, height);
@@ -127,22 +131,131 @@ function sharpen(picture: HTMLCanvasElement, lens: number): ImageData {
     }
     g.putImageData(sharp, 0, 0);
   }
+  const [low, high] = [Math.min, Math.max].map((pick) => around(was, Math.round((BESIDE_IT * width) / 1856), pick)) as [Uint8ClampedArray, Uint8ClampedArray];
+  sharp.data.forEach((value, i) => {
+    const within = Math.min(high[i]!, Math.max(low[i]!, value));
+    sharp.data[i] = within + (value - within) * BEYOND;
+  });
   return sharp;
 }
 
-/** A closed room with everything in it, for the model that redraws it. sharp: a panorama is soft, and a drawing made from it would be soft too. The people stay as they are, or they get an arm too many. */
+/* the darkest or brightest value near every pixel */
+function around({ data, width, height }: Pixels, far: number, pick: (a: number, b: number) => number): Uint8ClampedArray {
+  let from: Uint8ClampedArray = new Uint8ClampedArray(data);
+  for (const step of [4, 4 * width]) {
+    const out = from.slice();
+    for (let k = 1; k <= far; k++)
+      for (let i = 0; i < width * height * 4; i++) out[i] = pick(out[i]!, pick(from[i - k * step] ?? out[i]!, from[i + k * step] ?? out[i]!));
+    from = out;
+  }
+  return from;
+}
+
+/** A closed room with everything in it, for the model that redraws it. sharp: a panorama is soft, and a drawing made from it would be soft too. The people stay as they are, or they get an arm too many, and so do the props, which are not soft. */
 export async function wholeView(scene: StageScene, res: Resources, W: number, H: number, sharp: boolean): Promise<HTMLCanvasElement> {
   await res.ready(scene);
   const [all, empty] = [newCanvas(W, H), newCanvas(W, H)];
   if (!drawStage(all, scene, res)) throw new Error('The place could not be drawn from this camera.');
   if (!sharp) return all;
-  const people = new Set(scene.cast.filter((a) => a.kind === 'Character').map((a) => a.name));
-  drawStage(empty, { ...scene, who: Object.fromEntries(Object.entries(scene.who).filter(([name]) => !people.has(name))) }, res);
+  drawStage(empty, { ...scene, who: {}, place: { ...scene.place!, props: [] } }, res);
   const [now, was] = [pixelsOf(all).data, pixelsOf(empty).data];
   const out = sharpen(empty, scene.camera.lens);
   for (let i = 0; i < now.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(now[i + c]! - was[i + c]!) > NOISE)) out.data.set([now[i]!, now[i + 1]!, now[i + 2]!], i);
   context2d(all).putImageData(out, 0, 0);
   return all;
+}
+
+const PAGE = { width: 1536, height: 1024 };
+const ON_PAGE = 6;
+const ENOUGH = 0.003; // of the picture
+const LARGE = 0.06; // of the picture: it is shown from the front too
+const GAP = 16;
+const ROUND = 1.5; // pixels of a sheet
+
+/** The props of a place that this camera sees, those first that fill most of the picture. row: the view of their sheet that is nearest to what it sees. */
+export function propsSeen({ place, camera }: Pick<StageScene, 'place' | 'camera'>, res: Resources, W: number, H: number): { prop: RoomProp; shown: number; row: number; mirrored?: boolean }[] {
+  if (!place) return [];
+  const { cards } = propCards(place, res, camera, Math.round(W / 4), Math.round(H / 4));
+  const shown = cards.length ? shownOf(cards) : [];
+  const lens = lensOf(camera, W, H);
+  return cards
+    .map(({ prop, foot }, i) => ({ prop, shown: shown[i]!, ...sidesTo(prop.solid!.sides, lensAt(lens, foot, prop.t, prop.h, prop.solid!.by).eye)[0]! }))
+    .filter((q) => q.shown > ENOUGH)
+    .sort((a, b) => b.shown - a.shown)
+    .slice(0, ON_PAGE);
+}
+
+/** These props up close, as their sheets show them: the view of a place has only the shape of their edges, and little of what they are made of. */
+export function propsPage(props: ReturnType<typeof propsSeen>, res: Resources): HTMLCanvasElement {
+  const { width, height } = PAGE;
+  const cuts = props.flatMap(({ prop, shown, row, mirrored }) => {
+    const { look, sides } = prop.solid!;
+    const front = sides.find((s) => s.straight && s.eye[2] > 0.5);
+    const first = { look, sides, row, mirrored };
+    return shown > LARGE && front && front.row !== row ? [first, { ...first, row: front.row, mirrored: false }] : [first];
+  }).map(({ look, sides, row, mirrored }) => {
+    const picture = res.picture(look)!;
+    const size = picture.naturalHeight / (Math.max(...sides.map((s) => s.row)) + 1);
+    const [cut, c] = layer(picture.naturalWidth, Math.round(size));
+    c.drawImage(picture, 0, -row * size);
+    return { cut, mirrored, ...boxOf(pixelsOf(cut)) };
+  });
+  const [page, g] = layer(width, height);
+  g.fillStyle = '#e5e5e5';
+  g.fillRect(0, 0, width, height);
+  const { rows } = [1, 2, 3].map((n) => inRows(cuts, n)).sort((a, b) => b.filled - a.filled)[0]!;
+  rows.forEach((row, k) => {
+    const high = row.high - GAP;
+    let x = (width - row.wide) / 2;
+    for (const { cut, mirrored, ...box } of row.cuts) {
+      const scale = high / box.h;
+      const wide = box.w * scale;
+      g.save();
+      g.translate(x + (GAP + wide) / 2, ((k + 0.5) * height) / rows.length);
+      if (mirrored) g.scale(-1, 1);
+      g.drawImage(smooth(cut, scale), box.x * scale, box.y * scale, wide, high, -wide / 2, -high / 2, wide, high);
+      g.restore();
+      x += wide + GAP;
+    }
+  });
+  return page;
+}
+
+/* so many rows, each as high as it can be */
+function inRows<T extends { w: number; h: number }>(cuts: T[], n: number) {
+  const across = Math.ceil(cuts.length / n);
+  const rows = Array.from({ length: Math.ceil(cuts.length / across) }, (_, k) => cuts.slice(k * across, (k + 1) * across)).map((row) => {
+    const shape = row.reduce((sum, { w, h }) => sum + w / h, 0);
+    const high = Math.min(PAGE.height / Math.ceil(cuts.length / across), (PAGE.width - GAP * row.length) / shape + GAP);
+    return { cuts: row, high, wide: (high - GAP) * shape + GAP * row.length };
+  });
+  return { rows, filled: rows.reduce((sum, { high, wide }) => sum + high * wide, 0) };
+}
+
+/* larger, with a clean outline: it was cut out pixel by pixel */
+function smooth(cut: HTMLCanvasElement, scale: number): HTMLCanvasElement {
+  const [w, h] = [cut.width, cut.height].map((v) => Math.round(v * scale)) as [number, number];
+  const [[soft, s], [large, g]] = [layer(w, h), layer(w, h)];
+  s.filter = `blur(${ROUND * scale}px)`;
+  s.drawImage(cut, 0, 0, w, h);
+  const mask = s.getImageData(0, 0, w, h);
+  for (let i = 3; i < mask.data.length; i += 4) mask.data[i] = (mask.data[i]! - 128) * 6 + 128;
+  s.putImageData(mask, 0, 0);
+  g.imageSmoothingQuality = 'high';
+  for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]] as const) g.drawImage(cut, x * ROUND * scale, y * ROUND * scale, w, h);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(soft, 0, 0);
+  return large;
+}
+
+function boxOf({ data, width, height }: Pixels) {
+  let [x, y, right, end] = [width, height, 0, 0];
+  for (let i = 0; i < width * height; i++) {
+    if (data[i * 4 + 3]! < 128) continue;
+    const [a, b] = [i % width, Math.floor(i / width)];
+    [x, y, right, end] = [Math.min(x, a), Math.min(y, b), Math.max(right, a + 1), Math.max(end, b + 1)];
+  }
+  return { x, y, w: right - x, h: end - y };
 }
 
 export function emptyView(scene: StageScene, res: Resources, W: number, H: number): HTMLCanvasElement {

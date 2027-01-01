@@ -1,6 +1,6 @@
 import type { PersonFacts, SceneFacts } from '../lib/prompts/picture';
 import { figureWords, JOINT, jointsOf, len, lensOf, placeFigure, sub, type Joints } from '../lib/poses';
-import { castOf, closedRoom, seenAs, skeletonIn, type Resources, type Spot, type StageScene } from '../lib/stage';
+import { castOf, closedRoom, propsSeen, seenAs, skeletonIn, type Resources, type Spot, type StageScene } from '../lib/stage';
 
 const LEG_SEGMENTS = [[JOINT.rightHip, JOINT.rightKnee], [JOINT.leftHip, JOINT.leftKnee]] as const;
 
@@ -69,6 +69,7 @@ export async function factsOf(scene: StageScene, res: Resources, W: number, H: n
   return {
     place,
     ...(geo && closedRoom(geo) && { around: geo.box!.ball ? ('open' as const) : ('room' as const) }),
+    props: [...new Set(propsSeen(scene, res, W, H).map(({ prop }) => prop.name.replace(/ \d+$/, '')))],
     people: cast.P.map((q) => personFacts(scene, res, q, W, H)),
     things: [...cast.big, ...cast.small].map((q) => ({
       id: q.a.name,

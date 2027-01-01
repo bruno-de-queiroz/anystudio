@@ -35,13 +35,19 @@ function figureOf(k: number, all: number): string {
 const lightOf = ({ light, temp, own }: FrameInput['photo']): string =>
   [light, temp].map((x) => dot((x ?? '').replace(FROM, '').split(/(?<=[,;.])\s*/).filter((part) => own || !(NAMES.test(part) || PLAIN.test(part))).join(' ').replace(/[,;]\s*$/, ''))).filter(Boolean).join(' ');
 
+/* without it the model takes the torn edges of the view for the shape of a thing */
+function upClose(view: string, page: string, props: string[]): string {
+  const names = props.map((n) => `the ${n}`);
+  return `${page} shows the things of ${view} up close: ${[names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ')}. In ${view} each of them has its right place, size and direction, but ragged edges and little detail: paint it there with the clean shape, the straight edges and the fine materials of ${page}.`;
+}
+
 function facing(p: Cast['people'][number]): string {
   if (p.turnDeg >= BEHIND) return `The person is seen from behind, with the back to the camera${p.turnDeg < 150 ? `, turned a little to the ${p.looks} of the picture` : ' and the face away from it'}.`;
   return p.turnDeg > 55 ? `The person is seen from the side, and faces the ${p.looks} of the picture.` : '';
 }
 
 /** The view of the panorama with every prop and figure in it is redrawn as the picture, in one go. The words are the same for every frame, so that a place stays the same from frame to frame. */
-export function wholeText(f: FrameInput, cast: Cast, around: NonNullable<SceneFacts['around']>): FrameText {
+export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = [] }: Pick<SceneFacts, 'around' | 'props'>): FrameText {
   const images: FrameText['images'] = [];
   const pic: Pic = (i, n) => {
     images.push({ i, n });
@@ -76,6 +82,7 @@ export function wholeText(f: FrameInput, cast: Cast, around: NonNullable<SceneFa
     ...held.map((x) => `The ${x.a.n} is held, with the fingers closed around its handle or edge.`),
     ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
     ...lookOf(f, view, pic, true),
+    props.length && upClose(view, pic('@things', 'The props of the place up close'), props),
   ];
   return { images, text: text.filter(Boolean).join(' ') };
 }

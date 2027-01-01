@@ -21,4 +21,5 @@ export interface SceneFacts {
   people: PersonFacts[]; // far to near
   things: ThingFacts[];
   around?: 'room' | 'open'; // its panorama is all of the place
+  props?: string[]; // what stands in it and is seen, by name, the largest first
 }

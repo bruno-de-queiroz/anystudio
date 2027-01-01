@@ -26,6 +26,15 @@ describe('a frame redrawn from the view of the panorama', () => {
     expect(frameAsk(f, stage)).toContain('<image2>  Mara');
   });
 
+  it('shows the props of the place up close, after everybody', () => {
+    const { f, stage, request } = made({ props: ['wooden shelf', 'round rug', 'stool'] });
+    expect(request.images).toEqual(['@whole', 'mara.png', '@things']);
+    expect(request.prompt).toContain('<image3> shows the things of <image1> up close: the wooden shelf, the round rug and the stool.');
+    expect(framePictures(f, stage).map((x) => x.i)).not.toContain('@things');
+    expect(made({ props: ['stool'] }).request.prompt).toContain('up close: the stool. In <image1>');
+    expect(made({ props: [] }).request.images).toEqual(['@whole', 'mara.png']);
+  });
+
   it('sharpens the view for a drawn film only', () => {
     expect(made({}, { film: { art: { style: 'Watercolour, visible brush strokes' } } }).request.images[0]).toBe('@sharp');
     expect(made({}, { film: { art: { style: 'Realistic photograph, 35 mm film still' } } }).request.images[0]).toBe('@whole');

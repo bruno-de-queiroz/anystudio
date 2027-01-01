@@ -7,12 +7,13 @@ import type { Camera, RoomBoxGeo } from './types';
 
 const VERTEX =
   'attribute vec3 p;attribute vec2 t;uniform vec3 e,r,u,f,s;varying vec2 v;varying float q;varying vec3 g;void main(){vec3 d=p-e;float z=dot(d,f);q=z;g=p;gl_Position=vec4(dot(d,r)*s.x,dot(d,u)*s.y,z*1.0033-s.z*2.,z);v=t;}';
-/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes. Where w is negative the stretched ones are left out, and a thing from behind stays whole. y: only how far it is, white at the first and black at the second distance. */
+/* c, h: the eye of the photo and what is to its right, for a picture that goes all around it. w: how wide the picture is for its height. Parts that are stretched more than 3 to 1, or seen from behind, become holes. i: so far around a point its outline is smoothed, which was cut out pixel by pixel. Where w is negative the stretched ones are left out, and a thing from behind stays whole. y: only how far it is, white at the first and black at the second distance. */
 const FRAGMENT =
-  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h;uniform vec2 y;varying float q;varying vec3 g;void look(){if(o>0.&&(q>o||g.y<.15))discard;if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);float n=a.y*b.x-a.x*b.y;gl_FragColor=texture2D(m,v);if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(w<0.?abs(n):n)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}void main(){look();if(gl_FragColor.a<.5)discard;gl_FragColor.a=1.;if(y.x>0.)gl_FragColor=vec4(vec3(y.y>0.?(y.y-q)/(y.y-y.x):y.x/q),1.);}'.replace(
+  '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec2 v;uniform sampler2D m;uniform float o,w;uniform vec3 c,h;uniform vec2 y,i;varying float q;varying vec3 g;float there(vec2 a){return texture2D(m,v+a*i).a+texture2D(m,v-a*i).a;}void look(){if(o>0.&&(q>o||g.y<.15))discard;if(dot(h,h)>0.){vec3 d=normalize(g-c);gl_FragColor=texture2D(m,vec2(atan(dot(d,h),dot(d,vec3(h.z,0.,-h.x)))/6.28318531+.5,.5-asin(d.y)/3.14159265));return;}vec2 a=dFdx(v)*vec2(abs(w),1.),b=dFdy(v)*vec2(abs(w),1.);float n=a.y*b.x-a.x*b.y;gl_FragColor=texture2D(m,v);if(i.x>0.)gl_FragColor.a=(gl_FragColor.a+there(vec2(1.,0.))+there(vec2(0.,1.))+there(vec2(.7,.7))+there(vec2(.7,-.7)))/9.;if(w!=0.&&dot(a,a)+dot(b,b)>3.33*(w<0.?abs(n):n)){if(w<0.)discard;gl_FragColor=vec4(EMPTY,1.);}}void main(){look();if(gl_FragColor.a<.5)discard;gl_FragColor.a=1.;if(y.x>0.)gl_FragColor=vec4(vec3(y.y>0.?(y.y-q)/(y.y-y.x):y.x/q),1.);}'.replace(
     'EMPTY',
     [1, 3, 5].map((i) => (parseInt(EMPTY.slice(i, i + 2), 16) / 255).toFixed(4)).join(),
   );
+const ROUND = 2; // pixels of a look
 const NEAR = 0.35;
 const SLIT = 0.065; // of the height of a thing. A wider gap is an opening, as in a shelf
 const BAY = 0.2; // the same, where another side is seen in it
@@ -30,6 +31,7 @@ export interface Mesh {
   n: number;
   firm?: number; // see Surface
   whole?: number;
+  round?: [number, number]; // of the width and the height of its picture
 }
 
 type Eye = Pick<Lens, 'eye' | 'right' | 'up' | 'forward' | 'scale'>;
@@ -88,10 +90,10 @@ export class Renderer {
   }
 
   solid({ points, index, firm, whole }: Surface, look: HTMLImageElement): Mesh {
-    return { ...this.load(points, index, texture(look)), firm, whole };
+    return { ...this.load(points, index, look), firm, whole, round: [ROUND / look.naturalWidth, ROUND / look.naturalHeight] }; // a canvas would forget its colour beyond the outline
   }
 
-  private load(V: Float32Array, index: Uint16Array, skin: HTMLCanvasElement): Mesh {
+  private load(V: Float32Array, index: Uint16Array, skin: HTMLCanvasElement | HTMLImageElement): Mesh {
     const g = this.gl;
     const vb = g.createBuffer()!;
     const ib = g.createBuffer()!;
@@ -189,6 +191,7 @@ export class Renderer {
     g.uniform3fv(un('c'), around?.eye ?? [0, 0, 0]);
     g.uniform3fv(un('h'), around?.right ?? [0, 0, 0]);
     g.uniform2fv(un('y'), depth);
+    g.uniform2fv(un('i'), m.round ?? [0, 0]);
     if (inside) g.enable(g.CULL_FACE);
     else g.disable(g.CULL_FACE);
     g.enable(g.DEPTH_TEST);

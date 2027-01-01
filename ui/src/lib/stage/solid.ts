@@ -29,6 +29,7 @@ export interface Surface {
 
 const TORN = 6; // times as far apart as two points usually are: something else is behind
 const APART = 0.4; // of its height
+const RIM = 2; // points that a surface goes on beyond what was measured: the look has the finer outline
 const SLANT = 0.87; // 60 degrees: its eye hardly sees it
 const STRAIGHT = 45; // degrees. Two corners together show more of a thing,
 const LOW = 20; // and also from beside it they alone show its top
@@ -45,6 +46,17 @@ export function surfaceOf({ data, width, height }: Pick<ImageData, 'data' | 'wid
     there[i] = data[at(0) + 2]! > 127 ? 1 : 0;
     const p = [0, 1, 2].map((k) => (data[at(k)]! * 256 + data[at(k) + 1]! - 32768) / 1000);
     points.set([mirrored ? -p[0]! : p[0]!, p[1]!, p[2]!, (x + 0.5) / w, (row + (y + 0.5) / h) / rows], i * 5);
+  }
+  for (let k = 0; k < RIM; k++) {
+    const from = there.slice();
+    for (let i = 0; i < w * h; i++) {
+      if (from[i]) continue;
+      const x = i % w;
+      const beside = [x > 1 && -1, x < w - 2 && 1, -w, w].flatMap((step) => (step && from[i + step] && from[i + 2 * step] ? [step] : []));
+      if (!beside.length) continue;
+      there[i] = 1;
+      for (let n = 0; n < 3; n++) points[i * 5 + n] = beside.reduce((sum, step) => sum + 2 * points[(i + step) * 5 + n]! - points[(i + 2 * step) * 5 + n]!, 0) / beside.length;
+    }
   }
   const apart = (i: number, j: number) => Math.hypot(...[0, 1, 2].map((k) => points[i * 5 + k]! - points[j * 5 + k]!));
   const ahead = normalise(eye);

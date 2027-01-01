@@ -18,6 +18,8 @@ export {
   aroundView,
   emptyView,
   wholeView,
+  propsPage,
+  propsSeen,
   holesOf,
   spotsOver,
   stillPainted,

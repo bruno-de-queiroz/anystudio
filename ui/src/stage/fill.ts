@@ -1,5 +1,5 @@
 import {
-  castPicture, drawRoom, hash, onePicture, personCut, posePicture, studioPose, wholeView,
+  castPicture, drawRoom, hash, onePicture, personCut, posePicture, propsPage, propsSeen, studioPose, wholeView,
   type Blocked, type CastPicture, type PosePicture, type StageScene, type TurnMode,
 } from '../lib/stage';
 import { Cache } from '../lib/stage/cache';
@@ -132,6 +132,11 @@ export function createFiller() {
         await place(); // its panorama
         const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
         return sendDrawn(ctx, name.slice(1), await wholeView(scene, ctx.resources, body.width, body.height, name === '@sharp'));
+      }
+      if (name === '@things') {
+        const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
+        await ctx.resources.ready(scene);
+        return sendDrawn(ctx, 'things', propsPage(propsSeen(scene, ctx.resources, body.width, body.height), ctx.resources));
       }
       if (name === '@view') return blocks(ctx, at());
       if (name in CAST) {
