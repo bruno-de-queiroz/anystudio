@@ -1,5 +1,5 @@
 import { MADE } from '../../../model/assetTypes';
-import { dot, isMain, isWhite, liesFlat, sizeSay, takes, tallOf, wearing } from '../shared';
+import { dot, hangs, isMain, isWhite, liesFlat, sizeSay, takes, tallOf, wearing } from '../shared';
 import type { MakeInput, PropSeen, RoomMore, RoomWords } from './types';
 
 export const VIEWS = { Character: MADE.Character.views, Prop: MADE.Prop.views, Background: MADE.Background.views };
@@ -44,7 +44,9 @@ function propSheet(c: MakeInput): string {
   const size = sizeSay(c);
   const second = c.forms?.trim()
     ? `in the other forms it can take, each one time: ${dot(c.forms)}`
-    : 'unchanged, seen at an angle: from its front left corner and from its front right corner, both a little from above.';
+    : hangs(c.n)
+      ? 'unchanged, upright as it hangs on a wall, two times at the height of the eyes: turned a little to the left and turned a little to the right, its left and right edges straight up and down.'
+      : 'unchanged, seen at an angle: from its front left corner and from its front right corner, both a little from above.';
   const material = c.pics.some((p) => p.use.trim()) ? '' : ', material and colours';
   const one = `one single object: ${dot(c.n)} ${main ? `It is the one in <image1>: same shape, parts${material}, but taken out of its place and shown whole. ` : ''}${takes(c.pics, 'object')} ${dot(c.look)} ${dot(c.wear)}`;
   const paper = isWhite(c.n) ? 'dark grey background without any shadow on it' : 'light grey background';

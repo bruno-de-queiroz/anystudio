@@ -4,7 +4,7 @@ import json
 import math
 import re
 
-from . import seat, sphere
+from . import seat, sides, sphere
 from .parts import MODELS, node
 
 def _named(prompt, form):
@@ -293,12 +293,17 @@ UNWRAPPED = ("<image1> is a rough draft: the sides of an empty room as six flat 
 
 
 def room(pictures, known, seed):
-    """The panorama of a room with corners. Its sides are cut out of its pictures, laid out apart from each other and painted together, once; then the gaps between them are taken out.
+    """The panorama of a room with corners. Its sides are cut out of its pictures, laid out apart from each other and painted together, once; then the gaps between them are taken out. In a long room the LoRA for flat prints paints them, which keeps every side where it is.
     pictures: the photo first. known: the size of the room, and the camera of each picture."""
     g = _qwen(["words", 0], 1, ["image1", 1], ["image1", 2], seed)
     _unwrapped(g, pictures, known, think(MADE, 200), UNWRAPPED, "{made}")
     g["text"]["inputs"]["resolution"] = 0  # the sheet as it is
     g["made"]["inputs"].update({"images.image1": ["image1", 0], "images.image2": ["picture1", 0]})
+    if sides.thin(known["box"]):
+        g["flat"] = node("LoraLoaderModelOnly", model=["fast", 0], lora_name=MODELS["picture_flat"], strength_model=1.0)
+        g["cache"]["inputs"]["model"] = ["flat", 0]
+        g["text"]["inputs"]["prompt"] = FLAT
+        del g["made"], g["words"]
     return g
 
 

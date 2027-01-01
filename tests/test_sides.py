@@ -134,6 +134,17 @@ def test_the_two_nodes_open_and_close_a_room(pack, sides, photo, monkeypatch):
     assert whole.shape[2] / whole.shape[1] == pytest.approx(wide / deep, abs=.01)
 
 
+def test_a_long_room_is_painted_as_flat_prints(pack, call, new_film, monkeypatch):
+    id = new_film(files={"backgrounds/room.png": b"x"})
+    ask = {"pictures": [{"image": "backgrounds/room.png", "cam": CAM}], "box": {"x": [-330, 277], "z": [-359, 670], "h": 307}, "seed": 7}
+    status, g = call(f"/anystudio/room/{id}", ask)
+    assert status == 200 and g["cache"]["inputs"]["model"] == ["flat", 0] and g["text"]["inputs"]["prompt"] == pack.graphs.FLAT and "made" not in g
+    assert g["whole"]["inputs"]["room"] == ["image1", 3] and not pack.sides.thin(BOX)
+    monkeypatch.setattr(pack, "installed", set)
+    status, answer = call(f"/anystudio/room/{id}", ask)
+    assert status == 400 and pack.graphs.MODELS["picture_flat"] in answer["error"]
+
+
 def test_the_workflow_of_a_room(pack, call, new_film, tmp_path, photo):
     Image.fromarray(photo.astype(np.uint8)).save(tmp_path / "room.png")
     file = (tmp_path / "room.png").read_bytes()

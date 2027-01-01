@@ -22,6 +22,7 @@ ENOUGH = .3  # of the length of a beam
 INK = 12  # how far a side is from the colour of the paper
 OTHER = 40  # how far a door is from the colour of its wall
 GOOD = .35  # of what the best view shows of a side
+THIN = 140  # pixels: lower walls than this are painted too high, over the floor
 STRANGE = .2  # of what two pictures show of the same side
 
 
@@ -240,6 +241,12 @@ def _apart(box):
         x += e[side][0] + GAP
     at["ceiling"], at["floor"] = (at["far"][0], GAP), (at["far"][0], high + e["far"][1] + GAP)
     return at, e, (x, at["floor"][1] + e["floor"][1] + GAP)
+
+
+def thin(box):
+    """If a room is so long that its walls are thin on the sheet."""
+    _, extents, whole = _apart(box)
+    return extents["far"][1] * WIDE / whole[0] < THIN
 
 
 def sheet(pictures, box, width=WIDE):

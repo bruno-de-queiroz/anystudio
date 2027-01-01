@@ -13,6 +13,7 @@ JOINTS = [0, 69, 6, 8, 41, 5, 7, 62, 10, 12, 14, 9, 11, 13]
 FIXED = re.compile(r"\b(windows?|window frames?|walls?|floors?|doors?|doorway|ceiling|beams?|light|sunlight|shadows?)$", re.I)  # part of the place, not props
 WHERE = re.compile(r"(,? *\b(sitting|standing|hanging|resting|leaning|lying|placed|mounted|positioned|located|set)|,) +(up +)?(on|onto|against|near|next to|by|beside|in|at|from|under|above|below|behind|in front of)\b.*$", re.I)
 ON_TOP = re.compile(r",? *\bwith [\w -]{1,30} on (top|it)\b", re.I)
+HAS = r",? *\b(and|with|holds?|holding|carries|carrying|supports|supporting)\b[^,;.]*\b{}\b[^,;.]*"  # it is a prop of its own, and would be there twice
 KINDS = {"person": "Character", "place": "Background", "object": "Prop"}
 
 
@@ -115,6 +116,11 @@ def read(text):
         if any(o["t"] == KINDS[x["type"]] and overlap(o["b"], box) > .8 for o in out):
             continue
         out.append({"t": KINDS[x["type"]], "n": str(x.get("name") or "").strip()[:60], "look": WHERE.sub("", ON_TOP.sub("", str(x.get("look") or "").strip()))[:160], "b": box})
+    for thing in out:
+        for other in out:
+            last = other["n"].split()[-1:]
+            if other["t"] == "Prop" and last and last[0].isalpha() and last[0].lower() not in thing["n"].lower():
+                thing["look"] = re.sub(HAS.format(last[0]), "", thing["look"], flags=re.I)
     return out[:12]
 
 

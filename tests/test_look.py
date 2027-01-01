@@ -211,6 +211,12 @@ def test_a_description_does_not_tell_where_a_thing_is(look):
         assert said(text) == text
 
 
+def test_a_thing_that_is_listed_itself_is_no_part_of_another_one(look):
+    one = lambda name, text, x: {"type": "object", "name": name, "look": text, "box": [x, 100, x + 200, 500]}
+    table, vase = look.read(json.dumps([one("wooden table", "small table with four legs, dark brown, holds a green vase", 100), one("green vase", "round vase with a wide rim", 400)]))
+    assert table["look"] == "small table with four legs, dark brown" and vase["look"] == "round vase with a wide rim"
+
+
 def test_a_thing_is_told_how_far_away_it_is(look):
     points, normal, _ = made.room(crate=False)
     items = [{"t": "Prop", "b": [.4, .4, .2, .2]}, {"t": "Character", "b": [.4, .4, .2, .2]}]

@@ -47,6 +47,8 @@ export const isWhite = (name: string): boolean => /\b(white|cream|ivory)\b/i.tes
 
 export const liesFlat = (name: string): boolean => /\b(rug|carpet|mat|doormat)\b/i.test(name);
 
+export const hangs = (name: string): boolean => /\b(picture|painting|portrait|photo|photograph|poster|mirror|calendar|wall clock)\b/i.test(name);
+
 export function sizeSay(a: SizeFacts): string {
   const cm = a.cm != null ? Number(a.cm) : Math.round((a.tall || 0) * 100);
   const w = a.w != null ? Number(a.w) : Math.round((a.wide || 0) * 1000) / 10;

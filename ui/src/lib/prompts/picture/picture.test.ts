@@ -170,6 +170,7 @@ describe('the paper of a prop sheet', () => {
     expect(paper('white bookshelf')).toBe('dark grey background without any shadow on it');
     expect(paper('wooden desk')).toBe('light grey background');
     expect(makeAsk({ ...c, n: 'cream rug' })).toContain('with a plain dark grey background');
+    expect(makeAsk({ ...c, n: 'Picture frame' })).toContain('upright as it hangs on a wall');
   });
 });
 

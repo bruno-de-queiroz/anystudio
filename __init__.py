@@ -408,8 +408,9 @@ async def room(request):
     files = loadable(project, [p["image"] for p in pictures])
     paint = graphs.around if b["box"].get("ball") else graphs.any_room if "loop" in b["box"] else graphs.room
     graph = paint(files, {"box": b["box"], "views": [{"cam": p["cam"], "walls": p.get("walls")} for p in pictures]}, int(b["seed"]))
-    for place, needs in ("A room that is not a box", graphs.any_room), ("An open place", graphs.around):
-        if paint is needs and (file := graphs.MODELS["picture_flat" if needs is graphs.any_room else "h3_around"]) not in installed():
+    for place, part in ("A long room, or one that is not a box,", "picture_flat"), ("An open place", "h3_around"):
+        file = graphs.MODELS[part]
+        if any(n["inputs"].get("lora_name") == file for n in graph.values()) and file not in installed():
             raise Refused(f"{place} needs {file}. Put it in ComfyUI/models/loras.")
     graph["save"] = graphs.node("SaveImage", images=["whole", 0], filename_prefix=f"storyboard/{project}/{stamp()}-room")
     return web.json_response(parts.timed(graph))
