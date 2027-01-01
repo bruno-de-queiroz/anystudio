@@ -253,13 +253,14 @@ async def picture(request):
         except ValueError as e:
             raise Refused(str(e)) from None
     if b.get("surfaces") and graphs.MODELS["picture_clip"] in installed():  # outside the node, where ComfyUI keeps the answer for the next frame of the same room
+        indoors = "{made: walls" in knobs["prompt"]
         graph["flat"] = graphs.node("LoadImage", image=loadable(project, [b["surfaces"]])[0])
         graph["reader"] = graphs.node("CLIPLoader", clip_name=graphs.MODELS["picture_clip"], type="qwen_image", device="default")
-        graph["made"] = graphs.think(graphs.MATERIALS, 120)
+        graph["made"] = graphs.think(graphs.MATERIALS if indoors else graphs.GROUND, 120)
         graph["made"]["inputs"].update({"clip": ["reader", 0], "images.image1": ["flat", 0], "images.image2": [f"image{len(images)}", 0]})
         knobs["made"] = ["made", 0]
         if "{things" in knobs["prompt"]:
-            graph["things"] = graphs.think(graphs.STANDING, 120)
+            graph["things"] = graphs.think(graphs.STANDING if indoors else graphs.OUTSIDE, 120)
             graph["things"]["inputs"].update({"clip": ["reader", 0], "images.image1": ["image1", 0]})
             knobs["things"] = ["things", 0]
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
@@ -426,7 +427,7 @@ def _planned(project, panorama, sides):
 @routes.post("/anystudio/plan/{id}")
 @api
 async def plan_of(request):
-    """The panorama of a room with plain surfaces, for the model that paints a frame in it."""
+    """The panorama of a place with plain surfaces, for the model that paints a frame in it."""
     project, b = request.match_info["id"], await request.json()
     loadable(project, [b["panorama"]])
     return web.json_response({"file": await asyncio.to_thread(_planned, project, b["panorama"], b["sides"])})

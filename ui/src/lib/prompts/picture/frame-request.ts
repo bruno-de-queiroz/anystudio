@@ -67,7 +67,7 @@ export function frameRequest(f: FrameInput, film: FilmFacts, stage?: Stage): Pic
   const size = sizeAt(formatSize(film.format), frameMegapixels(f.model, film.megapixels));
   if (way === 'whole') {
     const { text, images } = textOf(f, stage);
-    return { ...pictureRequest({ model: f.model, prompt: text, images: images.map((x) => x.i), size, seed: seedOfFilm(film) }), ...(text.includes('{made') && { surfaces: '@panorama' }) };
+    return { ...pictureRequest({ model: f.model, prompt: text, images: images.map((x) => x.i), size, seed: seedOfFilm(film) }), ...(/\{(made|things)/.test(text) && { surfaces: '@panorama' }) };
   }
   const text = stage ? placeText(f, castIn(f, stage)) : { ...framePicture(f), whole: false };
   const images = text.images.map((x) => (x.i === '@stage' ? stage!.facts.place : x.i));

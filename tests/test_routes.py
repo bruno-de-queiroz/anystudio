@@ -103,6 +103,9 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     h3 = call(f"/anystudio/picture/{id}", {**ask, "model": "h3image", "images": [b, a], "surfaces": b, "prompt": "{things: There stand:}"})[1]
     assert h3["picture"]["inputs"]["things"] == ["things", 0] and h3["things"]["inputs"]["images.image1"] == ["image1", 0]
     assert "There stand: a green sofa." in json.dumps(comfy.inside(h3))
+    asked = lambda words: {k: h3[k]["inputs"]["prompt"].split(" ", 4)[:4] for h3 in [call(f"/anystudio/picture/{id}", {**ask, "model": "h3image", "images": [b, a], "surfaces": b, "prompt": words})[1]] for k in ("made", "things") if k in h3}
+    assert asked("{made: ground}") == {"made": ["<image1>", "is", "a", "picture"]} and asked("{made: walls}") == {"made": ["<image1>", "shows", "the", "sides"]}
+    assert asked("{made: ground} {things: x}")["things"] == ["A", "view", "of", "an"] and asked("{made: walls} {things: x}")["things"] == ["A", "view", "of", "a"]
     knobs = g["picture"]["inputs"]
     assert knobs["image1"] == ["image1", 0] and (knobs["model"], knobs["seed"], knobs["width"]) == ("qwen", 7, 1344)
     assert g["save"]["inputs"]["images"] == ["picture", 0] and g["save"]["inputs"]["filename_prefix"].endswith("-picture")

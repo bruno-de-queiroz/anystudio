@@ -33,3 +33,13 @@ def test_a_plan_has_plain_surfaces_and_everything_else(pack):
     assert np.abs(after[409:421] - (70, 45, 30)).mean() < 12, "the beam stays"
     assert np.abs(after[380:395].mean((0, 1)) - after[440:480].mean((0, 1))).max() < 3
     assert (after[20:190, 30].mean(0) - after[20:190, 20].mean(0)).min() > 15, "the boards stay"
+
+
+def test_the_plan_of_an_open_place_has_no_grain_but_all_edges(pack):
+    a = np.zeros((200, 400, 3), np.float32)
+    a[:100], a[100:] = (90, 140, 200), (120, 90, 60)
+    a[60:130, 200:212] = 240, 240, 230  # a post
+    a += nd.gaussian_filter(np.random.default_rng(3).normal(0, 20, (200, 400)), .8)[..., None]
+    after = np.asarray(pack.plan.plain(Image.fromarray(a.clip(0, 255).astype(np.uint8)), {})).astype(float)
+    assert after[10:90, 10:190].std((0, 1)).max() * 2 < a[10:90, 10:190].std((0, 1)).max()
+    assert after[80, 206, 0] - after[80, 190, 0] > 110 and after[90, 50, 2] - after[110, 50, 2] > 110

@@ -151,12 +151,11 @@ function around({ data, width, height }: Pixels, far: number, pick: (a: number, 
   return from;
 }
 
-/** A closed room with everything in it, for the model that redraws it. sharp: a panorama is soft, and a drawing made from it would be soft too. The people stay as they are, or they get an arm too many, and so do the props, which are not soft. */
-export async function wholeView(scene: StageScene, res: Resources, W: number, H: number, sharp: boolean): Promise<HTMLCanvasElement> {
+/** A closed room with everything in it, for the model that paints it. Its edges are sharper than in the panorama, or the model takes the camera of a sharper picture. The people stay as they are, or they get an arm too many, and so do the props, which are not soft. */
+export async function wholeView(scene: StageScene, res: Resources, W: number, H: number): Promise<HTMLCanvasElement> {
   await res.ready(scene);
   const [all, empty] = [newCanvas(W, H), newCanvas(W, H)];
   if (!drawStage(all, scene, res)) throw new Error('The place could not be drawn from this camera.');
-  if (!sharp) return all;
   drawStage(empty, { ...scene, who: {}, place: { ...scene.place!, props: [] } }, res);
   const [now, was] = [pixelsOf(all).data, pixelsOf(empty).data];
   const out = sharpen(empty, scene.camera.lens);

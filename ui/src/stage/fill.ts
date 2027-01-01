@@ -129,16 +129,12 @@ export function createFiller() {
     const file = async (name: string): Promise<string> => {
       if (extra[name]) return extra[name]();
       if (name === '@stage' || name === '@plate') return place();
-      if (name === '@whole' || name === '@sharp') {
+      if (name === '@plan') {
         await place(); // its panorama
         const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
-        return sendDrawn(ctx, name.slice(1), await wholeView(scene, ctx.resources, body.width, body.height, name === '@sharp'));
-      }
-      if (name === '@plan') {
-        await place();
-        const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
-        const plan = await ctx.api.planOf(ctx.id, { panorama: scene.place!.pano!, sides: laidOut(scene.place!.geo.box!) });
-        return sendDrawn(ctx, 'plan', await wholeView({ ...scene, place: { ...scene.place!, panoUrl: ctx.api.fileSrc(ctx.id, plan) } }, ctx.resources, body.width, body.height, true));
+        const box = scene.place!.geo.box!;
+        const plan = await ctx.api.planOf(ctx.id, { panorama: scene.place!.pano!, sides: box.ball ? {} : laidOut(box) });
+        return sendDrawn(ctx, 'plan', await wholeView({ ...scene, place: { ...scene.place!, panoUrl: ctx.api.fileSrc(ctx.id, plan) } }, ctx.resources, body.width, body.height));
       }
       if (name === '@panorama') {
         await place();

@@ -414,11 +414,16 @@ function seenBy(box: RoomBoxGeo, cam: Camera, aspect: number): { at: Vec3; far: 
   });
 }
 
-/** The surfaces of a room that a camera sees more than a sliver of. */
+/** The surfaces of a place that a camera sees more than a sliver of. */
 export function surfacesSeen(box: RoomBoxGeo, cam: Camera, aspect: number): string[] {
   const points = seenBy(box, cam, aspect);
   const share = (on: (y: number) => boolean) => points.filter(({ at: [, y] }) => on(y)).length / points.length > SLIVER;
   const [floor, ceiling] = [share((y) => y < ON_WALL), share((y) => y > box.h / 100 - ON_WALL)];
+  if (box.ball) {
+    const { forward, up, scale } = lensOf(cam, aspect, 1);
+    const sky = forward[1] + (up[1] * (0.5 - SLIVER)) / scale > 0; // the horizon is lower
+    return [...(floor ? ['ground'] : []), ...(sky ? ['sky'] : [])];
+  }
   return ['walls', ...(floor ? ['floor'] : []), ...(ceiling ? ['mouldings', 'ceiling'] : [])];
 }
 

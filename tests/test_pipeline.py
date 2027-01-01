@@ -497,6 +497,9 @@ def test_the_words_name_the_surfaces_that_are_seen(pl):
     named = lambda things: pl.told("a {things: In <image1> stand:} b", said, things)
     assert named("a green sofa, a plant.") == "a In <image1> stand: a green sofa, a plant. b"
     assert named("None") == named("Nothing stands here.") == named("") == "a  b" and named("nordic chair") == "a In <image1> stand: nordic chair. b"
+    outside = lambda things: pl.told("a {if water: The water has ripples.} {things: There stand:} b", said, things)
+    assert outside("Yes\n\nlighthouse, rocks, sea, wooden deck.") == "a The water has ripples. There stand: lighthouse, rocks. b"
+    assert outside("Water: no\nThings: Trees, post") == "a  There stand: Trees, post. b" and outside("No.") == outside("yes\nnone").replace("The water has ripples.", "") == "a   b"
     assert pl.told("a {made: walls} b", "") == "a  b" and pl.told("{pose}", said) == "{pose}"
 
 

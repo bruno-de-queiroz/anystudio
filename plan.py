@@ -1,4 +1,4 @@
-"""The plan of a room: its panorama with plain surfaces. A panorama has few pixels for a wall, and a model that paints a frame from it takes the enlarged grain for the real one."""
+"""The plan of a place: its panorama with plain surfaces. A panorama has few pixels for a wall, and a model that paints a frame from it takes the enlarged grain for the real one."""
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -6,6 +6,7 @@ from scipy import ndimage as nd
 from .sides import INK, PAPER, image, pixels
 
 GRAIN = 6  # how much the grain of a surface differs from its surroundings
+STROKES = 22  # the same for the ground, the sea and the sky of an open place
 DIFFERS = 34, 60, 90  # how far a thing is from the colour of its surface
 EDGE = 11  # how hard the border of a thing is, a patch of light has a softer one
 FRAMED = .15, .8, .7  # what has an outline all around is a door or a window, not a tile or a board from the floor to the ceiling: its size in heights of the wall, and how much of a rectangle it is
@@ -17,12 +18,12 @@ def _far(a):
     return np.abs(a).max(-1)
 
 
-def _smooth(a):
+def _smooth(a, grain=GRAIN):
     """Without the grain, and with all edges."""
     near = lambda v: nd.uniform_filter(v, (5, 5, 1))
     mean = near(a)
     varies = (near(a * a) - mean * mean).sum(2, keepdims=True)
-    keep = varies / (varies + 3 * GRAIN ** 2)
+    keep = varies / (varies + 3 * grain ** 2)
     return near(keep) * a + near((1 - keep) * mean)
 
 
@@ -76,8 +77,10 @@ def _side(flat, colour, wall):
 
 
 def plain(panorama, sides):
-    """sides: where each side of the room lies on its panorama, from 0 to 1. All walls get the same colour."""
+    """sides: where each side of the room lies on its panorama, from 0 to 1. All walls get the same colour. An open place has no sides."""
     a = pixels(panorama)
+    if not sides:
+        return image(_smooth(a, STROKES))
     height, width = a.shape[:2]
     at = {name: [round(v * n) for v, n in zip(box, (width, height, width, height))] for name, box in sides.items()}
     cut = {name: a[y:low, x:right] for name, (x, y, right, low) in at.items()}

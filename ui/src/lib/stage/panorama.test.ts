@@ -87,6 +87,13 @@ describe('the whole room around the eye of its picture', () => {
     expect(surfacesSeen(box, { ...HOME, lens: 200, pitch: 0 }, 16 / 9)).toEqual(['walls']);
   });
 
+  it('names the sky of an open place only when the horizon is in the picture', () => {
+    const open = { ...box, ball: { x: 0, z: 0, r: 2000 } };
+    expect(surfacesSeen(open, HOME, 16 / 9)).toEqual(['ground', 'sky']);
+    expect(surfacesSeen(open, { ...HOME, pitch: 45 }, 16 / 9)).toEqual(['ground']);
+    expect(surfacesSeen(open, { ...HOME, pitch: -40 }, 16 / 9)).toEqual(['sky']);
+  });
+
   it('finds the wall in front of a camera, also in a room that is turned', () => {
     expect(toWall(box, [0, 1, 4])([0, 0, -1])).toBeCloseTo(8);
     expect(toWall(box, [0, 1, 0])([0, 0.5, 0])).toBeCloseTo(4);
