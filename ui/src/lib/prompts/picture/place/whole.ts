@@ -7,10 +7,17 @@ import { noted, type Cast } from './common';
 import type { SceneFacts } from './facts';
 import { lookOf, type Pic } from './guided';
 
-const KEEPS = {
-  room: 'Every wall, every corner and every thing stays at its place and in its size, drawn clean, whole and with real depth.',
-  open: 'The ground, every building and every thing stay at their place and in their size, drawn clean, whole and with real depth.',
+/* asked to redraw the view, the model copies how blurred it is. It paints a surface finely where the words name its material, and takes the colours from the photo */
+const TASK = {
+  room: (view: string) => `${view} is a blurry draft of the picture: it shows where everything is, from this camera. Paint it as the finished still of a film: the same camera, and every wall, corner, line and thing at its place, in its size and in its colour.`,
+  open: (view: string) => `Redraw ${view} as a finished still of a film: exactly the same composition, camera, layout and colours. The ground, every building and every thing stay at their place and in their size, drawn clean, whole and with real depth.`,
 };
+/* without the second half a wall of plaster has no window any more. But what the words name is painted, also where the camera sees none */
+function madeOf(view: string, surfaces: string[], window?: boolean): string {
+  const above = surfaces.includes('ceiling');
+  const named = [window && 'each window with the view through it', above && 'each beam'].filter(Boolean).join(', ');
+  return `Every surface shows the fine grain, the small marks and the crisp joints of its real material, sharp as in a close-up. {made: ${surfaces.join(', ')}} These are only the materials. All that ${view} shows on the walls${above ? ' and overhead' : ''} stays exactly where it is, as large as it is, whole and sharp${named && `: ${named}`}. Nothing is added that ${view} does not show.`;
+}
 const EVEN = { // no floor, ceiling, window or door is named: where the camera sees none, the model would step back until it does, or paint one
   room: 'The light is the soft even light of <image1>: every wall and everything else has one even brightness from end to end, with only a soft shadow right under each thing.',
   open: 'The light is the light of <image1>, with only a soft shadow right under each thing.',
@@ -47,7 +54,7 @@ function facing(p: Cast['people'][number]): string {
 }
 
 /** The view of the panorama with every prop and figure in it is redrawn as the picture, in one go. The words are the same for every frame, so that a place stays the same from frame to frame. */
-export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = [] }: Pick<SceneFacts, 'around' | 'props'>): FrameText {
+export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = [], surfaces = [], window }: Pick<SceneFacts, 'around' | 'props' | 'surfaces' | 'window'>): FrameText {
   const images: FrameText['images'] = [];
   const pic: Pic = (i, n) => {
     images.push({ i, n });
@@ -57,14 +64,16 @@ export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = 
   const view = pic(drawn ? '@sharp' : '@whole', 'The place with everything in it, from this camera');
   const light = lightOf(f.photo);
   const people = [...cast.people].sort((a, b) => a.at[0] + a.at[2] / 2 - b.at[0] - b.at[2] / 2);
+  const photo = f.assets.find((a) => a.t === 'Background' && a.i);
   const held = cast.things.filter((x) => x.held);
   const text = [
-    `Redraw ${view} as a finished still of a film: exactly the same composition, camera, layout and colours. ${KEEPS[around]}`,
+    TASK[around](view),
     light && f.photo.own
       ? `Relight ${view}: ${light} The place and the things keep their own colours under this light, and nothing is added to the place.`
       : EVEN[around],
     light && !f.photo.own && `${around === 'room' ? 'Every wall and every' : 'Every'} thing keeps exactly its colours of ${view}. Only a slight tint lies over the whole picture, like a colour filter on the camera: ${light}`,
     f.art.style?.trim() ? `The art style: ${dot(f.art.style)}` : 'A real live-action film shot, sharp from edge to edge.',
+    surfaces.length && madeOf(view, surfaces, window),
     ...people.map((p, k) => {
       const sheet = pic(p.a.i, p.a.n);
       return [
@@ -83,6 +92,7 @@ export function wholeText(f: FrameInput, cast: Cast, { around = 'room', props = 
     ...noted(f, cast).map((a) => `There is ${a.n}, ${thing(a, pic(a.i, a.n))}, one time, in its real size. ${dot(noteOf(a))}`),
     ...lookOf(f, view, pic, true),
     props.length && upClose(view, pic('@things', 'The props of the place up close'), props),
+    photo && surfaces.length && `${pic(photo.i, photo.n)} is a finished picture of the same place from another camera. Its camera and its layout are not copied. The walls, the floor and everything else of the place are made exactly as there, with the same materials, the same colours and the same fine detail.`,
   ];
   return { images, text: text.filter(Boolean).join(' ') };
 }

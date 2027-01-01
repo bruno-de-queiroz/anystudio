@@ -21,6 +21,7 @@ export interface PictureRequest {
   poses?: string;
   depth?: string;
   room?: string; // with depth: where {inside}, {there} and {outside} are read from
+  surfaces?: string; // the panorama of a room: what it is made of is read from it and the last picture, for {made} in the prompt
   late_words?: string; // with depth: what is said of the pictures. The prompt is said without them while everything finds its place
   place?: string;
   spots?: string;

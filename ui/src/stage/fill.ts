@@ -18,6 +18,7 @@ export interface Drawn {
   people?: PersonRequest[];
   front?: string;
   front_spots?: string;
+  surfaces?: string;
   width: number;
   height: number;
 }
@@ -133,6 +134,10 @@ export function createFiller() {
         const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
         return sendDrawn(ctx, name.slice(1), await wholeView(scene, ctx.resources, body.width, body.height, name === '@sharp'));
       }
+      if (name === '@panorama') {
+        await place();
+        return sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id)).place!.pano!;
+      }
       if (name === '@things') {
         const scene = sceneOfFrame(ctx.project(), at(), srcIn(ctx.api, ctx.id));
         await ctx.resources.ready(scene);
@@ -171,6 +176,7 @@ export function createFiller() {
     if (body.spots) out.spots = await file(body.spots);
     if (body.front) out.front = await file(body.front);
     if (body.front_spots) out.front_spots = await file(body.front_spots);
+    if (body.surfaces) out.surfaces = await file(body.surfaces);
     if (body.poses) out.poses = await file(body.poses);
     if (body.view) out.view = await file(body.view);
     return out;

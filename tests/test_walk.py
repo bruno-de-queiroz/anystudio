@@ -64,6 +64,7 @@ def test_a_place_with_a_panorama_is_painted_by_h3_image(studio, pack, comfy):
     until(page, lambda: frame_of(pack, id).get("img", "").startswith("frames/frame-1"), "no picture")
     sent = comfy.made("picture")[-1]
     assert sent["picture"]["inputs"]["model"] == "h3image" and "lines1" not in sent
+    assert "panorama" in sent["flat"]["inputs"]["image"], "what the room is made of is read from it"
 
 
 def test_people_stand_in_a_real_place(studio, pack, comfy):

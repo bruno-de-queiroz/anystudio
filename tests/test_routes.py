@@ -95,6 +95,10 @@ def test_every_picture_is_the_one_node_and_a_save(call, new_film, comfy):
     assert not any(k.startswith("kept_") for k in call(f"/anystudio/picture/{id}", {**ask, "model": "klein"})[1])
     h3 = call(f"/anystudio/picture/{id}", {**ask, "model": "h3image"})[1]
     assert {k for k in h3 if k.startswith("kept_")} == {"kept_unet", "kept_clip", "kept_vae"} and h3["kept_clip"]["inputs"]["type"] == "minimax"
+    assert "made" not in h3
+    h3 = call(f"/anystudio/picture/{id}", {**ask, "model": "h3image", "images": [b, a], "surfaces": b})[1]
+    assert h3["picture"]["inputs"]["made"] == ["made", 0] and h3["flat"]["inputs"]["image"].endswith(b)
+    assert [h3["made"]["inputs"][k] for k in ("clip", "images.image1", "images.image2")] == [["reader", 0], ["flat", 0], ["image2", 0]]
     knobs = g["picture"]["inputs"]
     assert knobs["image1"] == ["image1", 0] and (knobs["model"], knobs["seed"], knobs["width"]) == ("qwen", 7, 1344)
     assert g["save"]["inputs"]["images"] == ["picture", 0] and g["save"]["inputs"]["filename_prefix"].endswith("-picture")

@@ -168,6 +168,7 @@ export async function wholeView(scene: StageScene, res: Resources, W: number, H:
 const PAGE = { width: 1536, height: 1024 };
 const ON_PAGE = 6;
 const ENOUGH = 0.003; // of the picture
+const WINDOWS = 90; // pixels high
 const LARGE = 0.06; // of the picture: it is shown from the front too
 const GAP = 16;
 const ROUND = 1.5; // pixels of a sheet
@@ -276,6 +277,12 @@ export function windowsView({ place, camera }: Pick<StageScene, 'place' | 'camer
   const [out, g] = layer(W, H);
   res.drawWindows(g, place!, camera, W, H);
   return out;
+}
+
+/** If a camera sees a window of a room, and not only a sliver of it. */
+export function seesWindow(scene: Pick<StageScene, 'place' | 'camera'>, res: Resources, aspect: number): boolean {
+  const { data } = pixelsOf(windowsView(scene, res, Math.round(WINDOWS * aspect), WINDOWS));
+  return data.filter((v, i) => i % 4 === 3 && v > 127).length > (data.length / 4) * ENOUGH;
 }
 
 /** Where the horizon is in the picture of a camera, 0 on top to 1 */

@@ -491,6 +491,12 @@ def test_h3_image_redraws_its_first_picture(pl, have):
     assert "LoraLoaderModelOnly" in {n["class_type"] for n in pl.build("h3image", "x", 640, 480, 1, loras=mine, have=have | {"own.safetensors"})[0].values()}
 
 
+def test_the_words_name_the_surfaces_that_are_seen(pl):
+    said = "The walls are teal, wood. The mouldings are cream, wood. The floor is oak, smooth. The ceiling is white."
+    assert pl.told("a {made: walls, floor} b", said) == "a The walls are teal, wood. The floor is oak, smooth. b"
+    assert pl.told("a {made: walls} b", "") == "a  b" and pl.told("{pose}", said) == "{pose}"
+
+
 def test_the_pictures_are_read_once(pack, comfy, monkeypatch):
     class Stock:
         """As the node of ComfyUI does it."""

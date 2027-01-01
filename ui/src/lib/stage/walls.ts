@@ -6,6 +6,7 @@ import type { Camera, PlacedView, RoomBoxGeo, RoomSize, ScenePlace } from './typ
 
 const LIKE = 2; // a wall that is farther off than this is another wall
 const ON_WALL = 0.02;
+const SLIVER = 0.03; // of the picture
 const GRID = 24;
 export const NEAREST = 0.5; // metres, all that is closer is white in a picture of the depth
 const LEAST = 0.3; // of a picture
@@ -405,6 +406,14 @@ function seenBy(box: RoomBoxGeo, cam: Camera, aspect: number): { at: Vec3; far: 
     const far = reach(d) ?? 0;
     return { at: [eye[0] + d[0] * far, eye[1] + d[1] * far, eye[2] + d[2] * far] as Vec3, far };
   });
+}
+
+/** The surfaces of a room that a camera sees more than a sliver of. */
+export function surfacesSeen(box: RoomBoxGeo, cam: Camera, aspect: number): string[] {
+  const points = seenBy(box, cam, aspect);
+  const share = (on: (y: number) => boolean) => points.filter(({ at: [, y] }) => on(y)).length / points.length > SLIVER;
+  const [floor, ceiling] = [share((y) => y < ON_WALL), share((y) => y > box.h / 100 - ON_WALL)];
+  return ['walls', ...(floor ? ['floor'] : []), ...(ceiling ? ['mouldings', 'ceiling'] : [])];
 }
 
 /** If a camera sees the floor of a room. */

@@ -252,6 +252,12 @@ async def picture(request):
             parts.read_people(knobs["people"])
         except ValueError as e:
             raise Refused(str(e)) from None
+    if b.get("surfaces") and graphs.MODELS["picture_clip"] in installed():  # outside the node, where ComfyUI keeps the answer for the next frame of the same room
+        graph["flat"] = graphs.node("LoadImage", image=loadable(project, [b["surfaces"]])[0])
+        graph["reader"] = graphs.node("CLIPLoader", clip_name=graphs.MODELS["picture_clip"], type="qwen_image", device="default")
+        graph["made"] = graphs.think(graphs.MATERIALS, 120)
+        graph["made"]["inputs"].update({"clip": ["reader", 0], "images.image1": ["flat", 0], "images.image2": [f"image{len(images)}", 0]})
+        knobs["made"] = ["made", 0]
     graph["picture"] = graphs.node("AnyStudioPicture", **knobs)
     if model in ("qwen", "h3image"):
         graph |= pipeline.loaders(model)
@@ -522,6 +528,7 @@ class AnyStudioPicture:
                          "depth": link("Where everything is: how far it is from the camera, near is white (Qwen Image 2.1)"),
                          "room": link("With depth: the picture that {inside}, {there}, {sky} and {outside} are read from. Empty: the last image"),
                          "late_words": text("With depth: what is said of the images at every step. Beside it prompt is said without any image in the first quarter of the steps, so that depth settles where everything is. With soft both are said at every step, prompt of the place and late_words of the images"),
+                         "made": ("STRING", {"forceInput": True, "tooltip": "What the surfaces of a room are made of, one sentence for each. {made: walls, floor} in the prompt stands for the sentences about these"}),
                          "control": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": .05, "tooltip": "How closely the poses are followed. 1 is the tried setting of the model. With place and no poses: 0 for close-ups, 1 when people are small."}),
                          "loras": text('[{"name": file, "on": true, "strength": 1.0}] in the order in which they are applied. Empty: the usual ones of the model.'),
                          "place": link("The finished place"), "spots": link("White where something new belongs"), "view": link("The place from the wanted camera, with holes"),
@@ -546,6 +553,7 @@ class AnyStudioPicture:
 
     def make(self, unique_id, **knobs):
         link = lambda name: pipeline.Outside(knobs[name]) if knobs.get(name) else None
+        knobs["prompt"] = pipeline.told(knobs["prompt"], knobs.pop("made", ""))
         for name in ("poses", "depth", "room", "place", "spots", "view", "front", "front_spots"):
             knobs[name] = link(name)
         images = [v for v in (link(f"image{i}") for i in range(1, pipeline.REFERENCES + 1)) if v]

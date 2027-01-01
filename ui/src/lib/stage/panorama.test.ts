@@ -6,7 +6,7 @@ import type { Camera, PlacedView, ScenePlace } from './types';
 import { horizonAt } from './pictures';
 import { turnTo } from './camera';
 import { ahead } from './backdrop';
-import { boxSeen, cornered, cornersOf, emptySide, faceTo, fromAbove, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, touched, toWall, wallsBefore, wallsNear, windowsIn } from './walls';
+import { boxSeen, cornered, cornersOf, emptySide, faceTo, fromAbove, fromRoom, insideOf, intoRoom, laidFlat, onPanorama, reachOf, resized, seesFloor, sharedPart, sizeOf, surfacesSeen, touched, toWall, wallsBefore, wallsNear, windowsIn } from './walls';
 
 const HOME: Camera = { yaw: 0, pitch: 0, dist: 4, lens: 24, ty: 1.5 };
 const box = { x: [-300, 300] as [number, number], z: [-400, 500] as [number, number], h: 300 };
@@ -79,6 +79,12 @@ describe('the whole room around the eye of its picture', () => {
   it('knows whether a camera sees the floor', () => {
     expect(seesFloor(box, HOME, 16 / 9)).toBe(true);
     expect(seesFloor(box, { ...HOME, pitch: -40 }, 16 / 9)).toBe(false);
+  });
+
+  it('names the surfaces that a camera sees more than a sliver of', () => {
+    expect(surfacesSeen(box, HOME, 16 / 9)).toEqual(expect.arrayContaining(['walls', 'floor']));
+    expect(surfacesSeen(box, { ...HOME, pitch: -40 }, 16 / 9)).toEqual(['walls', 'mouldings', 'ceiling']);
+    expect(surfacesSeen(box, { ...HOME, lens: 200, pitch: 0 }, 16 / 9)).toEqual(['walls']);
   });
 
   it('finds the wall in front of a camera, also in a room that is turned', () => {

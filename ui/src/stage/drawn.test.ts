@@ -10,7 +10,7 @@ import { createDraw } from './drawn';
 import { paintPlate } from './jobs';
 import { fakeApi, ROOM, ROOM_CAM, stageFilm } from './sample';
 
-vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castOf: () => ({ S: [], P: [], big: [], small: [], front: [] }) }));
+vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castOf: () => ({ S: [], P: [], big: [], small: [], front: [] }), seesWindow: () => false }));
 
 vi.mock('./arrange', async (real) => {
   const all = await real<typeof import('./arrange')>();

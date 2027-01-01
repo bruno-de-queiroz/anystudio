@@ -18,7 +18,7 @@ describe('a frame redrawn from the view of the panorama', () => {
     expect(frameWay(f, stage)).toBe('whole');
     expect(request).toMatchObject({ model: 'h3image', seed: 11, width: 1856, height: 1056, images: ['@whole', 'mara.png'], faces: [] });
     expect(['place', 'people', 'spots', 'front'].filter((k) => k in request)).toEqual([]);
-    expect(request.prompt).toContain('Redraw <image1>');
+    expect(request.prompt).toContain('<image1> is a blurry draft of the picture');
     expect(request.prompt).toContain('The grey figure in <image1> is the person of <image2>');
     expect(request.prompt).toContain('The person stands. ');
     expect(request.prompt).toMatch(/Nobody else is there\.$/);
@@ -33,6 +33,20 @@ describe('a frame redrawn from the view of the panorama', () => {
     expect(framePictures(f, stage).map((x) => x.i)).not.toContain('@things');
     expect(made({ props: ['stool'] }).request.prompt).toContain('up close: the stool. In <image1>');
     expect(made({ props: [] }).request.images).toEqual(['@whole', 'mara.png']);
+  });
+
+  it('names the materials that are seen, and sends the photo last', () => {
+    const { f, stage, request } = made({ surfaces: ['walls', 'floor'], props: ['stool'] });
+    expect(request.images).toEqual(['@whole', 'mara.png', '@things', 'room.png']);
+    expect(request.surfaces).toBe('@panorama');
+    expect(request.prompt).toContain('{made: walls, floor} These are only the materials.');
+    expect(request.prompt).toMatch(/<image4> is a finished picture of the same place from another camera\. .*the same fine detail\.$/);
+    expect(framePictures(f, stage).filter((x) => x.i === 'room.png')).toHaveLength(1);
+    expect(request.prompt).not.toMatch(/window|beam|overhead|moulding|ceiling/);
+    expect(made({ surfaces: ['walls', 'mouldings', 'ceiling'], window: true }).request.prompt).toContain('on the walls and overhead stays exactly where it is, as large as it is, whole and sharp: each window with the view through it, each beam.');
+    const open = made({ around: 'open' }).request;
+    expect(open).not.toHaveProperty('surfaces');
+    expect(open.prompt).toContain('Redraw <image1>');
   });
 
   it('sharpens the view for a drawn film only', () => {

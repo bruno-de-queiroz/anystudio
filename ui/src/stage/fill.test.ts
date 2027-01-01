@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFiller } from './fill';
-import { fakeApi, fakeCanvas, figure, stageFilm } from './sample';
+import { updateState } from '../model';
+import { fakeApi, fakeCanvas, figure, ROOM, stageFilm } from './sample';
 
 const { castPicture, posePicture, wholeView } = vi.hoisted(() => ({ castPicture: vi.fn(), posePicture: vi.fn(), wholeView: vi.fn() }));
 vi.mock('../lib/stage', async (real) => ({ ...(await real<typeof import('../lib/stage')>()), castPicture, posePicture, wholeView }));
@@ -59,6 +60,16 @@ describe('the pictures of a request', () => {
     const sharp = await createFiller().fill(ctx, 1, { images: ['@sharp'], width: 640, height: 360 }, async () => 'room.png');
     expect(sharp.images).toEqual([expect.stringMatching(/^camera\/sharp-\d+\.png$/)]);
     expect(wholeView.mock.calls.map((x) => x.slice(2))).toEqual([[640, 360, false], [640, 360, true]]);
+  });
+
+  it('sends the panorama of the room, once it is there', async () => {
+    const { ctx, change } = setup();
+    const place = async () => {
+      const film = stageFilm({ stage: { n: 'room', who: {}, sel: '' } });
+      change(updateState(film, 'room', 'rooms', { room: { ...ROOM, pano: 'camera/panorama.png', flat: true } }));
+      return 'room.png';
+    };
+    expect((await createFiller().fill(ctx, 1, { surfaces: '@panorama', width: 640, height: 360 }, place)).surfaces).toBe('camera/panorama.png');
   });
 
   it('draws them again when a figure has moved', async () => {
