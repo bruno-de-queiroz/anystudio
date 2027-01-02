@@ -3,12 +3,15 @@ import json
 import os
 import shutil
 
+import comfy
 import made
 
 
 def stored(pack, id, file="project.json"):
-    with open(pack.store.path(id, file), encoding="utf8") as f:
-        return json.load(f)
+    def read():
+        with open(pack.store.path(id, file), encoding="utf8") as f:
+            return json.load(f)
+    return comfy.on_server(read)
 
 
 def film():
@@ -56,13 +59,14 @@ def test_undo_and_redo(studio, pack):
 def test_what_another_window_wrote_is_kept(studio, pack):
     page, id = studio.open(film())
     theirs = stored(pack, id) | {"name": "Theirs"}
-    pack.store.save(id, theirs)
+    comfy.on_server(lambda: pack.store.save(id, theirs))
     pick(page, "quality", "Final")
     page.click("[data-dialog=confirm] [data-answer=no]")
     assert stored(pack, id)["name"] == "Theirs" and stored(pack, id)["film"]["q"] == "Draft"
     page.click("[data-a=reload]")
     page.wait_for_function("() => document.querySelector('[data-a=films]').textContent === 'Theirs'")
-    pack.store.save(id, stored(pack, id) | {"name": "Again"})
+    again = stored(pack, id) | {"name": "Again"}
+    comfy.on_server(lambda: pack.store.save(id, again))
     pick(page, "quality", "Final")
     page.click("[data-dialog=confirm] [data-answer=yes]")
     page.wait_for_selector("[data-dialog=confirm]", state="detached")

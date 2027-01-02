@@ -180,6 +180,16 @@ async def nothing(request):
     return web.json_response({})
 
 
+LOOP = []
+
+
+def on_server(work):
+    """Does this between two requests: Windows refuses to read a file while the server replaces it."""
+    async def turn():
+        return work()
+    return asyncio.run_coroutine_threadsafe(turn(), LOOP[-1]).result(10)
+
+
 def start():
     """Serve the pack and the stand-in from a thread. Gives the address and a function that stops it."""
     load()
@@ -204,6 +214,7 @@ def start():
         loop.run_until_complete(serve())
         loop.run_forever()
 
+    LOOP.append(loop)
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
     if not ready.wait(20):
