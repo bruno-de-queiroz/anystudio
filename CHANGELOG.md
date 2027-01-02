@@ -1,5 +1,20 @@
 # Changelog
 
+# [0.10.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.9.0...v0.10.0) (2027-01-02)
+
+### Bug Fixes
+
+* a frame says which hand holds a thing, also when it was set down just before it ([290610e](https://github.com/bruno-de-queiroz/anystudio/commit/290610eac0bc7af691ae0f19b3bd3c12ad529d27))
+* a long room is painted with every wall in its right size ([b2feec1](https://github.com/bruno-de-queiroz/anystudio/commit/b2feec1abb0cff968cc7d7f85357666d0ed53300))
+* a narrow open place goes on past the camera ([5bc7247](https://github.com/bruno-de-queiroz/anystudio/commit/5bc7247c7468327bafc2b2ab09be2bbfaff0f88e))
+* a thing stands on top of what carries it, and its picture is not on the other one's sheet ([d875081](https://github.com/bruno-de-queiroz/anystudio/commit/d875081e57fce9f9e8a7e5d4b18b938f8c210325))
+* frames keep the colour of the walls, closed doors and small props ([ff91298](https://github.com/bruno-de-queiroz/anystudio/commit/ff91298a9b98c7f8f2fb4e85b47e06c09aa0755b))
+
+### Features
+
+* a frame of an open place gets a plan too, and names what stands there ([0c272dc](https://github.com/bruno-de-queiroz/anystudio/commit/0c272dc3ee05edfe5d347150a805c636bb6cd8c0))
+* an open place is painted as one 360° picture by MiniMax H3 Image ([3893e0e](https://github.com/bruno-de-queiroz/anystudio/commit/3893e0e635b5f672adb33123896760ac008f4c01))
+
 # [0.9.0](https://github.com/bruno-de-queiroz/anystudio/compare/v0.8.0...v0.9.0) (2027-01-01)
 
 ### Bug Fixes
